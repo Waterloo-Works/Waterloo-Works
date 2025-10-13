@@ -27,6 +27,17 @@ async function submitToIndexNow({ urls, endpoint = INDEXNOW_ENDPOINTS[0] }: Subm
 		urlList: urls,
 	};
 
+	console.log("Request body:");
+	console.log(`  Host: ${body.host}`);
+	console.log(`  Key: ${body.key}`);
+	console.log(`  Key Location: ${body.keyLocation}`);
+	console.log(`  URLs Count: ${body.urlList.length}`);
+	console.log("\nFirst 5 URLs being submitted:");
+	urls.slice(0, 5).forEach((url, i) => console.log(`  ${i + 1}. ${url}`));
+	if (urls.length > 5) {
+		console.log(`  ... and ${urls.length - 5} more\n`);
+	}
+
 	try {
 		const response = await fetch(endpoint, {
 			method: "POST",
@@ -36,15 +47,32 @@ async function submitToIndexNow({ urls, endpoint = INDEXNOW_ENDPOINTS[0] }: Subm
 			body: JSON.stringify(body),
 		});
 
-		if (response.ok) {
+		console.log(`\nResponse Status: ${response.status} ${response.statusText}`);
+
+		if (response.ok || response.status === 202) {
 			console.log("✅ Successfully submitted URLs to IndexNow");
-			console.log(`Status: ${response.status} ${response.statusText}`);
+
+			// 200 OK = URLs received and will be processed
+			// 202 Accepted = URLs received and queued for processing (most common)
+			if (response.status === 202) {
+				console.log("   Status 202 means URLs were accepted and queued for crawling");
+			}
+
 			return true;
 		} else {
 			const text = await response.text();
 			console.error("❌ Failed to submit URLs");
-			console.error(`Status: ${response.status} ${response.statusText}`);
 			console.error(`Response: ${text}`);
+
+			// Common error codes
+			if (response.status === 400) {
+				console.error("   Error 400: Bad Request - Check URL format and key location");
+			} else if (response.status === 403) {
+				console.error("   Error 403: Forbidden - Verify key file is accessible");
+			} else if (response.status === 422) {
+				console.error("   Error 422: Unprocessable - Invalid URL format or host mismatch");
+			}
+
 			return false;
 		}
 	} catch (error) {
