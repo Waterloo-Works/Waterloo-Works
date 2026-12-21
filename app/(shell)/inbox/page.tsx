@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { listNotifications, markAllRead } from "@/app/actions/notifications";
 import { getRegionAlertMap } from "@/app/actions/alerts";
-import PageHeaderPortal from "@/components/PageHeaderPortal";
 import { createClient } from "@/utils/supabase/server";
 import { timeAgo } from "@/lib/timeAgo";
 
@@ -22,12 +21,9 @@ export default async function InboxPage() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-8 py-14">
-      <PageHeaderPortal>
-        <h1 className="text-xl font-semibold tracking-tight text-zinc-900">Inbox</h1>
-      </PageHeaderPortal>
-      <div className="mb-6 flex items-center justify-between md:hidden">
-        <h1 className="text-3xl font-semibold tracking-tight text-zinc-900">Inbox</h1>
+    <div className="mx-auto max-w-6xl px-4 py-8 md:px-8 md:py-14">
+      <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <h1 className="font-header text-h2 tracking-tight-04 text-foreground">Inbox</h1>
         {user && notifications.length > 0 && (
           <form action={markAll}>
             <button className="rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-sm text-zinc-700 shadow-sm hover:bg-zinc-50">
@@ -35,7 +31,7 @@ export default async function InboxPage() {
             </button>
           </form>
         )}
-      </div>
+      </header>
 
       {(!user || notifications.length === 0) && (
         <EmptyState />

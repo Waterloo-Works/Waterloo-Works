@@ -31,23 +31,23 @@ export default function ResourcesIndexPage() {
 	const categories = Object.keys(byCategory).sort();
 
 	return (
-		<div className="min-h-svh bg-white">
+		<div className="min-h-svh">
 			<PageViewTracker pageType="resources_index" metadata={{ total_resources: resources.length, total_categories: categories.length }} />
-			<div className="mx-auto max-w-6xl px-6 py-12">
+			<div className="mx-auto max-w-6xl px-4 py-8 md:px-8 md:py-14">
 				{/* Header */}
-				<div className="mb-12">
-					<h1 className="font-header text-4xl md:text-5xl font-semibold tracking-tight text-zinc-900 mb-4">
+				<header className="mb-6">
+					<h1 className="font-header text-h2 tracking-tight-04 text-foreground">
 						Resource Directory
 					</h1>
-					<p className="text-xl text-zinc-600">
+					<p className="mt-2 text-base text-muted-foreground">
 						Curated collection of useful tools, platforms, and resources for Waterloo students
 					</p>
-				</div>
+				</header>
 
 				{/* Categories */}
 				{categories.map((category) => (
 					<div key={category} className="mb-12">
-						<h2 className="font-header text-2xl font-semibold text-zinc-900 mb-6 border-b border-zinc-200 pb-2">
+						<h2 className="mb-6 border-b border-border pb-2 font-header text-h3 tracking-tight-02 text-foreground">
 							{category}
 						</h2>
 

@@ -6,15 +6,15 @@ export default function EventsClient() {
   const [activeRegion, setActiveRegion] = useState<"bay-area" | "waterloo">("bay-area");
 
   return (
-    <main className="mx-auto max-w-6xl px-4 md:px-8 py-8 md:py-14">
-      <div className="mb-8">
-        <h1 className="font-header text-3xl md:text-4xl font-semibold tracking-tight text-foreground mb-3">
+    <div className="mx-auto max-w-6xl px-4 py-8 md:px-8 md:py-14">
+      <header className="mb-6">
+        <h1 className="font-header text-h2 tracking-tight-04 text-foreground">
           Events
         </h1>
-        <p className="font-body text-muted-foreground text-base">
+        <p className="mt-2 text-base text-muted-foreground">
           Community‑hosted events and meetups for Waterloo students and alumni.
         </p>
-      </div>
+      </header>
 
       {/* Region Selector */}
       <div className="mb-6 flex flex-col sm:flex-row items-start sm:items-center gap-4 justify-between">
@@ -94,7 +94,7 @@ export default function EventsClient() {
       {/* Event Suggestion Form */}
       <div className="mt-16">
         <div className="mb-6">
-          <h2 className="font-header text-2xl font-semibold tracking-tight text-foreground mb-2">
+          <h2 className="mb-2 font-header text-h3 tracking-tight-02 text-foreground">
             Suggest an Event
           </h2>
           <p className="font-body text-sm text-muted-foreground max-w-2xl">
@@ -114,6 +114,6 @@ export default function EventsClient() {
           </iframe>
         </div>
       </div>
-    </main>
+    </div>
   );
 }

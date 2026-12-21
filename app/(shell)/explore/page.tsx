@@ -4,7 +4,6 @@ import { ChevronRight } from "lucide-react";
 import { getJobs } from "@/app/actions/jobs";
 import FaviconImage from "@/components/FaviconImage";
 import ShareButton from "@/components/ShareButton";
-import PageHeaderPortal from "@/components/PageHeaderPortal";
 import BookmarkButton from "@/components/BookmarkButton";
 import CreateAlertButton from "@/components/CreateAlertButton";
 import { getRegionAlertMap } from "@/app/actions/alerts";
@@ -64,6 +63,11 @@ export default async function ExplorePage() {
 
   return (
     <>
+      <header className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 pb-6 pt-8 md:px-8 md:pt-14">
+        <h1 className="font-header text-h2 tracking-tight-04 text-foreground">Explore</h1>
+        <CreateAlertButton region="ALL" initialActive={globalAlertActive} />
+      </header>
+
       {/* Top hero band with Waterloo building illustration */}
       <section className="relative h-[42vh] min-h-[280px] w-full overflow-hidden">
         {heroSrc ? (
@@ -87,7 +91,7 @@ export default async function ExplorePage() {
         <div className="absolute inset-0 z-0 bg-gradient-to-b from-background/60 via-background/30 to-background" />
 
         {/* Pendulum shimmer (loops) under grid; pivot at top for stronger bottom motion */}
-        <div className="absolute inset-0 z-[8] pointer-events-none overflow-hidden">
+        <div className="absolute inset-0 z-[8] pointer-events-none overflow-hidden motion-reduce:hidden">
           <div className="ww-pendulum ww-pendulum--force" style={{ ['--pendulum-duration' as any]: '9s', opacity: 0.45 }} />
           <div className="ww-pendulum ww-pendulum--force" style={{ ['--pendulum-duration' as any]: '13s', opacity: 0.25, ['--pendulum-from' as any]: '-12deg', ['--pendulum-to' as any]: '12deg' }} />
         </div>
@@ -99,23 +103,8 @@ export default async function ExplorePage() {
         </div>
       </section>
 
-      <div className="mx-auto max-w-6xl px-4 md:px-8 py-8 md:py-14">
+      <div className="mx-auto max-w-6xl px-4 pb-8 pt-6 md:px-8 md:pb-14">
       <script dangerouslySetInnerHTML={{ __html: captureSnippet }} />
-      {/* Desktop: title + actions in header */}
-      <PageHeaderPortal>
-        <h1 className="text-xl font-semibold tracking-tight text-foreground">Explore</h1>
-        <div className="hidden md:block">
-          <CreateAlertButton region="ALL" initialActive={globalAlertActive} />
-        </div>
-      </PageHeaderPortal>
-
-      {/* Mobile: title inside page with actions */}
-      <div className="mb-8 md:hidden">
-        <h1 className="mb-6 text-3xl font-semibold tracking-tight text-foreground">Explore</h1>
-        <div className="flex items-center justify-end">
-          <CreateAlertButton region="ALL" initialActive={globalAlertActive} />
-        </div>
-      </div>
 
       {Object.keys(regions).length === 0 ? (
         <>
@@ -127,7 +116,7 @@ export default async function ExplorePage() {
           {Object.entries(regions).map(([region, regionJobs]) => (
             <section key={region} className="space-y-6">
               <div className="flex items-center justify-between">
-                <h2 className="text-2xl font-medium text-foreground">
+                <h2 className="font-header text-h3 tracking-tight-02 text-foreground">
                   <Link
                     href={
                       region === "Remote"

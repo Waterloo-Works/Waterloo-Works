@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import PageHeaderPortal from "@/components/PageHeaderPortal";
 import { getBookmarkedJobIds } from "@/app/actions/bookmarks";
 import { getJobs } from "@/app/actions/jobs";
 import FaviconImage from "@/components/FaviconImage";
@@ -11,11 +10,8 @@ export const metadata = { title: "Saved" };
 
 export default async function SavedPage() {
   return (
-    <div className="mx-auto max-w-6xl px-8 py-14">
-      <PageHeaderPortal>
-        <h1 className="text-xl font-semibold tracking-tight text-zinc-900">Saved</h1>
-      </PageHeaderPortal>
-      <h1 className="mb-10 text-3xl font-semibold tracking-tight text-zinc-900 md:hidden">Saved</h1>
+    <div className="mx-auto max-w-6xl px-4 py-8 md:px-8 md:py-14">
+      <h1 className="mb-6 font-header text-h2 tracking-tight-04 text-foreground">Saved</h1>
       <Suspense fallback={<SavedSkeleton />}> 
         {/* Server fragment renders saved jobs */}
         <SavedList />

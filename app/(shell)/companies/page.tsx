@@ -18,9 +18,9 @@ export default async function CompaniesIndexPage() {
     .sort((a, b) => b.count - a.count);
 
   return (
-    <div className="mx-auto max-w-4xl px-6 py-12">
+    <div className="mx-auto max-w-6xl px-4 py-8 md:px-8 md:py-14">
       <PageViewTracker pageType="companies_index" metadata={{ total_companies: profiles.length }} />
-      <h1 className="font-header text-h2 tracking-tight-04 mb-10">Companies</h1>
+      <h1 className="mb-6 font-header text-h2 tracking-tight-04 text-foreground">Companies</h1>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {profiles.map(company => (
           <Link key={company.slug} href={`/companies/${company.slug}`}

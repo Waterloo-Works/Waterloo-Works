@@ -504,11 +504,10 @@ function Header({
   };
 
   return (
-    <div className="border-b border-border p-3">
-      {/* Desktop title + tabs */}
-      <div className="mb-3 hidden items-end justify-between md:flex">
-        <h1 className="text-3xl font-semibold tracking-tight text-foreground">Jobs</h1>
-        <nav className="flex items-center gap-6">
+    <div className="border-b border-border pb-3 pt-8 md:pt-14">
+      <header className="mx-auto mb-6 flex max-w-6xl items-end justify-between gap-4 px-4 md:px-8">
+        <h1 className="font-header text-h2 tracking-tight-04 text-foreground">Jobs</h1>
+        <nav className="hidden items-center gap-6 md:flex">
           <button
             onClick={() => setTab("search")}
             className={
@@ -520,12 +519,12 @@ function Header({
           </button>
 
         </nav>
-      </div>
+      </header>
 
 
 
       {/* Single-row toolbar (desktop). Will wrap on small screens. */}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2 px-4 md:px-8">
         {/* Search input first; grows to fill row */}
         <div className="relative min-w-[220px] flex-1 md:flex-none md:w-[520px] lg:w-[560px]" data-tour="search-input">
           <input
