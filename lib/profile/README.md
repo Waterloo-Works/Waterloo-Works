@@ -181,17 +181,16 @@ Delete user's resume
 
 ## Core Modules
 
-### 1. Resume Upload (`resume-upload.ts`)
+### 1. Resume Upload
+
+The authenticated résumé endpoint handles uploads and deletion. The same endpoint issues a short-lived download redirect on GET.
 
 ```typescript
-import { uploadResume, deleteResume } from "@/lib/profile/resume-upload";
+const form = new FormData();
+form.set("resume", file);
+await fetch("/api/profile/resume", { method: "POST", body: form });
 
-// Upload resume
-const result = await uploadResume(userId, file);
-// Returns: { url, path, fileName }
-
-// Delete resume
-await deleteResume(path);
+await fetch("/api/profile/resume", { method: "DELETE" });
 ```
 
 ### 2. Ollama Client (`ollama-client.ts`)
@@ -489,7 +488,7 @@ For production, consider:
 1. Check Supabase bucket exists: `resumes`
 2. Verify RLS policies are set up correctly
 3. Check file size limits (default: 5MB)
-4. Ensure signed URLs haven't expired (default: 1 year)
+4. Reopen the authenticated download link to obtain a new one-minute signed URL.
 
 ## Performance Considerations
 

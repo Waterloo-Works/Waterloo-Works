@@ -1,7 +1,39 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { UserProfile } from "@prisma/client";
+
+export const resumeDownloadUrl = "/api/profile/resume";
+
+export function getResumePath(value: string | null, userId: string): string | null {
+  if (!value) return null;
+
+  // Existing profiles may contain a Supabase signed URL instead of an object path.
+  const legacyPrefix = "/storage/v1/object/sign/resumes/";
+  let path = value;
+  if (/^https?:\/\//i.test(value)) {
+    try {
+      const url = new URL(value);
+      if (!url.pathname.startsWith(legacyPrefix)) return null;
+      path = decodeURIComponent(url.pathname.slice(legacyPrefix.length));
+    } catch {
+      return null;
+    }
+  }
+
+  const [owner, fileName, extra] = path.split("/");
+  return owner === userId && extra === undefined && /^\d+-[A-Za-z0-9._-]+$/.test(fileName ?? "")
+    ? path
+    : null;
+}
+
+export function publicProfile(profile: UserProfile) {
+  const { resumeRawText, ...fields } = profile;
+  return {
+    ...fields,
+    resumeUrl: getResumePath(profile.resumeUrl, profile.userId) ? resumeDownloadUrl : null,
+  };
+}
 
 export interface ResumeUploadResult {
-	url: string;
 	path: string;
 	fileName: string;
 }
@@ -80,13 +112,13 @@ export async function uploadResumeServer(
 	// Create unique filename with timestamp
 	const timestamp = Date.now();
 	const sanitizedFileName = file.name.replace(/[^a-zA-Z0-9.-]/g, "_");
-	const path = `${userId}/${timestamp}-${sanitizedFileName}`;
+	const path = `${userId}/${timestamp}-${crypto.randomUUID()}-${sanitizedFileName}`;
 
 	// Upload to Supabase Storage
 	const { data, error } = await supabase.storage
 		.from("resumes")
 		.upload(path, file, {
-			cacheControl: "3600",
+			cacheControl: "60",
 			upsert: false, // Don't overwrite existing files
 		});
 
@@ -94,17 +126,7 @@ export async function uploadResumeServer(
 		throw new Error(`Upload failed: ${error.message}`);
 	}
 
-	// Get signed URL (valid for 1 year)
-	const { data: urlData } = await supabase.storage
-		.from("resumes")
-		.createSignedUrl(path, 60 * 60 * 24 * 365); // 1 year
-
-	if (!urlData?.signedUrl) {
-		throw new Error("Failed to generate signed URL");
-	}
-
 	return {
-		url: urlData.signedUrl,
 		path: data.path,
 		fileName: file.name,
 	};
@@ -130,11 +152,11 @@ export async function deleteResumeServer(
 export async function getResumeSignedUrlServer(
 	supabase: SupabaseClient,
 	path: string,
-	expiresIn: number = 60 * 60 * 24 * 365 // 1 year default
+	expiresIn = 60
 ): Promise<string> {
 	const { data, error } = await supabase.storage
 		.from("resumes")
-		.createSignedUrl(path, expiresIn);
+		.createSignedUrl(path, expiresIn, { download: true });
 
 	if (error || !data?.signedUrl) {
 		throw new Error("Failed to generate signed URL");

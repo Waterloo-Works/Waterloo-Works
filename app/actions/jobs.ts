@@ -85,54 +85,7 @@ export async function postJob(data: {
 	}
 }
 
-export async function getPendingJobs() {
-	try {
-		const jobs = await prisma.job.findMany({
-			where: {
-				status: "PENDING",
-			},
-			include: {
-				poster: {
-					select: {
-						id: true,
-						fullName: true,
-						email: true,
-					},
-				},
-			},
-			orderBy: {
-				createdAt: "desc",
-			},
-		});
-
-		// Retroactively fetch favicons for jobs that don't have one
-		const jobsNeedingFavicons = jobs.filter(
-			job => !job.companyImageUrl && job.companyUrl
-		);
-
-		if (jobsNeedingFavicons.length > 0) {
-			await Promise.all(
-				jobsNeedingFavicons.map(async job => {
-					const faviconUrl = await getFaviconUrl(job.companyUrl);
-					if (faviconUrl) {
-						await prisma.job.update({
-							where: { id: job.id },
-							data: { companyImageUrl: faviconUrl },
-						});
-						job.companyImageUrl = faviconUrl;
-					}
-				})
-			);
-		}
-
-		return jobs;
-	} catch (error) {
-		console.error("Error fetching pending jobs:", error);
-		return [];
-	}
-}
-
-export async function approveJob(jobId: string) {
+export async function approveJob(jobId: string, revision: string) {
 	try {
 		const supabase = await createClient();
 		const {
@@ -146,6 +99,7 @@ export async function approveJob(jobId: string) {
 		// Check if user is admin
 		const userRecord = await prisma.user.findUnique({
 			where: { id: user.id },
+			select: { isAdmin: true },
 		});
 
 		if (!userRecord?.isAdmin) {
@@ -153,7 +107,7 @@ export async function approveJob(jobId: string) {
 		}
 
 		const updatedJob = await prisma.job.update({
-			where: { id: jobId },
+			where: { id: jobId, status: "PENDING", updatedAt: new Date(revision) },
 			data: {
 				status: "APPROVED",
 				reviewedBy: user.id,
@@ -204,7 +158,7 @@ export async function approveJob(jobId: string) {
 	}
 }
 
-export async function rejectJob(jobId: string, reason: string) {
+export async function rejectJob(jobId: string, reason: string, revision: string) {
 	try {
 		const supabase = await createClient();
 		const {
@@ -218,6 +172,7 @@ export async function rejectJob(jobId: string, reason: string) {
 		// Check if user is admin
 		const userRecord = await prisma.user.findUnique({
 			where: { id: user.id },
+			select: { isAdmin: true },
 		});
 
 		if (!userRecord?.isAdmin) {
@@ -229,7 +184,7 @@ export async function rejectJob(jobId: string, reason: string) {
 		}
 
 		await prisma.job.update({
-			where: { id: jobId },
+			where: { id: jobId, status: "PENDING", updatedAt: new Date(revision) },
 			data: {
 				status: "REJECTED",
 				reviewedBy: user.id,
@@ -286,13 +241,7 @@ export async function getMyJobs() {
 			await Promise.all(
 				jobsNeedingFavicons.map(async job => {
 					const faviconUrl = await getFaviconUrl(job.companyUrl);
-					if (faviconUrl) {
-						await prisma.job.update({
-							where: { id: job.id },
-							data: { companyImageUrl: faviconUrl },
-						});
-						job.companyImageUrl = faviconUrl;
-					}
+					job.companyImageUrl = faviconUrl;
 				})
 			);
 		}
@@ -380,13 +329,9 @@ export async function updateJob(
 			faviconUrl = await getFaviconUrl(data.companyUrl);
 		}
 
-		// If the job was rejected and is being edited, set status back to PENDING
-		const newStatus =
-			existingJob.status === "REJECTED" ? "PENDING" : existingJob.status;
-
-		// Update job
+		// Require review whenever a poster edits a listing.
 		await prisma.job.update({
-			where: { id: jobId },
+			where: { id: jobId, postedBy: user.id, updatedAt: existingJob.updatedAt },
 			data: {
 				company: data.company,
 				companyUrl: data.companyUrl || null,
@@ -400,15 +345,9 @@ export async function updateJob(
 				salaryMax: data.salaryMax || null,
 				notes: data.notes || null,
 				voiceNoteUrl: data.voiceNoteUrl || null,
-				status: newStatus,
-				// Clear rejection reason if it was rejected
-				rejectionReason:
-					existingJob.status === "REJECTED"
-						? null
-						: existingJob.rejectionReason,
-				// Clear reviewer if resubmitting
-				reviewedBy:
-					existingJob.status === "REJECTED" ? null : existingJob.reviewedBy,
+				status: "PENDING",
+				rejectionReason: null,
+				reviewedBy: null,
 			},
 		});
 
@@ -416,6 +355,9 @@ export async function updateJob(
 		revalidatePath("/admin");
 		if (existingJob.status === "APPROVED") {
 			revalidatePath("/jobs");
+			revalidatePath("/explore");
+			revalidatePath("/job-search");
+			revalidatePath("/companies", "layout");
 		}
 
 		return { success: true };

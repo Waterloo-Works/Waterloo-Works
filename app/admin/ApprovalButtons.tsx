@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { approveJob, rejectJob } from "@/app/actions/jobs";
 
-export default function ApprovalButtons({ jobId }: { jobId: string }) {
+export default function ApprovalButtons({ jobId, revision }: { jobId: string; revision: string }) {
 	const [loading, setLoading] = useState<"approve" | "reject" | null>(null);
 	const [showRejectModal, setShowRejectModal] = useState(false);
 	const [rejectionReason, setRejectionReason] = useState("");
@@ -11,7 +11,7 @@ export default function ApprovalButtons({ jobId }: { jobId: string }) {
 
 	const handleApprove = async () => {
 		setLoading("approve");
-		const result = await approveJob(jobId);
+		const result = await approveJob(jobId, revision);
 		if (!result.success) {
 			alert(result.error);
 		}
@@ -26,7 +26,7 @@ export default function ApprovalButtons({ jobId }: { jobId: string }) {
 
 		setLoading("reject");
 		setError(null);
-		const result = await rejectJob(jobId, rejectionReason);
+		const result = await rejectJob(jobId, rejectionReason, revision);
 		if (result.success) {
 			setShowRejectModal(false);
 			setRejectionReason("");

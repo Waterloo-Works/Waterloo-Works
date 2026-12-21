@@ -125,10 +125,11 @@ export default function EditProfilePage() {
 		setSaving(true);
 
 		try {
+			const { resumeUrl, resumeFileName, ...editableFields } = formData;
 			const response = await fetch("/api/profile", {
 				method: "POST",
 				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify(formData),
+				body: JSON.stringify(editableFields),
 			});
 
 			if (!response.ok) {

@@ -4,6 +4,7 @@ import { createClient } from "@/utils/supabase/server";
 import { prisma } from "@/utils/prisma";
 import { ApplicationStatus } from "@prisma/client";
 import { revalidatePath } from "next/cache";
+import { getResumePath } from "@/lib/profile/resume-upload-server";
 
 export type BatchApplyResult = {
   success: boolean;
@@ -61,10 +62,10 @@ export async function batchApply(params: {
     // Check if user has a profile with resume
     const userProfile = await prisma.userProfile.findUnique({
       where: { userId: user.id },
-      select: { resumeUrl: true, resumeFileName: true },
+      select: { resumeUrl: true },
     });
 
-    if (!userProfile?.resumeUrl) {
+    if (!getResumePath(userProfile?.resumeUrl ?? null, user.id)) {
       throw new Error("Please upload your resume before applying to jobs");
     }
 
@@ -153,7 +154,7 @@ export async function getMyApplications(): Promise<ApplicationWithJob[]> {
     }
 
     const applications = await prisma.application.findMany({
-      where: { userId: user.id },
+      where: { userId: user.id, job: { status: "APPROVED" } },
       include: {
         job: {
           select: {

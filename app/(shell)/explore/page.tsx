@@ -73,6 +73,7 @@ export default async function ExplorePage() {
         {heroSrc ? (
           <Image
             src={heroSrc}
+            unoptimized
             alt="Waterloo building illustration"
             fill
             priority

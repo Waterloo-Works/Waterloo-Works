@@ -1,19 +1,11 @@
 import { ImageResponse } from 'next/og';
 import { NextRequest } from 'next/server';
-import { ogColors } from '@/lib/colors';
 
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
 
-    const companyName = searchParams.get('company') || 'Company';
-    const companyLogo = searchParams.get('logo');
-
-    // Check if logo is a valid URL and not a broken favicon
-    const hasValidLogo = companyLogo &&
-      companyLogo.startsWith('http') &&
-      !companyLogo.includes('favicon.ico') &&
-      !companyLogo.includes('s2/favicons');
+    const companyName = searchParams.get('company')?.trim().slice(0, 120) || 'Company';
 
     return new ImageResponse(
       (
@@ -42,52 +34,25 @@ export async function GET(request: NextRequest) {
               marginBottom: '60px',
             }}
           >
-            {/* Company Logo Container - only show if we have a valid logo */}
-            {hasValidLogo ? (
-              <div
-                style={{
-                  width: '180px',
-                  height: '180px',
-                  borderRadius: '24px',
-                  backgroundColor: '#ffffff',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  padding: '20px',
-                  boxShadow: '0 20px 60px rgba(0, 0, 0, 0.3)',
-                }}
-              >
-                <img
-                  src={companyLogo}
-                  alt={`${companyName} logo`}
-                  width="140"
-                  height="140"
-                  style={{
-                    objectFit: 'contain',
-                  }}
-                />
-              </div>
-            ) : (
-              <div
-                style={{
-                  width: '180px',
-                  height: '180px',
-                  borderRadius: '24px',
-                  backgroundColor: '#ffffff',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontFamily: 'Georgia, serif',
-                  fontStyle: 'italic',
-                  fontSize: '48px',
-                  fontWeight: 700,
-                  color: '#18181b',
-                  boxShadow: '0 20px 60px rgba(0, 0, 0, 0.3)',
-                }}
-              >
-                {companyName.charAt(0).toUpperCase()}
-              </div>
-            )}
+            <div
+              style={{
+                width: '180px',
+                height: '180px',
+                borderRadius: '24px',
+                backgroundColor: '#ffffff',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontFamily: 'Georgia, serif',
+                fontStyle: 'italic',
+                fontSize: '48px',
+                fontWeight: 700,
+                color: '#18181b',
+                boxShadow: '0 20px 60px rgba(0, 0, 0, 0.3)',
+              }}
+            >
+              {companyName.charAt(0).toUpperCase()}
+            </div>
 
             {/* Handshake Emoji */}
             <div
@@ -133,7 +98,7 @@ export async function GET(request: NextRequest) {
               maxWidth: '900px',
             }}
           >
-            Partnership with {companyName}
+            {`Partnership with ${companyName}`}
           </div>
 
           {/* Subtitle */}

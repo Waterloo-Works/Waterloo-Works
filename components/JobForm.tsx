@@ -4,7 +4,6 @@ import { useState } from "react";
 import { postJob, updateJob } from "@/app/actions/jobs";
 import { useRouter } from "next/navigation";
 import posthog from 'posthog-js';
-import { VideoRecorder } from "@/components/VideoRecorder";
 
 interface JobFormProps {
 	mode: "create" | "edit";
@@ -373,25 +372,15 @@ export default function JobForm({ mode, jobId, initialData }: JobFormProps) {
 					<label className="block text-sm font-medium text-muted-foreground mb-2">
 						Voice/Video Note (Optional)
 						<span className="text-xs text-muted-foreground ml-2">
-							Record a video message or paste a link to an external recording
+							Paste a link to an external recording
 						</span>
 					</label>
-
-					{/* Video Recorder */}
-					<div className="mb-3">
-						<VideoRecorder
-							onVideoRecorded={url =>
-								setFormData({ ...formData, voiceNoteUrl: url })
-							}
-							currentVideoUrl={formData.voiceNoteUrl}
-						/>
-					</div>
 
 					{/* Manual URL Input */}
 					<div>
 						<div className="flex items-center justify-between mb-1.5">
 							<label htmlFor="voiceNoteUrl" className="block text-xs text-muted-foreground">
-								{formData.voiceNoteUrl.includes('|') ? 'Uploaded Video:' : 'Or paste an external video URL:'}
+								{formData.voiceNoteUrl.includes('|') ? 'Uploaded video' : 'Recording URL'}
 							</label>
 							{formData.voiceNoteUrl && (
 								<button

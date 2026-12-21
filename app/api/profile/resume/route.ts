@@ -1,209 +1,163 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
 import { prisma } from "@/utils/prisma";
-import { uploadResumeServer, deleteResumeServer } from "@/lib/profile/resume-upload-server";
+import { calculateCompletionScore, profileFields } from "@/lib/profile/profileFields";
+import {
+  deleteResumeServer, getResumePath, getResumeSignedUrlServer, publicProfile,
+  uploadResumeServer, validateResumeFile,
+} from "@/lib/profile/resume-upload-server";
 import { parseResumeWithReducto } from "@/lib/resume/reducto-parser";
 import { extractProfileWithOllama, validateExtractedData } from "@/lib/resume/ollama-extractor";
 
-/**
- * POST /api/profile/resume
- * Upload and parse resume
- */
-export async function POST(request: NextRequest) {
-	try {
-		const supabase = await createClient();
-		const {
-			data: { user },
-			error: authError,
-		} = await supabase.auth.getUser();
+const privateHeaders = { "Cache-Control": "private, no-store" };
 
-		if (authError || !user) {
-			return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-		}
+export async function GET() {
+  try {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-		// Parse form data
-		const formData = await request.formData();
-		const file = formData.get("resume") as File;
+    const profile = await prisma.userProfile.findUnique({
+      where: { userId: user.id },
+      select: { resumeUrl: true },
+    });
+    const path = getResumePath(profile?.resumeUrl ?? null, user.id);
+    if (!path) return NextResponse.json({ error: "No resume found" }, { status: 404 });
 
-		if (!file) {
-			return NextResponse.json({ error: "No file provided" }, { status: 400 });
-		}
-
-		// 1. Upload to Supabase Storage (using authenticated server client)
-		console.log('📤 Uploading resume to Supabase...');
-		const uploadResult = await uploadResumeServer(supabase, user.id, file);
-		console.log('✅ Resume uploaded:', uploadResult.path);
-
-		// 2. Convert File to Buffer for Reducto
-		const arrayBuffer = await file.arrayBuffer();
-		const buffer = Buffer.from(arrayBuffer);
-
-		// 3. Parse with Reducto
-		console.log('📄 Parsing resume with Reducto...');
-		let resumeText = '';
-		let parsingError: string | null = null;
-
-		try {
-			const reductoResult = await parseResumeWithReducto(buffer, file.name);
-			resumeText = reductoResult.text;
-			if (reductoResult.duration) {
-				console.log(`✅ Reducto parsing completed in ${reductoResult.duration.toFixed(2)}s`);
-			} else {
-				console.log(`✅ Reducto parsing completed`);
-			}
-			console.log(`📝 Extracted ${resumeText.length} characters`);
-		} catch (error) {
-			parsingError = error instanceof Error ? error.message : 'Reducto parsing failed';
-			console.error('❌ Reducto parsing error:', error);
-		}
-
-		// 4. Extract structured data with Ollama (only if we have text)
-		let extractedData = null;
-		let extractionError: string | null = null;
-
-		if (resumeText && !parsingError) {
-			try {
-				console.log('🤖 Extracting profile data with Ollama...');
-				const rawExtracted = await extractProfileWithOllama(resumeText);
-				extractedData = validateExtractedData(rawExtracted);
-				console.log('✅ Profile data extracted successfully');
-				console.log(`   - Skills: ${extractedData.skills.length}`);
-				console.log(`   - Primary Skills: ${extractedData.primarySkills.length}`);
-				console.log(`   - Experience: ${extractedData.yearsOfExperience || 'N/A'} years`);
-			} catch (error) {
-				extractionError = error instanceof Error ? error.message : 'Extraction failed';
-				console.error('❌ Ollama extraction error:', error);
-			}
-		}
-
-		// 5. Calculate completion score with extracted data
-		const profileData = extractedData ? {
-			...extractedData,
-			resumeUrl: uploadResult.url,
-			resumeFileName: uploadResult.fileName,
-			resumeUploadedAt: new Date(),
-			resumeParsedAt: new Date(),
-			resumeRawText: resumeText,
-			resumeParsingError: parsingError || extractionError,
-		} : {
-			resumeUrl: uploadResult.url,
-			resumeFileName: uploadResult.fileName,
-			resumeUploadedAt: new Date(),
-			resumeRawText: resumeText,
-			resumeParsingError: parsingError || extractionError,
-		};
-
-		// Simple completion score calculation
-		const calculateCompletionScore = (data: Record<string, unknown>): number => {
-			let score = 0;
-			if (data.resumeUrl) score += 15;
-			if (data.headline) score += 8;
-			if (data.location) score += 5;
-			if (data.currentRole) score += 7;
-			if (data.yearsOfExperience) score += 5;
-			if (data.experienceSummary) score += 10;
-			if (Array.isArray(data.skills) && data.skills.length > 0) score += 15;
-			if (Array.isArray(data.primarySkills) && data.primarySkills.length > 0) score += 10;
-			if (data.degree) score += 7;
-			if (data.school) score += 5;
-			if (data.graduationYear) score += 3;
-			if (Array.isArray(data.desiredRoles) && data.desiredRoles.length > 0) score += 5;
-			if (data.linkedinUrl || data.githubUrl || data.portfolioUrl) score += 5;
-			return Math.min(score, 100);
-		};
-
-		const completionScore = calculateCompletionScore(profileData);
-
-		// 6. Upsert profile with extracted data
-		console.log('💾 Saving profile to database...');
-		const profile = await prisma.userProfile.upsert({
-			where: { userId: user.id },
-			create: {
-				userId: user.id,
-				...profileData,
-				completionScore,
-				isComplete: completionScore >= 80
-			},
-			update: {
-				...profileData,
-				completionScore,
-				isComplete: completionScore >= 80
-			}
-		});
-
-		console.log('✅ Profile saved! Completion score:', completionScore);
-
-		return NextResponse.json({
-			success: true,
-			profile,
-			extractedData,
-			parsingError: parsingError || extractionError,
-			completionScore
-		});
-	} catch (error) {
-		console.error("Error uploading resume:", error);
-		return NextResponse.json(
-			{
-				error:
-					error instanceof Error ? error.message : "Failed to upload resume",
-			},
-			{ status: 500 }
-		);
-	}
+    const url = await getResumeSignedUrlServer(supabase, path);
+    return NextResponse.redirect(url, { headers: privateHeaders });
+  } catch {
+    return NextResponse.json({ error: "Failed to open resume" }, { status: 500 });
+  }
 }
 
-/**
- * DELETE /api/profile/resume
- * Delete user's resume
- */
-export async function DELETE(request: NextRequest) {
-	try {
-		const supabase = await createClient();
-		const {
-			data: { user },
-			error: authError,
-		} = await supabase.auth.getUser();
+export async function POST(request: NextRequest) {
+  try {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-		if (authError || !user) {
-			return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-		}
+    const form = await request.formData().catch(() => null);
+    const file = form?.get("resume");
+    if (!(file instanceof File)) {
+      return NextResponse.json({ error: "A resume file is required" }, { status: 400 });
+    }
+    const validation = validateResumeFile(file);
+    if (!validation.valid) {
+      return NextResponse.json({ error: validation.error }, { status: 400 });
+    }
 
-		// Get profile
-		const profile = await prisma.userProfile.findUnique({
-			where: { userId: user.id },
-		});
+    const original = await prisma.userProfile.findUnique({ where: { userId: user.id } });
+    const { path, fileName } = await uploadResumeServer(supabase, user.id, file);
+    let profile;
+    let parsed;
+    try {
+      parsed = await parseResume(file);
+      const data = {
+        ...parsed.extractedData,
+        resumeUrl: path,
+        resumeFileName: fileName,
+        resumeUploadedAt: new Date(),
+        resumeParsedAt: parsed.resumeText ? new Date() : null,
+        resumeRawText: parsed.resumeText || null,
+        resumeParsingError: parsed.parsingError,
+      };
+      const completionScore = calculateCompletionScore({ ...original, ...data });
+      const update = { ...data, completionScore, isComplete: completionScore >= 80 };
+      profile = original
+        ? await prisma.userProfile.update({
+            where: { id: original.id, updatedAt: original.updatedAt },
+            data: update,
+          })
+        : await prisma.userProfile.create({ data: { userId: user.id, ...update } });
+    } catch (error) {
+      // An ambiguous database failure may have saved the path before disconnecting.
+      // Only remove the upload after confirming that it is unreferenced.
+      try {
+        const saved = await prisma.userProfile.findUnique({
+          where: { userId: user.id },
+          select: { resumeUrl: true },
+        });
+        if (saved?.resumeUrl !== path) await deleteResumeServer(supabase, path);
+      } catch {
+        console.error("Could not clean up an interrupted resume upload");
+      }
+      if (typeof error === "object" && error && "code" in error &&
+          (error.code === "P2025" || error.code === "P2002")) {
+        return NextResponse.json({ error: "Profile changed. Please retry." }, { status: 409 });
+      }
+      throw error;
+    }
 
-		if (!profile || !profile.resumeUrl) {
-			return NextResponse.json({ error: "No resume found" }, { status: 404 });
-		}
+    const previousPath = getResumePath(original?.resumeUrl ?? null, user.id);
+    if (previousPath) {
+      await deleteResumeServer(supabase, previousPath).catch(() => {
+        console.error("Could not remove the replaced resume");
+      });
+    }
+    return NextResponse.json({
+      success: true,
+      profile: publicProfile(profile),
+      extractedData: parsed.extractedData,
+      parsingError: parsed.parsingError,
+      completionScore: profile.completionScore,
+    }, { headers: privateHeaders });
+  } catch {
+    return NextResponse.json({ error: "Failed to upload resume" }, { status: 500 });
+  }
+}
 
-		// Extract path from URL (remove Supabase domain and signed URL params)
-		// Format: resumes/{userId}/{filename}
-		const urlParts = profile.resumeUrl.split("/");
-		const resumesIndex = urlParts.findIndex((part) => part === "resumes");
-		if (resumesIndex !== -1) {
-			const path = urlParts.slice(resumesIndex).join("/").split("?")[0];
+async function parseResume(file: File) {
+  let resumeText: string;
+  try {
+    const buffer = Buffer.from(await file.arrayBuffer());
+    const result = await parseResumeWithReducto(buffer, file.name);
+    resumeText = result.text;
+  } catch {
+    return { resumeText: "", extractedData: null, parsingError: "Could not read the resume" };
+  }
 
-			// Delete from storage (using authenticated server client)
-			await deleteResumeServer(supabase, path);
-		}
+  if (!resumeText) return { resumeText, extractedData: null, parsingError: null };
+  try {
+    const rawData = await extractProfileWithOllama(resumeText);
+    const extractedData = profileFields.parse(validateExtractedData(rawData));
+    return { resumeText, extractedData, parsingError: null };
+  } catch {
+    return { resumeText, extractedData: null, parsingError: "Could not extract profile details" };
+  }
+}
 
-		// Update profile
-		await prisma.userProfile.update({
-			where: { id: profile.id },
-			data: {
-				resumeUrl: null,
-				resumeFileName: null,
-				resumeUploadedAt: null,
-			},
-		});
+export async function DELETE() {
+  try {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-		return NextResponse.json({ success: true });
-	} catch (error) {
-		console.error("Error deleting resume:", error);
-		return NextResponse.json(
-			{ error: "Failed to delete resume" },
-			{ status: 500 }
-		);
-	}
+    const profile = await prisma.userProfile.findUnique({ where: { userId: user.id } });
+    if (!profile) return NextResponse.json({ error: "Profile not found" }, { status: 404 });
+
+    const path = getResumePath(profile.resumeUrl, user.id);
+    if (path) await deleteResumeServer(supabase, path);
+
+    const completionScore = calculateCompletionScore({ ...profile, resumeUrl: null });
+    const updated = await prisma.userProfile.updateMany({
+      where: { id: profile.id, resumeUrl: profile.resumeUrl },
+      data: {
+        resumeUrl: null,
+        resumeFileName: null,
+        resumeUploadedAt: null,
+        resumeRawText: null,
+        resumeParsedAt: null,
+        resumeParsingError: null,
+        completionScore,
+        isComplete: completionScore >= 80,
+      },
+    });
+    if (!updated.count) {
+      return NextResponse.json({ error: "Profile changed. Please retry." }, { status: 409 });
+    }
+    return NextResponse.json({ success: true });
+  } catch {
+    return NextResponse.json({ error: "Failed to delete resume" }, { status: 500 });
+  }
 }

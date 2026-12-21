@@ -1,11 +1,12 @@
 import { defineCollection, defineConfig } from "@content-collections/core";
 import { compileMarkdown } from "@content-collections/markdown";
+import { z } from "zod";
 
 const jobs = defineCollection({
 	name: "jobs",
 	directory: "content/jobs",
 	include: "**/*.md",
-	schema: (z) => ({
+	schema: z.object({
 		slug: z.string(),
 		title: z.string(),
 		company: z.string(),
@@ -39,7 +40,7 @@ const companies = defineCollection({
 	name: "companies",
 	directory: "content/companies",
 	include: "**/*.md",
-	schema: (z) => ({
+	schema: z.object({
 		name: z.string(),
 		slug: z.string(),
 		companyUrl: z.string().nullable(),
@@ -60,7 +61,7 @@ const blogs = defineCollection({
 	name: "blogs",
 	directory: "content/blogs",
 	include: "**/*.md",
-	schema: (z) => ({
+	schema: z.object({
 		slug: z.string(),
 		title: z.string(),
 		excerpt: z.string().nullable(),
@@ -83,7 +84,7 @@ const resources = defineCollection({
 	name: "resources",
 	directory: "content/resources",
 	include: "**/*.md",
-	schema: (z) => ({
+	schema: z.object({
 		slug: z.string(),
 		name: z.string(),
 		url: z.string(),
@@ -105,5 +106,5 @@ const resources = defineCollection({
 });
 
 export default defineConfig({
-	collections: [jobs, companies, blogs, resources],
+	content: [jobs, companies, blogs, resources],
 });

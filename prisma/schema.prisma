@@ -210,7 +210,7 @@ model UserProfile {
   openToRelocation Boolean @default(false)
 
   // Resume & Documents
-  resumeUrl          String? // Supabase Storage URL
+  resumeUrl          String? // Storage object path, or a signed URL on older profiles
   resumeFileName     String?
   resumeUploadedAt   DateTime?
   resumeRawText      String?  @db.Text // Raw extracted text from resume

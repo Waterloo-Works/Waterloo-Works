@@ -1,0 +1,63 @@
+import { z } from "zod";
+
+const shortText = z.string().max(300).nullable().optional();
+const list = z.array(z.string().max(300)).max(200).optional();
+const integer = z.number().int().min(0).max(2_147_483_647).nullable().optional();
+const website = z.string().max(2048).refine(value => {
+  if (value === "") return true;
+  try {
+    const url = new URL(value);
+    return (url.protocol === "https:" || url.protocol === "http:") && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}).nullable().optional();
+
+export const profileFields = z.object({
+  headline: shortText,
+  location: shortText,
+  openToRemote: z.boolean().optional(),
+  openToRelocation: z.boolean().optional(),
+  currentRole: shortText,
+  yearsOfExperience: integer,
+  experienceSummary: z.string().max(20_000).nullable().optional(),
+  skills: list,
+  primarySkills: list,
+  degree: shortText,
+  school: shortText,
+  graduationYear: integer,
+  desiredRoles: list,
+  desiredLocations: list,
+  employmentTypes: z.array(z.enum(["FULL_TIME", "PART_TIME", "CONTRACT", "INTERNSHIP", "OTHER"])).max(5).optional(),
+  minSalary: integer,
+  maxSalary: integer,
+  isPublic: z.boolean().optional(),
+  isSearchable: z.boolean().optional(),
+  linkedinUrl: website,
+  githubUrl: website,
+  portfolioUrl: website,
+  personalWebsite: website,
+}).strict();
+
+export function calculateCompletionScore(data: Record<string, unknown>): number {
+  const weights = {
+    headline: 8,
+    location: 3,
+    resumeUrl: 15,
+    currentRole: 10,
+    yearsOfExperience: 5,
+    experienceSummary: 12,
+    skills: 15,
+    primarySkills: 10,
+    degree: 8,
+    school: 5,
+    desiredRoles: 5,
+    desiredLocations: 2,
+    portfolioUrl: 2,
+  };
+  const score = Object.entries(weights).reduce((total, [field, weight]) => {
+    const value = data[field];
+    return (Array.isArray(value) ? value.length > 0 : Boolean(value)) ? total + weight : total;
+  }, 0);
+  return Math.min(score, 100);
+}

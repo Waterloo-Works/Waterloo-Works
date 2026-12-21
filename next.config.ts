@@ -2,18 +2,6 @@ import type { NextConfig } from "next";
 import { withContentCollections } from "@content-collections/next";
 
 const nextConfig: NextConfig = {
-	images: {
-		remotePatterns: [
-			{
-				protocol: "https",
-				hostname: "**",
-			},
-			{
-				protocol: "http",
-				hostname: "**",
-			},
-		],
-	},
 	async rewrites() {
 		return [
 			// Preferred short path to bypass some blockers

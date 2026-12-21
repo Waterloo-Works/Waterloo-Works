@@ -1,6 +1,5 @@
 import { createClient } from "@/utils/supabase/server";
 import { redirect } from "next/navigation";
-import { getPendingJobs } from "@/app/actions/jobs";
 import { prisma } from "@/utils/prisma";
 import FaviconImage from "@/components/FaviconImage";
 import ApprovalButtons from "./ApprovalButtons";
@@ -12,19 +11,23 @@ export default async function AdminPage() {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const userRecord = await prisma.user.upsert({
+  const userRecord = await prisma.user.findUnique({
     where: { id: user.id },
-    create: {
-      id: user.id,
-      email: user.email || "",
-      fullName: user.user_metadata?.full_name || user.user_metadata?.name,
-      source: user.user_metadata?.source,
-    },
-    update: {},
+    select: { isAdmin: true },
   });
-  if (!userRecord.isAdmin) redirect("/explore");
+  if (!userRecord?.isAdmin) redirect("/explore");
 
-  const pendingJobs = await getPendingJobs();
+  const pendingJobs = await prisma.job.findMany({
+    where: { status: "PENDING" },
+    orderBy: { createdAt: "desc" },
+    select: {
+      id: true, position: true, company: true, companyUrl: true, companyImageUrl: true,
+      contact: true, contactUrl: true, location: true, employmentType: true,
+      salaryMin: true, salaryMax: true, notes: true, voiceNoteUrl: true,
+      createdAt: true, updatedAt: true,
+      poster: { select: { fullName: true, email: true } },
+    },
+  });
 
   return (
     <main className="mx-auto max-w-6xl px-6 py-12">
@@ -106,6 +109,11 @@ export default async function AdminPage() {
                     )}
                   </div>
 
+                    {job.notes && <p className="whitespace-pre-wrap text-sm">{job.notes}</p>}
+                    {job.voiceNoteUrl && (
+                      <p className="break-all text-sm">Recording URL: {job.voiceNoteUrl}</p>
+                    )}
+
                     <div className="pt-4 border-t border-zinc-200 flex items-center justify-between">
                     <div className="flex flex-col gap-1">
                       <span className="text-xs text-zinc-500">Submitted {timeAgo(job.createdAt)}</span>
@@ -113,7 +121,7 @@ export default async function AdminPage() {
                         <span className="text-xs text-zinc-500">by {job.poster.fullName || job.poster.email.split("@")[0]}</span>
                       )}
                     </div>
-                    <ApprovalButtons jobId={job.id} />
+                    <ApprovalButtons jobId={job.id} revision={job.updatedAt.toISOString()} />
                   </div>
                 </div>
               </div>

@@ -103,7 +103,6 @@ export async function extractProfileWithOllama(
     });
 
     const content = response.message.content;
-    console.log('Raw Ollama response:', content.substring(0, 200) + '...');
 
     // Clean up response (remove markdown code blocks if present)
     let jsonStr = content.trim();
@@ -134,7 +133,7 @@ export async function extractProfileWithOllama(
 
     return extracted;
   } catch (error) {
-    console.error('Ollama extraction error:', error);
+    console.error('Ollama extraction error:', error instanceof Error ? error.name : 'unknown');
 
     // If JSON parsing fails, try to extract manually
     if (error instanceof SyntaxError) {
@@ -156,7 +155,7 @@ export function validateExtractedData(data: Partial<ExtractedProfileData>): Extr
     location: data.location?.trim() || undefined,
     currentRole: data.currentRole?.trim() || undefined,
     yearsOfExperience: typeof data.yearsOfExperience === 'number' && data.yearsOfExperience >= 0
-      ? Math.round(data.yearsOfExperience * 10) / 10 // Round to 1 decimal
+      ? Math.round(data.yearsOfExperience)
       : undefined,
     experienceSummary: data.experienceSummary?.trim() || undefined,
     skills: Array.isArray(data.skills)
@@ -167,7 +166,7 @@ export function validateExtractedData(data: Partial<ExtractedProfileData>): Extr
       : [],
     degree: data.degree?.trim() || undefined,
     school: data.school?.trim() || undefined,
-    graduationYear: typeof data.graduationYear === 'number'
+    graduationYear: typeof data.graduationYear === 'number' && Number.isInteger(data.graduationYear)
       && data.graduationYear > 1950
       && data.graduationYear <= new Date().getFullYear() + 10
       ? data.graduationYear

@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/utils/supabase/server";
 import { prisma } from "@/utils/prisma";
+import { getResumePath, resumeDownloadUrl } from "@/lib/profile/resume-upload-server";
 
 export default async function ProfilePage() {
 	const supabase = await createClient();
@@ -68,7 +69,7 @@ export default async function ProfilePage() {
 			</div>
 
 			{/* Resume */}
-			{profile.resumeUrl && (
+			{getResumePath(profile.resumeUrl, user.id) && (
 				<section className="mb-8 rounded-lg border border-zinc-200 bg-white p-6">
 					<h2 className="mb-4 text-lg font-semibold text-zinc-900">Resume</h2>
 					<div className="flex items-center justify-between rounded-lg bg-zinc-50 p-4">
@@ -98,7 +99,7 @@ export default async function ProfilePage() {
 							</div>
 						</div>
 						<a
-							href={profile.resumeUrl}
+							href={resumeDownloadUrl}
 							target="_blank"
 							rel="noopener noreferrer"
 							className="rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50"

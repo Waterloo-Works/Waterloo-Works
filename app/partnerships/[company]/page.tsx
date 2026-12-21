@@ -1,12 +1,29 @@
 import Image from "next/image";
-import { fetchCompanyMetadata } from "@/app/actions/company-metadata";
 import Link from "next/link";
+import { notFound } from "next/navigation";
+import { cache } from "react";
 import GridOverlay from "@/components/ui/GridOverlay";
-import CompanyLogo from "@/components/CompanyLogo";
+import FaviconImage from "@/components/FaviconImage";
 import { Metadata } from "next";
+import { prisma } from "@/utils/prisma";
+import { domainFromUrl } from "@/lib/company";
 
-// Force dynamic rendering
 export const dynamic = 'force-dynamic';
+
+const getPartner = cache(async (slug: string) => {
+  if (slug.length > 120 || !/^[a-z0-9]+(?:[.-][a-z0-9]+)*$/i.test(slug)) notFound();
+
+  const company = await prisma.company.findUnique({
+    where: { slug: slug.toLowerCase() },
+    select: { name: true, website: true },
+  }).catch(() => null);
+  const name = company?.name || slug.charAt(0).toUpperCase() + slug.slice(1);
+  const domain = domainFromUrl(company?.website) ?? (slug.includes(".") ? slug : `${slug}.com`);
+  const favicon = new URL("https://www.google.com/s2/favicons");
+  favicon.searchParams.set("domain", domain);
+  favicon.searchParams.set("sz", "128");
+  return { name, logo: favicon.href };
+});
 
 export async function generateMetadata({
   params,
@@ -14,11 +31,7 @@ export async function generateMetadata({
   params: Promise<{ company: string }>;
 }): Promise<Metadata> {
   const { company } = await params;
-  const result = await fetchCompanyMetadata(company);
-
-  const companyName = result.data?.name || company.charAt(0).toUpperCase() + company.slice(1);
-  const companyLogo = result.data?.logo;
-  const companyUrl = result.data?.url || `https://${company}.com`;
+  const { name: companyName } = await getPartner(company);
 
   const title = `Partnership with ${companyName} | waterloo.app`;
   const description = `Join waterloo.app in matching cracked Canadian youth with ${companyName}. Starting with UWaterloo, we're building an open source marketplace to connect ambitious students with companies who believe in them.`;
@@ -27,9 +40,6 @@ export async function generateMetadata({
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://waterloo.works';
   const ogImageUrl = new URL(`${siteUrl}/api/og/partnership`);
   ogImageUrl.searchParams.set('company', companyName);
-  if (companyLogo) {
-    ogImageUrl.searchParams.set('logo', companyLogo);
-  }
 
   return {
     title,
@@ -65,22 +75,7 @@ export default async function PartnershipsPage({
 }) {
   const { company } = await params;
 
-  let companyData: {
-    name: string;
-    logo: string;
-    description: string;
-    url: string;
-  } | null = null;
-
-  if (company) {
-    const result = await fetchCompanyMetadata(company);
-    if (result.success && result.data) {
-      companyData = result.data;
-    }
-  }
-
-  const companyName = companyData?.name || "[Company Name]";
-  const companyLogo = companyData?.logo;
+  const { name: companyName, logo } = await getPartner(company);
 
   return (
     <div className="min-h-screen bg-background">
@@ -122,13 +117,7 @@ export default async function PartnershipsPage({
         <div className="relative z-30 mx-auto max-w-4xl px-4 md:px-8 py-16 md:py-24 text-center">
           {/* Header with handshake visual */}
           <div className="mb-8 flex items-center justify-center gap-4 md:gap-6">
-            {companyLogo && (
-              <CompanyLogo
-                src={companyLogo}
-                alt={`${companyName} logo`}
-                companyName={company}
-              />
-            )}
+            <FaviconImage src={logo} company={companyName} className="h-20 w-20 md:h-24 md:w-24" />
             <div className="text-5xl md:text-6xl">🤝</div>
             <div className="relative h-20 w-20 md:h-24 md:w-24 flex items-center justify-center rounded-2xl border border-white/20 bg-white shadow-2xl p-2">
               <Image
