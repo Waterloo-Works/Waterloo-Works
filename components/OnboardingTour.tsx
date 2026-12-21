@@ -17,8 +17,11 @@ export function OnboardingTour({ onCompleted }: OnboardingTourProps) {
   const driverObj = useRef<Driver | null>(null);
   const [showSourceInput, setShowSourceInput] = useState(false);
   const tourCompletedRef = useRef(false);
+  const complete = useRef(onCompleted);
+  useEffect(() => { complete.current = onCompleted; }, [onCompleted]);
 
   useEffect(() => {
+    let disposed = false;
     // Initialize driver.js
     driverObj.current = driver({
       showProgress: true,
@@ -26,7 +29,7 @@ export function OnboardingTour({ onCompleted }: OnboardingTourProps) {
       nextBtnText: 'Next',
       prevBtnText: 'Back',
       doneBtnText: 'Done',
-      showButtons: ['next', 'previous'],
+      showButtons: ['next', 'previous', 'close'],
       overlayOpacity: 0.5,
       smoothScroll: true,
       allowClose: true,
@@ -36,15 +39,14 @@ export function OnboardingTour({ onCompleted }: OnboardingTourProps) {
           posthog.capture('onboarding_tour_skipped', {
             lastStep: driverObj.current?.getActiveIndex(),
           });
-          if (user?.id) {
-            localStorage.setItem(`tour-dismissed-${user.id}`, 'true');
-          }
+
         }
         driverObj.current?.destroy();
       },
       onDestroyed: () => {
-        // Always show source form after tour (completed or skipped)
-        setShowSourceInput(true);
+        if (disposed) return;
+        if (tourCompletedRef.current) setShowSourceInput(true);
+        else complete.current();
       },
       onNextClick: () => {
         const currentIndex = driverObj.current?.getActiveIndex() ?? 0;
@@ -110,6 +112,7 @@ export function OnboardingTour({ onCompleted }: OnboardingTourProps) {
     }, 500);
 
     return () => {
+      disposed = true;
       clearTimeout(timer);
       if (driverObj.current) {
         driverObj.current.destroy();
@@ -130,6 +133,8 @@ export function OnboardingTour({ onCompleted }: OnboardingTourProps) {
           </p>
 
           <SourceCollectionForm onCompleted={onCompleted} />
+          <button type="button" className="mt-4 text-sm underline text-muted-foreground"
+            onClick={onCompleted}>Skip for now</button>
         </div>
       </div>
     );

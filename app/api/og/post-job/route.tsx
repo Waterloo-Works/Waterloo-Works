@@ -2,8 +2,6 @@ import { ImageResponse } from 'next/og';
 import { NextRequest } from 'next/server';
 import { ogColors } from '@/lib/colors';
 
-export const runtime = 'edge';
-
 export async function GET(request: NextRequest) {
   try {
     return new ImageResponse(

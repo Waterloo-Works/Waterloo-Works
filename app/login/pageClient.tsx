@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import posthog from "posthog-js";
+import { afterLogin } from "@/lib/auth/provision-user";
 import { createClient } from "@/utils/supabase/client";
 
 export default function LoginClient() {
@@ -72,9 +73,9 @@ export default function LoginClient() {
       const searchParams = new URLSearchParams(window.location.search);
       const next = searchParams.get('next');
       // For new signups, add onboarding parameter to trigger modal
-      const baseTarget = next ? next : '/explore';
-      const target = mode === 'signup' ? `${baseTarget}?onboarding=true` : baseTarget;
-      window.location.href = target;
+      const target = afterLogin(window.location.origin, next);
+      if (mode === 'signup') target.searchParams.set('onboarding', 'true');
+      window.location.href = target.href;
     } catch (e: any) {
       setError(e?.message || "Unable to authenticate with email/password.");
     }

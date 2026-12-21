@@ -28,9 +28,6 @@ export async function getCompanies(): Promise<CompanyDTO[]> {
 
     entry.jobsCount += 1;
     if (j.location) entry.locations.push(j.location);
-    if (j.poster) {
-      entry.people.push({ id: `user:${j.poster.id}`, name: j.poster.fullName || j.poster.email.split("@")[0], email: j.poster.email });
-    }
     if (j.contact) {
       // Prefer linking a contact URL if present; email if it's a mailto or plain email
       const isEmail = /@/.test(j.contactUrl || "") || /@/.test(j.contact || "");
@@ -65,7 +62,6 @@ export async function getCompany(slug: string) {
     return s === slug;
   });
   const people = dedupePeople([
-    ...jobsFor.map((j) => ({ id: `user:${j.poster.id}`, name: j.poster.fullName || j.poster.email.split("@")[0], email: j.poster.email })),
     ...jobsFor
       .filter((j) => !!j.contact)
       .map((j) => {

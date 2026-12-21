@@ -311,3 +311,11 @@ model UserProfile {
 //   @@index([overallScore])
 //   @@index([createdAt])
 // }
+
+model Company {
+  slug       String  @id
+  name       String  @unique
+  website    String
+  careersUrl String?
+  summary    String
+}

@@ -1,21 +1,18 @@
-import { allJobs } from "content-collections";
+import { getJobs } from "@/app/actions/jobs";
 import Link from "next/link";
 import { Metadata } from "next";
 import { PageViewTracker } from "@/components/PageViewTracker";
 
-export const dynamic = 'force-static';
+export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
 	title: "All Jobs | Waterloo App",
 	description: "Browse all available job opportunities on Waterloo App",
 };
 
-export default function JobsIndexPage() {
-	// Sort by most recent first
-	const jobs = (allJobs || []).sort(
-		(a, b) =>
-			new Date(b.postedAt).getTime() - new Date(a.postedAt).getTime()
-	);
+export default async function JobsIndexPage() {
+  const jobs = await getJobs().catch(() => null);
+  if (!jobs) return <p role="alert" className="p-8">Jobs are temporarily unavailable. Please refresh in a moment.</p>;
 
 	return (
 		<div className="min-h-svh bg-white">
@@ -35,14 +32,14 @@ export default function JobsIndexPage() {
 					{jobs.map((job) => {
 						return (
 							<Link
-								key={job.slug}
-								href={`/jobs/${job.slug}`}
+								key={job.id}
+								href={`/job-search?selected=${job.id}`}
 								className="block rounded-2xl border border-zinc-200 bg-white p-6 hover:shadow-md transition-shadow"
 							>
 								<div className="flex items-start justify-between gap-4">
 									<div className="flex-1">
 										<h2 className="text-xl font-semibold text-zinc-900">
-											{job.title}
+											{job.position}
 										</h2>
 										<p className="text-zinc-600 mt-1">{job.company}</p>
 										<div className="mt-3 flex flex-wrap gap-3 text-sm text-zinc-500">

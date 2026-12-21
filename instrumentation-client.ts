@@ -1,6 +1,7 @@
 import posthog from "posthog-js"
 
-posthog.init(process.env.NEXT_PUBLIC_POSTHOG_KEY!, {
+const posthogKey = process.env.NEXT_PUBLIC_POSTHOG_KEY?.trim()
+if (posthogKey) posthog.init(posthogKey, {
   api_host: process.env.NEXT_PUBLIC_POSTHOG_HOST || "/ph",
   ui_host: "https://us.posthog.com",
   defaults: '2025-05-24',

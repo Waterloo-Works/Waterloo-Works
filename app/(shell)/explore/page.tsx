@@ -10,7 +10,7 @@ import CreateAlertButton from "@/components/CreateAlertButton";
 import { getRegionAlertMap } from "@/app/actions/alerts";
 import { getBookmarkedJobIds } from "@/app/actions/bookmarks";
 import { formatEmploymentType } from "@/lib/formatEmploymentType";
-import { SectionShimmer } from "@/components/JobShimmers";
+export const dynamic = "force-dynamic";
 import { timeAgo } from "@/lib/timeAgo";
 import { Metadata } from "next";
 
@@ -43,7 +43,8 @@ export const metadata: Metadata = {
 };
 
 export default async function ExplorePage() {
-  const jobs = await getJobs();
+  const jobs = await getJobs().catch(() => null);
+  if (!jobs) return <p role="alert" className="p-8">Jobs are temporarily unavailable. Please refresh in a moment.</p>;
   const captureSnippet = `try{window.posthog&&window.posthog.capture('explore_loaded')}catch{}`;
 
   const regions = groupJobsByRegion(jobs);
@@ -118,7 +119,7 @@ export default async function ExplorePage() {
 
       {Object.keys(regions).length === 0 ? (
         <>
-          <SectionShimmer />
+
           <EmptyState />
         </>
       ) : (
@@ -136,8 +137,8 @@ export default async function ExplorePage() {
                     className="group inline-flex items-center gap-2 hover:underline underline-offset-4"
                   >
                     {region === "Remote"
-                      ? "Job picks for remote software roles"
-                      : `Job picks for software developers and engineers in ${region}`}
+                      ? "Remote jobs"
+                      : `Job picks in ${region}`}
                     <ChevronRight className="h-5 w-5 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
                   </Link>
                 </h2>

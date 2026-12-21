@@ -4,34 +4,6 @@ import { prisma } from "@/utils/prisma";
 import { createClient } from "@/utils/supabase/server";
 import { redirect } from "next/navigation";
 
-export async function createUserRecord(data: {
-	userId: string;
-	email: string;
-	fullName?: string;
-	source?: string;
-}) {
-	try {
-		await prisma.user.upsert({
-			where: { id: data.userId },
-			create: {
-				id: data.userId,
-				email: data.email,
-				fullName: data.fullName,
-				source: data.source,
-			},
-			update: {
-				fullName: data.fullName,
-				source: data.source,
-			},
-		});
-
-		return { success: true };
-	} catch (error) {
-		console.error("Error creating user record:", error);
-		return { success: false, error: "Failed to create user record" };
-	}
-}
-
 export async function getCurrentUser() {
 	try {
 		const supabase = await createClient();
@@ -88,7 +60,7 @@ export async function updateUserSource(source: string) {
 export async function signOut() {
 	try {
 		const supabase = await createClient();
-		await supabase.auth.signOut();
+		await supabase.auth.signOut({ scope: "local" });
 	} catch (error) {
 		console.error("Error signing out:", error);
 	}

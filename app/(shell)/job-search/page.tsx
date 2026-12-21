@@ -14,7 +14,8 @@ export default async function JobSearchPage({ searchParams }: { searchParams: Pr
 }
 
 async function JobSearchContent({ initialSearchParams }: { initialSearchParams: Record<string, string | string[] | undefined> }) {
-  const jobs = await getJobs();
+  const jobs = await getJobs().catch(() => null);
+  if (!jobs) return <p role="alert" className="p-8">Jobs are temporarily unavailable. Please refresh in a moment.</p>;
   return <JobSearchClient jobs={jobs} initialSearchParams={initialSearchParams} />;
 }
 

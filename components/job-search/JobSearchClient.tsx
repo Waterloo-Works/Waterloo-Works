@@ -96,7 +96,7 @@ export default function JobSearchClient({ jobs }: Props) {
       return;
     }
 
-    if (!hasSeenTour) {
+    if (!hasSeenTour && !sp.get("selected")) {
       // Show tour after a short delay for better UX
       const timer = setTimeout(() => {
         setShowJobSearchTour(true);
@@ -261,8 +261,8 @@ export default function JobSearchClient({ jobs }: Props) {
   // Keep "selected" local for instant switching; sync to URL without RSC refresh.
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
   useEffect(() => {
-    // Respect URL-selected job only on desktop (avoid auto-opening drawer on mobile)
-    if (!isMobile && selectedParam && selectedParam !== selectedId) {
+    // Intentional deep links should open the job on phones and desktops.
+    if (selectedParam && selectedParam !== selectedId) {
       setSelectedId(selectedParam);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -840,9 +840,6 @@ function JobDetail({ job, initialSaved }: { job: Job; initialSaved: boolean }) {
 
       <div className="mt-8 border-t border-border pt-4 text-sm text-muted-foreground font-body">
         Posted {timeAgo(job.createdAt)}
-        {job.poster && (
-          <> · by {job.poster.fullName || job.poster.email.split("@")[0]}</>
-        )}
       </div>
     </div>
   );

@@ -16,7 +16,12 @@ export function JobSearchOnboardingTour({ onCompleted }: JobSearchOnboardingTour
   const tourCompletedRef = useRef(false);
   const completedCallbackCalledRef = useRef(false);
 
-  const handleCompletion = (wasSkipped: boolean) => {
+  const complete = useRef(onCompleted);
+  useEffect(() => { complete.current = onCompleted; }, [onCompleted]);
+
+  useEffect(() => {
+    let disposed = false;
+    const handleCompletion = (wasSkipped: boolean) => {
     // Prevent multiple calls
     if (completedCallbackCalledRef.current) return;
     completedCallbackCalledRef.current = true;
@@ -37,10 +42,9 @@ export function JobSearchOnboardingTour({ onCompleted }: JobSearchOnboardingTour
     }
 
     // Call parent callback
-    onCompleted();
+    complete.current();
   };
 
-  useEffect(() => {
     // Initialize driver.js for job search page
     driverObj.current = driver({
       showProgress: true,
@@ -48,7 +52,7 @@ export function JobSearchOnboardingTour({ onCompleted }: JobSearchOnboardingTour
       nextBtnText: 'Next',
       prevBtnText: 'Back',
       doneBtnText: 'Got it!',
-      showButtons: ['next', 'previous'],
+      showButtons: ['next', 'previous', 'close'],
       overlayOpacity: 0.5,
       smoothScroll: true,
       allowClose: true,
@@ -63,7 +67,7 @@ export function JobSearchOnboardingTour({ onCompleted }: JobSearchOnboardingTour
       },
       onDestroyed: () => {
         // Always mark as complete when destroyed (skipped or completed)
-        handleCompletion(!tourCompletedRef.current);
+        if (!disposed) handleCompletion(!tourCompletedRef.current);
       },
       onNextClick: () => {
         const currentIndex = driverObj.current?.getActiveIndex() ?? 0;
@@ -130,12 +134,13 @@ export function JobSearchOnboardingTour({ onCompleted }: JobSearchOnboardingTour
     }, 500);
 
     return () => {
+      disposed = true;
       clearTimeout(timer);
       if (driverObj.current) {
         driverObj.current.destroy();
       }
     };
-  }, [user, onCompleted]);
+  }, [user]);
 
   return null;
 }

@@ -8,8 +8,10 @@ export function PostHogProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     // Prefer a short path "/ph" to avoid some content blockers.
     const apiHost = process.env.NEXT_PUBLIC_POSTHOG_HOST || "/ph";
+    const posthogKey = process.env.NEXT_PUBLIC_POSTHOG_KEY?.trim();
+    if (!posthogKey) return;
     try {
-      posthog.init(process.env.NEXT_PUBLIC_POSTHOG_KEY!, {
+      posthog.init(posthogKey, {
         api_host: apiHost,
         ui_host: "https://us.posthog.com",
         defaults: '2025-05-24',

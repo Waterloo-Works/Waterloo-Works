@@ -1,17 +1,26 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { readSupabasePublicEnv, authCookieOptions } from '@/utils/supabase/env'
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
     request,
   })
 
+  const supabaseEnv = readSupabasePublicEnv()
+  // Missing public env must not throw inside middleware (that 500s every route,
+  // including static pages). Continue the request as signed-out.
+  if (!supabaseEnv) {
+    return supabaseResponse
+  }
+
   // With Fluid compute, don't put this client in a global environment
   // variable. Always create a new one on each request.
   const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    supabaseEnv.url,
+    supabaseEnv.anonKey,
     {
+      cookieOptions: authCookieOptions(supabaseEnv.url),
       cookies: {
         getAll() {
           return request.cookies.getAll()

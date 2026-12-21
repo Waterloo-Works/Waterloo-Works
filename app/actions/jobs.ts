@@ -4,57 +4,20 @@ import { prisma } from "@/utils/prisma";
 import { createClient } from "@/utils/supabase/server";
 import { revalidatePath } from "next/cache";
 import { getFaviconUrl } from "@/lib/favicon";
-import { Job } from "@prisma/client";
 import { prisma as prismaClient } from "@/utils/prisma";
 
 export async function getJobs() {
-	try {
-		// Only return approved jobs with poster info
-		const jobs = await prisma.job.findMany({
-			where: {
-				status: "APPROVED",
-			},
-			include: {
-				poster: {
-					select: {
-						id: true,
-						fullName: true,
-						email: true,
-					},
-				},
-			},
-            orderBy: {
-                createdAt: "desc",
-            },
-		});
-
-		// Retroactively fetch favicons for jobs that don't have one
-		const jobsNeedingFavicons = jobs.filter(
-			(job: Job) => !job.companyImageUrl && job.companyUrl
-		);
-
-		if (jobsNeedingFavicons.length > 0) {
-			// Fetch favicons in parallel
-			await Promise.all(
-				jobsNeedingFavicons.map(async job => {
-					const faviconUrl = await getFaviconUrl(job.companyUrl);
-					if (faviconUrl) {
-						await prisma.job.update({
-							where: { id: job.id },
-							data: { companyImageUrl: faviconUrl },
-						});
-						// Update the job object with the new favicon
-						job.companyImageUrl = faviconUrl;
-					}
-				})
-			);
-		}
-
-		return jobs;
-	} catch (error) {
-		console.error("Error fetching jobs:", error);
-		return [];
-	}
+  // Never include the poster's email, user id or review metadata in a public payload.
+  return prisma.job.findMany({
+    where: { status: "APPROVED" },
+    orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+    select: {
+      id: true, company: true, companyUrl: true, companyImageUrl: true,
+      position: true, contact: true, contactUrl: true, location: true,
+      employmentType: true, salaryMin: true, salaryMax: true, notes: true,
+      voiceNoteUrl: true, tags: true, createdAt: true,
+    },
+  });
 }
 
 export async function postJob(data: {
