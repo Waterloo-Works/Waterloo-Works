@@ -16,6 +16,18 @@ bun dev
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
+## Waterloo MCP
+
+The Streamable HTTP endpoint is `/api/mcp`. The setup page at `/job-search/connect` displays the URL for the configured `NEXT_PUBLIC_APP_URL`.
+
+Run the app with its usual database configuration, then connect Codex to your local server:
+
+```bash
+codex mcp add waterloo --url http://localhost:3000/api/mcp
+```
+
+The server exposes `search_jobs`, `get_job`, and `create_shortlist_link` for approved public listings. Shortlist links open Job Search for the user to review and bookmark. Bookmarks use the existing Waterloo sign-in flow.
+
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.

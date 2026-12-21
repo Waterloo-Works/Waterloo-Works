@@ -28,7 +28,8 @@ export default function BookmarkButton({ jobId, initial }: { jobId: string; init
           if (isInCache === undefined) setLocal(!next);
           if (res.error === "Not authenticated") {
             toast("Sign in to save", { description: "You need to sign in to bookmark jobs." });
-            router.push("/login");
+            const nextPath = window.location.pathname + window.location.search;
+            router.push(`/login?next=${encodeURIComponent(nextPath)}`);
           } else if (res.error) {
             toast.error(res.error);
           } else {

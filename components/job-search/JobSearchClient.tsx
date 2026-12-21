@@ -35,6 +35,7 @@ import { BatchApplyModal } from "@/components/job-search/BatchApplyModal";
 import { checkApplicationStatus } from "@/app/actions/applications";
 import { ApplicationStatus } from "@prisma/client";
 import { GROUPED_JOB_TAGS } from "@/lib/constants/job-tags";
+import { parseJobShortlist } from "@/lib/mcp/jobLinks";
 
 type Job = Awaited<ReturnType<typeof import("@/app/actions/jobs").getJobs>>[number];
 
@@ -96,7 +97,7 @@ export default function JobSearchClient({ jobs }: Props) {
       return;
     }
 
-    if (!hasSeenTour && !sp.get("selected")) {
+    if (!hasSeenTour && !sp.get("selected") && !sp.get("shortlist")) {
       // Show tour after a short delay for better UX
       const timer = setTimeout(() => {
         setShowJobSearchTour(true);
@@ -107,6 +108,8 @@ export default function JobSearchClient({ jobs }: Props) {
   }, [mounted, user, loading, sp]);
 
   const selectedParam = sp.get("selected") || undefined;
+  const shortlistParam = sp.get("shortlist");
+  const shortlistIds = useMemo(() => parseJobShortlist(shortlistParam), [shortlistParam]);
   // Local filter state for snappy client-side updates
   const [tab, setTabState] = useState((sp.get("tab") || "search").toLowerCase());
   const [q, setQ] = useState(sp.get("q") || "");
@@ -243,7 +246,17 @@ export default function JobSearchClient({ jobs }: Props) {
     [selectedTypes, selectedLocs, remote, selectedTags]
   );
 
-  const base = useMemo(() => (tab === "saved" ? jobs.filter((j) => bookmarkedIds.has(j.id)) : jobs), [tab, jobs, bookmarkedIds]);
+  const base = useMemo(() => {
+    let visibleJobs = jobs;
+    if (shortlistParam !== null) {
+      const byId = new Map(jobs.map(job => [job.id, job]));
+      visibleJobs = shortlistIds.flatMap(id => {
+        const job = byId.get(id);
+        return job ? [job] : [];
+      });
+    }
+    return tab === "saved" ? visibleJobs.filter(job => bookmarkedIds.has(job.id)) : visibleJobs;
+  }, [tab, jobs, bookmarkedIds, shortlistIds, shortlistParam]);
   const filtered = useMemo(() => filterJobs(base), [base, filterJobs]);
 
   // Fuse fuzzy search on top of filtered list
@@ -351,6 +364,18 @@ export default function JobSearchClient({ jobs }: Props) {
             }
           }}
         />
+        {shortlistParam !== null && (
+          <div className="flex items-center justify-between gap-4 border-b border-border px-4 py-2 text-sm">
+            <span>Job shortlist</span>
+            <button
+              type="button"
+              className="rounded-md px-2 py-1 text-muted-foreground underline underline-offset-2 hover:text-foreground"
+              onClick={() => quietlySyncQuery({ shortlist: undefined })}
+            >
+              Show all jobs
+            </button>
+          </div>
+        )}
         {/* Mobile: list only (default SSR) */}
         {(mounted ? isMobile : true) && (
           <div className="flex min-h-0 flex-1 md:hidden">
@@ -507,16 +532,19 @@ function Header({
     <div className="border-b border-border pb-3 pt-8 md:pt-14">
       <header className="mx-auto mb-6 flex max-w-6xl items-end justify-between gap-4 px-4 md:px-8">
         <h1 className="font-header text-h2 tracking-tight-04 text-foreground">Jobs</h1>
-        <nav className="hidden items-center gap-6 md:flex">
+        <nav aria-label="Job search" className="flex items-center gap-6">
           <button
             onClick={() => setTab("search")}
             className={
-              "pb-1 text-sm font-medium tracking-wide " +
+              "hidden pb-1 text-sm font-medium tracking-wide md:block " +
               (tab === "search" ? "border-b-2 border-foreground" : "border-b-2 border-transparent hover:border-muted-foreground")
             }
           >
             Search
           </button>
+          <Link href="/job-search/connect" className="pb-1 text-sm font-medium text-muted-foreground hover:text-foreground">
+            Connect assistant
+          </Link>
 
         </nav>
       </header>
