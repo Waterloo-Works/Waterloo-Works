@@ -572,6 +572,7 @@
 }
 
 .driver-popover-title {
+  @apply pr-8;
   font-family: '205 Tf Exposure 0', Georgia, serif !important;
   font-size: 18px !important;
   font-weight: 500 !important;
@@ -590,32 +591,50 @@
   color: hsl(var(--muted-foreground)) !important;
 }
 
-.driver-popover-next-btn,
-.driver-popover-prev-btn,
-.driver-popover-close-btn {
-  background: hsl(var(--primary)) !important;
-  color: hsl(var(--primary-foreground)) !important;
-  border: none !important;
-  padding: 10px 20px !important;
-  border-radius: 8px !important;
-  font-size: 14px !important;
-  font-weight: 500 !important;
-  transition: all 0.2s !important;
+.driver-popover .driver-popover-footer button {
+  text-shadow: none;
 }
 
-.driver-popover-next-btn:hover,
-.driver-popover-close-btn:hover {
-  background: hsl(var(--primary) / 0.9) !important;
+.driver-popover-next-btn,
+.driver-popover-prev-btn {
+  @apply rounded-lg border-0 px-4 py-2 text-sm font-medium !important;
+}
+
+.driver-popover-close-btn {
+  @apply right-2 top-2 size-8 rounded-md text-lg leading-none text-muted-foreground !important;
+}
+
+.driver-popover-next-btn {
+  @apply bg-primary text-primary-foreground !important;
 }
 
 .driver-popover-prev-btn {
-  background: transparent !important;
-  color: hsl(var(--muted-foreground)) !important;
+  @apply bg-transparent text-muted-foreground !important;
 }
 
-.driver-popover-prev-btn:hover {
-  background: hsl(var(--muted)) !important;
-  color: hsl(var(--foreground)) !important;
+.driver-popover button:focus-visible {
+  @apply outline outline-2 outline-offset-2 outline-ring;
+}
+
+@media (hover: hover) {
+  .driver-popover-next-btn:hover {
+    @apply bg-primary/90 !important;
+  }
+
+  .driver-popover-prev-btn:hover,
+  .driver-popover-close-btn:hover {
+    @apply bg-muted text-foreground !important;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .driver-popover button {
+    transition: background-color 120ms ease, color 120ms ease, transform 120ms ease-out;
+  }
+
+  .driver-popover button:active:not(.driver-popover-btn-disabled) {
+    transform: scale(0.97);
+  }
 }
 
 .driver-overlay {
