@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import { Button } from "glisse";
 import { OnboardingTour } from "./OnboardingTour";
 
 const dismissed = new Set<string>();
@@ -31,7 +32,7 @@ export function TourGate({ automatic, forced, storageKey }: {
   return open ? <OnboardingTour onCompleted={close} /> : null;
 }
 
-export function QuickTour({ children, className }: { children: ReactNode; className: string }) {
-  return <button type="button" className={className} aria-haspopup="dialog"
-    onClick={() => window.dispatchEvent(new Event("waterloo:tour"))}>{children}</button>;
+export function QuickTour({ children }: { children: ReactNode }) {
+  return <Button size="lg" aria-haspopup="dialog"
+    onClick={() => window.dispatchEvent(new Event("waterloo:tour"))}>{children}</Button>;
 }

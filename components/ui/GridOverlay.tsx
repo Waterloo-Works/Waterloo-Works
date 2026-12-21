@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import clsx from "clsx";
 import type { CSSProperties } from "react";
 
@@ -28,6 +29,8 @@ export default function GridOverlay({
   className,
   style: styleProp,
 }: Props) {
+  const path = usePathname();
+  if (path === "/explore" || path === "/job-search") return null;
   const style = fullHeight ? { height: "100svh" } : { height };
   return (
     <div

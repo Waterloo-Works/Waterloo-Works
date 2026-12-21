@@ -1,49 +1,40 @@
 "use client";
 
 import { useState } from "react";
-import { Bell, BellPlus, BellRing } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Bell, BellPlus } from "lucide-react";
+import { Button } from "glisse";
 import { toast } from "sonner";
 import { useToggleRegionAlert } from "@/hooks/useAlerts";
-import posthog from 'posthog-js';
+import posthog from "posthog-js";
 
 export default function CreateAlertButton({ region, initialActive }: { region: string; initialActive: boolean }) {
   const [active, setActive] = useState(initialActive);
-  const { mutateAsync } = useToggleRegionAlert();
+  const { mutateAsync, isPending } = useToggleRegionAlert();
+  const router = useRouter();
 
-  const onClick = () => {
-    const next = !active;
-    posthog.capture('job_alert_toggled', { region: region, active: next });
-    setActive(next);
-    (async () => {
+  async function onClick() {
+    try {
       const res = await mutateAsync(region);
       if (!res.success) {
-        setActive(!next);
-        toast.error("Could not update alert");
+        if (res.error === "Not authenticated") {
+          toast("Sign in to create a job alert.");
+          router.push("/login?next=/explore");
+        } else toast.error("Couldn’t update your alert. Please try again.");
         return;
       }
-      if (res.active) {
-        toast("Alert turned on", {
-          description: `We’ll send alerts for new ${region} roles.`,
-        });
-      } else {
-        toast("Alert turned off", { description: `No longer alerting for ${region}.` });
-      }
-    })();
-  };
+      setActive(!!res.active);
+      posthog.capture("job_alert_toggled", { region, active: res.active });
+      toast(res.active ? "Job alert on" : "Job alert off", {
+        description: res.active ? "Find new openings in Inbox under Labs." : undefined,
+      });
+    } catch {
+      toast.error("Couldn’t update your alert. Please try again.");
+    }
+  }
 
-  const Icon = active ? Bell : BellPlus;
-  const label = active ? `Alert on for ${region}` : `Create job alert for ${region}`;
-
-  return (
-    <button
-      onClick={onClick}
-      aria-pressed={active}
-      aria-label={label}
-      // interactive during optimistic update
-      className="inline-flex items-center gap-2 rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-[15px] text-zinc-700 shadow-sm hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300 active:scale-95 transition-all"
-    >
-      <Icon className="h-4 w-4" />
-      <span className="hidden sm:inline">{active ? "Alert on" : "Create job alert"}</span>
-    </button>
-  );
+  return <Button size="lg" onClick={onClick} icon={active ? <Bell /> : <BellPlus />}
+    loading={isPending} aria-pressed={active}>
+    {active ? "Alert on" : "Create job alert"}
+  </Button>;
 }
