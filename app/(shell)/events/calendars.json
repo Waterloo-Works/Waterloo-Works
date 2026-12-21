@@ -1,0 +1,10 @@
+{
+  "Waterloo": {
+    "id": "5e73c0e35cced5c18a057f2a6a10f3e880ae8f70d3ea8ad57bbeabc41a328ed5",
+    "zone": "America/Toronto"
+  },
+  "Bay Area": {
+    "id": "a848ddc9f2818c740c5a7eb586d76344e08130ec84b32d014b7d9586d58660b3",
+    "zone": "America/Los_Angeles"
+  }
+}

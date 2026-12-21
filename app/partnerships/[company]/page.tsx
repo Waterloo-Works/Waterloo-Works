@@ -6,7 +6,7 @@ import GridOverlay from "@/components/ui/GridOverlay";
 import FaviconImage from "@/components/FaviconImage";
 import { Metadata } from "next";
 import { prisma } from "@/utils/prisma";
-import { domainFromUrl } from "@/lib/company";
+import { getFaviconUrl } from "@/lib/favicon";
 
 export const dynamic = 'force-dynamic';
 
@@ -18,11 +18,7 @@ const getPartner = cache(async (slug: string) => {
     select: { name: true, website: true },
   }).catch(() => null);
   const name = company?.name || slug.charAt(0).toUpperCase() + slug.slice(1);
-  const domain = domainFromUrl(company?.website) ?? (slug.includes(".") ? slug : `${slug}.com`);
-  const favicon = new URL("https://www.google.com/s2/favicons");
-  favicon.searchParams.set("domain", domain);
-  favicon.searchParams.set("sz", "128");
-  return { name, logo: favicon.href };
+  return { name, logo: getFaviconUrl(company?.website) };
 });
 
 export async function generateMetadata({

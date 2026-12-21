@@ -640,3 +640,19 @@
 .driver-overlay {
   background: rgba(0, 0, 0, 0.5) !important;
 }
+
+/* Glisse navigation inherits the same warm palette as the pages under it. */
+:root {
+  --lg-sidebar-width: 188px;
+  --lg-sidebar-width-mobile: 280px;
+  --lg-sidebar-glass: hsl(var(--sidebar-background) / 0.86);
+  --lg-foreground: hsl(var(--foreground));
+  --lg-muted: hsl(var(--muted-foreground));
+  --lg-fill: hsl(var(--sidebar-primary));
+  --lg-selection: hsl(var(--sidebar-primary) / 0.15);
+  --lg-glass: hsl(var(--card) / 0.82);
+  --lg-segment-track: hsl(var(--foreground) / 0.08);
+  --lg-segment-thumb: hsl(var(--card));
+  --lg-segment-label: hsl(var(--foreground));
+  --lg-ring: hsl(var(--foreground));
+}

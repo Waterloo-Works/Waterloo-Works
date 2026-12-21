@@ -1,3 +1,5 @@
+import FaviconImage from "@/components/FaviconImage";
+import { getFaviconUrl } from "@/lib/favicon";
 import { allJobs } from "content-collections";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -138,13 +140,7 @@ export default async function JobPage({
 							</h1>
 							<p className="text-xl text-zinc-600 mt-2">{job.company}</p>
 						</div>
-						{job.companyImageUrl && (
-							<img
-								src={job.companyImageUrl}
-								alt={`${job.company} logo`}
-								className="w-16 h-16 rounded-lg object-cover"
-							/>
-						)}
+						<FaviconImage company={job.company} src={getFaviconUrl(job.companyUrl)} className="size-16" />
 					</div>
 
 					{/* Job details */}

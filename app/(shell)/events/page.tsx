@@ -1,3 +1,5 @@
+import calendars from "./calendars.json";
+import { hasEmptyAgenda } from "@/lib/events";
 import { Metadata } from "next";
 import EventsClient from "./EventsClient";
 
@@ -29,6 +31,9 @@ export const metadata: Metadata = {
   },
 };
 
-export default function EventsPage() {
-  return <EventsClient />;
+export default async function EventsPage() {
+  const regions = await Promise.all(Object.entries(calendars).map(async ([region, { id }]) =>
+    (await hasEmptyAgenda(id)) ? [region] : []
+  ));
+  return <EventsClient empty={regions.flat()} />;
 }

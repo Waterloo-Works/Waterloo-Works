@@ -15,11 +15,11 @@ const styles = {
 export default function Labs() {
   return <section className="mx-auto max-w-[52rem] px-4 py-6 sm:px-10 sm:py-10 lg:py-16">
     <header className="mb-6 grid grid-cols-[1fr_45%] items-center gap-y-3 sm:grid-cols-[1fr_37%] sm:gap-x-5">
-      <h1 className="self-center font-header text-h2 tracking-tight-04 sm:self-end">Labs</h1>
-      <p className="col-span-2 max-w-sm leading-relaxed text-muted-foreground sm:col-span-1 sm:self-start">
+      <h1 className="col-start-1 row-start-1 self-center font-header text-h2 tracking-tight-04 sm:self-end">Labs</h1>
+      <p className="col-span-2 max-w-sm leading-relaxed text-muted-foreground sm:col-span-1 sm:col-start-1 sm:row-start-2 sm:self-start sm:text-[15px]">
         Explore early versions of tools for Waterloo students and alumni. Things may change as we build.
       </p>
-      <div className="relative col-start-2 row-start-1 sm:row-span-2">
+      <div className="relative col-start-2 row-start-1 sm:row-[1/3]">
         <div aria-hidden className="absolute inset-0 bg-[linear-gradient(to_right,currentColor_1px,transparent_1px),linear-gradient(to_bottom,currentColor_1px,transparent_1px)] bg-[size:17px_17px] opacity-10 [mask-image:radial-gradient(ellipse,black,transparent_75%)]"/>
         <CampusGoose scene="labs" className="relative w-full"/>
       </div>

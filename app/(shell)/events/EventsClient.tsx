@@ -4,13 +4,12 @@ import { useState } from "react";
 import { ArrowUpRight, CalendarPlus } from "lucide-react";
 import { EventsArt } from "@/components/CampusGoose";
 
-const calendars = {
-  Waterloo: {id: "5e73c0e35cced5c18a057f2a6a10f3e880ae8f70d3ea8ad57bbeabc41a328ed5", zone: "America/Toronto"},
-  "Bay Area": {id: "a848ddc9f2818c740c5a7eb586d76344e08130ec84b32d014b7d9586d58660b3", zone: "America/Los_Angeles"},
-};
+import { SegmentedControl } from "glisse";
+import calendars from "./calendars.json";
+
 const regions = Object.keys(calendars) as (keyof typeof calendars)[];
 
-export default function EventsClient() {
+export default function EventsClient({ empty }: { empty: string[] }) {
   const [city, setCity] = useState<keyof typeof calendars>("Waterloo");
   const calendar = calendars[city];
   const src = calendar.id + "@group.calendar.google.com";
@@ -26,18 +25,22 @@ export default function EventsClient() {
       <EventsArt className="w-20 shrink-0 sm:w-28" />
     </div>
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-      <div className="flex rounded-full border bg-card p-1">
-        {regions.map(name => <button key={name} aria-pressed={city===name} onClick={()=>setCity(name)}
-          className="rounded-full px-5 py-2.5 text-sm text-muted-foreground aria-pressed:bg-primary aria-pressed:text-primary-foreground">
-          {name}
-        </button>)}
-      </div>
+      <SegmentedControl aria-label="Event region" size="lg" value={city}
+        items={regions.map(value => ({value, label: value}))}
+        onValueChange={value => setCity(value as keyof typeof calendars)} />
       <a className="inline-flex items-center gap-2 py-2 text-sm hover:underline" href={`https://calendar.google.com/calendar/r?cid=${encodeURIComponent(src)}`}
         target="_blank" rel="noopener noreferrer"><CalendarPlus size={16}/> Add to Google Calendar</a>
     </div>
     <div className="overflow-hidden rounded-2xl border bg-card p-2">
-      <iframe key={city} title={city+" events calendar"} src={"https://calendar.google.com/calendar/embed?"+query}
-        className="h-96 w-full rounded-xl border-0 sm:h-[460px]"/>
+      {empty.includes(city) ? (
+        <div role="status" className="flex min-h-64 flex-col items-center justify-center gap-3 px-5 text-center">
+          <h2 className="font-header text-2xl tracking-tight-02">No upcoming events in {city === "Bay Area" ? "the Bay Area" : city}</h2>
+          <p className="max-w-xs text-sm leading-relaxed text-muted-foreground">
+            Add this calendar to see new meetups as soon as they’re scheduled.
+          </p>
+        </div>
+      ) : <iframe key={city} title={city+" events calendar"} src={"https://calendar.google.com/calendar/embed?"+query}
+        className="h-96 w-full rounded-xl border-0 sm:h-[460px]"/>}
     </div>
     <div className="mt-5 flex flex-wrap justify-between gap-3 text-sm text-muted-foreground">
       <a className="inline-flex items-center gap-1 hover:underline" target="_blank" rel="noopener noreferrer"

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import "glisse/styles.css";
 import "./globals.css";
 import { SessionProvider } from "@/providers/SessionProvider";
 import { OnboardingWrapper } from "@/components/OnboardingWrapper";

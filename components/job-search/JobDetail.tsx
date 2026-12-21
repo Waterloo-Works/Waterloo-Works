@@ -1,5 +1,6 @@
 "use client";
 
+import FaviconImage from "../FaviconImage";
 import Link from "next/link";
 import { ArrowUpRight, BriefcaseBusiness, MapPin, Clock3, ArrowRight } from "lucide-react";
 import Markdown from "react-markdown";
@@ -13,15 +14,6 @@ import { formatEmploymentType } from "@/lib/formatEmploymentType";
 type Job = Awaited<ReturnType<typeof import("@/app/actions/jobs").getJobs>>[number];
 export type Team = { name: string; summary: string; slug: string };
 
-export function CompanyMark({ name, large = false }: { name: string; large?: boolean }) {
-  const colors = [
-    "bg-[#f8e5d7] text-[#83442b]", "bg-[#e2ecde] text-[#355d45]",
-    "bg-[#e4ebf8] text-[#354f80]", "bg-[#ece2f6] text-[#5a4278]",
-  ];
-  const index = Array.from(name).reduce((n,c) => n + c.charCodeAt(0), 0) % colors.length;
-  return <span aria-hidden className={`inline-grid shrink-0 place-items-center rounded-xl font-header italic ${large ? "size-12 text-3xl" : "size-9 text-xl"} ${colors[index]}`}>{name.slice(0,1)}</span>;
-}
-
 export function JobDetail({ job, team, related, initialSaved, onSelect }: {
   job: Job; team?: Team; related: Job[]; initialSaved: boolean; onSelect: (id: string) => void;
 }) {
@@ -30,7 +22,7 @@ export function JobDetail({ job, team, related, initialSaved, onSelect }: {
   const url = job.contactUrl && /^(https?:\/\/|mailto:)/i.test(job.contactUrl) ? job.contactUrl : null;
   return <article className="mx-auto w-full max-w-3xl break-words p-5 pt-4 md:p-7 xl:p-10">
     <header className="flex flex-wrap items-center gap-3">
-      <CompanyMark name={job.company} large />
+      <FaviconImage company={job.company} src={job.companyImageUrl} alt="" className="size-12" />
       <div className="min-w-0 flex-1">
         {team ? <Link href={`/companies/${team.slug}`} className="inline-flex items-center gap-1 font-medium hover:underline">{job.company}<ArrowUpRight size={14}/></Link> : job.company}
         <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><Clock3 size={12}/> Posted {timeAgo(job.createdAt)}</p>

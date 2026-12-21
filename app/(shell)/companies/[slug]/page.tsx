@@ -1,3 +1,5 @@
+import FaviconImage from "@/components/FaviconImage";
+import { getFaviconUrl } from "@/lib/favicon";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
@@ -30,7 +32,10 @@ export default async function CompanyPage({ params }: Props) {
     <div className="mx-auto max-w-3xl px-6 py-12">
       <PageViewTracker pageType="company" metadata={{ company_name: company.name, job_count: jobs.length }} />
       <Link href="/companies" className="text-muted-foreground hover:underline">← All companies</Link>
-      <h1 className="font-header text-h2 tracking-tight-04 mt-8">{company.name}</h1>
+      <h1 className="flex items-center gap-3 font-header text-h2 tracking-tight-04 mt-8">
+              <FaviconImage src={getFaviconUrl(company.website)} alt="" company={company.name} className="size-12"/>
+              {company.name}
+            </h1>
       <p className="text-lg my-4 leading-normal">{company.summary}</p>
       <div className="flex gap-6 mb-10">
         <a className="underline" href={company.website} rel="noopener noreferrer" target="_blank">Website ↗</a>

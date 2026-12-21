@@ -3,7 +3,7 @@ import { withContentCollections } from "@content-collections/next";
 
 const nextConfig: NextConfig = {
 	async headers() {
-    if (!process.env.NEXT_PUBLIC_PREVIEW_GOOGLE) return [];
+    if (!process.env.NEXT_PUBLIC_IS_PREVIEW) return [];
     return [{ source: "/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] }];
   },
   async rewrites() {

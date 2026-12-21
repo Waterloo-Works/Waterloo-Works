@@ -4,8 +4,8 @@ import posthog from 'posthog-js';
 import React, { useEffect, useMemo, useState, useCallback, useDeferredValue } from "react";
 import { useSearchParams } from "next/navigation";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
-import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerClose } from "@/components/ui/drawer";
-import { ChevronDown, Search, X } from "lucide-react";
+import { Button, SearchField, Sheet } from "glisse";
+import { ChevronDown } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -15,7 +15,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { CampusGoose } from "@/components/CampusGoose";
-import { CompanyMark, JobDetail, type Team } from "./JobDetail";
+import FaviconImage from "../FaviconImage";
+import { JobDetail, type Team } from "./JobDetail";
 import { formatEmploymentType } from "@/lib/formatEmploymentType";
 import { timeAgo } from "@/lib/timeAgo";
 import Fuse, { type IFuseOptions } from "fuse.js";
@@ -276,14 +277,6 @@ export default function JobSearchClient({ jobs, teams }: Props) {
     team={teams.find(t => t.name === displayJob.company)}
     related={results.filter(other => other.id !== displayJob.id && other.company === displayJob.company).slice(0,3)}
   />;
-  const drawerRef = React.useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    if (isMobile && selectedJob && drawerRef.current) {
-      // Reset scroll to top when opening a job in the drawer
-      drawerRef.current.scrollTop = 0;
-    }
-  }, [isMobile, selectedJob]);
-
   return (
     <>
       <div className="flex h-[calc(100svh-3.5rem)] flex-col lg:h-svh" suppressHydrationWarning>
@@ -366,34 +359,19 @@ export default function JobSearchClient({ jobs, teams }: Props) {
         </ResizablePanelGroup>
       )}
 
-      {/* Mobile Drawer: opens when a job is selected */}
-      <Drawer
-        open={isMobile && !!selectedJob}
-        onOpenChange={(open) => {
-          if (!open) {
-            setSelectedId(undefined);
-            quietlySyncSelected(undefined);
-          }
-        }}
-      >
-        <DrawerContent key={selectedId} aria-describedby={undefined}>
-          {selectedJob && (
-            <div ref={drawerRef} className="w-full -mb-2 pb-2">
-              <DrawerHeader className="flex items-center justify-between py-1">
-                <DrawerTitle className="sr-only">
-                  {selectedJob.position}
-                </DrawerTitle>
-                <DrawerClose asChild>
-                  <button type="button" className="ml-auto rounded-full border border-input bg-background px-3 py-1.5 text-sm text-foreground hover:bg-muted">Close</button>
-                </DrawerClose>
-              </DrawerHeader>
-              <div className="overflow-y-auto flex-1">
-                {detail}
-              </div>
-            </div>
-          )}
-        </DrawerContent>
-      </Drawer>
+      {isMobile && (
+        <Sheet aria-label={selectedJob?.position ?? "Job details"} closeButton
+          open={!!selectedJob}
+          onOpenChange={open => {
+            if (!open) {
+              setSelectedId(undefined);
+              quietlySyncSelected(undefined);
+            }
+          }}
+        >
+          {detail}
+        </Sheet>
+      )}
       </div>
 
       {/* Batch Apply Modal */}
@@ -452,43 +430,26 @@ function Header({
       <header className="mb-2 flex items-center justify-between gap-3">
         <div className="flex items-baseline gap-3">
           <h1 className="font-header text-3xl tracking-tight-04 md:text-h3">{tab === "saved" ? "Saved jobs" : "Jobs"}</h1>
-          <span aria-live="polite" className="text-sm text-muted-foreground">{resultCount} {resultCount === 1 ? "role" : "roles"}</span>
+          <span aria-live="polite" className="text-sm tabular-nums text-muted-foreground">{resultCount} {resultCount === 1 ? "role" : "roles"}</span>
           {tab === "saved" && <button className="text-sm underline" onClick={()=>setTab("search")}>All jobs</button>}
         </div>
         <CampusGoose scene="search" className="w-24 md:w-32"/>
       </header>
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative w-full md:min-w-[205px] md:flex-1" data-tour="search-input">
-          <input
-            type="text"
-            aria-label="Search jobs"
-            value={q}
-            placeholder="Search roles, companies or cities"
-            onChange={(e) => onChange({ q: e.target.value || undefined })}
-            className="h-10 w-full rounded-full border bg-card pl-4 pr-16 text-base text-foreground outline-none focus:ring-2 focus:ring-ring md:text-sm"
-          />
-          {q && (
-            <button
-              aria-label="Clear search"
-              className="absolute right-9 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground hover:bg-muted"
-              onClick={() => onChange({ q: undefined })}
-            >
-              <X className="h-4 w-4" />
-            </button>
-          )}
-          <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">
-            <Search className="h-4 w-4" />
-          </div>
+        <div className="relative w-full md:min-w-[225px] md:flex-1" data-tour="search-input">
+          <SearchField size="lg" aria-label="Search jobs" className="w-full"
+            value={q} placeholder="Search roles, companies or cities"
+            onValueChange={value => onChange({ q: value || undefined })} />
         </div>
 
-        <div className="flex w-full items-center gap-2 overflow-x-auto whitespace-nowrap pb-1 md:contents [&>*]:shrink-0">
+        <div className="flex w-full flex-wrap items-center gap-1.5 pb-1 md:contents max-md:[&>button]:px-2.5 max-md:[&>button]:text-xs">
         {/* Location dropdown */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button className="inline-flex items-center gap-2 h-10 rounded-full border bg-card px-3 text-sm text-foreground hover:bg-muted" data-tour="filters">
+            <Button size="lg" data-tour="filters">
               <span>Location{selectedLocs.size + Number(remote) > 0 ? " (" + (selectedLocs.size + Number(remote)) + ")" : ""}</span>
-              <ChevronDown className="h-4 w-4 text-muted-foreground" />
-            </button>
+              <ChevronDown aria-hidden />
+            </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-56">
             <DropdownMenuLabel>Select locations</DropdownMenuLabel>
@@ -515,10 +476,10 @@ function Header({
         {/* Tags dropdown */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button className="inline-flex items-center gap-2 h-10 rounded-full border bg-card px-3 text-sm text-foreground hover:bg-muted">
+            <Button size="lg">
               <span>Tags{selectedTags.size > 0 && ` (${selectedTags.size})`}</span>
-              <ChevronDown className="h-4 w-4 text-muted-foreground" />
-            </button>
+              <ChevronDown aria-hidden />
+            </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-64 max-h-96 overflow-y-auto">
             {GROUPED_JOB_TAGS.map((group) => (
@@ -550,9 +511,9 @@ function Header({
           />
         ))}
 
-        <div className="ml-auto flex items-center gap-2">
+        <div className="flex items-center gap-1.5 md:ml-auto md:gap-2 max-md:[&>button]:px-2.5 max-md:[&>button]:text-xs">
           <BatchApplyButton
-            className="h-10 rounded-full bg-card"
+            className={batchMode ? "h-10 rounded-full" : "h-10 rounded-full bg-card"}
             isActive={batchMode}
             selectedCount={selectedCount}
             onToggle={onBatchToggle}
@@ -587,17 +548,8 @@ const locationChips = [
 
 function Chip({ label, active, onClick }: { label: string; active: boolean; onClick: () => void }) {
   return (
-    <button
-      onClick={onClick}
-      className={
-        "inline-flex items-center gap-2 h-10 rounded-full px-3 text-sm " +
-        (active
-          ? "bg-primary text-primary-foreground"
-          : "border bg-card text-foreground hover:bg-muted")
-      }
-    >
-      {label}
-    </button>
+    <Button size="lg" onClick={onClick} aria-pressed={active}
+      variant={active ? "filled" : "glass"}>{label}</Button>
   );
 }
 
@@ -636,22 +588,20 @@ function ResultsList({
       {jobs.map((j) => (
         <div
           key={j.id}
-          role="button"
-          tabIndex={0}
-          onClick={() => !batchMode && onSelect(j.id)}
-          onKeyDown={(e) => {
-            if (e.currentTarget === e.target && !batchMode && (e.key === "Enter" || e.key === " ")) {
-              e.preventDefault();
-              onSelect(j.id);
-            }
-          }}
           data-selected={selectedId === j.id}
           className={
-            "w-full rounded-2xl border px-3 py-3 md:px-4 md:py-4 text-left transition-colors outline-none focus-visible:ring-1 focus-visible:ring-ring " +
+            "relative w-full rounded-2xl border px-3 py-3 md:px-4 md:py-4 text-left transition-colors " +
             (batchMode ? "" : "cursor-pointer ") +
             (selectedId === j.id ? "border-[#bf8a5b] bg-[#fbefdb] dark:border-[#c69d81] dark:bg-[#3d3026]" : "border-transparent hover:border-border hover:bg-card")
           }
         >
+          {!batchMode && (
+            <button type="button" onClick={() => onSelect(j.id)}
+              aria-label={j.position + " at " + j.company}
+              aria-current={selectedId === j.id ? "true" : undefined}
+              className="absolute inset-0 rounded-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+            />
+          )}
           <div className="flex items-start gap-3">
             {batchMode && (
               <div onClick={(e) => e.stopPropagation()} className="pt-1">
@@ -663,7 +613,7 @@ function ResultsList({
                 />
               </div>
             )}
-            <CompanyMark name={j.company} />
+            <FaviconImage company={j.company} src={j.companyImageUrl} alt="" className="size-9"/>
             <div className="min-w-0 flex-1">
               <div className="font-body text-[13px] text-muted-foreground">{j.company}</div>
               <div className="my-1 font-header text-lg leading-tight tracking-tight-02 text-foreground">{j.position}</div>
@@ -675,7 +625,7 @@ function ResultsList({
               <div className="mt-1 text-xs leading-relaxed text-muted-foreground">{j.location} · {timeAgo(j.createdAt)}</div>
             </div>
             {!batchMode && (
-              <div onClick={(e) => e.stopPropagation()} className="ml-auto" data-tour="bookmark-button">
+              <div className="relative ml-auto" data-tour="bookmark-button">
                 <BookmarkButton jobId={j.id} initial={bookmarkedIds.has(j.id)} />
               </div>
             )}

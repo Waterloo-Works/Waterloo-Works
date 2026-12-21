@@ -3,9 +3,11 @@
   "name": "waterloo-labs-preview",
   "workers_dev": true,
   "preview_urls": false,
+  "routes": [{ "pattern": "preview.waterloo.works", "custom_domain": true }],
   "vars": {
-    "NEXT_PUBLIC_APP_URL": "https://waterloo-labs-preview.edenchan717.workers.dev",
-    "NEXT_PUBLIC_SITE_URL": "https://waterloo-labs-preview.edenchan717.workers.dev"
+    "NEXT_PUBLIC_IS_PREVIEW": "1",
+    "NEXT_PUBLIC_APP_URL": "https://preview.waterloo.works",
+    "NEXT_PUBLIC_SITE_URL": "https://preview.waterloo.works"
   },
   "main": ".open-next/worker.js",
   "compatibility_date": "2026-11-30",

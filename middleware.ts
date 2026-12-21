@@ -1,7 +1,13 @@
 import { updateSession } from '@/utils/supabase/middleware'
-import { type NextRequest } from 'next/server'
+import { NextResponse, type NextRequest } from 'next/server'
 
 export async function middleware(request: NextRequest) {
+  if (process.env.NEXT_PUBLIC_IS_PREVIEW && request.nextUrl.hostname === "waterloo-labs-preview.edenchan717.workers.dev") {
+    const target = new URL(process.env.NEXT_PUBLIC_APP_URL!)
+    target.pathname = request.nextUrl.pathname
+    target.search = request.nextUrl.search
+    return NextResponse.redirect(target, 307)
+  }
   return await updateSession(request)
 }
 

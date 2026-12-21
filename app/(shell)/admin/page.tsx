@@ -1,3 +1,4 @@
+import { getFaviconUrl } from "@/lib/favicon";
 import { createClient } from "@/utils/supabase/server";
 import { redirect } from "next/navigation";
 import { prisma } from "@/utils/prisma";
@@ -21,7 +22,7 @@ export default async function AdminPage() {
     where: { status: "PENDING" },
     orderBy: { createdAt: "desc" },
     select: {
-      id: true, position: true, company: true, companyUrl: true, companyImageUrl: true,
+      id: true, position: true, company: true, companyUrl: true,
       contact: true, contactUrl: true, location: true, employmentType: true,
       salaryMin: true, salaryMax: true, notes: true, voiceNoteUrl: true,
       createdAt: true, updatedAt: true,
@@ -52,7 +53,7 @@ export default async function AdminPage() {
                 <div className="space-y-4">
                   <div className="flex items-start justify-between gap-4">
                     <div className="flex items-start gap-3 flex-1">
-                      <FaviconImage src={job.companyImageUrl} company={job.company} />
+                      <FaviconImage src={getFaviconUrl(job.companyUrl)} company={job.company} />
                       <h3 className="font-header text-xl md:text-2xl font-semibold text-zinc-900">{job.position}</h3>
                     </div>
                     <span className="px-3 py-1 bg-yellow-100 text-yellow-800 rounded-full text-xs font-medium">Pending Review</span>

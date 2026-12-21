@@ -19,12 +19,6 @@ export default function LoginClient() {
   const [newsletterConsent, setNewsletterConsent] = useState(false);
 
   const handleGoogle = async () => {
-    if (process.env.NEXT_PUBLIC_PREVIEW_GOOGLE === "handoff") {
-      const next = new URLSearchParams(window.location.search).get("next");
-      const target = afterLogin("https://waterloo.app", next);
-      window.location.assign("https://waterloo.app/login?next=" + encodeURIComponent(target.pathname + target.search));
-      return;
-    }
     posthog.capture("google_signin_clicked");
     try {
       const supabase = createClient();
@@ -284,7 +278,7 @@ export default function LoginClient() {
                 d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
               />
             </svg>
-            {process.env.NEXT_PUBLIC_PREVIEW_GOOGLE === "handoff" ? "Use Google on waterloo.app ↗" : "Continue with Google"}
+            Continue with Google
           </button>
         </>
       )}

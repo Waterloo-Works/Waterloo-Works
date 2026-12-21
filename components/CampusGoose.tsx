@@ -108,14 +108,18 @@ export function ResourcesArt({ className }: { className?: string }) {
 
 export function InboxArt({ className }: { className?: string }) {
   return <svg viewBox="0 0 80 56" aria-hidden="true" className={className}>
-    <g stroke="#352c24" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round" transform="rotate(7 39 30)">
+    <Letter />
+  </svg>;
+}
+
+function Letter() {
+  return <g stroke="#352c24" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round" transform="rotate(7 39 30)">
           <path d="M12 22 37 4q2-2 5 0l25 18v26H12Z" fill="#b097cc"/>
           <rect x="19" y="10" width="41" height="34" rx="2" fill="#fff6e8"/>
           <path d="M26 16h25m-25 6h19m-19 5h21"/>
           <path d="m12 21 27 17 28-17v28H12Z" fill="#b097cc"/>
           <path d="m12 49 22-14m33 14L45 35"/>
-        </g>
-  </svg>;
+        </g>;
 }
 
 function Desk({ scene }: { scene: Exclude<Scene, "labs"> }) {
@@ -126,8 +130,8 @@ function Desk({ scene }: { scene: Exclude<Scene, "labs"> }) {
     </g>
     {scene === "login" ? <>
       <path d="M16 95q18 12 30 1t-8-10q-16 6 9 33" strokeDasharray="3 5" strokeWidth="1.7"/>
-      <g transform="translate(25 63) scale(1.55) rotate(-18 39 32)">
-        <InboxArt className="h-14 w-20" />
+      <g transform="translate(31 66) scale(1.55) rotate(-18 39 32)">
+        <Letter />
       </g>
       <path d="m106 84 9 7 11-14" stroke="#438766" strokeWidth="4"/>
     </> : scene === "search" ? <>
