@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Rows3 } from "lucide-react";
 import { CampusGoose, DirectoryArt, EventsArt, InboxArt, ResourcesArt } from "@/components/CampusGoose";
 import { labs } from "@/lib/labs";
 
@@ -37,5 +37,13 @@ export default function Labs() {
         </Link>;
       })}
     </div>
+    <Link href="/labs/board" className="mt-3 flex items-center gap-4 rounded-2xl border bg-card bg-gradient-to-r from-amber-100/40 px-5 py-4 transition-colors hover:border-sidebar-primary sm:mt-4 sm:px-6 dark:from-amber-950/30">
+      <Rows3 className="size-7 shrink-0 text-sidebar-primary" aria-hidden />
+      <div>
+        <h2 className="font-header text-2xl tracking-tight-02">Board</h2>
+        <p className="mt-1 text-sm text-muted-foreground">Compare openings in a compact list with the same jobs and bookmarks.</p>
+      </div>
+      <ArrowRight aria-hidden className="ml-auto size-[18px] shrink-0 text-muted-foreground" />
+    </Link>
   </section>;
 }

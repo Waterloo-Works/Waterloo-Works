@@ -17,7 +17,7 @@ export function OnboardingWrapper({ initialHasSource, children }: {
   const key = "tour-dismissed-" + (user?.id ?? "guest");
   return <>
     {children}
-    {(path === "/explore" || path === "/job-search") &&
+    {(path === "/explore" || path === "/job-search" || path === "/labs/board") &&
       <TourGate key={key} storageKey={key} automatic={automatic} forced={!loading && forced} />}
   </>;
 }
