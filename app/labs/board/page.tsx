@@ -9,11 +9,7 @@ import { BoardList } from "./BoardList";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Job board · Waterloo.app" };
 
-export default async function Board({ searchParams }: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
-  const params = await searchParams;
-  const read = (key: string) => typeof params[key] === "string" ? params[key] : "";
+export default async function Board() {
   const supabase = await createClient();
   const [jobs, saved, {data: {user}}] = await Promise.all([
     getJobs().catch(() => null), getBookmarkedJobIds(), supabase.auth.getUser(),
@@ -24,7 +20,7 @@ export default async function Board({ searchParams }: {
       <div className="relative isolate bg-[#fbf4e7] dark:bg-card">
         <div className="absolute inset-y-0 right-0 -z-10 w-[65%] [mask-image:linear-gradient(to_right,transparent,black_55%)] sm:w-[54%]">
           <Image fill src="/hero.png" data-glisse-backdrop="" priority unoptimized alt=""
-            className="object-cover object-[right_14%] dark:opacity-60" />
+            className="object-cover object-[right_14%] lg:object-[right_8%] dark:opacity-60" />
           <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-transparent"/>
         </div>
         <div className="absolute inset-x-0 bottom-0 -z-10 h-10 bg-gradient-to-t from-background to-transparent"/>
@@ -35,7 +31,7 @@ export default async function Board({ searchParams }: {
       </div>
       {jobs ? <BoardList jobs={jobs.map(({id,position,company,companyImageUrl,location,employmentType,createdAt,tags}) => ({
         id,position,company,companyImageUrl,location,employmentType,createdAt,tags,
-      }))} saved={saved} initial={{q: read("q"), city: read("city"), type: read("type")}}/> : <p role="alert" className="p-6">Jobs couldn’t load. Refresh to try again.</p>}
+      }))} saved={saved} /> : <p role="alert" className="p-6">Jobs couldn’t load. Refresh to try again.</p>}
     </main>
   </div>;
 }

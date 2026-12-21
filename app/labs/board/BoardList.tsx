@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { Button, SearchField, Select } from "glisse";
 import { MapPin } from "lucide-react";
 import BookmarkButton from "@/components/BookmarkButton";
@@ -20,8 +21,14 @@ function locations(job: Job) {
     .map(city => /^remote\b/i.test(city) ? "Remote" : city).filter(Boolean);
 }
 
-export function BoardList({ jobs, saved, initial }: { jobs: Job[]; saved: Set<string>; initial: Filters }) {
-  const [filters, setFilters] = useState(initial);
+export function BoardList({ jobs, saved }: { jobs: Job[]; saved: Set<string> }) {
+  // A cached Board can reopen with a more recent query than its server render.
+  const params = useSearchParams();
+  const [filters, setFilters] = useState<Filters>(() => ({
+    q: params.get("q") ?? "",
+    city: params.get("city") ?? "",
+    type: params.get("type") ?? "",
+  }));
   const search = useRef<HTMLInputElement>(null);
   const cities = useMemo(() => [...new Set(jobs.flatMap(locations))].sort(), [jobs]);
   const types = useMemo(() => [...new Set(jobs.map(job => job.employmentType))].sort(), [jobs]);
@@ -45,7 +52,8 @@ export function BoardList({ jobs, saved, initial }: { jobs: Job[]; saved: Set<st
       if (value) url.searchParams.set(name, value);
       else url.searchParams.delete(name);
     }
-    window.history.replaceState(window.history.state, "", url);
+    // Let Next copy its own history state and update the router's search params.
+    window.history.replaceState(null, "", url);
   }
 
   const words = normalizeText(filters.q).split(/\s+/).filter(Boolean);
