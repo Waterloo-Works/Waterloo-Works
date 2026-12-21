@@ -324,7 +324,7 @@ export default function JobSearchClient({ jobs }: Props) {
 
   return (
     <>
-      <div className="flex h-[calc(100svh-0px)] flex-col" suppressHydrationWarning>
+      <div className="flex h-[calc(100svh-3.5rem)] flex-col lg:h-svh" suppressHydrationWarning>
         <Header
           tab={tab}
           q={q}

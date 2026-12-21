@@ -7,6 +7,7 @@ import { Menu, X } from "lucide-react";
 
 const items = [
   { label: "Explore", href: "/explore" },
+  { label: "Saved", href: "/bookmarks" },
   { label: "Jobs", href: "/job-search" },
   { label: "Companies", href: "/companies" },
   { label: "Resources", href: "/resources" },

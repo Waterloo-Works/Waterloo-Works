@@ -21,7 +21,7 @@ async function JobSearchContent({ initialSearchParams }: { initialSearchParams: 
 
 function JobSearchSkeleton() {
   return (
-    <div className="flex h-[calc(100svh-0px)]">
+    <div className="flex h-[calc(100svh-3.5rem)] lg:h-svh">
       <div className="w-[360px] border-r border-zinc-200 bg-white">
         <div className="border-b border-zinc-200 p-3">
           <div className="mb-3 flex gap-2">

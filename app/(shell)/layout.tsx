@@ -21,7 +21,7 @@ export default async function ShellLayout({ children }: { children: ReactNode })
       <AppSidebar />
       <main className="relative flex flex-1 flex-col">
         {/* Mutually exclusive headers */}
-        <div className="pt-14 md:pt-0">
+        <div className="pt-14 lg:pt-0">
           <HeaderMobile />
         </div>
         {/* Side rails at container edges for layout separation */}
