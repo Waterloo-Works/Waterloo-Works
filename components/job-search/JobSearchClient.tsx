@@ -3,7 +3,6 @@
 import posthog from 'posthog-js';
 import React, { useEffect, useMemo, useState, useCallback, useDeferredValue } from "react";
 import { useSearchParams } from "next/navigation";
-import Link from "next/link";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerClose } from "@/components/ui/drawer";
 import { ChevronDown, Search, X } from "lucide-react";
@@ -15,8 +14,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import FaviconImage from "@/components/FaviconImage";
-import ShareButton from "@/components/ShareButton";
+import { CampusGoose } from "@/components/CampusGoose";
+import { CompanyMark, JobDetail, type Team } from "./JobDetail";
 import { formatEmploymentType } from "@/lib/formatEmploymentType";
 import { timeAgo } from "@/lib/timeAgo";
 import Fuse, { type IFuseOptions } from "fuse.js";
@@ -25,9 +24,7 @@ import { normalizeJob } from "@/lib/search/normalize";
 import BookmarkButton from "@/components/BookmarkButton";
 import { useBookmarkedIds } from "@/hooks/useBookmarks";
 import EmptyState from "@/components/EmptyState";
-import { VoiceNotePlayer } from "@/components/VoiceNotePlayer";
 import { useSession } from "@/providers/SessionProvider";
-import Markdown from "react-markdown";
 import { BatchApplyButton } from "@/components/job-search/BatchApplyButton";
 import { JobCheckbox } from "@/components/job-search/JobCheckbox";
 import { BatchApplyModal } from "@/components/job-search/BatchApplyModal";
@@ -38,11 +35,12 @@ import { GROUPED_JOB_TAGS } from "@/lib/constants/job-tags";
 type Job = Awaited<ReturnType<typeof import("@/app/actions/jobs").getJobs>>[number];
 
 type Props = {
+  teams: Team[];
   jobs: Job[];
   initialSearchParams: Record<string, string | string[] | undefined>;
 };
 
-export default function JobSearchClient({ jobs }: Props) {
+export default function JobSearchClient({ jobs, teams }: Props) {
   const sp = useSearchParams();
   const { user } = useSession();
 
@@ -217,10 +215,10 @@ export default function JobSearchClient({ jobs }: Props) {
   }, [filtered, dq]);
 
   // Keep "selected" local for instant switching; sync to URL without RSC refresh.
-  const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
+  const [selectedId, setSelectedId] = useState<string | undefined>(selectedParam);
   useEffect(() => {
     // Intentional deep links should open the job on phones and desktops.
-    if (selectedParam && selectedParam !== selectedId) {
+    if (selectedParam !== selectedId) {
       setSelectedId(selectedParam);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -228,7 +226,7 @@ export default function JobSearchClient({ jobs }: Props) {
 
   // Ensure selection is valid against current results (do not auto-select on mobile)
   useEffect(() => {
-    if (!results.length) return setSelectedId(undefined);
+
     if (selectedId && !results.some((j) => j.id === selectedId)) {
       setSelectedId(undefined);
       quietlySyncSelected(undefined);
@@ -272,6 +270,12 @@ export default function JobSearchClient({ jobs }: Props) {
   };
 
 
+  const displayJob = selectedJob || (!isMobile && !batchMode ? results[0] : undefined);
+  const detail = displayJob && <JobDetail key={displayJob.id} job={displayJob}
+    initialSaved={bookmarkedIds.has(displayJob.id)} onSelect={onSelect}
+    team={teams.find(t => t.name === displayJob.company)}
+    related={results.filter(other => other.id !== displayJob.id && other.company === displayJob.company).slice(0,3)}
+  />;
   const drawerRef = React.useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     if (isMobile && selectedJob && drawerRef.current) {
@@ -284,13 +288,13 @@ export default function JobSearchClient({ jobs }: Props) {
     <>
       <div className="flex h-[calc(100svh-3.5rem)] flex-col lg:h-svh" suppressHydrationWarning>
         <Header
+          resultCount={results.length}
           tab={tab}
           q={q}
           selectedTypes={selectedTypes}
           selectedLocs={selectedLocs}
           selectedTags={selectedTags}
           remote={remote}
-          savedCount={bookmarkedIds.size}
           batchMode={batchMode}
           selectedCount={selectedJobIds.size}
           onBatchToggle={toggleBatchMode}
@@ -316,7 +320,7 @@ export default function JobSearchClient({ jobs }: Props) {
               <ResultsList
                 jobs={results}
                 bookmarkedIds={bookmarkedIds}
-                selectedId={selectedJob?.id}
+                selectedId={displayJob?.id}
                 onSelect={onSelect}
                 batchMode={batchMode}
                 selectedJobIds={selectedJobIds}
@@ -329,12 +333,12 @@ export default function JobSearchClient({ jobs }: Props) {
         {/* Desktop: resizable split (client-only) */}
         {mounted && !isMobile && (
         <ResizablePanelGroup direction="horizontal" className="min-h-0 flex-1 bg-background">
-          <ResizablePanel defaultSize={34} minSize={22} maxSize={50} className="min-w-[220px] border-r border-border">
+          <ResizablePanel defaultSize={38} minSize={30} maxSize={50} className="min-w-[220px] border-r border-border">
             <div className="flex h-full flex-col">
               <ResultsList
                 jobs={results}
                 bookmarkedIds={bookmarkedIds}
-                selectedId={selectedJob?.id}
+                selectedId={displayJob?.id}
                 onSelect={onSelect}
                 batchMode={batchMode}
                 selectedJobIds={selectedJobIds}
@@ -344,10 +348,10 @@ export default function JobSearchClient({ jobs }: Props) {
             </div>
           </ResizablePanel>
           <ResizableHandle withHandle />
-          <ResizablePanel defaultSize={66} minSize={40} className="min-w-0">
-            <div className="h-full overflow-y-auto">
-              {selectedJob ? (
-                <JobDetail job={selectedJob} initialSaved={bookmarkedIds.has(selectedJob.id)} />
+          <ResizablePanel defaultSize={62} minSize={40} className="min-w-0">
+            <div key={displayJob?.id} className="h-full overflow-y-auto">
+              {displayJob ? (
+                detail
               ) : results.length === 0 ? (
                 <EmptyState
                   title="No jobs found"
@@ -372,19 +376,19 @@ export default function JobSearchClient({ jobs }: Props) {
           }
         }}
       >
-        <DrawerContent>
+        <DrawerContent key={selectedId} aria-describedby={undefined}>
           {selectedJob && (
             <div ref={drawerRef} className="w-full -mb-2 pb-2">
-              <DrawerHeader className="flex items-center justify-between">
-                <DrawerTitle className="font-header text-lg text-foreground truncate pr-4">
+              <DrawerHeader className="flex items-center justify-between py-1">
+                <DrawerTitle className="sr-only">
                   {selectedJob.position}
                 </DrawerTitle>
                 <DrawerClose asChild>
-                  <button type="button" className="rounded-full border border-input bg-background px-3 py-1.5 text-sm text-foreground hover:bg-muted">Close</button>
+                  <button type="button" className="ml-auto rounded-full border border-input bg-background px-3 py-1.5 text-sm text-foreground hover:bg-muted">Close</button>
                 </DrawerClose>
               </DrawerHeader>
               <div className="overflow-y-auto flex-1">
-                <JobDetail job={selectedJob} initialSaved={bookmarkedIds.has(selectedJob.id)} />
+                {detail}
               </div>
             </div>
           )}
@@ -409,25 +413,25 @@ export default function JobSearchClient({ jobs }: Props) {
 }
 
 function Header({
+  resultCount,
   tab,
   q,
   selectedTypes,
   selectedLocs,
   selectedTags,
   remote,
-  savedCount,
   batchMode,
   selectedCount,
   onBatchToggle,
   onChange,
 }: {
+  resultCount: number;
   tab: "search" | "saved" | string;
   q: string;
   selectedTypes: Set<string>;
   selectedLocs: Set<string>;
   selectedTags: Set<string>;
   remote: boolean;
-  savedCount: number;
   batchMode: boolean;
   selectedCount: number;
   onBatchToggle: () => void;
@@ -444,35 +448,24 @@ function Header({
   };
 
   return (
-    <div className="border-b border-border pb-3 pt-8 md:pt-14">
-      <header className="mx-auto mb-6 flex max-w-6xl items-end justify-between gap-4 px-4 md:px-8">
-        <h1 className="font-header text-h2 tracking-tight-04 text-foreground">Jobs</h1>
-        <nav className="hidden items-center gap-6 md:flex">
-          <button
-            onClick={() => setTab("search")}
-            className={
-              "pb-1 text-sm font-medium tracking-wide " +
-              (tab === "search" ? "border-b-2 border-foreground" : "border-b-2 border-transparent hover:border-muted-foreground")
-            }
-          >
-            Search
-          </button>
-
-        </nav>
+    <div className="shrink-0 border-b border-border px-4 pb-3 pt-2 md:px-6 md:pt-3">
+      <header className="mb-2 flex items-center justify-between gap-3">
+        <div className="flex items-baseline gap-3">
+          <h1 className="font-header text-3xl tracking-tight-04 md:text-h3">{tab === "saved" ? "Saved jobs" : "Jobs"}</h1>
+          <span aria-live="polite" className="text-sm text-muted-foreground">{resultCount} {resultCount === 1 ? "role" : "roles"}</span>
+          {tab === "saved" && <button className="text-sm underline" onClick={()=>setTab("search")}>All jobs</button>}
+        </div>
+        <CampusGoose scene="search" className="w-24 md:w-32"/>
       </header>
-
-
-
-      {/* Single-row toolbar (desktop). Will wrap on small screens. */}
-      <div className="flex flex-wrap items-center gap-2 px-4 md:px-8">
-        {/* Search input first; grows to fill row */}
-        <div className="relative min-w-[220px] flex-1 md:flex-none md:w-[520px] lg:w-[560px]" data-tour="search-input">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative w-full md:min-w-[205px] md:flex-1" data-tour="search-input">
           <input
             type="text"
+            aria-label="Search jobs"
             value={q}
-            placeholder="Search jobs"
+            placeholder="Search roles, companies or cities"
             onChange={(e) => onChange({ q: e.target.value || undefined })}
-            className="w-full rounded-xl border border-input bg-background py-2 pl-4 pr-12 text-base md:text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
+            className="h-10 w-full rounded-full border bg-card pl-4 pr-16 text-base text-foreground outline-none focus:ring-2 focus:ring-ring md:text-sm"
           />
           {q && (
             <button
@@ -488,11 +481,12 @@ function Header({
           </div>
         </div>
 
+        <div className="flex w-full items-center gap-2 overflow-x-auto whitespace-nowrap pb-1 md:contents [&>*]:shrink-0">
         {/* Location dropdown */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button className="inline-flex items-center gap-2 rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground shadow-sm hover:bg-muted" data-tour="filters">
-              <span>Location</span>
+            <button className="inline-flex items-center gap-2 h-10 rounded-full border bg-card px-3 text-sm text-foreground hover:bg-muted" data-tour="filters">
+              <span>Location{selectedLocs.size + Number(remote) > 0 ? " (" + (selectedLocs.size + Number(remote)) + ")" : ""}</span>
               <ChevronDown className="h-4 w-4 text-muted-foreground" />
             </button>
           </DropdownMenuTrigger>
@@ -521,7 +515,7 @@ function Header({
         {/* Tags dropdown */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button className="inline-flex items-center gap-2 rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground shadow-sm hover:bg-muted">
+            <button className="inline-flex items-center gap-2 h-10 rounded-full border bg-card px-3 text-sm text-foreground hover:bg-muted">
               <span>Tags{selectedTags.size > 0 && ` (${selectedTags.size})`}</span>
               <ChevronDown className="h-4 w-4 text-muted-foreground" />
             </button>
@@ -558,6 +552,7 @@ function Header({
 
         <div className="ml-auto flex items-center gap-2">
           <BatchApplyButton
+            className="h-10 rounded-full bg-card"
             isActive={batchMode}
             selectedCount={selectedCount}
             onToggle={onBatchToggle}
@@ -567,10 +562,11 @@ function Header({
               posthog.capture('job_search_filters_cleared');
               onChange({ q: undefined, type: "", loc: "", tags: "", remote: "" });
             }}
-            className="rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground shadow-sm hover:bg-muted"
+            className="h-10 rounded-full border bg-card px-3 text-sm text-foreground hover:bg-muted"
           >
             Clear
           </button>
+        </div>
         </div>
       </div>
     </div>
@@ -578,7 +574,7 @@ function Header({
 }
 
 const typeChips = [
-  { value: "FULL_TIME", label: "Full-time job" },
+  { value: "FULL_TIME", label: "Full-time" },
   { value: "INTERNSHIP", label: "Internship" },
   { value: "CONTRACT", label: "Contract" },
 ];
@@ -594,10 +590,10 @@ function Chip({ label, active, onClick }: { label: string; active: boolean; onCl
     <button
       onClick={onClick}
       className={
-        "inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm " +
+        "inline-flex items-center gap-2 h-10 rounded-full px-3 text-sm " +
         (active
           ? "bg-primary text-primary-foreground"
-          : "border border-input bg-background text-foreground")
+          : "border bg-card text-foreground hover:bg-muted")
       }
     >
       {label}
@@ -624,8 +620,19 @@ function ResultsList({
   applicationStatuses: Map<string, ApplicationStatus | null>;
   onJobSelect: (jobId: string, checked: boolean) => void;
 }) {
+  const list = React.useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const root = list.current;
+    const row = root?.querySelector<HTMLElement>('[data-selected="true"]');
+    if (root && row) {
+      const {top,bottom} = root.getBoundingClientRect();
+      const rect = row.getBoundingClientRect();
+      if (rect.top < top || rect.bottom > bottom) root.scrollTop += rect.top - top - 12;
+    }
+  }, [selectedId, jobs]);
   return (
-    <div className="flex-1 overflow-y-auto">
+    <div ref={list} className="flex-1 space-y-2 overflow-y-auto p-3" aria-label="Job results">
+      {!jobs.length && <p className="p-5 text-sm leading-relaxed text-muted-foreground md:hidden">No matching jobs. Try a different search or clear the filters.</p>}
       {jobs.map((j) => (
         <div
           key={j.id}
@@ -633,16 +640,16 @@ function ResultsList({
           tabIndex={0}
           onClick={() => !batchMode && onSelect(j.id)}
           onKeyDown={(e) => {
-            if (!batchMode && (e.key === "Enter" || e.key === " ")) {
+            if (e.currentTarget === e.target && !batchMode && (e.key === "Enter" || e.key === " ")) {
               e.preventDefault();
               onSelect(j.id);
             }
           }}
           data-selected={selectedId === j.id}
           className={
-            "w-full border-b border-border px-3 py-3 md:py-4 text-left transition-colors outline-none focus-visible:ring-1 focus-visible:ring-ring " +
+            "w-full rounded-2xl border px-3 py-3 md:px-4 md:py-4 text-left transition-colors outline-none focus-visible:ring-1 focus-visible:ring-ring " +
             (batchMode ? "" : "cursor-pointer ") +
-            (selectedId === j.id ? "bg-muted" : batchMode ? "" : "hover:bg-muted")
+            (selectedId === j.id ? "border-[#bf8a5b] bg-[#fbefdb] dark:border-[#c69d81] dark:bg-[#3d3026]" : "border-transparent hover:border-border hover:bg-card")
           }
         >
           <div className="flex items-start gap-3">
@@ -656,33 +663,16 @@ function ResultsList({
                 />
               </div>
             )}
-            <FaviconImage src={j.companyImageUrl} company={j.company} className="w-9 h-9 md:w-10 md:h-10" />
+            <CompanyMark name={j.company} />
             <div className="min-w-0 flex-1">
               <div className="font-body text-[13px] text-muted-foreground">{j.company}</div>
-              <div className="font-header text-[17px] md:text-lg font-semibold leading-5 text-foreground">{j.position}</div>
-              <div className="font-body text-[13px] md:text-[15px] text-foreground">
+              <div className="my-1 font-header text-lg leading-tight tracking-tight-02 text-foreground">{j.position}</div>
+              <div className="text-sm text-foreground">
                 {j.salaryMin && j.salaryMax ? `${j.salaryMin} - ${j.salaryMax} · ` : ""}
                 {formatEmploymentType(j.employmentType)}
               </div>
 
-              <div className="font-body text-[12px] text-muted-foreground mt-1">{j.location} · {timeAgo(j.createdAt)}</div>
-              {j.tags && j.tags.length > 0 && (
-                <div className="flex flex-wrap gap-1 mt-2">
-                  {j.tags.slice(0, 3).map((tag) => (
-                    <span
-                      key={tag}
-                      className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary"
-                    >
-                      {tag}
-                    </span>
-                  ))}
-                  {j.tags.length > 3 && (
-                    <span className="inline-flex items-center rounded-md bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
-                      +{j.tags.length - 3}
-                    </span>
-                  )}
-                </div>
-              )}
+              <div className="mt-1 text-xs leading-relaxed text-muted-foreground">{j.location} · {timeAgo(j.createdAt)}</div>
             </div>
             {!batchMode && (
               <div onClick={(e) => e.stopPropagation()} className="ml-auto" data-tour="bookmark-button">
@@ -692,94 +682,6 @@ function ResultsList({
           </div>
         </div>
       ))}
-    </div>
-  );
-}
-
-function JobDetail({ job, initialSaved }: { job: Job; initialSaved: boolean }) {
-  const compText = job.salaryMin && job.salaryMax
-    ? `${job.salaryMin} - ${job.salaryMax}`
-    : job.salaryMin
-    ? `${job.salaryMin}+`
-    : job.salaryMax
-    ? `Up to ${job.salaryMax}`
-    : undefined;
-
-  return (
-    <div className="w-full px-6 lg:px-10 py-10">
-      <div className="mb-6 flex items-start justify-between gap-4">
-        <div className="flex items-start gap-4">
-          <FaviconImage src={job.companyImageUrl} company={job.company} />
-          <div>
-            <div className="font-body text-sm text-muted-foreground">{job.company}</div>
-            <h1 className="font-header text-2xl font-semibold text-foreground">{job.position}</h1>
-            <div className="font-body text-[15px] text-foreground">
-              {compText ? `${compText} · ` : ""}
-              {formatEmploymentType(job.employmentType)}
-            </div>
-            {job.tags && job.tags.length > 0 && (
-              <div className="flex flex-wrap gap-2 mt-3">
-                {job.tags.map((tag) => (
-                  <span
-                    key={tag}
-                    className="inline-flex items-center rounded-md bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary ring-1 ring-inset ring-primary/20"
-                  >
-                    {tag}
-                  </span>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <BookmarkButton jobId={job.id} initial={initialSaved} />
-          <ShareButton jobId={job.id} jobTitle={job.position} />
-        </div>
-      </div>
-
-      {job.contactUrl && (
-        <div className="mb-6" data-tour="apply-button">
-          <a
-            href={job.contactUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() => {
-              posthog.capture('job_apply_clicked', {
-                job_id: job.id,
-                job_position: job.position,
-                job_company: job.company,
-              });
-            }}
-            className="inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary/90 transition-colors"
-          >
-            {job.contact || "Apply Now"}
-          </a>
-        </div>
-      )}
-
-      {job.notes && (
-        <div className="mt-6 prose prose-sm max-w-none dark:prose-invert prose-headings:text-foreground prose-p:text-foreground prose-strong:text-foreground prose-ul:text-foreground prose-ol:text-foreground prose-li:text-foreground prose-a:text-primary hover:prose-a:text-primary/80 prose-code:text-foreground prose-code:bg-muted prose-code:px-1 prose-code:py-0.5 prose-code:rounded prose-pre:bg-muted prose-pre:text-foreground prose-blockquote:text-muted-foreground prose-blockquote:border-l-primary">
-          <Markdown>{job.notes}</Markdown>
-        </div>
-      )}
-
-      {job.voiceNoteUrl && (
-        <div className="mt-8">
-          <h3 className="font-semibold text-foreground mb-4 text-lg">
-            🎙️ Message from the Hiring Team
-          </h3>
-          <VoiceNotePlayer
-            url={job.voiceNoteUrl}
-            authorName={job.company}
-            context="employer_intro"
-            jobId={job.id}
-          />
-        </div>
-      )}
-
-      <div className="mt-8 border-t border-border pt-4 text-sm text-muted-foreground font-body">
-        Posted {timeAgo(job.createdAt)}
-      </div>
     </div>
   );
 }

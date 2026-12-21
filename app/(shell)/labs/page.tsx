@@ -1,0 +1,41 @@
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import { CampusGoose, DirectoryArt, EventsArt, InboxArt, ResourcesArt } from "@/components/CampusGoose";
+import { labs } from "@/lib/labs";
+
+export const metadata = { title: "Labs · Waterloo.app" };
+
+const styles = {
+  Events: [EventsArt, "from-orange-100/40 dark:from-orange-900/20 hover:border-orange-400"],
+  Directory: [DirectoryArt, "from-emerald-100/30 dark:from-emerald-900/20 hover:border-emerald-500"],
+  Resources: [ResourcesArt, "from-blue-100/40 dark:from-blue-900/20 hover:border-blue-400"],
+  Inbox: [InboxArt, "from-violet-100/40 dark:from-violet-900/20 hover:border-violet-400"],
+} as const;
+
+export default function Labs() {
+  return <section className="mx-auto max-w-[52rem] px-4 py-6 sm:px-10 sm:py-10 lg:py-16">
+    <header className="mb-6 grid grid-cols-[1fr_45%] items-center gap-y-3 sm:grid-cols-[1fr_37%] sm:gap-x-5">
+      <h1 className="self-center font-header text-h2 tracking-tight-04 sm:self-end">Labs</h1>
+      <p className="col-span-2 max-w-sm leading-relaxed text-muted-foreground sm:col-span-1 sm:self-start">
+        Explore early versions of tools for Waterloo students and alumni. Things may change as we build.
+      </p>
+      <div className="relative col-start-2 row-start-1 sm:row-span-2">
+        <div aria-hidden className="absolute inset-0 bg-[linear-gradient(to_right,currentColor_1px,transparent_1px),linear-gradient(to_bottom,currentColor_1px,transparent_1px)] bg-[size:17px_17px] opacity-10 [mask-image:radial-gradient(ellipse,black,transparent_75%)]"/>
+        <CampusGoose scene="labs" className="relative w-full"/>
+      </div>
+    </header>
+    <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
+      {labs.map(({title, href, description}) => {
+        const [Art, tint] = styles[title];
+        return <Link key={href} href={href} className={`group relative flex items-center gap-4 rounded-2xl border bg-card bg-gradient-to-br to-transparent px-4 py-5 pr-8 transition-all motion-safe:hover:-translate-y-0.5 sm:flex-col sm:items-start sm:gap-2 sm:px-6 ${tint}`}>
+          <Art className="w-14 shrink-0 sm:mb-1 sm:w-[76px]"/>
+          <ArrowRight aria-hidden className="absolute right-3 top-5 size-[18px] text-muted-foreground transition-transform group-hover:translate-x-0.5 sm:right-5"/>
+          <div>
+            <h2 className="font-header text-2xl tracking-tight-02">{title}</h2>
+            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{description}</p>
+          </div>
+        </Link>;
+      })}
+    </div>
+  </section>;
+}

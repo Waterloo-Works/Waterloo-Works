@@ -37,23 +37,23 @@
 
     /* === SEMANTIC TOKENS === */
     /* Light mode defaults */
-    --background: 45 10% 96%;         /* base-bg */
-    --foreground: 0 0% 4%;            /* text-main */
+    --background: 42 100% 99%;
+    --foreground: 27 18% 13%;
 
     --card: 0 0% 100%;                /* base-surface */
-    --card-foreground: 0 0% 4%;       /* text-main */
+    --card-foreground: 27 18% 13%;
 
     --popover: 0 0% 100%;             /* base-surface */
     --popover-foreground: 0 0% 4%;    /* text-main */
 
-    --primary: 0 0% 4%;               /* text-main */
+    --primary: 22 14% 16%;
     --primary-foreground: 0 0% 100%;  /* text-inverse */
 
     --secondary: 0 0% 32%;            /* text-subtle */
     --secondary-foreground: 0 0% 100%; /* text-inverse */
 
     --muted: 45 10% 92%;              /* base-hover */
-    --muted-foreground: 0 0% 40%;     /* darker gray for better contrast */
+    --muted-foreground: 32 6% 39%;
 
     --accent: 0 0% 4%;                /* text-main */
     --accent-foreground: 0 0% 100%;   /* text-inverse */
@@ -61,8 +61,8 @@
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 0 0% 100%;  /* text-inverse */
 
-    --border: 45 10% 88%;             /* base-border */
-    --input: 45 10% 88%;              /* base-border */
+    --border: 36 22% 88%;
+    --input: 35 21% 83%;
     --ring: 0 0% 4%;                  /* text-main */
 
     --chart-1: 0 0% 4%;               /* text-main - darkest */
@@ -75,9 +75,9 @@
 
     --sidebar-background: 0 0% 100%;      /* base-surface */
     --sidebar-foreground: 0 0% 4%;        /* text-main */
-    --sidebar-primary: 0 0% 4%;           /* text-main */
+    --sidebar-primary: 18 32% 44%;
     --sidebar-primary-foreground: 0 0% 100%; /* text-inverse */
-    --sidebar-accent: 45 10% 92%;         /* base-hover */
+    --sidebar-accent: 35 33% 94%;
     --sidebar-accent-foreground: 0 0% 4%; /* text-main */
     --sidebar-border: 45 10% 88%;         /* base-border */
     --sidebar-ring: 0 0% 4%;              /* text-main */

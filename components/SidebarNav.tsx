@@ -2,17 +2,15 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useTransition, useState } from "react";
+import { useEffect, useTransition, useState } from "react";
+import { labs } from "@/lib/labs";
 import {
-  Users,
+  FlaskConical,
   Terminal,
   Compass,
   SquareStack,
-  Mail,
   Building2,
-  Calendar,
   IdCard,
-  BookOpen,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -25,15 +23,12 @@ type NavItem = {
 };
 
 const iconMap = {
-  Users,
+  FlaskConical,
   Terminal,
   Compass,
   SquareStack,
-  Mail,
   Building2,
-  Calendar,
   IdCard,
-  BookOpen,
 };
 
 export function SidebarNav({ items }: { items: NavItem[] }) {
@@ -42,10 +37,13 @@ export function SidebarNav({ items }: { items: NavItem[] }) {
   const [isPending, startTransition] = useTransition();
   const [optimisticPath, setOptimisticPath] = useState<string | null>(null);
 
+  useEffect(() => { if (!isPending) setOptimisticPath(null); }, [pathname, isPending]);
+
   function Item({ item }: { item: NavItem }) {
     const isCurrentRoute = pathname === item.href || pathname.startsWith(item.href + "/");
     const isOptimistic = optimisticPath === item.href;
-    const active = isCurrentRoute || isOptimistic;
+    const inLabs = item.href === "/labs" && labs.some(lab => pathname === lab.href || pathname.startsWith(lab.href + "/"));
+    const active = optimisticPath ? isOptimistic : isCurrentRoute || inLabs;
     const Icon = iconMap[item.iconName as keyof typeof iconMap];
 
     const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
@@ -142,6 +140,9 @@ export function SidebarNav({ items }: { items: NavItem[] }) {
           .map((n) => (
             <Item key={n.href} item={n} />
           ))}
+      </nav>
+      <nav className="mx-2 mt-auto border-b border-sidebar-border py-2">
+        <Item item={{ label: "Labs", href: "/labs", iconName: "FlaskConical" }} />
       </nav>
     </>
   );

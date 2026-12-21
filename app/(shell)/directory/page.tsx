@@ -1,3 +1,4 @@
+import { DirectoryArt } from "@/components/CampusGoose";
 import Link from "next/link";
 import { ArrowUpRight, BadgeCheck, Search, Users } from "lucide-react";
 import { prisma } from "@/utils/prisma";
@@ -19,6 +20,7 @@ export default async function Directory({ searchParams }: { searchParams: Promis
   const url = (n: number) => ({ pathname: "/directory", query: { q, page: n } });
 
   return <div className="mx-auto max-w-5xl px-6 py-10 sm:px-10 sm:py-16">
+    <DirectoryArt className="float-right ml-3 mt-1 w-20 sm:w-28"/>
     <p className="mb-3 inline-flex items-center gap-2 text-sm text-muted-foreground"><BadgeCheck size={17} /> Waterloo community</p>
     <h1 className="font-header text-4xl tracking-tight sm:text-5xl">People directory</h1>
     <p className="mt-4 max-w-xl leading-relaxed text-muted-foreground">Find classmates and alumni by name, role or organization. Members verify a Waterloo inbox and a second email. Roles and affiliations are self-reported.</p>

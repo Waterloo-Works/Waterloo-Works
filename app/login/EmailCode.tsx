@@ -23,16 +23,17 @@ export function EmailCode({ initialSent, email, onChange }: { initialSent: boole
   });
 
   return <form className="space-y-3" onSubmit={e => { e.preventDefault(); submit(); }}>
+    {!sent && <label className="block text-sm font-medium" htmlFor="login-email">Email address</label>}
     {sent ? <>
       <p className="text-sm break-words">Enter the eight-digit code sent to {email}. It expires in 10 minutes.</p>
-      <input required aria-label="Sign-in code" className="w-full px-4 py-3 rounded-lg border bg-background"
+      <input required aria-label="Sign-in code" className="w-full px-4 py-3 rounded-xl border bg-background"
         autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{8}" maxLength={8} value={code}
         placeholder="Eight-digit code" onChange={e => setCode(e.target.value)} />
-    </> : <input required type="email" autoComplete="email" aria-label="Email address" placeholder="Email address"
+    </> : <input id="login-email" required type="email" autoComplete="email" aria-label="Email address" placeholder="you@example.com"
       value={email} onChange={e => onChange(e.target.value)} disabled={pending}
-      className="w-full px-4 py-3 rounded-lg border bg-background" />}
+      className="w-full px-4 py-3 rounded-xl border bg-background" />}
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-    <button type="submit" disabled={pending} className="w-full rounded-lg bg-primary text-primary-foreground py-3 font-medium disabled:opacity-60">
+    <button type="submit" disabled={pending} className="w-full rounded-xl bg-primary text-primary-foreground py-3.5 font-medium disabled:opacity-60">
       {pending ? "Please wait…" : sent ? "Verify and sign in" : "Email me a sign-in code"}
     </button>
     {sent && <button type="button" className="text-sm underline" onClick={() => { setSent(false); setCode(""); setError(""); }}>Change email or request another code</button>}

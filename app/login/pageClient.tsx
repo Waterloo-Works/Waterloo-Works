@@ -1,5 +1,6 @@
 "use client";
 
+import { CampusGoose } from "@/components/CampusGoose";
 import { EmailCode } from "./EmailCode";
 import { useState } from "react";
 import posthog from "posthog-js";
@@ -18,16 +19,23 @@ export default function LoginClient() {
   const [newsletterConsent, setNewsletterConsent] = useState(false);
 
   const handleGoogle = async () => {
+    if (process.env.NEXT_PUBLIC_PREVIEW_GOOGLE === "handoff") {
+      const next = new URLSearchParams(window.location.search).get("next");
+      const target = afterLogin("https://waterloo.app", next);
+      window.location.assign("https://waterloo.app/login?next=" + encodeURIComponent(target.pathname + target.search));
+      return;
+    }
     posthog.capture("google_signin_clicked");
     try {
       const supabase = createClient();
 
-      // Preserve the 'next' parameter if present
+      // Use an exact callback URL. Keep the same-site return path in a short-lived cookie.
       const searchParams = new URLSearchParams(window.location.search);
       const next = searchParams.get('next');
-      const callbackUrl = next
-        ? `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`
-        : `${window.location.origin}/auth/callback`;
+      const target = afterLogin(window.location.origin, next);
+      document.cookie = "waterloo_next=" + encodeURIComponent(target.pathname + target.search) +
+        "; Path=/auth/callback; SameSite=Lax; Secure; Max-Age=600";
+      const callbackUrl = window.location.origin + "/auth/callback";
 
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: "google",
@@ -111,22 +119,22 @@ export default function LoginClient() {
   };
 
   return (
-    <div className="rounded-2xl border border-border bg-card p-8 md:p-10 shadow-xl">
-      <h2 className="font-header text-3xl md:text-4xl font-medium text-foreground mb-3">
-        {mode === 'signin' ? 'Sign in' : 'Create account'}
-      </h2>
-      <p className="font-body text-muted-foreground mb-8 text-base">
-        {mode === 'signin' ? 'Welcome back to Waterloo App' : 'Join Waterloo App'}
+    <div className="rounded-3xl border bg-card px-6 py-7 shadow-[0_8px_48px_-24px_rgba(87,54,28,.2)] sm:px-10">
+      <CampusGoose scene="login" className="mx-auto mb-3 w-44" />
+      <h1 className="text-center font-header text-h3 tracking-tight-04">
+        {showForgotPassword ? "Reset your password" : mode === "signin" ? "Welcome back" : "Join Waterloo"}
+      </h1>
+      <p className="mb-6 mt-2 text-center text-sm leading-relaxed text-muted-foreground">
+        {showForgotPassword ? "We’ll email you a reset link." : mode === "signin" ? "Sign in to see your saved jobs and alerts." : "Save jobs and follow new openings."}
       </p>
-
       {error && (
-        <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm font-body mb-4">
+        <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm font-body mb-4">
           {error}
         </div>
       )}
 
       {success && (
-        <div className="p-3 bg-green-50 border border-green-200 rounded-lg text-green-700 text-sm font-body mb-4">
+        <div className="p-3 bg-green-50 border border-green-200 rounded-xl text-green-700 text-sm font-body mb-4">
           {success}
         </div>
       )}
@@ -136,15 +144,15 @@ export default function LoginClient() {
         <div className="space-y-4 mb-6">
           <input
             type="email"
-            placeholder="Email address"
+            aria-label="Email address" autoComplete="email" placeholder="Email address"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleForgotPassword()}
-            className="w-full rounded-lg border border-input bg-background px-4 py-3 text-base text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent transition-all"
+            className="w-full rounded-xl border border-input bg-background px-4 py-3 text-base text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent transition-all"
           />
           <button
             onClick={handleForgotPassword}
-            className="w-full px-6 py-3 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-all font-medium text-base"
+            className="w-full px-6 py-3 bg-primary text-primary-foreground rounded-xl hover:bg-primary/90 transition-all font-medium text-base"
           >
             Send reset link
           </button>
@@ -165,7 +173,7 @@ export default function LoginClient() {
         <>
           {mode === "signin" && <>
             {!passwordMode && <EmailCode initialSent={confirmSignup} email={email} onChange={setEmail} />}
-            <button type="button" className="text-sm underline mt-3 mb-4" onClick={() => setPasswordMode(!passwordMode)}>
+            <button type="button" className="w-full text-center text-sm underline underline-offset-4 mt-4 mb-4" onClick={() => setPasswordMode(!passwordMode)}>
               {passwordMode ? "Use an email code" : "Use a password instead"}
             </button>
           </>}
@@ -173,19 +181,19 @@ export default function LoginClient() {
           <div className="space-y-4 mb-6">
             <input
               type="email"
-              placeholder="Email address"
+              aria-label="Email address" autoComplete="email" placeholder="Email address"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleEmailPassword()}
-              className="w-full rounded-lg border border-input bg-background px-4 py-3 text-base text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent transition-all"
+              className="w-full rounded-xl border border-input bg-background px-4 py-3 text-base text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent transition-all"
             />
             <input
               type="password"
-              placeholder="Password"
+              aria-label="Password" autoComplete={mode === "signin" ? "current-password" : "new-password"} placeholder="Password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleEmailPassword()}
-              className="w-full rounded-lg border border-input bg-background px-4 py-3 text-base text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent transition-all"
+              className="w-full rounded-xl border border-input bg-background px-4 py-3 text-base text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent transition-all"
             />
             {mode === 'signin' && (
               <div className="text-sm text-right -mt-1">
@@ -212,7 +220,7 @@ export default function LoginClient() {
             )}
             <button
               onClick={handleEmailPassword}
-              className="w-full px-6 py-3 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-all font-medium text-base"
+              className="w-full px-6 py-3 bg-primary text-primary-foreground rounded-xl hover:bg-primary/90 transition-all font-medium text-base"
             >
               {mode === 'signin' ? 'Sign in' : 'Create account'}
             </button>
@@ -244,19 +252,19 @@ export default function LoginClient() {
 
           )}
           {/* Divider */}
-          <div className="relative my-8">
+          <div className="relative mb-5 mt-2">
             <div className="absolute inset-0 flex items-center">
               <div className="w-full border-t border-border"></div>
             </div>
             <div className="relative flex justify-center text-sm">
-              <span className="bg-card px-4 text-muted-foreground">Or</span>
+              <span className="bg-card px-4 text-muted-foreground">or</span>
             </div>
           </div>
 
           {/* Google Sign-in */}
           <button
             onClick={handleGoogle}
-            className="w-full px-6 py-3 bg-card border border-input text-foreground rounded-lg hover:bg-muted transition-all font-medium text-base flex items-center justify-center gap-3"
+            className="w-full px-6 py-3 bg-card border border-input text-foreground rounded-xl hover:bg-muted transition-all font-medium text-base flex items-center justify-center gap-3"
           >
             <svg className="w-5 h-5" viewBox="0 0 24 24">
               <path
@@ -276,7 +284,7 @@ export default function LoginClient() {
                 d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
               />
             </svg>
-            Continue with Google
+            {process.env.NEXT_PUBLIC_PREVIEW_GOOGLE === "handoff" ? "Use Google on waterloo.app ↗" : "Continue with Google"}
           </button>
         </>
       )}

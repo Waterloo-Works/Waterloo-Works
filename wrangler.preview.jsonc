@@ -1,0 +1,44 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "waterloo-labs-preview",
+  "workers_dev": true,
+  "preview_urls": false,
+  "vars": {
+    "NEXT_PUBLIC_APP_URL": "https://waterloo-labs-preview.edenchan717.workers.dev",
+    "NEXT_PUBLIC_SITE_URL": "https://waterloo-labs-preview.edenchan717.workers.dev"
+  },
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-11-30",
+  // Wrangler bundles the worker with esbuild keepNames by default. That injects
+  // a `__name(...)` helper call into next-themes' ThemeScript, which is then
+  // inlined via Function#toString. The helper is not in that inline script, so
+  // the browser throws ReferenceError: __name is not defined. See
+  // https://opennext.js.org/cloudflare/howtos/keep_names
+  "keep_names": false,
+  "compatibility_flags": [
+    "nodejs_compat",
+    "global_fetch_strictly_public"
+  ],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "send_email": [{
+    "name": "VERIFICATION_EMAIL",
+    "allowed_sender_addresses": ["directory@verify.waterloo.app"]
+  }],
+  "services": [
+    {
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "waterloo-labs-preview"
+    }
+  ],
+  // Production Postgres goes through Hyperdrive (direct 5432, pinned Supabase
+  // CA, verify-full, uncached). The app fails closed if this binding is absent.
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "3c9a3df466ec45f6ad0b94666132a2fc"
+    }
+  ]
+}

@@ -2,7 +2,11 @@ import type { NextConfig } from "next";
 import { withContentCollections } from "@content-collections/next";
 
 const nextConfig: NextConfig = {
-	async rewrites() {
+	async headers() {
+    if (!process.env.NEXT_PUBLIC_PREVIEW_GOOGLE) return [];
+    return [{ source: "/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] }];
+  },
+  async rewrites() {
 		return [
 			// Preferred short path to bypass some blockers
 			{

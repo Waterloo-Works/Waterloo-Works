@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
 import { afterLogin } from "@/lib/auth/provision-user";
 import { PUBLIC_APP_URL } from "@/lib/config";
@@ -10,7 +10,7 @@ function failure(reason: string) {
   return NextResponse.redirect(new URL("/auth/auth-code-error?error=" + reason, PUBLIC_APP_URL));
 }
 
-export async function GET(request: Request) {
+export async function GET(request: NextRequest) {
   const params = new URL(request.url).searchParams;
   const code = params.get("code");
   if (!code) return failure("no_code");
@@ -27,6 +27,8 @@ export async function GET(request: Request) {
     return failure("profile_creation_failed");
   }
 
-  const next = params.get("reset") === "true" ? "/auth/update-password" : params.get("next");
-  return NextResponse.redirect(afterLogin(PUBLIC_APP_URL, next));
+  const next = params.get("reset") === "true" ? "/auth/update-password" : params.get("next") ?? request.cookies.get("waterloo_next")?.value ?? null;
+  const response = NextResponse.redirect(afterLogin(PUBLIC_APP_URL, next));
+  response.cookies.set("waterloo_next", "", { path: "/auth/callback", maxAge: 0 });
+  return response;
 }

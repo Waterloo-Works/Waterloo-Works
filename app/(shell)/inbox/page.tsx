@@ -1,9 +1,11 @@
+import { InboxArt } from "@/components/CampusGoose";
 import Link from "next/link";
 import { listNotifications, markAllRead } from "@/app/actions/notifications";
 import { getRegionAlertMap } from "@/app/actions/alerts";
 import { createClient } from "@/utils/supabase/server";
 import { timeAgo } from "@/lib/timeAgo";
 
+export const dynamic = "force-dynamic";
 export const metadata = { title: "Inbox" };
 
 export default async function InboxPage() {
@@ -11,6 +13,17 @@ export default async function InboxPage() {
   const {
     data: { user },
   } = await supabase.auth.getUser();
+
+  if (!user) return <section className="mx-auto max-w-3xl px-5 py-9 sm:px-10 sm:py-16">
+    <h1 className="font-header text-h2 tracking-tight-04">Inbox</h1>
+    <p className="mt-3 text-muted-foreground">Job alerts for the places you follow.</p>
+    <div className="mt-8 rounded-2xl border bg-card p-8 text-center">
+      <InboxArt className="mx-auto mb-4 w-24"/>
+      <h2 className="font-header text-2xl tracking-tight-02">See your job alerts</h2>
+      <p className="mx-auto mt-2 max-w-xs text-sm leading-relaxed text-muted-foreground">Sign in to see new openings in your saved regions.</p>
+      <Link className="mt-5 inline-flex rounded-full bg-primary px-6 py-3 text-sm text-primary-foreground" href="/login?next=/inbox">Sign in</Link>
+    </div>
+  </section>;
 
   const notifications = await listNotifications();
   const alerts = await getRegionAlertMap();
@@ -21,12 +34,12 @@ export default async function InboxPage() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 md:px-8 md:py-14">
+    <div className="mx-auto max-w-3xl px-4 py-8 md:px-8 md:py-14">
       <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <h1 className="font-header text-h2 tracking-tight-04 text-foreground">Inbox</h1>
         {user && notifications.length > 0 && (
           <form action={markAll}>
-            <button className="rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-sm text-zinc-700 shadow-sm hover:bg-zinc-50">
+            <button className="rounded-full border border-border bg-card px-3 py-1.5 text-sm text-muted-foreground shadow-sm hover:bg-muted">
               Mark all as read
             </button>
           </form>
@@ -39,13 +52,13 @@ export default async function InboxPage() {
 
       {/* Show active job alerts so users can see subscriptions */}
       {user && alerts.size > 0 && (
-        <div className="mb-4 rounded-2xl border border-zinc-200 bg-white p-4 font-body text-sm text-zinc-700">
-          <div className="mb-1 font-medium text-zinc-900">Active job alerts</div>
+        <div className="mb-4 rounded-2xl border border-border bg-card p-4 font-body text-sm text-muted-foreground">
+          <div className="mb-1 font-medium text-foreground">Active job alerts</div>
           <div className="flex flex-wrap gap-2">
             {Array.from(alerts.entries())
               .filter(([, active]) => active)
               .map(([region]) => (
-                <span key={region} className="rounded-full border border-zinc-200 bg-white px-3 py-1">{region === 'ALL' ? 'Global' : region}</span>
+                <span key={region} className="rounded-full border border-border bg-card px-3 py-1">{region === 'ALL' ? 'Global' : region}</span>
               ))}
           </div>
         </div>
@@ -53,13 +66,13 @@ export default async function InboxPage() {
 
       <ul className="space-y-3">
         {notifications.map((n) => (
-          <li key={n.id} className="rounded-2xl border border-zinc-200 bg-white p-4">
+          <li key={n.id} className="rounded-2xl border border-border bg-card p-4">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <div className="font-header text-zinc-900">
+                <div className="font-header text-foreground">
                   {n.type === "job_alert" ? "New job posted" : "Notification"}
                 </div>
-                <div className="font-body text-sm text-zinc-700">
+                <div className="font-body text-sm text-muted-foreground">
                   {renderBody(n)}
                 </div>
                 <div className="font-body text-xs text-zinc-500 mt-1">{timeAgo(n.createdAt)}</div>
@@ -94,10 +107,10 @@ function renderBody(n: { type: string; payload: unknown }) {
 
 function EmptyState() {
   return (
-    <div className="rounded-2xl bg-white p-6 text-center ring-1 ring-zinc-200">
-      <div className="mx-auto mb-3 h-16 w-16 rounded-full bg-zinc-100" />
-      <div className="font-header text-lg text-zinc-900">No notifications</div>
-      <div className="font-body text-zinc-600">New job alerts will appear here.</div>
+    <div className="rounded-2xl bg-card p-6 text-center ring-1 ring-border">
+      <InboxArt className="mx-auto mb-3 w-20"/>
+      <div className="font-header text-lg text-foreground">No notifications</div>
+      <div className="font-body text-muted-foreground">New job alerts will appear here.</div>
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { MetadataRoute } from 'next';
 export default function robots(): MetadataRoute.Robots {
 	const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://waterloo.app';
 
+	if (process.env.NEXT_PUBLIC_PREVIEW_GOOGLE) return { rules: { userAgent: "*", disallow: "/" } };
 	return {
 		rules: [
 			{

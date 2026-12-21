@@ -11,7 +11,7 @@ type Result = { ok: boolean; message: string };
 type Sender = { send: (message: { from: string; to: string; subject: string; text: string }) => Promise<unknown> };
 const fail = (message: string): Result => ({ ok: false, message });
 const done = (message: string): Result => ({ ok: true, message });
-const signIn = fail("Sign in with Google to manage your directory card.");
+const signIn = fail("Sign in to manage your directory card.");
 const codeHash = (id: string, slot: string, address: string, code: string) =>
   hash(JSON.stringify([id, slot, address, code]));
 

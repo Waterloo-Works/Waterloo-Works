@@ -32,7 +32,7 @@ export function SidebarProfileMenu({ user, isAdmin }: SidebarProfileMenuProps) {
 
   if (!user) {
     return (
-      <div className="mt-auto p-3">
+      <div className="p-3">
         <Link
           href="/login"
           className="flex items-center justify-center rounded-full border border-sidebar-border px-4 py-2 text-sm text-sidebar-foreground hover:bg-sidebar-accent transition-colors"
@@ -44,7 +44,7 @@ export function SidebarProfileMenu({ user, isAdmin }: SidebarProfileMenuProps) {
   }
 
   return (
-    <div className="mt-auto p-3 relative">
+    <div className="p-3 relative">
       <button
         onClick={() => setIsOpen(!isOpen)}
         className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-sm transition-colors hover:bg-sidebar-accent"
