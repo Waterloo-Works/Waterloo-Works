@@ -13,7 +13,7 @@ export default function Footer({ tone = "light" }: Props) {
 
   const socialLinks = [
     { href: "https://github.com/Waterloo-Works", label: "GitHub", external: true },
-    { href: "https://discord.gg/nZnqjzrp", label: "Discord", external: true },
+    { href: "https://discord.gg/mCQxDnKtNu", label: "Discord", external: true },
   ];
 
   const policyLinks = [

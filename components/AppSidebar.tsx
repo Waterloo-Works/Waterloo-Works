@@ -18,6 +18,8 @@ const nav: NavItem[] = [
   { label: "Inbox", href: "/inbox", iconName: "Mail", section: "primary", disabled: true },
   { label: "Saved", href: "/bookmarks", iconName: "SquareStack", section: "primary" },
   { label: "Jobs", href: "/job-search", iconName: "Building2", section: "secondary" },
+  { label: "Directory", href: "/directory", iconName: "Users", section: "secondary" },
+  { label: "For agents", href: "/agents", iconName: "Terminal", section: "secondary" },
   { label: "Companies", href: "/companies", iconName: "IdCard", section: "secondary" },
   { label: "Resources", href: "/resources", iconName: "BookOpen", section: "secondary" },
   { label: "Events", href: "/events", iconName: "Calendar", section: "secondary" },

@@ -1,5 +1,6 @@
 "use client";
 
+import { EmailCode } from "./EmailCode";
 import { useState } from "react";
 import posthog from "posthog-js";
 import { afterLogin } from "@/lib/auth/provision-user";
@@ -8,6 +9,8 @@ import { createClient } from "@/utils/supabase/client";
 export default function LoginClient() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [confirmSignup, setConfirmSignup] = useState(false);
+  const [passwordMode, setPasswordMode] = useState(false);
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -64,8 +67,14 @@ export default function LoginClient() {
           return;
         }
       } else {
-        const { error } = await supabase.auth.signUp({ email, password });
+        const { data, error } = await supabase.auth.signUp({ email, password });
         if (error) return setError(error.message);
+        if (!data.session) {
+          setMode("signin");
+          setPasswordMode(false);
+          setConfirmSignup(true);
+          return;
+        }
         // Attempt immediate sign-in if confirmations are disabled
         await supabase.auth.signInWithPassword({ email, password }).catch(() => {});
       }
@@ -154,7 +163,13 @@ export default function LoginClient() {
         </div>
       ) : (
         <>
-          {/* Email / Password */}
+          {mode === "signin" && <>
+            {!passwordMode && <EmailCode initialSent={confirmSignup} email={email} onChange={setEmail} />}
+            <button type="button" className="text-sm underline mt-3 mb-4" onClick={() => setPasswordMode(!passwordMode)}>
+              {passwordMode ? "Use an email code" : "Use a password instead"}
+            </button>
+          </>}
+          {(passwordMode || mode === "signup") && (
           <div className="space-y-4 mb-6">
             <input
               type="email"
@@ -227,6 +242,7 @@ export default function LoginClient() {
             </div>
           </div>
 
+          )}
           {/* Divider */}
           <div className="relative my-8">
             <div className="absolute inset-0 flex items-center">

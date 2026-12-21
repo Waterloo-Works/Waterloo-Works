@@ -1,0 +1,40 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { requestLoginCode, confirmLoginCode } from "@/app/actions/email-login";
+import { afterLogin } from "@/lib/auth/provision-user";
+
+export function EmailCode({ initialSent, email, onChange }: { initialSent: boolean; email: string; onChange: (email: string) => void }) {
+  const [sent, setSent] = useState(initialSent);
+  const [code, setCode] = useState("");
+  const [pending, start] = useTransition();
+  const [error, setError] = useState("");
+  const submit = () => start(async () => {
+    setError("");
+    try {
+      if (!sent) {
+        if (await requestLoginCode(email)) setSent(true);
+        else setError("Could not send a code. Check your email address or try again later.");
+      } else if (await confirmLoginCode(email, code)) {
+        const next = new URLSearchParams(window.location.search).get("next");
+        window.location.assign(afterLogin(window.location.origin, next).href);
+      } else setError("The code was not accepted. Check it or request another.");
+    } catch { setError("Please try again in a moment."); }
+  });
+
+  return <form className="space-y-3" onSubmit={e => { e.preventDefault(); submit(); }}>
+    {sent ? <>
+      <p className="text-sm break-words">Enter the eight-digit code sent to {email}. It expires in 10 minutes.</p>
+      <input required aria-label="Sign-in code" className="w-full px-4 py-3 rounded-lg border bg-background"
+        autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{8}" maxLength={8} value={code}
+        placeholder="Eight-digit code" onChange={e => setCode(e.target.value)} />
+    </> : <input required type="email" autoComplete="email" aria-label="Email address" placeholder="Email address"
+      value={email} onChange={e => onChange(e.target.value)} disabled={pending}
+      className="w-full px-4 py-3 rounded-lg border bg-background" />}
+    {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+    <button type="submit" disabled={pending} className="w-full rounded-lg bg-primary text-primary-foreground py-3 font-medium disabled:opacity-60">
+      {pending ? "Please wait…" : sent ? "Verify and sign in" : "Email me a sign-in code"}
+    </button>
+    {sent && <button type="button" className="text-sm underline" onClick={() => { setSent(false); setCode(""); setError(""); }}>Change email or request another code</button>}
+  </form>;
+}

@@ -2,7 +2,7 @@
 
 import posthog from 'posthog-js';
 import React, { useEffect, useMemo, useState, useCallback, useDeferredValue } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerClose } from "@/components/ui/drawer";
@@ -26,7 +26,6 @@ import BookmarkButton from "@/components/BookmarkButton";
 import { useBookmarkedIds } from "@/hooks/useBookmarks";
 import EmptyState from "@/components/EmptyState";
 import { VoiceNotePlayer } from "@/components/VoiceNotePlayer";
-import { JobSearchOnboardingTour } from "@/components/JobSearchOnboardingTour";
 import { useSession } from "@/providers/SessionProvider";
 import Markdown from "react-markdown";
 import { BatchApplyButton } from "@/components/job-search/BatchApplyButton";
@@ -44,10 +43,8 @@ type Props = {
 };
 
 export default function JobSearchClient({ jobs }: Props) {
-  const router = useRouter();
-  const pathname = usePathname();
   const sp = useSearchParams();
-  const { user, loading } = useSession();
+  const { user } = useSession();
 
   // Mobile drawer for job details (breakpoint detected on client)
   const [isMobile, setIsMobile] = useState(() =>
@@ -64,47 +61,8 @@ export default function JobSearchClient({ jobs }: Props) {
     return () => mq.removeEventListener("change", onChange);
   }, []);
 
-  // Job search onboarding tour logic
   const [mounted, setMounted] = useState(false);
-  const [showJobSearchTour, setShowJobSearchTour] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  useEffect(() => {
-    if (!mounted || !user || loading) return;
-
-    // Check for force flag
-    const forceOnboarding = sp?.get('onboarding') === 'forced';
-    const tourKey = `job-search-tour-dismissed-${user.id}`;
-    const hasSeenTour = localStorage.getItem(tourKey);
-
-    // Debug logging (can be removed later)
-    if (process.env.NODE_ENV === 'development') {
-      console.log('[JobSearch Onboarding]', {
-        forceOnboarding,
-        hasSeenTour,
-        tourKey,
-        userId: user.id,
-      });
-    }
-
-    if (forceOnboarding) {
-      // Show immediately when forced, regardless of localStorage
-      setShowJobSearchTour(true);
-      return;
-    }
-
-    if (!hasSeenTour && !sp.get("selected")) {
-      // Show tour after a short delay for better UX
-      const timer = setTimeout(() => {
-        setShowJobSearchTour(true);
-      }, 1000);
-
-      return () => clearTimeout(timer);
-    }
-  }, [mounted, user, loading, sp]);
+  useEffect(() => setMounted(true), []);
 
   const selectedParam = sp.get("selected") || undefined;
   // Local filter state for snappy client-side updates
@@ -433,24 +391,6 @@ export default function JobSearchClient({ jobs }: Props) {
         </DrawerContent>
       </Drawer>
       </div>
-
-      {/* Job Search Onboarding Tour */}
-      {showJobSearchTour && (
-        <JobSearchOnboardingTour
-          onCompleted={() => {
-            // Hide the tour immediately
-            setShowJobSearchTour(false);
-
-            // Remove onboarding parameter from URL if present
-            const newSearchParams = new URLSearchParams(sp?.toString());
-            newSearchParams.delete('onboarding');
-            const newUrl = newSearchParams.toString()
-              ? `${pathname}?${newSearchParams.toString()}`
-              : pathname;
-            router.replace(newUrl || pathname || '/job-search');
-          }}
-        />
-      )}
 
       {/* Batch Apply Modal */}
       <BatchApplyModal

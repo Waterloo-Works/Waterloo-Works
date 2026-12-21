@@ -19,7 +19,7 @@ export default async function ShellLayout({ children }: { children: ReactNode })
   return (
     <div className="shell-layout flex min-h-svh bg-background">
       <AppSidebar />
-      <main className="relative flex flex-1 flex-col">
+      <main className="relative flex min-w-0 flex-1 flex-col">
         {/* Mutually exclusive headers */}
         <div className="pt-14 lg:pt-0">
           <HeaderMobile />
@@ -35,7 +35,7 @@ export default async function ShellLayout({ children }: { children: ReactNode })
           showBottomNodes
           style={{ ['--ticks-top-offset' as any]: '8px', ['--hairline-top' as any]: '0px', ['--hairline-bottom' as any]: '8px' }}
         />
-        <div className="flex-1">{children}</div>
+        <div className="min-w-0 flex-1">{children}</div>
       </main>
     </div>
   );

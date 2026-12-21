@@ -28,7 +28,8 @@ export default async function JobsIndexPage() {
 					</p>
 				</div>
 
-				<div className="space-y-6">
+				<Link href="/agents" className="mb-6 inline-block text-sm underline text-zinc-700">Search or submit jobs with an agent →</Link>
+        <div className="space-y-6">
 					{jobs.map((job) => {
 						return (
 							<Link

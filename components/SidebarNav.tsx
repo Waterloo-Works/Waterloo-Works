@@ -4,6 +4,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTransition, useState } from "react";
 import {
+  Users,
+  Terminal,
   Compass,
   SquareStack,
   Mail,
@@ -23,6 +25,8 @@ type NavItem = {
 };
 
 const iconMap = {
+  Users,
+  Terminal,
   Compass,
   SquareStack,
   Mail,

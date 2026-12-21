@@ -21,6 +21,10 @@
     "directory": ".open-next/assets",
     "binding": "ASSETS"
   },
+  "send_email": [{
+    "name": "VERIFICATION_EMAIL",
+    "allowed_sender_addresses": ["directory@verify.waterloo.app", "login@verify.waterloo.app"]
+  }],
   "services": [
     {
       "binding": "WORKER_SELF_REFERENCE",

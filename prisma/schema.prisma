@@ -319,3 +319,35 @@ model Company {
   careersUrl String?
   summary    String
 }
+
+model DirectoryMember {
+  userId String @id
+  campus String? @unique
+  other String? @unique
+  name String @default("")
+  headline String @default("")
+  organization String @default("")
+  linkedin String @default("")
+  listed Boolean @default(false)
+}
+
+model EmailProof {
+  userId String
+  slot String
+  address String
+  digest String
+  expires DateTime @db.Timestamptz(6)
+  attempts Int @default(0)
+  @@id([userId, slot])
+}
+
+model ListingToken {
+  userId String @id
+  digest String @unique
+  expires DateTime @db.Timestamptz(6)
+}
+model MailLimit {
+  bucket String @id
+  count Int
+  expires DateTime @db.Timestamptz(6)
+}

@@ -45,7 +45,10 @@ export default async function ProfilePage() {
 				</Link>
 			</div>
 
-			{/* Profile Completeness */}
+			<Link className="mb-8 block rounded-xl border bg-card p-4 font-medium hover:underline" href="/directory">
+        Verify your emails and manage your directory card →
+      </Link>
+      {/* Profile Completeness */}
 			<div className="mb-8 rounded-lg border border-zinc-200 bg-white p-6">
 				<div className="mb-2 flex items-center justify-between">
 					<span className="text-sm font-medium text-zinc-700">

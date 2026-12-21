@@ -6,6 +6,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
 	// Static routes
 	const staticRoutes = [
+    { url: baseUrl + '/directory', changeFrequency: 'daily' as const, priority: 0.8 },
+    { url: baseUrl + '/agents', changeFrequency: 'monthly' as const, priority: 0.7 },
 		{
 			url: baseUrl,
 			lastModified: new Date(),

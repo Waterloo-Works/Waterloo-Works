@@ -1,292 +1,100 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { driver, type Driver, type DriveStep } from "driver.js";
-import "driver.js/dist/driver.css";
-import { useSession } from "@/providers/SessionProvider";
-import { updateUserSource } from "@/app/actions/auth";
-import posthog from "posthog-js";
-import confetti from "canvas-confetti";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, Bookmark, Search, Users, X } from "lucide-react";
 
-interface OnboardingTourProps {
-  onCompleted: () => void;
-}
+const steps = [
+  { icon: Search, title: "Find a role", body: "Search by title, company or skill. Filter by location and job type to narrow your results." },
+  { icon: Bookmark, title: "Keep a shortlist", body: "Choose the bookmark beside a job to keep it in Saved. Open the listing to apply on the company’s site." },
+  { icon: Users, title: "Meet people", body: "Find classmates and alumni in People. To join, verify your Waterloo email and a work or personal email." },
+];
 
-export function OnboardingTour({ onCompleted }: OnboardingTourProps) {
-  const { user } = useSession();
-  const driverObj = useRef<Driver | null>(null);
-  const [showSourceInput, setShowSourceInput] = useState(false);
-  const tourCompletedRef = useRef(false);
-  const complete = useRef(onCompleted);
-  useEffect(() => { complete.current = onCompleted; }, [onCompleted]);
+export function OnboardingTour({ onCompleted }: { onCompleted: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const next = useRef<HTMLButtonElement>(null);
+  const finished = useRef(false);
+  const [index, setIndex] = useState(0);
+  const { icon: Icon } = steps[index];
+  const last = index === steps.length - 1;
 
   useEffect(() => {
-    let disposed = false;
-    // Initialize driver.js
-    driverObj.current = driver({
-      showProgress: true,
-      progressText: 'Step {{current}} of {{total}}',
-      nextBtnText: 'Next',
-      prevBtnText: 'Back',
-      doneBtnText: 'Done',
-      showButtons: ['next', 'previous', 'close'],
-      overlayOpacity: 0.5,
-      smoothScroll: true,
-      allowClose: true,
-      onDestroyStarted: () => {
-        // Track if tour was skipped
-        if (!tourCompletedRef.current) {
-          posthog.capture('onboarding_tour_skipped', {
-            lastStep: driverObj.current?.getActiveIndex(),
-          });
-
-        }
-        driverObj.current?.destroy();
-      },
-      onDestroyed: () => {
-        if (disposed) return;
-        if (tourCompletedRef.current) setShowSourceInput(true);
-        else complete.current();
-      },
-      onNextClick: () => {
-        const currentIndex = driverObj.current?.getActiveIndex() ?? 0;
-        // Check if this is the last step (now 5 steps total, so index 4 is the last)
-        if (currentIndex === 4) {
-          tourCompletedRef.current = true;
-        }
-        driverObj.current?.moveNext();
-      },
-      steps: [
-        {
-          element: 'body',
-          popover: {
-            title: '👋 Welcome to Waterloo App!',
-            description: 'Let\'s take a quick tour to help you get started. You\'ll discover how to find jobs, save opportunities, and stay organized.',
-            side: 'top',
-            align: 'center',
-          },
-        },
-        {
-          element: '[data-tour="sidebar"]',
-          popover: {
-            title: 'Navigate with ease',
-            description: 'Use the sidebar to explore different sections: Browse jobs, search with filters, view your saved jobs, and access your profile.',
-            side: 'right',
-            align: 'start',
-          },
-        },
-        {
-          element: '[data-tour="job-search"]',
-          popover: {
-            title: 'Find your next opportunity',
-            description: 'Search and filter jobs by location, type, remote options, and more. We curate opportunities specifically for Waterloo talent.',
-            side: 'right',
-            align: 'start',
-          },
-        },
-        {
-          element: '[data-tour="bookmarks"]',
-          popover: {
-            title: 'Save interesting jobs',
-            description: 'Bookmark jobs you want to review later. Access all your saved opportunities from the Saved section anytime.',
-            side: 'right',
-            align: 'start',
-          },
-        },
-        {
-          element: 'body',
-          popover: {
-            title: '💬 Join our Discord community',
-            description: 'Connect with other Waterloo students and alumni! Share experiences, get job advice, and stay updated. <a href="https://discord.gg/nZnqjzrp" target="_blank" rel="noopener noreferrer" style="color: #5865F2; text-decoration: underline;">Join Discord →</a>',
-            side: 'top',
-            align: 'center',
-          },
-        },
-      ],
-    });
-
-    // Start tour after a short delay
-    const timer = setTimeout(() => {
-      posthog.capture('onboarding_tour_started');
-      driverObj.current?.drive();
-    }, 500);
-
+    const node = dialog.current!;
+    const origin = document.activeElement;
+    const overflow = document.documentElement.style.overflow;
+    document.documentElement.style.overflow = "hidden";
+    node.showModal();
+    next.current?.focus({ preventScroll: true });
     return () => {
-      disposed = true;
-      clearTimeout(timer);
-      if (driverObj.current) {
-        driverObj.current.destroy();
-      }
+      node.close();
+      document.documentElement.style.overflow = overflow;
+      if (origin instanceof HTMLElement && origin.isConnected) origin.focus({ preventScroll: true });
     };
-  }, [user]);
+  }, []);
 
-  // Inline source collection form (part of the page, not a modal)
-  if (showSourceInput) {
-    return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-6 bg-background/60 backdrop-blur-sm">
-        <div className="w-full max-w-md bg-card border border-border rounded-2xl p-8 shadow-xl">
-          <h2 className="font-header text-3xl font-medium mb-3 text-foreground">
-            One more thing...
-          </h2>
-          <p className="text-base text-muted-foreground mb-6">
-            How did you hear about us?
-          </p>
-
-          <SourceCollectionForm onCompleted={onCompleted} />
-          <button type="button" className="mt-4 text-sm underline text-muted-foreground"
-            onClick={onCompleted}>Skip for now</button>
-        </div>
-      </div>
-    );
+  function finish() {
+    if (finished.current) return;
+    finished.current = true;
+    dialog.current?.close();
+    onCompleted();
+  }
+  function forward() {
+    if (last) finish();
+    else setIndex(i => Math.min(i + 1, steps.length - 1));
+  }
+  function back() {
+    if (index === 1) next.current?.focus({ preventScroll: true });
+    setIndex(i => Math.max(i - 1, 0));
+  }
+  function navigate(e: KeyboardEvent<HTMLDialogElement>) {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.nativeEvent.isComposing) return;
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.repeat) return;
+    if (document.activeElement?.tagName === "A") next.current?.focus({ preventScroll: true });
+    if (e.key === "ArrowLeft") back();
+    else forward();
   }
 
-  return null;
-}
-
-function SourceCollectionForm({ onCompleted }: { onCompleted: () => void }) {
-  const [source, setSource] = useState("");
-  const [customSource, setCustomSource] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const fireConfetti = () => {
-    const count = 200;
-    const defaults = {
-      origin: { y: 0.7 }
-    };
-
-    function fire(particleRatio: number, opts: confetti.Options) {
-      confetti({
-        ...defaults,
-        ...opts,
-        particleCount: Math.floor(count * particleRatio)
-      });
-    }
-
-    fire(0.25, {
-      spread: 26,
-      startVelocity: 55,
-    });
-    fire(0.2, {
-      spread: 60,
-    });
-    fire(0.35, {
-      spread: 100,
-      decay: 0.91,
-      scalar: 0.8
-    });
-    fire(0.1, {
-      spread: 120,
-      startVelocity: 25,
-      decay: 0.92,
-      scalar: 1.2
-    });
-    fire(0.1, {
-      spread: 120,
-      startVelocity: 45,
-    });
-  };
-
-  const submitSource = async (finalSource: string) => {
-    setIsSubmitting(true);
-    setError(null);
-
-    posthog.capture('source_submitted', { source: finalSource });
-    const result = await updateUserSource(finalSource);
-
-    if (result.success) {
-      posthog.capture('onboarding_tour_completed');
-
-      // Celebrate with confetti! 🎉
-      fireConfetti();
-
-      // Delay navigation slightly so user sees confetti
-      setTimeout(() => {
-        onCompleted();
-      }, 800);
-    } else {
-      setError("Failed to save. Please try again.");
-      setIsSubmitting(false);
-    }
-  };
-
-  // Auto-submit when dropdown changes (unless "other" is selected)
-  const handleSourceChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const selectedValue = e.target.value;
-    setSource(selectedValue);
-
-    // If not "other" and not empty, auto-submit
-    if (selectedValue && selectedValue !== "other") {
-      submitSource(selectedValue);
-    }
-  };
-
-  // Submit custom source when form is submitted
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (customSource.trim()) {
-      submitSource(customSource);
-    }
-  };
-
-  return (
-    <form onSubmit={handleSubmit} className="space-y-5">
-      <div>
-        <label htmlFor="source" className="block text-sm font-medium text-muted-foreground mb-2">
-          Select an option
-        </label>
-        <select
-          id="source"
-          value={source}
-          onChange={handleSourceChange}
-          disabled={isSubmitting}
-          className="w-full px-4 py-3 border border-input rounded-lg bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-foreground transition-all disabled:opacity-50"
-          required
-        >
-          <option value="">Choose...</option>
-          <option value="friend">Friend or colleague</option>
-          <option value="reddit">Reddit</option>
-          <option value="twitter">Twitter/X</option>
-          <option value="linkedin">LinkedIn</option>
-          <option value="facebook">Facebook</option>
-          <option value="search">Search engine</option>
-          <option value="university">University/School</option>
-          <option value="other">Other</option>
-        </select>
+  return <dialog ref={dialog} aria-labelledby="welcome-title" aria-describedby="welcome-body"
+    onCancel={e => { e.preventDefault(); finish(); }} onKeyDown={navigate}
+    className="m-auto max-h-[92dvh] w-[min(27rem,92vw)] overflow-y-auto rounded-3xl border-0 bg-white p-0 text-left text-stone-950 shadow-2xl [&_button:focus-visible]:outline [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-2 [&_button:focus-visible]:outline-emerald-700 backdrop:bg-black/45 backdrop:backdrop-blur-sm">
+    <div className="flex items-center justify-between px-5 pt-4">
+      <div className="flex items-center gap-2 text-sm font-medium text-stone-600">
+        <Icon size={18} aria-hidden /> Quick tour
       </div>
-
-      {source === "other" && (
-        <>
-          <div>
-            <label htmlFor="customSource" className="block text-sm font-medium text-muted-foreground mb-2">
-              Please specify
-            </label>
-            <textarea
-              id="customSource"
-              value={customSource}
-              onChange={(e) => setCustomSource(e.target.value)}
-              placeholder="Tell us how you found us..."
-              className="w-full px-4 py-3 border border-input rounded-lg bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-foreground min-h-[80px] resize-none transition-all"
-              required
-              autoFocus
-            />
-          </div>
-
-          <button
-            type="submit"
-            disabled={isSubmitting || !customSource.trim()}
-            className="w-full px-6 py-3 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-all disabled:opacity-50 disabled:cursor-not-allowed font-medium"
-          >
-            {isSubmitting ? "Saving..." : "Continue"}
-          </button>
-        </>
-      )}
-
-      {error && (
-        <div className="text-sm text-destructive">
-          {error}
-        </div>
-      )}
-    </form>
-  );
+      <button type="button" aria-label="Skip tour" onClick={finish} className="grid size-11 place-items-center rounded-full hover:bg-stone-100"><X size={19}/></button>
+    </div>
+    <div aria-live="polite" aria-atomic="true" className="px-6 pt-3">
+      <div className="mb-4 flex items-center gap-2 text-xs font-medium text-stone-600">
+        <span>Step {index + 1} of {steps.length}</span>
+        {steps.map((s, i) => <span key={s.title} aria-hidden className={i <= index ? "h-1 w-5 rounded bg-emerald-800" : "h-1 w-5 rounded bg-stone-200"}/>)}
+      </div>
+      {/* The tallest step sets the size. Inactive steps neither receive focus nor enter the accessibility tree. */}
+      <div className="grid pb-4">
+        {steps.map((step, i) => <div key={step.title} aria-hidden={i !== index}
+          className={"col-start-1 row-start-1 " + (i === index ? "" : "invisible pointer-events-none")}>
+          <h2 id={i === index ? "welcome-title" : undefined} className="font-header text-3xl leading-tight tracking-tight">{step.title}</h2>
+          <p id={i === index ? "welcome-body" : undefined} className="mt-3 text-base leading-relaxed text-stone-600">{step.body}</p>
+          {i === steps.length - 1 && <a className="mt-1 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-emerald-800 underline underline-offset-4"
+            href="https://discord.gg/mCQxDnKtNu" tabIndex={i === index ? 0 : -1} target="_blank" rel="noopener noreferrer">
+            Join Discord <ArrowUpRight size={15}/>
+          </a>}
+        </div>)}
+      </div>
+    </div>
+    <div className="px-6 pb-6">
+      <p className="mb-4 flex flex-wrap items-center gap-1 text-xs font-medium text-stone-700 min-[370px]:gap-1.5 min-[370px]:text-sm">
+        <span className="hidden min-[370px]:inline">Use</span> <kbd className="rounded-md border border-stone-300 bg-stone-50 px-1.5 font-sans text-lg leading-6">←</kbd>
+        <kbd className="rounded-md border border-stone-300 bg-stone-50 px-1.5 font-sans text-lg leading-6">→</kbd> to navigate
+        <span className="whitespace-nowrap">· Esc to skip</span>
+      </p>
+      <div className="flex items-center justify-between gap-2 border-t border-stone-200 pt-4 text-sm font-medium">
+        <button type="button" disabled={!index} aria-keyshortcuts="ArrowLeft" onClick={back}
+          className="flex min-h-11 items-center gap-2 rounded-full px-3 hover:bg-stone-100 disabled:cursor-default disabled:text-stone-400 disabled:hover:bg-transparent"><ArrowLeft size={16}/> Back</button>
+        <button type="button" ref={next} aria-keyshortcuts="ArrowRight" onClick={forward}
+          className="flex min-h-11 min-w-28 items-center justify-center gap-2 rounded-full bg-stone-950 px-5 text-white hover:bg-stone-800">{last ? "Done" : "Next"} <ArrowRight size={16}/></button>
+      </div>
+    </div>
+  </dialog>;
 }

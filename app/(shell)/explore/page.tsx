@@ -1,3 +1,4 @@
+import { QuickTour } from "@/components/TourGate";
 import Link from "next/link";
 import Image from "next/image";
 import { ChevronRight } from "lucide-react";
@@ -65,7 +66,10 @@ export default async function ExplorePage() {
     <>
       <header className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 pb-6 pt-8 md:px-8 md:pt-14">
         <h1 className="font-header text-h2 tracking-tight-04 text-foreground">Explore</h1>
-        <CreateAlertButton region="ALL" initialActive={globalAlertActive} />
+        <div className="flex items-center gap-4">
+          <QuickTour className="inline-flex min-h-11 items-center text-sm underline underline-offset-4">Quick tour</QuickTour>
+          <CreateAlertButton region="ALL" initialActive={globalAlertActive} />
+        </div>
       </header>
 
       {/* Top hero band with Waterloo building illustration */}

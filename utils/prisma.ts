@@ -89,6 +89,7 @@ const ALLOWED_MODELS = new Set([
   "blog",
   "resource",
   "company",
+  "directoryMember", "emailProof", "listingToken", "mailLimit",
 ]);
 
 const ALLOWED_CLIENT_METHODS = new Set([

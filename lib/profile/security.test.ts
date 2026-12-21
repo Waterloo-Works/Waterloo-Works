@@ -9,6 +9,7 @@ test("accepts an ordinary profile edit", () => {
 });
 
 test("rejects system-managed profile fields", () => {
+  assert.equal(profileFields.safeParse({ isPublic: true }).success, false);
   for (const field of ["user", "userId", "id", "isAdmin", "resumeUrl", "resumeRawText", "completionScore"]) {
     assert.equal(profileFields.safeParse({ [field]: null }).success, false, field);
   }

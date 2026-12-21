@@ -9,6 +9,8 @@ const items = [
   { label: "Explore", href: "/explore" },
   { label: "Saved", href: "/bookmarks" },
   { label: "Jobs", href: "/job-search" },
+  { label: "Directory", href: "/directory", iconName: "Users", section: "secondary" },
+  { label: "For agents", href: "/agents", iconName: "Terminal", section: "secondary" },
   { label: "Companies", href: "/companies" },
   { label: "Resources", href: "/resources" },
   { label: "Events", href: "/events" },

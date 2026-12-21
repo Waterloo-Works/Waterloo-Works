@@ -31,7 +31,7 @@ export const profileFields = z.object({
   employmentTypes: z.array(z.enum(["FULL_TIME", "PART_TIME", "CONTRACT", "INTERNSHIP", "OTHER"])).max(5).optional(),
   minSalary: integer,
   maxSalary: integer,
-  isPublic: z.boolean().optional(),
+  // Directory visibility is handled separately after both address checks.
   isSearchable: z.boolean().optional(),
   linkedinUrl: website,
   githubUrl: website,
