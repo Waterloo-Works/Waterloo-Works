@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { X } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import {
-  Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarTrigger, useSidebar,
+  Sidebar, SidebarContent, SidebarFooter, SidebarHeader, Button, useSidebar,
 } from "glisse";
 import { SidebarNav } from "./SidebarNav";
 import { ThemeToggle } from "./ThemeToggle";
@@ -21,7 +22,7 @@ export default function AppSidebar({ children }: { children: ReactNode }) {
           <Link href="/" className="py-3 font-header text-base italic">waterloo.app</Link>
           <div className="flex items-center gap-2">
             <ThemeToggle />
-            <SidebarTrigger size="lg" aria-label="Close menu" className="lg:!hidden" />
+            <Button size="lg" icon={<X />} aria-label="Close menu" onClick={() => setOpenMobile(false)} className="lg:!hidden" />
           </div>
         </div>
       </SidebarHeader>

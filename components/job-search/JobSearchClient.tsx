@@ -437,7 +437,7 @@ function Header({
       </header>
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative w-full md:min-w-[225px] md:flex-1" data-tour="search-input">
-          <SearchField size="lg" aria-label="Search jobs" className="w-full"
+          <SearchField size="lg" aria-label="Search jobs" className="w-full !max-w-none"
             value={q} placeholder="Search roles, companies or cities"
             onValueChange={value => onChange({ q: value || undefined })} />
         </div>
@@ -523,7 +523,7 @@ function Header({
               posthog.capture('job_search_filters_cleared');
               onChange({ q: undefined, type: "", loc: "", tags: "", remote: "" });
             }}
-            className="h-10 rounded-full border bg-card px-3 text-sm text-foreground hover:bg-muted"
+            aria-label="Clear all filters" className="h-10 rounded-full border bg-card px-3 text-sm text-foreground hover:bg-muted"
           >
             Clear
           </button>
@@ -549,7 +549,7 @@ const locationChips = [
 function Chip({ label, active, onClick }: { label: string; active: boolean; onClick: () => void }) {
   return (
     <Button size="lg" onClick={onClick} aria-pressed={active}
-      variant={active ? "filled" : "glass"}>{label}</Button>
+      tint={active ? "#844628" : undefined} variant={active ? "filled" : "glass"}>{label}</Button>
   );
 }
 

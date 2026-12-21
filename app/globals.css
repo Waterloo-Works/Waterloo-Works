@@ -656,3 +656,10 @@
   --lg-segment-label: hsl(var(--foreground));
   --lg-ring: hsl(var(--foreground));
 }
+
+/* Reserve the mobile layout before Glisse measures the sidebar on hydration. */
+@media (max-width: 1023px) {
+  .shell-layout { --lg-sidebar-width: 0px; --lg-sidebar-inset: 0px; }
+  .shell-layout:has(> [data-mobile]) { --lg-sidebar-inset: 8px; }
+  .shell-layout > .lg-sidebar:not([data-mobile]) { visibility: hidden; }
+}

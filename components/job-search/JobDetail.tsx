@@ -20,7 +20,7 @@ export function JobDetail({ job, team, related, initialSaved, onSelect }: {
   const comp = job.salaryMin && job.salaryMax ? `${job.salaryMin} – ${job.salaryMax}`
     : job.salaryMin ? `${job.salaryMin}+` : job.salaryMax ? `Up to ${job.salaryMax}` : null;
   const url = job.contactUrl && /^(https?:\/\/|mailto:)/i.test(job.contactUrl) ? job.contactUrl : null;
-  return <article className="mx-auto w-full max-w-3xl break-words p-5 pt-4 md:p-7 xl:p-10">
+  return <article className="mx-auto w-full max-w-3xl break-words px-1 pb-4 pt-2 md:p-7 xl:p-10">
     <header className="flex flex-wrap items-center gap-3">
       <FaviconImage company={job.company} src={job.companyImageUrl} alt="" className="size-12" />
       <div className="min-w-0 flex-1">

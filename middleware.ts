@@ -2,7 +2,9 @@ import { updateSession } from '@/utils/supabase/middleware'
 import { NextResponse, type NextRequest } from 'next/server'
 
 export async function middleware(request: NextRequest) {
-  if (process.env.NEXT_PUBLIC_IS_PREVIEW && request.nextUrl.hostname === "waterloo-labs-preview.edenchan717.workers.dev") {
+  // Keep sign-in and its PKCE cookie on the single approved callback origin.
+  if (process.env.NEXT_PUBLIC_IS_PREVIEW && request.nextUrl.pathname === "/login" &&
+      request.nextUrl.hostname.endsWith(".workers.dev")) {
     const target = new URL(process.env.NEXT_PUBLIC_APP_URL!)
     target.pathname = request.nextUrl.pathname
     target.search = request.nextUrl.search

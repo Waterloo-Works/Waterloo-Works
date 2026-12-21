@@ -1,3 +1,4 @@
+import universityLinks from "./university-links.json";
 import Link from "next/link";
 import { ArrowUpRight, ArrowRight } from "lucide-react";
 import { prisma } from "@/utils/prisma";
@@ -5,11 +6,6 @@ import { ResourcesArt } from "@/components/CampusGoose";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Resources · Waterloo.app" };
-
-const universityLinks = [
-  { title: "Co-op dates and deadlines", url: "https://uwaterloo.ca/co-operative-education/important-dates" },
-  { title: "Centre for Career Development", url: "https://uwaterloo.ca/career-development/" },
-];
 
 export default async function Resources() {
   const resources = await prisma.resource.findMany({
