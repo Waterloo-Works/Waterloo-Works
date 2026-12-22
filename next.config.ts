@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 import { withContentCollections } from "@content-collections/next";
 
 const nextConfig: NextConfig = {
+  // Give each deployed build a fresh URL for its JavaScript and CSS.
+  deploymentId: process.env.WATERLOO_RELEASE || process.env.WORKERS_CI_COMMIT_SHA || process.env.GITHUB_SHA,
   // Link previews, including Messages, must see metadata before </head> without JavaScript.
   htmlLimitedBots: /.*/,
 	async headers() {

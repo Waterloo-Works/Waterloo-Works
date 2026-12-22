@@ -31,7 +31,7 @@ export async function media(request: Request, { params }: MediaContext, video: b
   const card = await getCard(kind, id);
   if (!card) return new Response(null, { status: 404 });
   const key = new URL("/share/" + card.key + (video ? "/preview.mp4" : ""), origin);
-  key.searchParams.set("v", digest("glass-1:" + JSON.stringify(card)).slice(0, 20));
+  key.searchParams.set("v", digest((process.env.NEXT_DEPLOYMENT_ID || "glass-1") + ":" + JSON.stringify(card)).slice(0, 20));
   const cache = (globalThis.caches as (CacheStorage & { default?: Cache }) | undefined)?.default;
   const hit = await cache?.match(key.href).catch(() => undefined);
   let bytes: ArrayBuffer;

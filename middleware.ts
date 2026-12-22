@@ -1,3 +1,4 @@
+import { cacheCookie, cacheResetLifetime, cacheVersion } from "@/lib/browserCache"
 import { draftGuide } from "@/lib/drafts/guide"
 import { guideResponse, guideVary, wantsMarkdown } from "@/lib/agentGuide"
 import { updateSession } from '@/utils/supabase/middleware'
@@ -26,6 +27,14 @@ export async function middleware(request: NextRequest) {
   const draft = process.env.NEXT_PUBLIC_IS_PREVIEW === "1" && path === "/post-job"
   if (draft && wantsMarkdown(request)) return draftGuide(request)
   const response = await updateSession(request)
+  const maxAge = cacheResetLifetime(request, request.cookies.get(cacheCookie)?.value)
+  if (maxAge > 0) {
+    response.headers.set("Clear-Site-Data", '"cache"')
+    response.headers.set("Cache-Control", "private, no-store, max-age=0, must-revalidate")
+    response.cookies.set(cacheCookie, cacheVersion, {
+      httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge,
+    })
+  }
   if (draft) {
     response.headers.append("Vary", guideVary)
     response.headers.set("Cache-Control", "private, no-store, no-transform")
