@@ -15,6 +15,9 @@ export default async function Agents() {
     <Terminal size={24} className="mb-4" />
     <h1 className="font-header text-4xl sm:text-5xl tracking-tight">For agents</h1>
     <p className="mt-4 text-muted-foreground">Search approved jobs and public directory cards without a key. Give your agent a limited token only when you want it to submit a job.</p>
+    <a href="/mcp" className="mt-5 inline-flex min-h-11 items-center rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground hover:opacity-90">
+      Connect your AI app
+    </a>
     <div className="flex gap-5 mt-4 text-sm underline">
       <a href="/llms.txt">Agent instructions</a><a href="/openapi.json">OpenAPI schema</a>
     </div>

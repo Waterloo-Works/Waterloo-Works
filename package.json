@@ -22,7 +22,7 @@
 		"seo:urls:raw": "tsx scripts/get-all-urls.ts raw",
 		"seo:urls:export": "tsx scripts/get-all-urls.ts export",
 		"seo:urls:indexnow": "tsx scripts/get-all-urls.ts indexnow",
-		"test": "node --test lib/db/hyperdrive.test.ts lib/auth/provision-user.test.ts lib/profile/security.test.ts lib/directory/policy.test.ts lib/favicon.test.ts lib/events.test.ts lib/search/rolePresets.test.ts"
+		"test": "node --test lib/db/hyperdrive.test.ts lib/auth/provision-user.test.ts lib/profile/security.test.ts lib/directory/policy.test.ts lib/favicon.test.ts lib/events.test.ts lib/search/rolePresets.test.ts lib/mcp/setup.test.ts"
 	},
 	"dependencies": {
 		"@hookform/resolvers": "^4.1.3",
