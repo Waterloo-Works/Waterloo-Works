@@ -25,7 +25,7 @@ export function DraftCopy({ prompt = false }: { prompt?: boolean }) {
 
   return <div className={prompt ? "space-y-4" : "flex flex-wrap items-center gap-2 rounded-2xl border bg-card p-2 pl-4 shadow-sm"}>
     <p ref={field} className={prompt ? "select-all whitespace-pre-line leading-relaxed text-muted-foreground" :
-      "min-w-0 flex-1 select-all break-all font-mono text-xs leading-relaxed sm:text-sm"}>{text}</p>
+      "min-w-0 flex-1 select-all break-words font-mono text-xs leading-relaxed sm:text-sm"}>{text}</p>
     <button type="button" aria-label={prompt ? "Copy draft instructions" : "Copy draft guide link"} onClick={copy}
       className="inline-flex min-h-11 min-w-24 items-center justify-center gap-2 rounded-full bg-primary px-3 py-2 text-sm font-medium text-primary-foreground">
       <Copy size={15} aria-hidden /><span aria-live="polite">{state || (prompt ? "Copy instructions" : "Copy")}</span>

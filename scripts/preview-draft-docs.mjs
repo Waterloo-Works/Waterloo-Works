@@ -19,5 +19,5 @@ writeFileSync(target+"llms.txt", [
   "[Agent guide](" + origin + "/agents.md)",
   "[Public read API](" + origin + "/openapi.json)",
   "[Private job draft instructions](" + origin + "/post-job?format=md)",
-  "Prepare one job from the employer’s official posting. Only a verified employer or signed-in admin can check a draft. No submission or publishing. Never ask for credentials.",
+  "Separate general hiring contacts from confirmed roles. Never send an email address to an agent. Only a verified employer or signed-in admin can check a draft. No submission or publishing. Never ask for credentials.",
 ].join("\n\n")+"\n");

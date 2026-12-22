@@ -19,6 +19,9 @@ test("normal browsers, Next navigation and server actions stay in the app", () =
     assert.equal(wantsMarkdown(request(accept)), false);
   }
   assert.equal(wantsMarkdown(request("*/*", "?_rsc=123")), false);
+  assert.equal(wantsMarkdown(request("*/*", "", {"sec-fetch-dest": "empty"})), false);
+  assert.equal(wantsMarkdown(request("text/markdown", "", {"sec-fetch-dest": "empty"})), true);
+  assert.equal(wantsMarkdown(request("text/x-component", "?format=md")), false);
   assert.equal(wantsMarkdown(request("*/*", "", {rsc: "1"})), false);
   assert.equal(wantsMarkdown(new Request("https://example.org/agents", {method: "POST"})), false);
 });

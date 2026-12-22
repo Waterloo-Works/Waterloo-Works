@@ -36,18 +36,36 @@ const plain = (min: number, max: number) => z.string().trim().min(min).max(max)
 const detail = plain(28, 320).refine(s => new Set(s.toLowerCase().match(/[\p{L}\p{N}+#]+/gu)).size >= 5);
 const link = z.string().trim().max(500).regex(/^https:\/\/[a-z\d.-]+(?:\/[a-z\d._~+/-]*)?$/i)
   .refine(s => !s.includes("..") && !s.includes("/./") && !s.slice(8).includes("//") && URL.canParse(s));
-const shape = z.strictObject({
+const base = z.strictObject({
   company: plain(2, 90), companyUrl: link, position: plain(4, 100), employmentType: z.enum(kinds),
-  location: plain(2, 100), applyUrl: link, responsibility: detail, requirement: detail,
+  location: plain(2, 100), applyUrl: link.optional(), applyByEmail: z.literal(true).optional(), responsibility: detail, requirement: detail,
 });
-export type Draft = z.infer<typeof shape>;
-const tips: Record<keyof Draft, string> = {
+const shape = base.refine(d => Boolean(d.applyUrl) !== Boolean(d.applyByEmail), { path: ["applyUrl"] });
+const contact = base.pick({ company: true, companyUrl: true }).extend({ kind: z.literal("CONTACT") });
+export type Draft = z.infer<typeof shape> | z.infer<typeof contact>;
+
+export function validInbox(email: string, website: string) {
+  const domain = websiteDomain(website);
+  return !!domain && email.length <= 254 && z.email().safeParse(email).success &&
+    email.split("@")[1].toLowerCase() === domain;
+}
+
+// An address belongs only in the local file. Strip it before validating a reimport.
+export function readLocal(input: unknown) {
+  if (input && typeof input === "object" && "contactEmail" in input) {
+    const { contactEmail, ...fields } = input;
+    return { fields, email: typeof contactEmail === "string" ? contactEmail : "" };
+  }
+  return { fields: input, email: "" };
+}
+const tips: Record<keyof z.infer<typeof shape>, string> = {
   company: "Use the employer’s official name.",
   companyUrl: "Use the employer’s HTTPS homepage without tracking.",
   position: "Use the specific job title from the posting.",
   employmentType: "Use a listed employment type.",
   location: "Include the city or eligible remote region.",
-  applyUrl: "Use the direct HTTPS role link without query strings or tracking.",
+  applyUrl: "Use either a direct HTTPS job link or applyByEmail set to true, never both.",
+  applyByEmail: "For email applications, set applyByEmail to true and omit applyUrl.",
   responsibility: "Describe one concrete task in at least five words. Remove filler and contact details.",
   requirement: "Give one specific qualification from the source in at least five words. Remove filler and contact details.",
 };
@@ -75,9 +93,10 @@ export function checkDraft(input: unknown, access: Access): Check {
 }
 
 export function parseDraft(input: unknown): Check {
-  const parsed = shape.safeParse(input);
+  const parsed = input && typeof input === "object" && "kind" in input
+    ? contact.safeParse(input) : shape.safeParse(input);
   if (!parsed.success) {
-    const errors = parsed.error.issues.map(i => tips[i.path[0] as keyof Draft] ?? "Return only the eight requested fields as a single JSON object.");
+    const errors = parsed.error.issues.map(i => tips[i.path[0] as keyof typeof tips] ?? "Use the requested fields only. Enter email separately after checking.");
     return { errors: [...new Set(errors)] };
   }
   return { draft: parsed.data };
@@ -91,7 +110,8 @@ function checkEmployer(d: Draft, access: Extract<Access, { employers: Employer[]
   }
   const errors: string[] = [];
   if (new URL(d.companyUrl).pathname !== "/") errors.push(tips.companyUrl);
-  if (!roleLink(new URL(d.applyUrl), domain, employer)) errors.push("Link to a specific role on the employer’s site or its registered hiring board.");
+  if ("kind" in d) return errors.length ? { errors } : { draft: { ...d, company: employer?.name ?? d.company } };
+  if (d.applyUrl && !roleLink(new URL(d.applyUrl), domain, employer)) errors.push("Link to a specific role on the employer’s site or its registered hiring board.");
   if (/^(role|job|intern(ship)?|hiring|developer|engineer|employee|join us|various|open position)$/i.test(d.position)) errors.push(tips.position);
   if (/^(anywhere|remote|hybrid|onsite|on-site|unknown)$/i.test(d.location)) errors.push(tips.location);
   if (clean(d.responsibility) === clean(d.requirement)) errors.push("Use distinct facts for the task and qualification.");
@@ -100,6 +120,7 @@ function checkEmployer(d: Draft, access: Extract<Access, { employers: Employer[]
 }
 
 export function isDuplicate(draft: Draft, jobs: { position: string; location: string; contactUrl: string | null }[]) {
-  return jobs.some(j => j.contactUrl?.split(/[?#]/)[0].replace(/\/$/, "") === draft.applyUrl.replace(/\/$/, "") ||
+  if ("kind" in draft) return false;
+  return jobs.some(j => (draft.applyUrl && j.contactUrl?.split(/[?#]/)[0].replace(/\/$/, "") === draft.applyUrl.replace(/\/$/, "")) ||
     (clean(j.position) === clean(draft.position) && clean(j.location) === clean(draft.location)));
 }

@@ -32,7 +32,7 @@ export async function validateRequest(req: Request, access: () => Promise<Access
     catch { return reply(400, { errors: ["Paste one JSON object without code fences."] }); }
     const result = checkDraft(body, actor);
     if ("errors" in result) return reply(422, result);
-    if (await duplicate(result.draft)) return reply(409, { errors: ["This role or link is already on the public board."] });
+    if (!("kind" in result.draft) && await duplicate(result.draft)) return reply(409, { errors: ["This role or link is already on the public board."] });
     return reply(200, { status: "draft", ...result });
   } catch { return reply(503, { errors: ["Could not check the draft. Try again later."] }); }
 }

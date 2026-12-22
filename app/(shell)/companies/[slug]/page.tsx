@@ -35,6 +35,10 @@ export default async function CompanyPage({ params }: Props) {
         <a className="underline" href={referred(company.website)} rel="noopener noreferrer" target="_blank">Website ↗</a>
         {company.careersUrl && <a className="underline" href={referred(company.careersUrl)} rel="noopener noreferrer" target="_blank">Careers ↗</a>}
       </div>
+      <a className="mb-6 inline-flex items-center gap-2 text-sm font-medium underline underline-offset-4"
+        href={"https://preview.waterloo.app/post-job?company=" + encodeURIComponent(company.slug) + "&ref=waterloo.app"}>
+        Hiring by email? Draft a contact
+      </a>
       <h2 className="font-header text-2xl tracking-tight-02 mb-4">{jobs.length} open {jobs.length === 1 ? "role" : "roles"}</h2>
       {jobs.map(job => (
         <Link className="block py-4 border-t hover:underline" key={job.id}

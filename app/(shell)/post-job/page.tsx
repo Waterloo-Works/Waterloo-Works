@@ -37,6 +37,6 @@ export const metadata: Metadata = preview ? {
   },
 };
 
-export default async function PostJobPage() {
-  return preview ? <DraftPage /> : <PostJobForm />;
+export default async function PostJobPage({ searchParams }: { searchParams: Promise<{company?: string}> }) {
+  return preview ? <DraftPage company={(await searchParams).company} /> : <PostJobForm />;
 }

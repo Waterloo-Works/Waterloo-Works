@@ -132,3 +132,35 @@ test("preview blocks legacy job mutations and never writes through the draft han
     }
   }
 });
+
+test("a hiring contact has no opening, address in the request, or duplicate job lookup", async () => {
+  const {readLocal,validInbox}=await import("./policy.ts");
+  const sky={name:"Skyflare",website:"https://skyflare.tech/",careersUrl:"https://skyflare.tech/careers/"};
+  const contact={kind:"CONTACT",company:sky.name,companyUrl:sky.website};
+  const actor=authorize({...user,email:"synthetic@skyflare.tech"},false,[sky]);
+  const local=readLocal({...contact,contactEmail:"test@example.org"});
+  assert.deepEqual(local.fields,contact);
+  assert.equal(validInbox(local.email,contact.companyUrl),false);
+  assert.equal(validInbox("test@example.org",draft.companyUrl),true);
+  for (const address of ["x@example.org.evil.net","x@invalid","x@example.org?bcc=other","a@example.org\nx",""]) {
+    assert.equal(validInbox(address,draft.companyUrl),false);
+  }
+  assert.deepEqual(checkDraft(contact,actor),{draft:contact});
+  assert.ok("errors" in checkDraft(contact,employer));
+  assert.ok("errors" in checkDraft({...contact,position:"Software Intern"},actor));
+  const run=(body:unknown)=>validateRequest(request(body),async()=>actor,async()=>{throw Error("No lookup for a general contact");});
+  assert.equal((await run({...contact,contactEmail:local.email})).status,422);
+  const r=await run(local.fields);
+  assert.deepEqual(await r.json(),{status:"draft",draft:contact});
+});
+test("email-only applications need role facts and cannot include contact information",async()=>{
+  const {applyUrl,...fields}=draft;
+  const byEmail={...fields,applyByEmail:true as const};
+  assert.deepEqual(checkDraft(byEmail,employer),{draft:byEmail});
+  for(const d of [fields,{...byEmail,applyUrl},{...byEmail,contactEmail:"test@example.org"},{...byEmail,requirement:"TBD"}]){
+    assert.ok("errors" in checkDraft(d,employer));
+  }
+  assert.ok(isDuplicate(byEmail,[{...draft,contactUrl:null}]));
+  const response=await validateRequest(request(byEmail),async()=>employer,async()=>true);
+  assert.equal(response.status,409);
+});
