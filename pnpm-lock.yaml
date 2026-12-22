@@ -46,9 +46,12 @@ importers:
       '@hookform/resolvers':
         specifier: ^4.1.3
         version: 4.1.3(react-hook-form@7.63.0(react@19.1.10))
+      '@modelcontextprotocol/server':
+        specifier: ^2.6.0
+        version: 2.6.0
       '@opennextjs/cloudflare':
         specifier: ^1.20.19
-        version: 1.20.19(next@15.5.31(@types/node@20.19.19)(react-dom@19.1.10(react@19.1.10))(react@19.1.10))(wrangler@4.169.1(@types/node@20.19.19))
+        version: 1.20.19(next@15.5.31(@opentelemetry/api@1.9.1)(@types/node@20.19.19)(react-dom@19.1.10(react@19.1.10))(react@19.1.10))(wrangler@4.169.1(@types/node@20.19.19))
       '@prisma/adapter-pg':
         specifier: ^6.16.3
         version: 6.16.3
@@ -204,7 +207,7 @@ importers:
         version: 1.66.8
       next:
         specifier: 15.5.31
-        version: 15.5.31(@types/node@20.19.19)(react-dom@19.1.10(react@19.1.10))(react@19.1.10)
+        version: 15.5.31(@opentelemetry/api@1.9.1)(@types/node@20.19.19)(react-dom@19.1.10(react@19.1.10))(react@19.1.10)
       next-themes:
         specifier: ^0.4.6
         version: 0.4.6(react-dom@19.1.10(react@19.1.10))(react@19.1.10)
@@ -283,7 +286,7 @@ importers:
         version: 0.1.4(@content-collections/core@0.15.6(typescript@5.9.3))
       '@content-collections/next':
         specifier: ^0.2.13
-        version: 0.2.13(@content-collections/core@0.15.6(typescript@5.9.3))(next@15.5.31(@types/node@20.19.19)(react-dom@19.1.10(react@19.1.10))(react@19.1.10))
+        version: 0.2.13(@content-collections/core@0.15.6(typescript@5.9.3))(next@15.5.31(@opentelemetry/api@1.9.1)(@types/node@20.19.19)(react-dom@19.1.10(react@19.1.10))(react@19.1.10))
       '@eslint/eslintrc':
         specifier: ^3.3.1
         version: 3.3.1
@@ -1269,6 +1272,14 @@ packages:
   '@jridgewell/trace-mapping@0.3.9':
     resolution: {integrity: sha512-3Belt6tdc8bPgAtbcmdtNJlirVoTmEb5e2gC94PnkwEW9jI6CAHUeoG85tjWP5WquqfavoMtMwiG4P926ZKKuQ==}
 
+  '@modelcontextprotocol/core@2.6.0':
+    resolution: {integrity: sha512-FQ6rdYfD52Nn+wQCUYi+QpHNvFfiBobEcWyUYsWCo4gbmwHoaDwaTTjRQccRW7d4MtfQgdG1JlNlkGh5OzR5bA==}
+    engines: {node: '>=20'}
+
+  '@modelcontextprotocol/server@2.6.0':
+    resolution: {integrity: sha512-pNAHpwuJ7EhB70XxG3EQOiRSe7/LMA70OaHzK38xnoUaSl/tVxTlqE2OR3fHDcwJsPyS6wNqLMlT4pvWiG7iFg==}
+    engines: {node: '>=20'}
+
   '@napi-rs/wasm-runtime@0.2.12':
     resolution: {integrity: sha512-ZVWUcfwY4E/yPitQJl481FjFo3K22D6qF0DuFH6Y/nbnE11GY5uguDxZMGXPQ8WQ0128MXQD7TnfHyK4oWoIJQ==}
 
@@ -1378,6 +1389,10 @@ packages:
     peerDependenciesMeta:
       rclone.js:
         optional: true
+
+  '@opentelemetry/api@1.9.1':
+    resolution: {integrity: sha512-gLyJlPHPZYdAk1JENA9LeHejZe1Ti77/pTeFm/nMXmQH/HFZlcS/O2XJB+L8fkbrNSqhdtlvjBVjxwUYanNH5Q==}
+    engines: {node: '>=8.0.0'}
 
   '@poppinss/colors@4.1.6':
     resolution: {integrity: sha512-H9xkIdFswbS8n1d6vmRd8+c10t2Qe+rZITbbDHHkQixH5+2x1FDGmi/0K+WgWiqQFKPSlIYB7jlH6Kpfn6Fleg==}
@@ -6040,11 +6055,11 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@content-collections/next@0.2.13(@content-collections/core@0.15.6(typescript@5.9.3))(next@15.5.31(@types/node@20.19.19)(react-dom@19.1.10(react@19.1.10))(react@19.1.10))':
+  '@content-collections/next@0.2.13(@content-collections/core@0.15.6(typescript@5.9.3))(next@15.5.31(@opentelemetry/api@1.9.1)(@types/node@20.19.19)(react-dom@19.1.10(react@19.1.10))(react@19.1.10))':
     dependencies:
       '@content-collections/core': 0.15.6(typescript@5.9.3)
       '@content-collections/integrations': 0.6.0(@content-collections/core@0.15.6(typescript@5.9.3))
-      next: 15.5.31(@types/node@20.19.19)(react-dom@19.1.10(react@19.1.10))(react@19.1.10)
+      next: 15.5.31(@opentelemetry/api@1.9.1)(@types/node@20.19.19)(react-dom@19.1.10(react@19.1.10))(react@19.1.10)
 
   '@cspotcode/source-map-support@0.8.1':
     dependencies:
@@ -6458,6 +6473,16 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.2
       '@jridgewell/sourcemap-codec': 1.5.5
 
+  '@modelcontextprotocol/core@2.6.0':
+    dependencies:
+      zod: 4.6.7
+
+  '@modelcontextprotocol/server@2.6.0':
+    dependencies:
+      '@modelcontextprotocol/core': 2.6.0
+      '@opentelemetry/api': 1.9.1
+      zod: 4.6.7
+
   '@napi-rs/wasm-runtime@0.2.12':
     dependencies:
       '@emnapi/core': 1.5.0
@@ -6523,7 +6548,7 @@ snapshots:
 
   '@nolyfill/is-core-module@1.0.39': {}
 
-  '@opennextjs/aws@4.2.1(next@15.5.31(@types/node@20.19.19)(react-dom@19.1.10(react@19.1.10))(react@19.1.10))':
+  '@opennextjs/aws@4.2.1(next@15.5.31(@opentelemetry/api@1.9.1)(@types/node@20.19.19)(react-dom@19.1.10(react@19.1.10))(react@19.1.10))':
     dependencies:
       '@ast-grep/napi': 0.45.3
       '@aws-sdk/client-cloudfront': 3.984.0
@@ -6539,25 +6564,25 @@ snapshots:
       cookie: 1.1.1
       esbuild: 0.28.2
       express: 5.3.0
-      next: 15.5.31(@types/node@20.19.19)(react-dom@19.1.10(react@19.1.10))(react@19.1.10)
+      next: 15.5.31(@opentelemetry/api@1.9.1)(@types/node@20.19.19)(react-dom@19.1.10(react@19.1.10))(react@19.1.10)
       path-to-regexp: 6.3.0
       urlpattern-polyfill: 10.1.0
       yaml: 2.9.1
     transitivePeerDependencies:
       - supports-color
 
-  '@opennextjs/cloudflare@1.20.19(next@15.5.31(@types/node@20.19.19)(react-dom@19.1.10(react@19.1.10))(react@19.1.10))(wrangler@4.169.1(@types/node@20.19.19))':
+  '@opennextjs/cloudflare@1.20.19(next@15.5.31(@opentelemetry/api@1.9.1)(@types/node@20.19.19)(react-dom@19.1.10(react@19.1.10))(react@19.1.10))(wrangler@4.169.1(@types/node@20.19.19))':
     dependencies:
       '@ast-grep/napi': 0.45.3
       '@dotenvx/dotenvx': 2.38.2
-      '@opennextjs/aws': 4.2.1(next@15.5.31(@types/node@20.19.19)(react-dom@19.1.10(react@19.1.10))(react@19.1.10))
+      '@opennextjs/aws': 4.2.1(next@15.5.31(@opentelemetry/api@1.9.1)(@types/node@20.19.19)(react-dom@19.1.10(react@19.1.10))(react@19.1.10))
       ci-info: 4.5.0
       cloudflare: 4.5.0
       comment-json: 4.6.2
       enquirer: 2.4.1
       esbuild: 0.28.2
       glob: 14.0.7
-      next: 15.5.31(@types/node@20.19.19)(react-dom@19.1.10(react@19.1.10))(react@19.1.10)
+      next: 15.5.31(@opentelemetry/api@1.9.1)(@types/node@20.19.19)(react-dom@19.1.10(react@19.1.10))(react@19.1.10)
       resolve.exports: 2.0.4
       ts-tqdm: 0.8.6
       wrangler: 4.169.1(@types/node@20.19.19)
@@ -6566,6 +6591,8 @@ snapshots:
       - diff
       - encoding
       - supports-color
+
+  '@opentelemetry/api@1.9.1': {}
 
   '@poppinss/colors@4.1.6':
     dependencies:
@@ -9888,7 +9915,7 @@ snapshots:
       react: 19.1.10
       react-dom: 19.1.10(react@19.1.10)
 
-  next@15.5.31(@types/node@20.19.19)(react-dom@19.1.10(react@19.1.10))(react@19.1.10):
+  next@15.5.31(@opentelemetry/api@1.9.1)(@types/node@20.19.19)(react-dom@19.1.10(react@19.1.10))(react@19.1.10):
     dependencies:
       '@next/env': 15.5.31
       '@swc/helpers': 0.5.15
@@ -9906,6 +9933,7 @@ snapshots:
       '@next/swc-linux-x64-musl': 15.5.31
       '@next/swc-win32-arm64-msvc': 15.5.31
       '@next/swc-win32-x64-msvc': 15.5.31
+      '@opentelemetry/api': 1.9.1
       sharp: 0.35.5(@types/node@20.19.19)
     transitivePeerDependencies:
       - '@babel/core'

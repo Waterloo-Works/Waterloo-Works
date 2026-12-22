@@ -1,5 +1,6 @@
 "use client";
 
+import { parseJobShortlist } from "@/lib/mcp/jobLinks";
 import { jobCard, touchIcon } from "@/lib/listingBrand";
 import posthog from 'posthog-js';
 import React, { useEffect, useMemo, useState, useCallback, useDeferredValue } from "react";
@@ -55,6 +56,8 @@ export default function JobSearchClient({ jobs, teams }: Props) {
   useEffect(() => setMounted(true), []);
 
   const selectedParam = sp.get("selected") || undefined;
+  const shortlistParam = sp.get("shortlist");
+  const shortlistIds = useMemo(() => parseJobShortlist(shortlistParam), [shortlistParam]);
   // Local filter state for snappy client-side updates
   const [tab, setTabState] = useState((sp.get("tab") || "search").toLowerCase());
   const [q, setQ] = useState(sp.get("q") || "");
@@ -196,7 +199,17 @@ export default function JobSearchClient({ jobs, teams }: Props) {
     [selectedTypes, selectedLocs, remote, selectedTags]
   );
 
-  const base = useMemo(() => (tab === "saved" ? jobs.filter((j) => bookmarkedIds.has(j.id)) : jobs), [tab, jobs, bookmarkedIds]);
+  const base = useMemo(() => {
+    let visibleJobs = jobs;
+    if (shortlistParam !== null) {
+      const byId = new Map(jobs.map(job => [job.id, job]));
+      visibleJobs = shortlistIds.flatMap(id => {
+        const job = byId.get(id);
+        return job ? [job] : [];
+      });
+    }
+    return tab === "saved" ? visibleJobs.filter(job => bookmarkedIds.has(job.id)) : visibleJobs;
+  }, [tab, jobs, bookmarkedIds, shortlistIds, shortlistParam]);
   const filtered = useMemo(() => filterJobs(base), [base, filterJobs]);
 
   // Fuse fuzzy search on top of filtered list
@@ -330,6 +343,18 @@ export default function JobSearchClient({ jobs, teams }: Props) {
             }
           }}
         />
+        {shortlistParam !== null && (
+          <div className="flex items-center justify-between gap-4 border-b border-border px-4 py-2 text-sm">
+            <span>Job shortlist</span>
+            <button
+              type="button"
+              className="rounded-md px-2 py-1 text-muted-foreground underline underline-offset-2 hover:text-foreground"
+              onClick={() => quietlySyncQuery({ shortlist: undefined })}
+            >
+              Show all jobs
+            </button>
+          </div>
+        )}
         {/* Mobile: list only (default SSR) */}
         {(mounted ? isMobile : true) && (
           <div className="flex min-h-0 flex-1 md:hidden">
