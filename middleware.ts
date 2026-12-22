@@ -1,3 +1,4 @@
+import { guideResponse, guideVary, wantsMarkdown } from "@/lib/agentGuide"
 import { updateSession } from '@/utils/supabase/middleware'
 import { NextResponse, type NextRequest } from 'next/server'
 
@@ -18,7 +19,15 @@ export async function middleware(request: NextRequest) {
     target.search = request.nextUrl.search
     return NextResponse.redirect(target, 307)
   }
-  return await updateSession(request)
+  const path = request.nextUrl.pathname
+  if (path === "/agents.md" || path === "/mcp") return NextResponse.next()
+  if (path === "/agents" && wantsMarkdown(request)) return guideResponse(request)
+  const response = await updateSession(request)
+  if (path === "/agents") {
+    response.headers.append("Vary", guideVary)
+    response.headers.append("Link", '</agents.md>; rel="alternate"; type="text/markdown"')
+  }
+  return response
 }
 
 export const config = {
