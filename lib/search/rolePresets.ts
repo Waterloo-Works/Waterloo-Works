@@ -16,7 +16,7 @@ function classify({ position, tags }: { position: string; tags: readonly string[
       /\b(engineer(ing)?|developer|technical staff|software|infrastructure|sre)\b/i.test(group),
     ops: /\b(operations?|ops|facilities|supply chain|procurement|logistics|office manager)\b/i.test(group),
     research: !recruiting &&
-      /\b(research(er|ers)?|scientist|sciences?|r&d|labs|machine learning|foundation models)\b/i.test(group),
+      /\b(research(er|ers)?|sciences?|r&d|labs|machine learning|foundation models)\b/i.test(group),
   };
 }
 

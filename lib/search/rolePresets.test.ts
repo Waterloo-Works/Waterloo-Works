@@ -41,3 +41,9 @@ test("team tags and titles work without treating DevOps as business ops", () => 
   assert.deepEqual(filterByRole(batch, selectedRoles("ops")).results, [batch[1],batch[3]]);
   assert.deepEqual(filterByRole(batch, selectedRoles("engineering")).results, [batch[0]]);
 });
+
+test("a growth analytics job needs explicit research evidence", () => {
+  const growth = { position: "Growth Data Scientist", tags: ["Growth"] };
+  const research = { position: "Research Scientist", tags: ["Labs"] };
+  assert.deepEqual(filterByRole([growth, research], selectedRoles("research")).results, [research]);
+});
