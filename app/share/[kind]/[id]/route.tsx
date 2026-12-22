@@ -1,11 +1,9 @@
-import { getCard } from "@/lib/publicListings";
-import { cardAssets, renderCard } from "@/lib/shareCard";
+import { media, type MediaContext } from "@/lib/share/media";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(_request: Request, { params }: { params: Promise<{ kind: string; id: string }> }) {
-  const { kind, id } = await params;
-  const card = await getCard(kind, id);
-  if (!card) return new Response(null, { status: 404 });
-  return renderCard(card, await cardAssets(card));
+export function GET(request: Request, context: MediaContext) {
+  return media(request, context, false);
 }
+
+export const HEAD = GET;

@@ -70,9 +70,11 @@ export function listingMetadata(card: Card, path: string): Metadata {
   const { title, description, icon } = card;
   const url = new URL(path, origin).href;
   const image = new URL("/share/" + card.key, origin);
+  const video = image.href + "/preview.mp4";
   const preview = {
     title, description, siteName: "Waterloo.app", url, type: "website" as const,
-    images: [{ url: image.href, width: 1200, height: 630, type: "image/png", alt: title }],
+    images: [{ url: image.href, width: 1200, height: 630, type: "image/jpeg", alt: title }],
+    videos: [{ url: video, secureUrl: video, width: 576, height: 304, type: "video/mp4" }],
   };
   return {
     title: title + " | Waterloo.app", description, alternates: { canonical: url },
