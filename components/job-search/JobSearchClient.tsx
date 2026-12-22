@@ -4,17 +4,9 @@ import posthog from 'posthog-js';
 import React, { useEffect, useMemo, useState, useCallback, useDeferredValue } from "react";
 import { useSearchParams } from "next/navigation";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
-import { Button, SearchField, Sheet } from "glisse";
-import { ChevronDown } from "lucide-react";
-import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { CampusGoose } from "@/components/CampusGoose";
+import { Sheet } from "glisse";
+import { SearchHeader } from "./SearchHeader";
+import { filterByRole, selectedRoles } from "@/lib/search/rolePresets";
 import FaviconImage from "../FaviconImage";
 import { JobDetail, type Team } from "./JobDetail";
 import { formatEmploymentType } from "@/lib/formatEmploymentType";
@@ -24,14 +16,11 @@ import { fuseOptions, type SearchDoc } from "@/lib/search/fuseConfig";
 import { normalizeJob } from "@/lib/search/normalize";
 import BookmarkButton from "@/components/BookmarkButton";
 import { useBookmarkedIds } from "@/hooks/useBookmarks";
-import EmptyState from "@/components/EmptyState";
 import { useSession } from "@/providers/SessionProvider";
-import { BatchApplyButton } from "@/components/job-search/BatchApplyButton";
 import { JobCheckbox } from "@/components/job-search/JobCheckbox";
 import { BatchApplyModal } from "@/components/job-search/BatchApplyModal";
 import { checkApplicationStatus } from "@/app/actions/applications";
 import { ApplicationStatus } from "@prisma/client";
-import { GROUPED_JOB_TAGS } from "@/lib/constants/job-tags";
 
 type Job = Awaited<ReturnType<typeof import("@/app/actions/jobs").getJobs>>[number];
 
@@ -73,6 +62,7 @@ export default function JobSearchClient({ jobs, teams }: Props) {
   const [remote, setRemote] = useState(sp.get("remote") === "true");
   const [tagsCsv, setTagsCsv] = useState(sp.get("tags") || "");
 
+  const [focus, setFocus] = useState(() => selectedRoles(sp.get("focus")));
   const selectedTypes = useMemo(
     () => new Set(typeCsv.split(",").filter(Boolean)),
     [typeCsv]
@@ -85,6 +75,10 @@ export default function JobSearchClient({ jobs, teams }: Props) {
     () => new Set(tagsCsv.split(",").filter(Boolean)),
     [tagsCsv]
   );
+
+  const availableTags = useMemo(() =>
+    [...new Set([...jobs.flatMap(job => job.tags), ...selectedTags])].sort(),
+    [jobs, selectedTags]);
 
   // Server-backed bookmarked IDs
   const { data: bmData } = useBookmarkedIds();
@@ -124,7 +118,7 @@ export default function JobSearchClient({ jobs, teams }: Props) {
       if (v === undefined || v === "") url.searchParams.delete(k);
       else url.searchParams.set(k, v);
     });
-    window.history.replaceState(window.history.state, "", url.toString());
+    window.history.replaceState(null, "", url);
   }, []);
 
   // Batch mode handlers
@@ -204,7 +198,7 @@ export default function JobSearchClient({ jobs, teams }: Props) {
   const filtered = useMemo(() => filterJobs(base), [base, filterJobs]);
 
   // Fuse fuzzy search on top of filtered list
-  const results = useMemo(() => {
+  const matches = useMemo(() => {
     const query = dq.trim().toLowerCase();
     if (query.length < 2) return filtered;
     // Normalize objects for Fuse
@@ -214,6 +208,18 @@ export default function JobSearchClient({ jobs, teams }: Props) {
     const hits = fuse.search(query);
     return hits.map((h) => h.item as Job);
   }, [filtered, dq]);
+
+  const { results, counts } = useMemo(() => filterByRole(matches, focus), [matches, focus]);
+  const clearFilters = () => {
+    posthog.capture("job_search_filters_cleared");
+    setQ("");
+    setFocus(selectedRoles(null));
+    setLocCsv("");
+    setTagsCsv("");
+    setTypeCsv("");
+    setRemote(false);
+    quietlySyncQuery({q: "", focus: "", type: "", loc: "", tags: "", remote: ""});
+  };
 
   // Keep "selected" local for instant switching; sync to URL without RSC refresh.
   const [selectedId, setSelectedId] = useState<string | undefined>(selectedParam);
@@ -249,13 +255,7 @@ export default function JobSearchClient({ jobs, teams }: Props) {
 
   const selectedJob = useMemo(() => results.find((j) => j.id === selectedId), [results, selectedId]);
 
-  const quietlySyncSelected = (id?: string) => {
-    if (typeof window === "undefined") return;
-    const url = new URL(window.location.href);
-    if (!id) url.searchParams.delete("selected");
-    else url.searchParams.set("selected", id);
-    window.history.replaceState(window.history.state, "", url.toString());
-  };
+  const quietlySyncSelected = (id?: string) => quietlySyncQuery({ selected: id });
 
   const onSelect = (id: string) => {
     setSelectedId(id);
@@ -280,7 +280,11 @@ export default function JobSearchClient({ jobs, teams }: Props) {
   return (
     <>
       <div className="flex h-[calc(100svh-3.5rem)] flex-col lg:h-svh" suppressHydrationWarning>
-        <Header
+        <SearchHeader
+          focus={focus}
+          counts={counts}
+          availableTags={availableTags}
+          onClear={clearFilters}
           resultCount={results.length}
           tab={tab}
           q={q}
@@ -292,6 +296,7 @@ export default function JobSearchClient({ jobs, teams }: Props) {
           selectedCount={selectedJobIds.size}
           onBatchToggle={toggleBatchMode}
           onChange={(next) => {
+            if (next.focus !== undefined) setFocus(selectedRoles(next.focus));
             if (typeof next.tab !== "undefined") setTabState(next.tab);
             if (Object.prototype.hasOwnProperty.call(next, "q")) setQ(next.q || "");
             if (Object.prototype.hasOwnProperty.call(next, "type")) setTypeCsv(next.type || "");
@@ -346,11 +351,13 @@ export default function JobSearchClient({ jobs, teams }: Props) {
               {displayJob ? (
                 detail
               ) : results.length === 0 ? (
-                <EmptyState
-                  title="No jobs found"
-                  message="Try adjusting your filters or search terms to see more results."
-                  showFeedback={true}
-                />
+                <div className="px-6 py-16 text-center">
+                  <h2 className="font-header text-2xl">No matching jobs</h2>
+                  <p className="mt-2 text-sm text-muted-foreground">Try a different role or a broader search.</p>
+                  <button className="mt-3 min-h-11 text-sm underline underline-offset-4" onClick={clearFilters}>
+                    Clear filters
+                  </button>
+                </div>
               ) : (
                 <div className="m-auto p-8 text-center text-muted-foreground">Select a job to view details</div>
               )}
@@ -390,169 +397,6 @@ export default function JobSearchClient({ jobs, teams }: Props) {
   );
 }
 
-function Header({
-  resultCount,
-  tab,
-  q,
-  selectedTypes,
-  selectedLocs,
-  selectedTags,
-  remote,
-  batchMode,
-  selectedCount,
-  onBatchToggle,
-  onChange,
-}: {
-  resultCount: number;
-  tab: "search" | "saved" | string;
-  q: string;
-  selectedTypes: Set<string>;
-  selectedLocs: Set<string>;
-  selectedTags: Set<string>;
-  remote: boolean;
-  batchMode: boolean;
-  selectedCount: number;
-  onBatchToggle: () => void;
-  onChange: (next: Partial<{ tab: "search" | "saved"; q: string; type: string; loc: string; tags: string; remote: string }>) => void;
-}) {
-  const setTab = (t: "search" | "saved") => onChange({ tab: t });
-
-  const toggleCsv = (key: string, value: string) => {
-    const current = key === "type" ? selectedTypes : key === "loc" ? selectedLocs : selectedTags;
-    const list = new Set(current);
-    if (list.has(value)) list.delete(value);
-    else list.add(value);
-    onChange({ [key]: Array.from(list).join(",") });
-  };
-
-  return (
-    <div className="shrink-0 border-b border-border px-4 pb-3 pt-2 md:px-6 md:pt-3">
-      <header className="mb-2 flex items-center justify-between gap-3">
-        <div className="flex items-baseline gap-3">
-          <h1 className="font-header text-3xl tracking-tight-04 md:text-h3">{tab === "saved" ? "Saved jobs" : "Jobs"}</h1>
-          <span aria-live="polite" className="text-sm tabular-nums text-muted-foreground">{resultCount} {resultCount === 1 ? "role" : "roles"}</span>
-          {tab === "saved" && <button className="text-sm underline" onClick={()=>setTab("search")}>All jobs</button>}
-        </div>
-        <CampusGoose scene="search" className="w-24 md:w-32"/>
-      </header>
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative w-full md:min-w-[225px] md:flex-1" data-tour="search-input">
-          <SearchField size="lg" aria-label="Search jobs" className="w-full !max-w-none"
-            value={q} placeholder="Search roles, companies or cities"
-            onValueChange={value => onChange({ q: value || undefined })} />
-        </div>
-
-        <div className="flex w-full flex-wrap items-center gap-1.5 pb-1 md:contents max-md:[&>button]:px-2.5 max-md:[&>button]:text-xs">
-        {/* Location dropdown */}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button size="lg" data-tour="filters">
-              <span>Location{selectedLocs.size + Number(remote) > 0 ? " (" + (selectedLocs.size + Number(remote)) + ")" : ""}</span>
-              <ChevronDown aria-hidden />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-56">
-            <DropdownMenuLabel>Select locations</DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            {locationChips.map((l) => (
-              <DropdownMenuCheckboxItem
-                key={l.value}
-                checked={selectedLocs.has(l.value)}
-                onCheckedChange={() => toggleCsv("loc", l.value)}
-              >
-                {l.label}
-              </DropdownMenuCheckboxItem>
-            ))}
-            <DropdownMenuSeparator />
-            <DropdownMenuCheckboxItem
-              checked={remote}
-              onCheckedChange={() => onChange({ remote: (!remote).toString() })}
-            >
-              Remote
-            </DropdownMenuCheckboxItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-
-        {/* Tags dropdown */}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button size="lg">
-              <span>Tags{selectedTags.size > 0 && ` (${selectedTags.size})`}</span>
-              <ChevronDown aria-hidden />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-64 max-h-96 overflow-y-auto">
-            {GROUPED_JOB_TAGS.map((group) => (
-              <div key={group.category}>
-                <DropdownMenuLabel>{group.category}</DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                {group.tags.map((tag) => (
-                  <DropdownMenuCheckboxItem
-                    key={tag}
-                    checked={selectedTags.has(tag)}
-                    onCheckedChange={() => toggleCsv("tags", tag)}
-                  >
-                    {tag}
-                  </DropdownMenuCheckboxItem>
-                ))}
-                <DropdownMenuSeparator />
-              </div>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-
-        {/* Commitment pills */}
-        {typeChips.map((t) => (
-          <Chip
-            key={t.value}
-            label={t.label}
-            active={selectedTypes.has(t.value)}
-            onClick={() => toggleCsv("type", t.value)}
-          />
-        ))}
-
-        <div className="flex items-center gap-1.5 md:ml-auto md:gap-2 max-md:[&>button]:px-2.5 max-md:[&>button]:text-xs">
-          <BatchApplyButton
-            className={batchMode ? "h-10 rounded-full" : "h-10 rounded-full bg-card"}
-            isActive={batchMode}
-            selectedCount={selectedCount}
-            onToggle={onBatchToggle}
-          />
-          <button
-            onClick={() => {
-              posthog.capture('job_search_filters_cleared');
-              onChange({ q: undefined, type: "", loc: "", tags: "", remote: "" });
-            }}
-            aria-label="Clear all filters" className="h-10 rounded-full border bg-card px-3 text-sm text-foreground hover:bg-muted"
-          >
-            Clear
-          </button>
-        </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-const typeChips = [
-  { value: "FULL_TIME", label: "Full-time" },
-  { value: "INTERNSHIP", label: "Internship" },
-  { value: "CONTRACT", label: "Contract" },
-];
-
-const locationChips = [
-  { value: "new york", label: "New York" },
-  { value: "san francisco", label: "San Francisco" },
-  { value: "toronto", label: "Toronto" },
-];
-
-function Chip({ label, active, onClick }: { label: string; active: boolean; onClick: () => void }) {
-  return (
-    <Button size="lg" onClick={onClick} aria-pressed={active}
-      tint={active ? "#844628" : undefined} variant={active ? "filled" : "glass"}>{label}</Button>
-  );
-}
-
 function ResultsList({
   jobs,
   bookmarkedIds,
@@ -575,6 +419,7 @@ function ResultsList({
   const list = React.useRef<HTMLDivElement>(null);
   useEffect(() => {
     const root = list.current;
+    if (root && !selectedId) root.scrollTop = 0;
     const row = root?.querySelector<HTMLElement>('[data-selected="true"]');
     if (root && row) {
       const {top,bottom} = root.getBoundingClientRect();
