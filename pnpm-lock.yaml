@@ -278,6 +278,9 @@ importers:
       '@eslint/eslintrc':
         specifier: ^3.3.1
         version: 3.3.1
+      '@fontsource/libre-baskerville':
+        specifier: 5.3.1
+        version: 5.3.1
       '@tailwindcss/typography':
         specifier: ^0.5.19
         version: 0.5.19(tailwindcss@3.4.17(ts-node@10.9.2(@types/node@20.19.19)(typescript@5.9.3)))
@@ -308,6 +311,9 @@ importers:
       prisma:
         specifier: ^6.16.3
         version: 6.16.3(typescript@5.9.3)
+      sharp:
+        specifier: 0.35.5
+        version: 0.35.5(@types/node@20.19.19)
       tailwindcss:
         specifier: ^3.4.17
         version: 3.4.17(ts-node@10.9.2(@types/node@20.19.19)(typescript@5.9.3))
@@ -1041,6 +1047,9 @@ packages:
 
   '@floating-ui/utils@0.2.10':
     resolution: {integrity: sha512-aGTxbpbg8/b5JfU1HXSrbH3wXZuLPJcNEcZQFMxLs3oSzgtVu6nFPkbbGGUvBcUjKV2YyB9Wxxabo+HEH9tcRQ==}
+
+  '@fontsource/libre-baskerville@5.3.1':
+    resolution: {integrity: sha512-U+fZ5mF52rvVFLKxrijvwPV6PBgZ2h5eD1ULvzc16RXnv0d6zX935qkTx0b684VuF04dN/t20WQXGHdr4F4Onw==}
 
   '@hookform/resolvers@4.1.3':
     resolution: {integrity: sha512-Jsv6UOWYTrEFJ/01ZrnwVXs7KDvP8XIo115i++5PWvNkNvkrsTfGiLS6w+eJ57CYtUtDQalUWovCZDHFJ8u1VQ==}
@@ -6260,6 +6269,8 @@ snapshots:
       react-dom: 19.1.10(react@19.1.10)
 
   '@floating-ui/utils@0.2.10': {}
+
+  '@fontsource/libre-baskerville@5.3.1': {}
 
   '@hookform/resolvers@4.1.3(react-hook-form@7.63.0(react@19.1.10))':
     dependencies:

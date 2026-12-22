@@ -1,39 +1,32 @@
 import FaviconImage from "@/components/FaviconImage";
-import { getFaviconUrl } from "@/lib/favicon";
+import { companyCard, jobPath, listingMetadata } from "@/lib/listingBrand";
+import { companyListing } from "@/lib/publicListings";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { cache } from "react";
-import { prisma } from "@/utils/prisma";
 import { formatEmploymentType } from "@/lib/formatEmploymentType";
 import { PageViewTracker } from "@/components/PageViewTracker";
 
 export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ slug: string }> };
-const findCompany = cache(async (slug: string) => {
-  const company = await prisma.company.findUnique({ where: { slug } });
-  if (!company) notFound();
-  return company;
-});
 
 export async function generateMetadata({ params }: Props) {
-  const company = await findCompany((await params).slug);
-  return { title: company.name + " | Waterloo.app", description: company.summary };
+  const data = await companyListing((await params).slug);
+  if (!data) notFound();
+  const { company, jobs, icon } = data;
+  return listingMetadata(companyCard(company, jobs.length, icon), "/companies/" + encodeURIComponent(company.slug));
 }
 
 export default async function CompanyPage({ params }: Props) {
-  const company = await findCompany((await params).slug);
-  const jobs = await prisma.job.findMany({
-    where: { company: company.name, status: "APPROVED" },
-    orderBy: { createdAt: "desc" },
-    select: { id: true, position: true, location: true, employmentType: true },
-  });
+  const data = await companyListing((await params).slug);
+  if (!data) notFound();
+  const { company, jobs, icon } = data;
 
   return (
     <div className="mx-auto max-w-3xl px-6 py-12">
       <PageViewTracker pageType="company" metadata={{ company_name: company.name, job_count: jobs.length }} />
       <Link href="/companies" className="text-muted-foreground hover:underline">← All companies</Link>
-      <h1 className="flex items-center gap-3 font-header text-h2 tracking-tight-04 mt-8">
-              <FaviconImage src={getFaviconUrl(company.website)} alt="" company={company.name} className="size-12"/>
+      <h1 className="flex items-center gap-3 font-header text-4xl sm:text-h2 tracking-tight-04 mt-8">
+              <FaviconImage src={icon} alt="" company={company.name} className="size-12"/>
               {company.name}
             </h1>
       <p className="text-lg my-4 leading-normal">{company.summary}</p>
@@ -41,10 +34,10 @@ export default async function CompanyPage({ params }: Props) {
         <a className="underline" href={company.website} rel="noopener noreferrer" target="_blank">Website ↗</a>
         {company.careersUrl && <a className="underline" href={company.careersUrl} rel="noopener noreferrer" target="_blank">Careers ↗</a>}
       </div>
-      <h2 className="text-2xl font-semibold mb-4">Open positions ({jobs.length})</h2>
+      <h2 className="font-header text-2xl tracking-tight-02 mb-4">{jobs.length} open {jobs.length === 1 ? "role" : "roles"}</h2>
       {jobs.map(job => (
-        <Link className="block py-5 border-t hover:underline" key={job.id}
-          href={{ pathname: "/job-search", query: { selected: job.id } }}>
+        <Link className="block py-4 border-t hover:underline" key={job.id}
+          href={jobPath(job.id, company.slug)}>
           <h3 className="font-medium text-lg">{job.position}</h3>
           <p className="text-muted-foreground mt-2">{job.location} · {formatEmploymentType(job.employmentType)}</p>
         </Link>

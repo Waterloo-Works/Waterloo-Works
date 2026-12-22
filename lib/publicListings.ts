@@ -1,0 +1,68 @@
+import { cache } from "react";
+import { prisma } from "@/utils/prisma";
+import { getFaviconUrl } from "./favicon";
+import { companyCard, jobCard, collectionCard, legacySlug } from "./listingBrand";
+
+export const publicCompanies = cache(() => prisma.company.findMany({ orderBy: { name: "asc" } }));
+
+// A company profile is the single logo source even if a job has a different careers URL.
+export const companyWebsites = cache(async () => new Map((await publicCompanies()).map(c => [c.name, c.website])));
+
+export const publicJobs = cache(async () => {
+  // Never include the poster's email, user id or review metadata in a public payload.
+  const [websites, jobs] = await Promise.all([companyWebsites(), prisma.job.findMany({
+    where: { status: "APPROVED" },
+    orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+    select: {
+      id: true, company: true, companyUrl: true,
+      position: true, contact: true, contactUrl: true, location: true,
+      employmentType: true, salaryMin: true, salaryMax: true, notes: true,
+      voiceNoteUrl: true, tags: true, createdAt: true,
+    },
+  })]);
+  return jobs.map(job => ({ ...job, companyImageUrl: getFaviconUrl(websites.get(job.company) ?? job.companyUrl) }));
+});
+
+export const companyListing = cache(async (slug: string) => {
+  const company = await prisma.company.findUnique({ where: { slug } });
+  if (!company) return null;
+  const jobs = await prisma.job.findMany({
+    where: { company: company.name, status: "APPROVED" },
+    orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+    select: { id: true, position: true, location: true, employmentType: true },
+  });
+  return { company, jobs, icon: getFaviconUrl(company.website) };
+});
+
+const summary = { id: true, company: true, companyUrl: true, position: true, location: true, employmentType: true } as const;
+
+export const jobListing = cache(async (id: string) => {
+  const job = await prisma.job.findFirst({ where: { id, status: "APPROVED" }, select: summary });
+  if (!job) return null;
+  const website = (await companyWebsites()).get(job.company) ?? job.companyUrl;
+  return { ...job, companyImageUrl: getFaviconUrl(website) };
+});
+
+export const publicPosting = cache(async (key: string, slug?: string) => {
+  const [jobs, companies] = await Promise.all([publicJobs(), publicCompanies()]);
+  // Accept older title-company-location links only when unambiguous and still approved.
+  const byId = jobs.find(job => job.id === key);
+  const matches = byId ? [byId] : jobs.filter(job => legacySlug(job) === key);
+  if (matches.length !== 1) return null;
+  const job = matches[0];
+  const team = companies.find(c => c.name === job.company);
+  if (slug !== undefined && team?.slug !== slug) return null;
+  const related = jobs.filter(j => j.company === job.company && j.id !== job.id).slice(0, 5);
+  return { job, team, related };
+});
+
+export async function getCard(kind: string, id: string) {
+  if (kind === "collection") return collectionCard(id);
+  if (kind === "job") {
+    const job = await jobListing(id);
+    return job && jobCard(job);
+  }
+  if (kind !== "company" && kind !== "partner") return null;
+  const data = await companyListing(id);
+  return data && companyCard(data.company, data.jobs.length, data.icon, kind === "partner");
+}

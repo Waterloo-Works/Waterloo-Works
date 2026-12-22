@@ -1,3 +1,4 @@
+import { collectionCard, listingMetadata } from "@/lib/listingBrand";
 import FaviconImage from "@/components/FaviconImage";
 import { getFaviconUrl } from "@/lib/favicon";
 import Link from "next/link";
@@ -5,10 +6,7 @@ import { prisma } from "@/utils/prisma";
 import { PageViewTracker } from "@/components/PageViewTracker";
 
 export const dynamic = "force-dynamic";
-export const metadata = {
-  title: "Companies | Waterloo.app",
-  description: "Browse company profiles, career pages and current openings.",
-};
+export const metadata = listingMetadata(collectionCard("companies")!, "/companies");
 
 export default async function CompaniesIndexPage() {
   const [companies, counts] = await Promise.all([

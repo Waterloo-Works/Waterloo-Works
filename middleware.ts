@@ -20,7 +20,7 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(target, 307)
   }
   const path = request.nextUrl.pathname
-  if (path === "/agents.md" || path === "/mcp") return NextResponse.next()
+  if (path.startsWith("/share/") || path === "/agents.md" || path === "/mcp") return NextResponse.next()
   if (path === "/agents" && wantsMarkdown(request)) return guideResponse(request)
   const response = await updateSession(request)
   if (path === "/agents") {

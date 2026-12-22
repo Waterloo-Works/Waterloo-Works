@@ -1,3 +1,4 @@
+import { collectionCard, listingMetadata } from "@/lib/listingBrand";
 import Image from "next/image";
 import { getBookmarkedJobIds } from "@/app/actions/bookmarks";
 import { getJobs } from "@/app/actions/jobs";
@@ -6,7 +7,7 @@ import { createClient } from "@/utils/supabase/server";
 import { BoardList } from "./BoardList";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Job board · Waterloo.app" };
+export const metadata = listingMetadata(collectionCard("board")!, "/labs/board");
 
 export default async function Board() {
   const supabase = await createClient();

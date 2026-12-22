@@ -3,22 +3,12 @@
 import { prisma } from "@/utils/prisma";
 import { createClient } from "@/utils/supabase/server";
 import { revalidatePath } from "next/cache";
+import { publicJobs } from "@/lib/publicListings";
 import { getFaviconUrl } from "@/lib/favicon";
 import { prisma as prismaClient } from "@/utils/prisma";
 
 export async function getJobs() {
-  // Never include the poster's email, user id or review metadata in a public payload.
-  const jobs = await prisma.job.findMany({
-    where: { status: "APPROVED" },
-    orderBy: [{ createdAt: "desc" }, { id: "asc" }],
-    select: {
-      id: true, company: true, companyUrl: true,
-      position: true, contact: true, contactUrl: true, location: true,
-      employmentType: true, salaryMin: true, salaryMax: true, notes: true,
-      voiceNoteUrl: true, tags: true, createdAt: true,
-    },
-  });
-  return jobs.map(job => ({ ...job, companyImageUrl: getFaviconUrl(job.companyUrl) }));
+  return publicJobs();
 }
 
 export async function postJob(data: {

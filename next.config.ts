@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 import { withContentCollections } from "@content-collections/next";
 
 const nextConfig: NextConfig = {
+  // Link previews, including Messages, must see metadata before </head> without JavaScript.
+  htmlLimitedBots: /.*/,
 	async headers() {
     if (!process.env.NEXT_PUBLIC_IS_PREVIEW) return [];
     return [{ source: "/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] }];

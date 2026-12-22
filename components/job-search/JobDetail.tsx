@@ -1,5 +1,6 @@
 "use client";
 
+import { jobPath } from "@/lib/listingBrand";
 import FaviconImage from "../FaviconImage";
 import Link from "next/link";
 import { ArrowUpRight, BriefcaseBusiness, MapPin, Clock3, ArrowRight } from "lucide-react";
@@ -15,8 +16,9 @@ type Job = Awaited<ReturnType<typeof import("@/app/actions/jobs").getJobs>>[numb
 export type Team = { name: string; summary: string; slug: string };
 
 export function JobDetail({ job, team, related, initialSaved, onSelect }: {
-  job: Job; team?: Team; related: Job[]; initialSaved: boolean; onSelect: (id: string) => void;
+  job: Job; team?: Team; related: Job[]; initialSaved: boolean; onSelect?: (id: string) => void;
 }) {
+  const Heading = onSelect ? "h2" : "h1";
   const comp = job.salaryMin && job.salaryMax ? `${job.salaryMin} – ${job.salaryMax}`
     : job.salaryMin ? `${job.salaryMin}+` : job.salaryMax ? `Up to ${job.salaryMax}` : null;
   const url = job.contactUrl && /^(https?:\/\/|mailto:)/i.test(job.contactUrl) ? job.contactUrl : null;
@@ -29,10 +31,10 @@ export function JobDetail({ job, team, related, initialSaved, onSelect }: {
       </div>
       <div className="flex items-center gap-1">
         <BookmarkButton jobId={job.id} initial={initialSaved}/>
-        <ShareButton jobId={job.id} jobTitle={job.position}/>
+        <ShareButton jobId={job.id} jobTitle={job.position} path={onSelect ? undefined : jobPath(job.id, team?.slug)}/>
       </div>
     </header>
-    <h2 className="mt-6 font-header text-3xl tracking-tight-04 lg:text-h3">{job.position}</h2>
+    <Heading className="mt-6 font-header text-3xl tracking-tight-04 lg:text-h3">{job.position}</Heading>
     <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted-foreground">
       {job.location && <span className="inline-flex items-center gap-1.5"><MapPin size={15}/>{job.location}</span>}
       <span className="inline-flex items-center gap-1.5"><BriefcaseBusiness size={15}/>{formatEmploymentType(job.employmentType)}</span>
@@ -62,12 +64,17 @@ export function JobDetail({ job, team, related, initialSaved, onSelect }: {
     {related.length > 0 && <section className="mt-7">
       <h3 className="mb-3 font-header text-2xl tracking-tight-02">More at {job.company}</h3>
       <div className="divide-y overflow-hidden rounded-2xl border bg-card">
-        {related.map(other => <button type="button" key={other.id} onClick={()=>onSelect(other.id)}
+        {related.map(other => <Link key={other.id} href={jobPath(other.id, team?.slug)}
+          onClick={event => {
+            if (!onSelect || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            onSelect(other.id);
+          }}
           className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-muted">
           <span><span className="block text-sm font-medium">{other.position}</span>
             <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">{[formatEmploymentType(other.employmentType),other.location].filter(Boolean).join(" · ")}</span>
           </span><ArrowRight size={16} className="shrink-0 text-muted-foreground"/>
-        </button>)}
+        </Link>)}
       </div>
     </section>}
   </article>;

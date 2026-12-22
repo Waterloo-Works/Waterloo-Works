@@ -13,6 +13,7 @@ const siteUrl = process.env.NEXT_PUBLIC_APP_URL ||
     (process.env.NODE_ENV === "production" ? "https://waterloo.app" : "http://localhost:3000");
 
 export const metadata: Metadata = {
+    icons: { icon: "/favicon.ico", apple: "/share-assets/waterloo.png" },
     metadataBase: new URL(siteUrl),
     title: "Waterloo App",
     description: "A community job board connecting talent with opportunities",

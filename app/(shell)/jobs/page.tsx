@@ -1,95 +1,36 @@
-import { getJobs } from "@/app/actions/jobs";
 import Link from "next/link";
-import { Metadata } from "next";
 import { PageViewTracker } from "@/components/PageViewTracker";
+import FaviconImage from "@/components/FaviconImage";
+import { collectionCard, jobPath, listingMetadata } from "@/lib/listingBrand";
+import { publicJobs, publicCompanies } from "@/lib/publicListings";
+import { formatEmploymentType } from "@/lib/formatEmploymentType";
 
-export const dynamic = 'force-dynamic';
-
-export const metadata: Metadata = {
-	title: "All Jobs | Waterloo App",
-	description: "Browse all available job opportunities on Waterloo App",
-};
+export const dynamic = "force-dynamic";
+export const metadata = listingMetadata(collectionCard("jobs")!, "/jobs");
 
 export default async function JobsIndexPage() {
-  const jobs = await getJobs().catch(() => null);
-  if (!jobs) return <p role="alert" className="p-8">Jobs are temporarily unavailable. Please refresh in a moment.</p>;
-
-	return (
-		<div className="min-h-svh bg-white">
-			<PageViewTracker pageType="jobs_index" metadata={{ total_jobs: jobs.length }} />
-			<div className="mx-auto max-w-4xl px-6 py-12">
-				{/* Header */}
-				<div className="mb-12">
-					<h1 className="font-header text-4xl md:text-5xl font-semibold tracking-tight text-zinc-900 mb-4">
-						All Job Listings
-					</h1>
-					<p className="text-xl text-zinc-600">
-						Browse all available opportunities from our community
-					</p>
-				</div>
-
-				<Link href="/agents" className="mb-6 inline-block text-sm underline text-zinc-700">Search or submit jobs with an agent →</Link>
-        <div className="space-y-6">
-					{jobs.map((job) => {
-						return (
-							<Link
-								key={job.id}
-								href={`/job-search?selected=${job.id}`}
-								className="block rounded-2xl border border-zinc-200 bg-white p-6 hover:shadow-md transition-shadow"
-							>
-								<div className="flex items-start justify-between gap-4">
-									<div className="flex-1">
-										<h2 className="text-xl font-semibold text-zinc-900">
-											{job.position}
-										</h2>
-										<p className="text-zinc-600 mt-1">{job.company}</p>
-										<div className="mt-3 flex flex-wrap gap-3 text-sm text-zinc-500">
-											<span>📍 {job.location}</span>
-											<span>•</span>
-											<span>
-												{job.employmentType
-													.replace(/_/g, " ")
-													.split(" ")
-													.map(
-														(word) =>
-															word.charAt(0).toUpperCase() +
-															word.slice(1).toLowerCase()
-													)
-													.join(" ")}
-											</span>
-											{(job.salaryMin || job.salaryMax) && (
-												<>
-													<span>•</span>
-													<span>
-														{job.salaryMin && job.salaryMax
-															? `$${job.salaryMin} - $${job.salaryMax}`
-															: job.salaryMin
-																? `From $${job.salaryMin}`
-																: `Up to $${job.salaryMax}`}
-													</span>
-												</>
-											)}
-										</div>
-									</div>
-									{job.companyImageUrl && (
-										<img
-											src={job.companyImageUrl}
-											alt={`${job.company} logo`}
-											className="w-12 h-12 rounded-lg object-cover"
-										/>
-									)}
-								</div>
-							</Link>
-						);
-					})}
-				</div>
-
-				{jobs.length === 0 && (
-					<p className="text-center text-zinc-500 py-12">
-						No jobs available at the moment.
-					</p>
-				)}
-			</div>
-		</div>
-	);
+  const [jobs, companies] = await Promise.all([publicJobs(), publicCompanies()]).catch(() => [null, null] as const);
+  if (!jobs || !companies) return <p role="alert" className="p-8">Jobs are temporarily unavailable. Please refresh in a moment.</p>;
+  const slugs = new Map(companies.map(company => [company.name, company.slug]));
+  return <div className="mx-auto max-w-3xl px-5 py-10">
+    <PageViewTracker pageType="jobs_index" metadata={{ total_jobs: jobs.length }} />
+    <h1 className="font-header text-h2 tracking-tight-04">All jobs</h1>
+    <p className="mb-6 mt-4 flex flex-wrap gap-5 text-sm underline underline-offset-4">
+      <Link href="/job-search">Filter roles</Link><Link href="/agents">Search or submit jobs with an agent</Link>
+    </p>
+    {jobs.map(job => (
+      <Link key={job.id} href={jobPath(job.id, slugs.get(job.company))}
+        className="flex items-start gap-4 border-t py-4 hover:bg-muted">
+        <FaviconImage src={job.companyImageUrl} company={job.company} alt="" />
+        <div>
+          <h2 className="font-header text-xl tracking-tight-02">{job.position}</h2>
+          <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+            {[job.company, job.location, formatEmploymentType(job.employmentType),
+              [job.salaryMin, job.salaryMax].filter(Boolean).join(" – ")].filter(Boolean).join(" · ")}
+          </p>
+        </div>
+      </Link>
+    ))}
+    {!jobs.length && <p className="text-muted-foreground">No open positions right now.</p>}
+  </div>;
 }

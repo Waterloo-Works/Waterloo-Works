@@ -5,14 +5,16 @@ import { useState } from "react";
 export default function ShareButton({
 	jobId,
 	jobTitle,
+	path,
 }: {
 	jobId: string;
 	jobTitle: string;
+	path?: string;
 }) {
 	const [copied, setCopied] = useState(false);
 
 	const handleShare = async () => {
-		const url = `${window.location.origin}/job-search?selected=${encodeURIComponent(jobId)}`;
+		const url = window.location.origin + (path ?? "/job-search?selected=" + encodeURIComponent(jobId));
 
 		try {
 			await navigator.clipboard.writeText(url);

@@ -1,5 +1,6 @@
 "use client";
 
+import { jobCard, touchIcon } from "@/lib/listingBrand";
 import posthog from 'posthog-js';
 import React, { useEffect, useMemo, useState, useCallback, useDeferredValue } from "react";
 import { useSearchParams } from "next/navigation";
@@ -271,6 +272,23 @@ export default function JobSearchClient({ jobs, teams }: Props) {
     }
   };
 
+
+  // Selection uses replaceState, so Next won't run generateMetadata again until navigation.
+  useEffect(() => {
+    const card = selectedJob && jobCard(selectedJob);
+    document.title = (card?.title ?? "Job search") + " | Waterloo.app";
+    const icons = [
+      ["icon", card?.icon ?? "/favicon.ico"],
+      ["apple-touch-icon", touchIcon(card?.icon ?? null)],
+    ].map(([rel, href]) => {
+      const el = document.createElement("link");
+      el.rel = rel;
+      el.href = href;
+      document.head.appendChild(el);
+      return el;
+    });
+    return () => icons.forEach(icon => icon.remove());
+  }, [selectedJob]);
 
   const displayJob = selectedJob || (!isMobile && !batchMode ? results[0] : undefined);
   const detail = displayJob && <JobDetail key={displayJob.id} job={displayJob}

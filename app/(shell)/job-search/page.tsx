@@ -1,11 +1,21 @@
-import { prisma } from "@/utils/prisma";
+import { publicCompanies, publicJobs } from "@/lib/publicListings";
+import { collectionCard, jobCard, listingMetadata } from "@/lib/listingBrand";
 import { Suspense } from "react";
-import { getJobs } from "@/app/actions/jobs";
 import JobSearchClient from "@/components/job-search/JobSearchClient";
 
-export const metadata = { title: "Job Search" };
+type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
-export default async function JobSearchPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>>; }) {
+export async function generateMetadata({ searchParams }: Props) {
+  const { selected } = await searchParams;
+  if (typeof selected === "string" && selected) {
+    const jobs = await publicJobs().catch(() => []);
+    const job = jobs.find(item => item.id === selected);
+    if (job) return listingMetadata(jobCard(job), "/job-search?selected=" + encodeURIComponent(job.id));
+  }
+  return listingMetadata(collectionCard("search")!, "/job-search");
+}
+
+export default async function JobSearchPage({ searchParams }: Props) {
   const sp = await searchParams;
   return (
     <Suspense fallback={<JobSearchSkeleton />}> 
@@ -16,8 +26,8 @@ export default async function JobSearchPage({ searchParams }: { searchParams: Pr
 
 async function JobSearchContent({ initialSearchParams }: { initialSearchParams: Record<string, string | string[] | undefined> }) {
   const [jobs, teams] = await Promise.all([
-    getJobs().catch(() => null),
-    prisma.company.findMany({ select: { name: true, slug: true, summary: true } }).catch(() => []),
+    publicJobs().catch(() => null),
+    publicCompanies().catch(() => []),
   ]);
   if (!jobs) return <p role="alert" className="p-8">Jobs are temporarily unavailable. Please refresh in a moment.</p>;
   return <JobSearchClient teams={teams} jobs={jobs} initialSearchParams={initialSearchParams} />;

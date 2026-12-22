@@ -47,3 +47,6 @@ next-env.d.ts
 # content-collections
 /.content-collections/
 /content/
+
+# Built from reviewed company icons and local campus artwork
+/public/share-assets/
