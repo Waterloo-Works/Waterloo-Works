@@ -571,7 +571,8 @@
   box-shadow: 0 12px 42px #18110c18;
 }
 .job-tour .driver-popover-title {
-  @apply font-header text-2xl font-normal leading-tight tracking-tight-02;
+  @apply text-2xl font-normal leading-tight tracking-tight;
+  font-family: "205 Tf Exposure 0", Georgia, serif;
   padding-right: 1.75rem;
 }
 .job-tour .driver-popover-description {
