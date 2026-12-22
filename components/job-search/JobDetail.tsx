@@ -1,5 +1,6 @@
 "use client";
 
+import { referred } from "@/lib/referral";
 import { jobPath } from "@/lib/listingBrand";
 import FaviconImage from "../FaviconImage";
 import Link from "next/link";
@@ -44,7 +45,7 @@ export function JobDetail({ job, team, related, initialSaved, onSelect }: {
       {job.tags.map(tag => <span key={tag} className="rounded-full border bg-card px-3 py-1 text-xs text-muted-foreground">{tag}</span>)}
     </div>}
     {url && <div className="mt-5" data-tour="apply-button">
-      <a href={url} target="_blank" rel="noopener noreferrer"
+      <a href={referred(url)} target="_blank" rel="noopener noreferrer"
         onClick={() => posthog.capture("job_apply_clicked",{job_id:job.id, job_position:job.position, job_company:job.company})}
         className="inline-flex items-center gap-3 rounded-full bg-primary px-6 py-3 text-sm font-medium text-primary-foreground hover:opacity-90">
         {job.contact || "Apply now"} <ArrowUpRight size={16}/>
@@ -55,7 +56,7 @@ export function JobDetail({ job, team, related, initialSaved, onSelect }: {
       <p className="mt-2 leading-relaxed text-muted-foreground">{team.summary}</p>
     </section>}
     {job.notes && <section className="prose prose-sm mt-6 max-w-none dark:prose-invert prose-headings:font-header prose-headings:text-2xl prose-headings:text-foreground prose-p:leading-relaxed prose-p:text-foreground">
-      <Markdown>{job.notes}</Markdown>
+      <Markdown components={{ a: ({ href, children }) => <a href={href ? referred(href) : undefined} rel="noopener noreferrer">{children}</a> }}>{job.notes}</Markdown>
     </section>}
     {job.voiceNoteUrl && <div className="mt-7">
       <h3 className="mb-4 font-header text-2xl">From the hiring team</h3>

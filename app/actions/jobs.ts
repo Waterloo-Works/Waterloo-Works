@@ -24,6 +24,9 @@ export async function postJob(data: {
 	notes?: string;
 	voiceNoteUrl?: string;
 }) {
+  if (process.env.NEXT_PUBLIC_IS_PREVIEW === "1") {
+    return { success: false, error: "Job changes are disabled on preview. Use the draft editor." };
+  }
 	try {
 		const supabase = await createClient();
 		const {
@@ -73,6 +76,9 @@ export async function postJob(data: {
 }
 
 export async function approveJob(jobId: string, revision: string) {
+  if (process.env.NEXT_PUBLIC_IS_PREVIEW === "1") {
+    return { success: false, error: "Job changes are disabled on preview. Use the draft editor." };
+  }
 	try {
 		const supabase = await createClient();
 		const {
@@ -146,6 +152,9 @@ export async function approveJob(jobId: string, revision: string) {
 }
 
 export async function rejectJob(jobId: string, reason: string, revision: string) {
+  if (process.env.NEXT_PUBLIC_IS_PREVIEW === "1") {
+    return { success: false, error: "Job changes are disabled on preview. Use the draft editor." };
+  }
 	try {
 		const supabase = await createClient();
 		const {
@@ -269,6 +278,9 @@ export async function updateJob(
 		voiceNoteUrl?: string;
 	}
 ) {
+  if (process.env.NEXT_PUBLIC_IS_PREVIEW === "1") {
+    return { success: false, error: "Job changes are disabled on preview. Use the draft editor." };
+  }
 	try {
 		const supabase = await createClient();
 		const {

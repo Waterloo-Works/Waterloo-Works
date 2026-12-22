@@ -27,11 +27,16 @@ export function agentMarkdown() {
     "- `GET /api/v1/jobs` accepts `q`, `company`, `location` and `type`. Types are `FULL_TIME`, `PART_TIME`, `INTERNSHIP`, `CONTRACT` and `OTHER`.",
     "- `GET /api/v1/people` accepts `q`. Directory cards are self-reported and exclude email addresses.",
     "- Both return JSON with `results` and `nextOffset`. Start at `offset=0` with `limit=20` (maximum 50). Use the returned offset until it is null.",
+    ...(process.env.NEXT_PUBLIC_IS_PREVIEW === "1" ? [
+      "## Draft a job",
+      "Read the [draft guide](" + origin + "/post-job?format=md). Prepare one source-backed JSON draft for a signed-in employer or admin to check. No submission or publishing is available.",
+    ] : [
     "## Validate a job submission",
     "Use an employer’s current posting and verified details. This example checks the payload without creating a listing.",
     "```sh\n" + validateCommand + "\n```",
     "Only submit with the user's permission. For a real submission, remove `?dryRun=true` and supply `Authorization: Bearer $WATERLOO_TOKEN` from a private environment variable. A user can create a limited [submission token](" + origin + "/agents?format=html#submit) in their browser. Never ask for a token in chat.",
     "A 201 response means the listing is pending review. Do not retry a duplicate (409). Correct invalid fields (422) and wait after rate limits (429).",
+    ]),
     "[OpenAPI schema](" + origin + "/openapi.json) · [Browser guide](" + origin + "/agents?format=html) · [Markdown](" + origin + "/agents.md)",
   ].join("\n\n") + "\n";
 }

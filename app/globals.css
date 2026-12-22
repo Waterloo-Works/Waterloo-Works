@@ -614,7 +614,28 @@
 
 /* Reserve the mobile layout before Glisse measures the sidebar on hydration. */
 @media (max-width: 1023px) {
-  .shell-layout { --lg-sidebar-width: 0px; --lg-sidebar-inset: 0px; }
+  .shell-layout {
+    --lg-sidebar-width: 0px;
+    --lg-sidebar-inset: 0px;
+    --lg-sidebar-width-mobile: min(20rem, calc(100vw - 3rem));
+    --lg-sidebar-glass: hsl(var(--background) / .81);
+  }
+  .shell-layout .lg-sidebar[data-mobile] .lg-sidebar-panel.lg-glass {
+    align-self: flex-start;
+    height: auto;
+    max-height: calc(100dvh - 1rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    margin-top: env(safe-area-inset-top);
+    border-radius: 1.625rem;
+    box-shadow: 0 16px 46px rgb(23 15 9 / .16), inset 0 0 0 1px hsl(var(--foreground) / .09);
+    backdrop-filter: saturate(140%) blur(24px);
+    -webkit-backdrop-filter: saturate(140%) blur(24px);
+  }
+  .shell-layout .lg-sidebar[data-mobile] .lg-sidebar-content { flex: 0 1 auto; gap: 6px; }
+  .shell-layout .lg-sidebar[data-mobile] .lg-sidebar-footer { border-top: 1px solid hsl(var(--foreground) / .08); }
+  .shell-layout .lg-sidebar[data-mobile] .lg-sidebar-scrim { background: rgb(35 25 17 / .22); }
+  @media (prefers-reduced-transparency: reduce) {
+    .shell-layout { --lg-sidebar-glass: hsl(var(--background)); }
+  }
   .shell-layout:has(> [data-mobile]) { --lg-sidebar-inset: 8px; }
   .shell-layout > .lg-sidebar:not([data-mobile]) { visibility: hidden; }
 }

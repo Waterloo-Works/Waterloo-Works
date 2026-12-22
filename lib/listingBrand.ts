@@ -54,6 +54,7 @@ export function companyCard(company: { slug: string; name: string; summary: stri
 }
 
 const collections = {
+  explore: ["Explore jobs", "Find openings by city"],
   companies: ["Companies", "Explore teams and their open roles"],
   jobs: ["All jobs", "Find your next role"],
   search: ["Job search", "Browse jobs and internships"],

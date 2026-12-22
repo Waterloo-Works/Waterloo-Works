@@ -31,11 +31,11 @@ function Links({ items }: { items: typeof primary }) {
             <SidebarMenuItem key={href}>
               <SidebarMenuButton
                 value={href} size="lg" data-tour={tour}
-                isActive={matches(href) || (href === "/labs" && labs.some(lab => matches(lab.href)))}
+                isActive={matches(href) || (href === "/job-search" && matches("/jobs")) || (href === "/labs" && labs.some(lab => matches(lab.href)))}
                 render={<Link href={href} />}
               >
                 <Icon aria-hidden />
-                <span className="text-sm">{label}</span>
+                <span className="text-base lg:text-sm">{label}</span>
               </SidebarMenuButton>
             </SidebarMenuItem>
           ))}
@@ -50,6 +50,6 @@ export function SidebarNav() {
     <Links items={primary} />
     <SidebarSeparator />
     <Links items={more} />
-    <div className="mt-auto"><Links items={experiments} /></div>
+    <div className="lg:mt-auto"><Links items={experiments} /></div>
   </>;
 }

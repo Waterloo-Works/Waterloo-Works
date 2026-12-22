@@ -30,6 +30,7 @@ export function canonicalApplyUrl(raw: string) {
   for (const key of Array.from(url.searchParams.keys())) {
     if (/^(utm_.+|gclid|fbclid)$/i.test(key)) url.searchParams.delete(key);
   }
+  if (url.searchParams.get("ref") === "waterloo.app") url.searchParams.delete("ref");
   return url.href;
 }
 

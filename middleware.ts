@@ -1,3 +1,4 @@
+import { draftGuide } from "@/lib/drafts/guide"
 import { guideResponse, guideVary, wantsMarkdown } from "@/lib/agentGuide"
 import { updateSession } from '@/utils/supabase/middleware'
 import { NextResponse, type NextRequest } from 'next/server'
@@ -22,7 +23,15 @@ export async function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname
   if (path === "/api/mcp" || path.startsWith("/share/") || path === "/agents.md" || path === "/mcp") return NextResponse.next()
   if (path === "/agents" && wantsMarkdown(request)) return guideResponse(request)
+  const draft = process.env.NEXT_PUBLIC_IS_PREVIEW === "1" && path === "/post-job"
+  if (draft && wantsMarkdown(request)) return draftGuide(request)
   const response = await updateSession(request)
+  if (draft) {
+    response.headers.append("Vary", guideVary)
+    response.headers.set("Cache-Control", "private, no-store, no-transform")
+    response.headers.set("Referrer-Policy", "no-referrer")
+    response.headers.append("Link", '</post-job?format=md>; rel="alternate"; type="text/markdown"')
+  }
   if (path === "/agents") {
     response.headers.append("Vary", guideVary)
     response.headers.append("Link", '</agents.md>; rel="alternate"; type="text/markdown"')

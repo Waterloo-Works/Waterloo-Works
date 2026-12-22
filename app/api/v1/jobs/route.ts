@@ -1,3 +1,4 @@
+import { listingLink, referred } from "@/lib/referral";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/utils/prisma";
 import { charge, hash } from "@/lib/directory/server";
@@ -28,12 +29,16 @@ export async function GET(req: NextRequest) {
     },
   });
   return json(pageOf(rows.map(({ contactUrl, ...row }) => ({
-    ...row, applyUrl: contactUrl?.startsWith("https://") ? contactUrl : null,
-    url: "https://waterloo.app/job-search?selected=" + encodeURIComponent(row.id),
+    ...row, companyUrl: row.companyUrl ? referred(row.companyUrl) : null,
+    applyUrl: contactUrl?.startsWith("https://") ? referred(contactUrl) : null,
+    url: "https://waterloo.app" + listingLink(row.id),
   })), limit, offset));
 }
 
 export async function POST(req: NextRequest) {
+  if (process.env.NEXT_PUBLIC_IS_PREVIEW === "1") {
+    return json({ error: "Submissions are disabled. Use the signed-in draft editor at /post-job." }, 405);
+  }
   const preview = req.nextUrl.searchParams.get("dryRun") === "true";
   const auth = req.headers.get("authorization") ?? "";
   const key = /^Bearer (ww_submit_[0-9a-f]{64})$/.exec(auth)?.[1];

@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { ArrowRight, Rows3 } from "lucide-react";
+import { getRegionAlertMap } from "@/app/actions/alerts";
+import AlertControl from "@/components/CreateAlertButton";
+import { ArrowRight, Rows3, Bell } from "lucide-react";
 import { CampusGoose, DirectoryArt, EventsArt, InboxArt, ResourcesArt } from "@/components/CampusGoose";
 import { TourSettings } from "./TourSettings";
 import { labs } from "@/lib/labs";
@@ -13,7 +15,8 @@ const styles = {
   Inbox: [InboxArt, "from-violet-100/40 dark:from-violet-900/20 hover:border-violet-400"],
 } as const;
 
-export default function Labs() {
+export default async function Labs() {
+  const alerts = await getRegionAlertMap();
   return <section className="mx-auto max-w-[52rem] px-4 py-6 sm:px-10 sm:py-10 lg:py-16">
     <header className="mb-6 grid grid-cols-[1fr_45%] items-center gap-y-3 sm:grid-cols-[1fr_37%] sm:gap-x-5">
       <h1 className="col-start-1 row-start-1 self-center font-header text-h2 tracking-tight-04 sm:self-end">Labs</h1>
@@ -46,6 +49,16 @@ export default function Labs() {
       </div>
       <ArrowRight aria-hidden className="ml-auto size-[18px] shrink-0 text-muted-foreground" />
     </Link>
+    <section id="alerts" aria-labelledby="alerts-title" className="mt-3 flex scroll-mt-20 flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border bg-card px-5 py-4 sm:mt-4 sm:px-6">
+      <Bell className="size-7 shrink-0 text-sidebar-primary" aria-hidden />
+      <div className="min-w-0 flex-1">
+        <h2 id="alerts-title" className="font-header text-2xl tracking-tight-02">Job alerts</h2>
+        <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+          Get new openings in your <Link className="underline underline-offset-2" href="/inbox">Inbox</Link>.
+        </p>
+      </div>
+      <AlertControl region="ALL" initialActive={alerts.get("ALL") ?? false} />
+    </section>
     <TourSettings />
   </section>;
 }

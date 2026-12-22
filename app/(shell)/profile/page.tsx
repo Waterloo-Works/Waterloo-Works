@@ -32,8 +32,8 @@ export default async function ProfilePage() {
 			{/* Header */}
 			<div className="mb-8 flex items-start justify-between">
 				<div>
-					<h1 className="text-3xl font-bold text-zinc-900">Profile</h1>
-					<p className="mt-1 text-sm text-zinc-500">
+					<h1 className="text-3xl font-bold text-foreground">Profile</h1>
+					<p className="mt-1 text-sm text-muted-foreground">
 						Your professional profile and job preferences
 					</p>
 				</div>
@@ -75,9 +75,9 @@ export default async function ProfilePage() {
 			{getResumePath(profile.resumeUrl, user.id) && (
 				<section className="mb-8 rounded-lg border border-zinc-200 bg-white p-6">
 					<h2 className="mb-4 text-lg font-semibold text-zinc-900">Resume</h2>
-					<div className="flex items-center justify-between rounded-lg bg-zinc-50 p-4">
-						<div className="flex items-center gap-3">
-							<div className="flex h-10 w-10 items-center justify-center rounded-lg bg-zinc-200">
+					<div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-zinc-50 p-4">
+						<div className="flex min-w-0 items-center gap-3">
+							<div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-zinc-200">
 								<svg
 									className="h-5 w-5 text-zinc-600"
 									fill="none"
@@ -93,7 +93,7 @@ export default async function ProfilePage() {
 								</svg>
 							</div>
 							<div>
-								<p className="text-sm font-medium text-zinc-900">
+								<p className="break-all text-sm font-medium text-zinc-900">
 									{profile.resumeFileName}
 								</p>
 								<p className="text-xs text-zinc-500">

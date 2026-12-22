@@ -1,44 +1,16 @@
 import Link from "next/link";
 import Image from "next/image";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Sparkles } from "lucide-react";
 import { getJobs } from "@/app/actions/jobs";
 import FaviconImage from "@/components/FaviconImage";
 import BookmarkButton from "@/components/BookmarkButton";
-import CreateAlertButton from "@/components/CreateAlertButton";
-import { getRegionAlertMap } from "@/app/actions/alerts";
 import { getBookmarkedJobIds } from "@/app/actions/bookmarks";
 import { formatEmploymentType } from "@/lib/formatEmploymentType";
 export const dynamic = "force-dynamic";
 import { timeAgo } from "@/lib/timeAgo";
-import { Metadata } from "next";
+import { collectionCard, listingMetadata } from "@/lib/listingBrand";
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://waterloo.works';
-
-export const metadata: Metadata = {
-  title: "Explore Jobs | Waterloo.app - Find Internships & Co-ops",
-  description: "Find internships, co-ops & full-time roles curated for Canadian students. Updated daily with opportunities from top tech companies and startups hiring UWaterloo students.",
-  openGraph: {
-    title: "Explore Job Opportunities on Waterloo.app",
-    description: "Find internships, co-ops & full-time roles for Canadian students. Curated roles, top startups, updated daily.",
-    url: `${siteUrl}/explore`,
-    siteName: 'waterloo.app',
-    images: [
-      {
-        url: `${siteUrl}/api/og/explore`,
-        width: 1200,
-        height: 630,
-        alt: 'Explore job opportunities on waterloo.app',
-      },
-    ],
-    type: 'website',
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: "Explore Job Opportunities on Waterloo.app",
-    description: "Find internships, co-ops & full-time roles for Canadian students. Curated roles, top startups, updated daily.",
-    images: [`${siteUrl}/api/og/explore`],
-  },
-};
+export const metadata = listingMetadata(collectionCard("explore")!, "/explore");
 
 export default async function ExplorePage() {
   const jobs = await getJobs().catch(() => null);
@@ -47,16 +19,12 @@ export default async function ExplorePage() {
 
   const regions = groupJobsByRegion(jobs);
 
-  // Preload initial bookmark/alert state (gracefully no-ops if models missing)
   const bookmarked = await getBookmarkedJobIds();
-  const alertMap = await getRegionAlertMap();
 
   const dmRecipientId = process.env.NEXT_PUBLIC_X_DM_RECIPIENT_ID;
   const dmHref = dmRecipientId
     ? `https://x.com/messages/compose?recipient_id=${dmRecipientId}`
     : "https://x.com/onlychans1";
-
-  const globalAlertActive = Boolean(alertMap.get("ALL"));
 
   return (
     <div className="mx-auto w-full max-w-[1640px] px-4 pb-10 pt-3 md:px-7 md:pt-5 xl:px-10">
@@ -67,9 +35,9 @@ export default async function ExplorePage() {
           <div className="absolute inset-0 hidden bg-background/30 dark:block" />
         </div>
         <h1 className="font-header text-4xl tracking-tight-04 md:text-h2">Explore</h1>
-        <div className="flex flex-wrap items-center gap-2">
-          <CreateAlertButton region="ALL" initialActive={globalAlertActive} />
-        </div>
+        <Link href="/agents?connect=ai" className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground hover:opacity-90">
+          <Sparkles size={16} aria-hidden/> Connect your AI
+        </Link>
       </header>
 
       <div className="mt-6 md:mt-7">

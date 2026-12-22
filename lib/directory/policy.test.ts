@@ -42,6 +42,7 @@ test("submission never accepts ownership, approval or unsafe URLs", () => {
   }
 });
 test("strip marketing parameters but preserve real job IDs", () => {
+  assert.equal(canonicalApplyUrl("https://jobs.example.org/?id=7&ref=waterloo.app"), "https://jobs.example.org/?id=7");
   assert.equal(canonicalApplyUrl("https://jobs.example.org/?id=7&utm_medium=agent&gclid=test"), "https://jobs.example.org/?id=7");
 });
 test("search bounds, pagination and filters", () => {

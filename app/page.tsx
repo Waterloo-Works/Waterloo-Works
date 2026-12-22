@@ -17,7 +17,7 @@ export default async function Home() {
         we help our<br/>friends get<br className="hidden md:block"/> hired <span className="whitespace-nowrap italic text-[#8a4525] dark:text-[#ffd49b]">&gt;:)</span>
       </h1>
       <p className="mx-auto mt-5 max-w-sm text-pretty text-base leading-relaxed text-foreground/85 md:mx-0 md:max-w-[36%] lg:text-lg">
-        Find internships, co-ops and full-time jobs shared by the Waterloo community.
+        An unofficial job board for the Waterloo community.
       </p>
       <Link
         href="/job-search"
@@ -29,7 +29,6 @@ export default async function Home() {
     <footer className="mx-auto flex w-full max-w-6xl flex-wrap justify-center gap-x-5 gap-y-1 px-5 py-5 text-sm text-foreground/85 sm:px-10 md:justify-start [&_a:hover]:underline [&_a]:py-2">
       <Link href="/companies">Companies</Link><Link href="/post-job">Post a job</Link>
       <a href="https://github.com/Waterloo-Works">GitHub</a><a href="https://discord.gg/mCQxDnKtNu">Discord</a>
-      <Link href="/privacy" className="md:ml-auto">Privacy</Link><Link href="/terms">Terms</Link>
     </footer>
   </div>;
 }

@@ -12,17 +12,19 @@ import { ThemeToggle } from "./ThemeToggle";
 
 export default function AppSidebar({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const { setOpenMobile } = useSidebar();
+  const { setOpenMobile, isMobile } = useSidebar();
   useEffect(() => { setOpenMobile(false); }, [pathname, setOpenMobile]);
 
   return (
-    <Sidebar aria-label="Main navigation" data-tour="sidebar">
+    <Sidebar aria-label="Main navigation" data-tour="sidebar" onClick={event => {
+      if (isMobile && (event.target as Element).closest("a[href]")) setOpenMobile(false);
+    }}>
       <SidebarHeader>
         <div className="flex items-center justify-between gap-2 pl-2">
           <Link href="/" className="py-3 font-header text-base italic">waterloo.app</Link>
           <div className="flex items-center gap-2">
             <ThemeToggle />
-            <Button size="lg" icon={<X />} aria-label="Close menu" onClick={() => setOpenMobile(false)} className="lg:!hidden" />
+            <Button size="lg" icon={<X />} aria-label="Close menu" onClick={() => setOpenMobile(false)} className="!size-11 lg:!hidden" />
           </div>
         </div>
       </SidebarHeader>

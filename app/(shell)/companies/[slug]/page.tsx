@@ -1,3 +1,4 @@
+import { referred } from "@/lib/referral";
 import FaviconImage from "@/components/FaviconImage";
 import { companyCard, jobPath, listingMetadata } from "@/lib/listingBrand";
 import { companyListing } from "@/lib/publicListings";
@@ -31,8 +32,8 @@ export default async function CompanyPage({ params }: Props) {
             </h1>
       <p className="text-lg my-4 leading-normal">{company.summary}</p>
       <div className="flex gap-6 mb-10">
-        <a className="underline" href={company.website} rel="noopener noreferrer" target="_blank">Website ↗</a>
-        {company.careersUrl && <a className="underline" href={company.careersUrl} rel="noopener noreferrer" target="_blank">Careers ↗</a>}
+        <a className="underline" href={referred(company.website)} rel="noopener noreferrer" target="_blank">Website ↗</a>
+        {company.careersUrl && <a className="underline" href={referred(company.careersUrl)} rel="noopener noreferrer" target="_blank">Careers ↗</a>}
       </div>
       <h2 className="font-header text-2xl tracking-tight-02 mb-4">{jobs.length} open {jobs.length === 1 ? "role" : "roles"}</h2>
       {jobs.map(job => (

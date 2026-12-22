@@ -16,11 +16,11 @@ export default async function InboxPage() {
 
   if (!user) return <section className="mx-auto max-w-3xl px-5 py-9 sm:px-10 sm:py-16">
     <h1 className="font-header text-h2 tracking-tight-04">Inbox</h1>
-    <p className="mt-3 text-muted-foreground">Job alerts for the places you follow.</p>
+    <p className="mt-3 text-muted-foreground">Your job alerts and notifications.</p>
     <div className="mt-8 rounded-2xl border bg-card p-8 text-center">
       <InboxArt className="mx-auto mb-4 w-24"/>
       <h2 className="font-header text-2xl tracking-tight-02">See your job alerts</h2>
-      <p className="mx-auto mt-2 max-w-xs text-sm leading-relaxed text-muted-foreground">Sign in to see new openings in your saved regions.</p>
+      <p className="mx-auto mt-2 max-w-xs text-sm leading-relaxed text-muted-foreground">Sign in to read your notifications.</p>
       <Link className="mt-5 inline-flex rounded-full bg-primary px-6 py-3 text-sm text-primary-foreground" href="/login?next=/inbox">Sign in</Link>
     </div>
   </section>;
@@ -51,7 +51,7 @@ export default async function InboxPage() {
       )}
 
       {/* Show active job alerts so users can see subscriptions */}
-      {user && alerts.size > 0 && (
+      {user && Array.from(alerts.values()).some(Boolean) && (
         <div className="mb-4 rounded-2xl border border-border bg-card p-4 font-body text-sm text-muted-foreground">
           <div className="mb-1 font-medium text-foreground">Active job alerts</div>
           <div className="flex flex-wrap gap-2">
@@ -110,7 +110,7 @@ function EmptyState() {
     <div className="rounded-2xl bg-card p-6 text-center ring-1 ring-border">
       <InboxArt className="mx-auto mb-3 w-20"/>
       <div className="font-header text-lg text-foreground">No notifications</div>
-      <div className="font-body text-muted-foreground">New job alerts will appear here.</div>
+      <div className="font-body text-muted-foreground">New job alerts will appear here. <Link className="underline" href="/labs#alerts">Manage job alerts</Link></div>
     </div>
   );
 }

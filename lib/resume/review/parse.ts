@@ -1,0 +1,204 @@
+import { linesOf, buildIndex, type Line } from "./index.ts";
+
+import { detailsForJobs, readProjects, skillMentions } from "./sections.ts";
+import type { DocumentLink } from "./extract.ts";
+
+const role =
+  /\b(?:engineer|analyst|developer|manager|intern|scientist|designer|consultant|researcher|assistant|specialist|director|lead|founder|associate|architect|coordinator|co-op|technician|writer|officer|president|tutor|representative|administrator)\b/i;
+const month =
+  "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
+const dateToken = "(?:" + month + "\\.?\\s+|\\d{1,2}/)?(?:19|20)\\d{2}";
+const span = new RegExp(
+  "\\b(" + dateToken + ")\\s*(?:[-–—]|to)\\s*(" + dateToken + "|present|current|now)\\b",
+  "i",
+);
+const graduation = new RegExp("\\s*(?:expected|graduating|class of)?\\s*" + dateToken + "$", "i");
+const degree =
+  /\b(?:bachelor|master|doctor|b\.?\s?(?:sc|a|s|cs|math|as[c]|eng|tech)|m\.?\s?(?:sc|s|eng|a|ba)|ph\.?d|diploma)\b/i;
+const school = /\b(?:university|college|institute|polytechnic|school|université)\b/i;
+const split = (s: string) =>
+  s
+    .split(/\s*(?:[|•·・]|\s+at\s+|\s+@\s+|\s+[-–—]\s+)\s*/i)
+    .map((x) => x.trim())
+    .filter(Boolean);
+const clean = (s: string) => s.replace(/^[-•*]\s*/, "").trim();
+
+function jobParts(line: Line) {
+  if (
+    /^[-•*]|^(?:(?:professional|work|relevant) )?(?:experience|history|employment)$/i.test(line.text) ||
+    line.text.length > 150
+  )
+    return [];
+  const parts = split(line.text.replace(span, "").trim()).filter(
+    (s) => !/^(?:remote|hybrid|on-?site)$/i.test(s) && !/,\s*[A-Z]{2}$/.test(s),
+  );
+  if (parts.length === 1 && role.test(parts[0]) && /, /.test(parts[0])) {
+    const pair = parts[0].split(/, +/);
+    if (pair.length === 2 && role.test(pair[0]) !== role.test(pair[1])) return pair;
+  }
+  return parts;
+}
+
+function readJobs(lines: Line[]) {
+  const jobs: {
+    company: string;
+    position: string;
+    startDate: string;
+    endDate: string;
+    evidence: number[];
+  }[] = [];
+  let last = -1;
+  for (const [i, line] of lines.entries()) {
+    const date = span.exec(line.text);
+    if (!date) continue;
+    const nearby = [line, lines[i - 1], lines[i + 1], lines[i - 2]].filter(
+      (l) => l && l.id > last && (l === line || !span.test(l.text)),
+    );
+    const candidates = nearby.map((l) => ({ id: l.id, parts: jobParts(l) })).filter((c) => c.parts.length);
+    const together = candidates.find((c) => c.parts.length >= 2 && c.parts.some((part) => role.test(part)));
+    const title = together ?? candidates.find((c) => c.parts.length === 1 && role.test(c.parts[0]));
+    const employer =
+      together ??
+      candidates.find((c) => c.parts.length === 1 && !role.test(c.parts[0]) && !/[.!?]$/.test(c.parts[0]));
+    if (!title || !employer) continue;
+    const position = title.parts.find((part) => role.test(part));
+    const company = employer.parts.find((part) => part !== position);
+    if (!company || !position || company.length > 75 || /[@<>:/]|https?\b/i.test(company)) continue;
+    const evidence = [...new Set([line.id, title.id, employer.id])].sort((a, b) => a - b);
+    jobs.push({ company, position, startDate: date[1], endDate: date[2], evidence });
+    last = Math.max(...evidence);
+  }
+  return detailsForJobs(jobs, lines);
+}
+
+export function parse(pages: string[], links: DocumentLink[] = []) {
+  const lines = linesOf(pages);
+  const group = (section: string) => lines.filter((l) => l.section === section);
+  const contact = group("Contact").slice(0, 8);
+  const fields: Record<string, string | number | string[]> = {};
+  const evidence: Record<string, number[]> = {};
+  function add(key: string, value: string | number | undefined, id: number) {
+    if (value && !(key in fields)) {
+      fields[key] = value;
+      evidence[key] = [id];
+    }
+  }
+  const name = contact[0] && {
+    ...contact[0],
+    text: split(contact[0].text)[0]?.replace(/\s+(?:https?:\/\/)?(?:[\w-]+\.)+[a-z]{2,}\S*$/i, "") ?? "",
+  };
+  if (
+    name &&
+    /^[\p{L}][\p{L}.'’ -]{1,65}$/u.test(name.text) &&
+    name.text.includes(" ") &&
+    !role.test(name.text) &&
+    !/resume|curriculum vitae/i.test(name.text)
+  )
+    add("fullName", name.text, name.id);
+  for (const { text, id } of contact) {
+    add("email", text.match(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/i)?.[0], id);
+    add("phone", text.match(/\+?\d?[ (.-]*\d{3}[ ).-]*\d{3}[ .-]*\d{4}\b/)?.[0]?.trim(), id);
+    const personal = text.match(
+      /(?:^|\s)(?:https?:\/\/)?(?:www\.)?([a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,})\/?(?=$|[\s|])/i,
+    );
+    if (personal && !/^(?:github|linkedin|x|twitter)\.com$/i.test(personal[1]))
+      add("personalWebsite", "https://" + personal[1], id);
+    for (const part of split(text)) {
+      if (/^[\p{L} .'-]{2,36},\s*[\p{L} .'-]{2,25}$/u.test(part)) add("location", part, id);
+    }
+    for (const [key, re] of [
+      ["xUrl", /\b(?:x|twitter)\.com\/[\w-]+/i],
+      ["githubUrl", /\bgithub\.com\/[\w-]+/i],
+      ["linkedinUrl", /\blinkedin\.com\/in\/[\w%-]+/i],
+    ] as const) {
+      const url = text.match(re)?.[0];
+      if (url) add(key, "https://" + url, id);
+    }
+  }
+  const workHistory = readJobs(group("Experience"));
+  const current = workHistory.find((job) => /present|current|now/i.test(job.endDate));
+  if (current) {
+    fields.currentRole = current.position;
+    evidence.currentRole = current.evidence;
+  }
+  const skills: string[] = [];
+  const ids = new Set<number>();
+  const seen = new Set<string>();
+  for (const { text, id } of group("Skills")) {
+    if (/^(technical )?skills( & tools)?$|^technologies$/i.test(text.replace(/:$/, ""))) continue;
+    const values = clean(text)
+      .replace(/^[^:]{1,40}:\s*/, "")
+      .split(/[,;|•·・]/);
+    for (const raw of values) {
+      const item = raw.trim();
+      if (!item || item.length > 48 || seen.has(item.toLowerCase()) || skills.length >= 100) continue;
+      seen.add(item.toLowerCase());
+      skills.push(item);
+      ids.add(id);
+    }
+  }
+  const mentions = skillMentions(lines);
+  const suggestions = !skills.length && mentions.length > 0;
+  if (suggestions) {
+    for (const m of mentions) {
+      skills.push(m.name);
+      for (const id of m.evidence) ids.add(id);
+    }
+  }
+  if (skills.length) {
+    fields.skills = skills;
+    evidence.skills = [...ids].sort((a, b) => a - b);
+  }
+  const projects = readProjects(group("Projects"), links);
+  const education: { startDate?: string; endDate?: string; courses?: string[]; evidence: number[] } = {
+    evidence: [],
+  };
+  for (const { text, id } of group("Education")) {
+    const courses = text.match(/^(?:(?:relevant|selected) )?(?:coursework|courses)\s*:\s*(.+)$/i);
+    if (courses) {
+      education.courses = courses[1]
+        .split(/[|,;・·•]/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      education.evidence.push(id);
+      continue;
+    }
+    const dates = span.exec(text);
+    if (dates && !education.startDate) {
+      education.startDate = dates[1];
+      education.endDate = dates[2];
+      education.evidence.push(id);
+    }
+    for (const part of split(text)) {
+      const desc = part.replace(span, "").replace(graduation, "").trim();
+      if (school.test(desc)) add("school", desc, id);
+      else if (degree.test(desc)) add("degree", desc, id);
+    }
+    const year = text.match(/\b20\d{2}\b/g)?.at(-1);
+    if (
+      year &&
+      (degree.test(text) || school.test(text) || span.test(text) || /expected|graduat|class of/i.test(text))
+    )
+      add("graduationYear", Number(year), id);
+  }
+  const warnings: string[] = [];
+  if (!workHistory.length) warnings.push("No dated roles matched. Check the original experience section.");
+  if (!skills.length) warnings.push("No explicit skills list found.");
+  if (suggestions)
+    warnings.push(
+      "Skills come from work and project descriptions. Review the suggested terms before including them.",
+    );
+  if (!fields.school) warnings.push("Check the education section for a school name.");
+  return {
+    fields,
+    evidence,
+    workHistory,
+    education,
+    projects,
+    skillSource: suggestions ? "mentions" : skills.length ? "listed" : "none",
+    skillEvidence: mentions,
+    lines,
+    index: buildIndex(lines),
+    warnings,
+  };
+}

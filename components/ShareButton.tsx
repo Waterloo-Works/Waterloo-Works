@@ -1,5 +1,6 @@
 "use client";
 
+import { listingLink } from "@/lib/referral";
 import { useState } from "react";
 
 export default function ShareButton({
@@ -14,7 +15,7 @@ export default function ShareButton({
 	const [copied, setCopied] = useState(false);
 
 	const handleShare = async () => {
-		const url = window.location.origin + (path ?? "/job-search?selected=" + encodeURIComponent(jobId));
+		const url = window.location.origin + (path ? path + "?ref=waterloo.app" : listingLink(jobId));
 
 		try {
 			await navigator.clipboard.writeText(url);
