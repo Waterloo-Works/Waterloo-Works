@@ -2,6 +2,7 @@ import { getJobs } from "@/app/actions/jobs";
 import Link from "next/link";
 import { Metadata } from "next";
 import { PageViewTracker } from "@/components/PageViewTracker";
+import FaviconImage from "@/components/FaviconImage";
 
 export const dynamic = 'force-dynamic';
 
@@ -70,13 +71,7 @@ export default async function JobsIndexPage() {
 											)}
 										</div>
 									</div>
-									{job.companyImageUrl && (
-										<img
-											src={job.companyImageUrl}
-											alt={`${job.company} logo`}
-											className="w-12 h-12 rounded-lg object-cover"
-										/>
-									)}
+								<FaviconImage src={job.companyImageUrl} company={job.company} alt="" className="w-12 h-12" />
 								</div>
 							</Link>
 						);

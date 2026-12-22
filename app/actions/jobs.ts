@@ -8,7 +8,7 @@ import { prisma as prismaClient } from "@/utils/prisma";
 
 export async function getJobs() {
   // Never include the poster's email, user id or review metadata in a public payload.
-  return prisma.job.findMany({
+  const jobs = await prisma.job.findMany({
     where: { status: "APPROVED" },
     orderBy: [{ createdAt: "desc" }, { id: "asc" }],
     select: {
@@ -18,6 +18,10 @@ export async function getJobs() {
       voiceNoteUrl: true, tags: true, createdAt: true,
     },
   });
+  return jobs.map(job => ({
+    ...job,
+    companyImageUrl: job.companyImageUrl || getFaviconUrl(job.companyUrl),
+  }));
 }
 
 export async function postJob(data: {
@@ -56,7 +60,7 @@ export async function postJob(data: {
 		});
 
 		// Fetch favicon if company URL is provided
-		const faviconUrl = data.companyUrl ? await getFaviconUrl(data.companyUrl) : null;
+		const faviconUrl = getFaviconUrl(data.companyUrl);
 
 		// Create job with PENDING status by default
 		await prisma.job.create({
@@ -232,21 +236,10 @@ export async function getMyJobs() {
 			},
 		});
 
-		// Retroactively fetch favicons for jobs that don't have one
-		const jobsNeedingFavicons = jobs.filter(
-			job => !job.companyImageUrl && job.companyUrl
-		);
-
-		if (jobsNeedingFavicons.length > 0) {
-			await Promise.all(
-				jobsNeedingFavicons.map(async job => {
-					const faviconUrl = await getFaviconUrl(job.companyUrl);
-					job.companyImageUrl = faviconUrl;
-				})
-			);
-		}
-
-		return jobs;
+		return jobs.map(job => ({
+			...job,
+			companyImageUrl: job.companyImageUrl || getFaviconUrl(job.companyUrl),
+		}));
 	} catch (error) {
 		console.error("Error fetching my jobs:", error);
 		return [];
@@ -326,7 +319,7 @@ export async function updateJob(
 		// Fetch new favicon if company URL changed
 		let faviconUrl = existingJob.companyImageUrl;
 		if (data.companyUrl && data.companyUrl !== existingJob.companyUrl) {
-			faviconUrl = await getFaviconUrl(data.companyUrl);
+		faviconUrl = getFaviconUrl(data.companyUrl);
 		}
 
 		// Require review whenever a poster edits a listing.

@@ -16,7 +16,7 @@ export default function FaviconImage({
 	return (
 		<img
 			src={src}
-			alt={alt || `${company} logo`}
+			alt={alt ?? `${company} logo`}
 			className={"rounded-lg object-cover flex-shrink-0 bg-white " + (className || "w-10 h-10")}
 			onError={e => {
 				e.currentTarget.style.display = "none";

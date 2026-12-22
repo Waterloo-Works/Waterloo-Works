@@ -5,6 +5,7 @@ import FaviconImage from "@/components/FaviconImage";
 import ApprovalButtons from "./ApprovalButtons";
 import { formatEmploymentType } from "@/lib/formatEmploymentType";
 import { timeAgo } from "@/lib/timeAgo";
+import { getFaviconUrl } from "@/lib/favicon";
 
 export default async function AdminPage() {
   const supabase = await createClient();
@@ -52,7 +53,7 @@ export default async function AdminPage() {
                 <div className="space-y-4">
                   <div className="flex items-start justify-between gap-4">
                     <div className="flex items-start gap-3 flex-1">
-                      <FaviconImage src={job.companyImageUrl} company={job.company} />
+                      <FaviconImage src={job.companyImageUrl || getFaviconUrl(job.companyUrl)} company={job.company} />
                       <h3 className="font-header text-xl md:text-2xl font-semibold text-zinc-900">{job.position}</h3>
                     </div>
                     <span className="px-3 py-1 bg-yellow-100 text-yellow-800 rounded-full text-xs font-medium">Pending Review</span>

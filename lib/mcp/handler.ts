@@ -1,7 +1,7 @@
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { CfWorkerJsonSchemaValidator } from "@modelcontextprotocol/server/validators/cf-worker";
 import { z } from "zod";
-import type { CatalogJob, getAvailableJobIds, getJob, searchJobs } from "./jobCatalog";
+import type { CatalogJob, JobSearchFilters } from "./jobCatalog";
 import { jobIdPattern, jobSearchUrl, maxShortlistJobs } from "./jobLinks.ts";
 
 const jobId = z.string().regex(jobIdPattern).describe("An ID returned by search_jobs.");
@@ -11,9 +11,9 @@ const maxRequestBytes = 32 * 1024;
 const readOnly = { readOnlyHint: true, openWorldHint: false };
 
 type JobCatalog = {
-  searchJobs: typeof searchJobs;
-  getJob: typeof getJob;
-  getAvailableJobIds: typeof getAvailableJobIds;
+  searchJobs: (filters: JobSearchFilters) => Promise<CatalogJob[]>;
+  getJob: (id: string) => Promise<(CatalogJob & { notes: string | null }) | null>;
+  getAvailableJobIds: (ids: string[]) => Promise<string[]>;
 };
 
 export function createWaterlooMcp(baseUrl: string, catalog: JobCatalog) {

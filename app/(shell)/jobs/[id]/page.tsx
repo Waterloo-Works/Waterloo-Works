@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Metadata } from "next";
 import { PageViewTracker } from "@/components/PageViewTracker";
+import FaviconImage from "@/components/FaviconImage";
+import { getFaviconUrl } from "@/lib/favicon";
 
 export const dynamic = 'force-static';
 
@@ -138,13 +140,12 @@ export default async function JobPage({
 							</h1>
 							<p className="text-xl text-zinc-600 mt-2">{job.company}</p>
 						</div>
-						{job.companyImageUrl && (
-							<img
-								src={job.companyImageUrl}
-								alt={`${job.company} logo`}
-								className="w-16 h-16 rounded-lg object-cover"
-							/>
-						)}
+						<FaviconImage
+							src={job.companyImageUrl || getFaviconUrl(job.companyUrl)}
+							company={job.company}
+							alt=""
+							className="w-16 h-16"
+						/>
 					</div>
 
 					{/* Job details */}
