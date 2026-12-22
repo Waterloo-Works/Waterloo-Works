@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, Rows3 } from "lucide-react";
 import { CampusGoose, DirectoryArt, EventsArt, InboxArt, ResourcesArt } from "@/components/CampusGoose";
+import { TourSettings } from "./TourSettings";
 import { labs } from "@/lib/labs";
 
 export const metadata = { title: "Labs · Waterloo.app" };
@@ -45,5 +46,6 @@ export default function Labs() {
       </div>
       <ArrowRight aria-hidden className="ml-auto size-[18px] shrink-0 text-muted-foreground" />
     </Link>
+    <TourSettings />
   </section>;
 }

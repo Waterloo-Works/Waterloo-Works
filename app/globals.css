@@ -561,85 +561,39 @@
   @keyframes rotate { to { transform: rotate(90deg); } }
 }
 
-/* Driver.js custom styles to match design system */
-.driver-popover {
-  background: hsl(var(--card)) !important;
-  color: hsl(var(--foreground)) !important;
-  border: 1px solid hsl(var(--border)) !important;
-  border-radius: 12px !important;
-  padding: 20px !important;
-  box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1) !important;
+/* Job search tour. Driver positions the popover and its pointer at the live control. */
+.driver-popover.job-tour {
+  max-width: min(21rem, calc(100vw - 1.5rem));
+  color: hsl(var(--foreground));
+  background-color: hsl(var(--card));
+  border-radius: 1.25rem;
+  padding: 1.2rem;
+  box-shadow: 0 12px 42px #18110c18;
 }
-
-.driver-popover-title {
-  @apply pr-8;
-  font-family: '205 Tf Exposure 0', Georgia, serif !important;
-  font-size: 18px !important;
-  font-weight: 500 !important;
-  color: hsl(var(--foreground)) !important;
-  margin-bottom: 8px !important;
+.job-tour .driver-popover-title {
+  @apply font-header text-2xl font-normal leading-tight tracking-tight-02;
+  padding-right: 1.75rem;
 }
-
-.driver-popover-description {
-  font-size: 14px !important;
-  color: hsl(var(--muted-foreground)) !important;
-  line-height: 1.5 !important;
+.job-tour .driver-popover-description {
+  @apply mt-2 text-sm leading-relaxed text-muted-foreground;
 }
-
-.driver-popover-progress-text {
-  font-size: 13px !important;
-  color: hsl(var(--muted-foreground)) !important;
+.job-tour .driver-popover-progress-text { @apply text-xs tabular-nums text-muted-foreground; }
+.job-tour .driver-popover-close-btn {
+  @apply right-1 top-1 size-11 rounded-full text-2xl text-muted-foreground;
 }
-
-.driver-popover .driver-popover-footer button {
+.job-tour .driver-popover-footer button {
+  @apply min-h-10 cursor-pointer rounded-full border-0 px-4 text-sm font-medium;
   text-shadow: none;
 }
-
-.driver-popover-next-btn,
-.driver-popover-prev-btn {
-  @apply rounded-lg border-0 px-4 py-2 text-sm font-medium !important;
-}
-
-.driver-popover-close-btn {
-  @apply right-2 top-2 size-8 rounded-md text-lg leading-none text-muted-foreground !important;
-}
-
-.driver-popover-next-btn {
-  @apply bg-primary text-primary-foreground !important;
-}
-
-.driver-popover-prev-btn {
-  @apply bg-transparent text-muted-foreground !important;
-}
-
-.driver-popover button:focus-visible {
-  @apply outline outline-2 outline-offset-2 outline-ring;
-}
-
-@media (hover: hover) {
-  .driver-popover-next-btn:hover {
-    @apply bg-primary/90 !important;
-  }
-
-  .driver-popover-prev-btn:hover,
-  .driver-popover-close-btn:hover {
-    @apply bg-muted text-foreground !important;
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .driver-popover button {
-    transition: background-color 120ms ease, color 120ms ease, transform 120ms ease-out;
-  }
-
-  .driver-popover button:active:not(.driver-popover-btn-disabled) {
-    transform: scale(0.97);
-  }
-}
-
-.driver-overlay {
-  background: rgba(0, 0, 0, 0.5) !important;
-}
+.job-tour .driver-popover-footer .driver-popover-next-btn { @apply bg-primary text-primary-foreground; }
+.job-tour .driver-popover-footer .driver-popover-prev-btn { @apply bg-transparent text-foreground; }
+.job-tour .driver-popover-footer button:disabled { display: none !important; }
+.job-tour button:focus-visible { @apply outline outline-2 outline-offset-2 outline-foreground; }
+.job-tour button:hover { opacity: .8; }
+.job-tour .driver-popover-arrow-side-bottom { border-bottom-color: hsl(var(--card)); }
+.job-tour .driver-popover-arrow-side-top { border-top-color: hsl(var(--card)); }
+.job-tour .driver-popover-arrow-side-left { border-left-color: hsl(var(--card)); }
+.job-tour .driver-popover-arrow-side-right { border-right-color: hsl(var(--card)); }
 
 /* Glisse navigation inherits the same warm palette as the pages under it. */
 :root {

@@ -83,9 +83,7 @@ export default function LoginClient() {
       // Redirect to callback (preserve next)
       const searchParams = new URLSearchParams(window.location.search);
       const next = searchParams.get('next');
-      // For new signups, add onboarding parameter to trigger modal
       const target = afterLogin(window.location.origin, next);
-      if (mode === 'signup') target.searchParams.set('onboarding', 'true');
       window.location.href = target.href;
     } catch (e: any) {
       setError(e?.message || "Unable to authenticate with email/password.");

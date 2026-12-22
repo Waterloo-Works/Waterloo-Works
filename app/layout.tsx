@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import "glisse/styles.css";
+import "driver.js/dist/driver.css";
 import "./globals.css";
 import { SessionProvider } from "@/providers/SessionProvider";
-import { OnboardingWrapper } from "@/components/OnboardingWrapper";
-import { getCurrentUser } from "@/app/actions/auth";
 import { Toaster as SonnerToaster } from "sonner";
 import QueryProvider from "@/providers/QueryProvider";
 import { PostHogProvider } from "@/providers/PostHogProvider";
@@ -55,14 +54,11 @@ export const viewport = {
 // so mark the app as dynamic to avoid static prerender errors.
 export const dynamic = "force-dynamic";
 
-export default async function RootLayout({
+export default function RootLayout({
 	children,
 }: Readonly<{
 	children: React.ReactNode;
 }>) {
-	const user = await getCurrentUser();
-	const hasSource = !!user?.source;
-
 	return (
     <html lang="en" suppressHydrationWarning>
             <body className={`antialiased font-body tracking-wide-01 leading-body`}>
@@ -70,12 +66,10 @@ export default async function RootLayout({
                 <PostHogProvider>
                   <SessionProvider>
                     <Suspense fallback={null}>
-                      <OnboardingWrapper initialHasSource={hasSource}>
-                        <QueryProvider>
-                          {children}
-                        </QueryProvider>
-                        <SonnerToaster richColors closeButton position="top-right" />
-                      </OnboardingWrapper>
+                      <QueryProvider>
+                        {children}
+                      </QueryProvider>
+                      <SonnerToaster richColors closeButton position="top-right" />
                     </Suspense>
                   </SessionProvider>
                 </PostHogProvider>

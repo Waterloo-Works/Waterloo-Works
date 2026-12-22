@@ -1,14 +1,22 @@
 [
   {
-    "title": "Find a role",
-    "body": "Explore groups jobs by city. Open Jobs to search by title or company and filter by location or job type."
+    "target": "role-presets",
+    "title": "Pick your roles",
+    "body": "Choose one or more areas. Jobs that match any of them appear right away. Select an area again to remove it."
   },
   {
-    "title": "Save your shortlist",
-    "body": "Sign in and tap the bookmark on a job to keep it in Saved. When you’re ready to apply, open the job and follow the employer’s link."
+    "target": "search-input",
+    "title": "Search within your picks",
+    "body": "Type a job title, company or city to narrow the list. Your role selections stay in place."
   },
   {
-    "title": "Find your Waterloo network",
-    "body": "Open Directory in Labs to find classmates and alumni. If you’d like to be listed, verify your Waterloo email and a second address, then publish your card."
+    "target": "job-filters",
+    "title": "Refine the list",
+    "body": "Filter by location, job type or team tag. Choose Internship to see internships in your selected areas."
+  },
+  {
+    "target": "bookmark-button",
+    "title": "Save a job",
+    "body": "Use this bookmark to keep a job in Saved. You’ll need to sign in to save it."
   }
 ]

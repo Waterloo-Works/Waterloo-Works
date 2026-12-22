@@ -1,4 +1,3 @@
-import { QuickTour } from "@/components/TourGate";
 import Link from "next/link";
 import Image from "next/image";
 import { ChevronRight } from "lucide-react";
@@ -69,7 +68,6 @@ export default async function ExplorePage() {
         </div>
         <h1 className="font-header text-4xl tracking-tight-04 md:text-h2">Explore</h1>
         <div className="flex flex-wrap items-center gap-2">
-          <QuickTour>Quick tour</QuickTour>
           <CreateAlertButton region="ALL" initialActive={globalAlertActive} />
         </div>
       </header>

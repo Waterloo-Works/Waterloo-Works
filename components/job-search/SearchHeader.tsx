@@ -39,7 +39,7 @@ function FilterMenu({ label, facets }: { label: string; facets: Facet[] }) {
   const count = facets.reduce((n, facet) => n + facet.selected.size, 0);
   return <DropdownMenu>
     <DropdownMenuTrigger asChild>
-      <Button size="lg" data-tour={label === "Tags" ? undefined : "filters"}>
+      <Button size="lg">
         {label}{count > 0 && <span className="tabular-nums">({count})</span>}
         <ChevronDown aria-hidden />
       </Button>
@@ -108,7 +108,7 @@ export function SearchHeader({
           </span>
           {tab === "saved" && <button className="text-sm underline" onClick={() => onChange({ tab: "search" })}>All jobs</button>}
         </div>
-        <div role="group" aria-label="Role focus, select one or more"
+        <div data-tour="role-presets" role="group" aria-label="Role focus, select one or more"
           className="order-last flex w-full gap-1.5 sm:gap-2 md:order-none md:w-auto">
           {roles.map(role => {
             const { label, icon: Icon, tint, surface } = presets[role];
@@ -141,8 +141,8 @@ export function SearchHeader({
             value={q} placeholder="Search roles, companies or cities"
             onValueChange={value => onChange({ q: value })} />
         </div>
-        <div className="md:hidden"><FilterMenu label="Filters" facets={facets} /></div>
-        <div className="hidden items-center gap-2 md:flex">
+        <div data-tour="job-filters" className="md:hidden"><FilterMenu label="Filters" facets={facets} /></div>
+        <div data-tour="job-filters" className="hidden items-center gap-2 md:flex">
           {facets.map(facet => <FilterMenu key={facet.name} label={facet.name} facets={[facet]} />)}
         </div>
         <BatchApplyButton className={batchMode ? "h-10 rounded-full" : "h-10 rounded-full bg-card"}

@@ -5,6 +5,7 @@ import React, { useEffect, useMemo, useState, useCallback, useDeferredValue } fr
 import { useSearchParams } from "next/navigation";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { Sheet } from "glisse";
+import { TourGate } from "@/components/TourGate";
 import { SearchHeader } from "./SearchHeader";
 import { filterByRole, selectedRoles } from "@/lib/search/rolePresets";
 import FaviconImage from "../FaviconImage";
@@ -380,6 +381,8 @@ export default function JobSearchClient({ jobs, teams }: Props) {
         </Sheet>
       )}
       </div>
+
+      {mounted && <TourGate replay={sp.get("onboarding") === "forced"} />}
 
       {/* Batch Apply Modal */}
       <BatchApplyModal

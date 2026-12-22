@@ -2,7 +2,6 @@ import Image from "next/image";
 import { getBookmarkedJobIds } from "@/app/actions/bookmarks";
 import { getJobs } from "@/app/actions/jobs";
 import { BoardHeader } from "@/components/BoardHeader";
-import { QuickTour } from "@/components/TourGate";
 import { createClient } from "@/utils/supabase/server";
 import { BoardList } from "./BoardList";
 
@@ -25,8 +24,7 @@ export default async function Board() {
         </div>
         <div className="absolute inset-x-0 bottom-0 -z-10 h-10 bg-gradient-to-t from-background to-transparent"/>
         <div className="mx-auto max-w-[1360px] px-4 py-6 md:px-8 md:py-8">
-          <h1 className="mb-3 font-header text-4xl tracking-tight-04 sm:text-5xl">Find a role</h1>
-          <QuickTour>Quick tour</QuickTour>
+          <h1 className="font-header text-4xl tracking-tight-04 sm:text-5xl">Find a role</h1>
         </div>
       </div>
       {jobs ? <BoardList jobs={jobs.map(({id,position,company,companyImageUrl,location,employmentType,createdAt,tags}) => ({
