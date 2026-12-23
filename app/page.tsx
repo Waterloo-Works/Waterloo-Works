@@ -28,7 +28,6 @@ export default async function Home() {
     </main>
     <footer className="mx-auto flex w-full max-w-6xl flex-wrap justify-center gap-x-5 gap-y-1 px-5 py-5 text-sm text-foreground/85 sm:px-10 md:justify-start [&_a:hover]:underline [&_a]:py-2">
       <Link href="/companies">Companies</Link><Link href="/post-job">Post a job</Link>
-      <a href="https://discord.gg/mCQxDnKtNu">Discord</a>
     </footer>
   </div>;
 }
