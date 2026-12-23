@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 import { requestLoginCode, confirmLoginCode } from "@/app/actions/email-login";
 import { afterLogin } from "@/lib/auth/provision-user";
 
-export function EmailCode() {
+export function EmailCode({ alternatives }: { alternatives?: ReactNode }) {
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
   const [code, setCode] = useState("");
@@ -15,12 +15,12 @@ export function EmailCode() {
     try {
       if (!sent) {
         if (await requestLoginCode(email)) setSent(true);
-        else setError("Could not send a code. Check your email address or try again later.");
+        else setError("Couldn't send a code. Try again.");
       } else if (await confirmLoginCode(email, entered)) {
         const next = new URLSearchParams(window.location.search).get("next");
         window.location.assign(afterLogin(window.location.origin, next).href);
-      } else setError("The code was not accepted. Check it or request another.");
-    } catch { setError("Please try again in a moment."); }
+      } else setError("That code didn't work.");
+    } catch { setError("Something went wrong. Try again."); }
   });
   // Pasted codes often carry a space or dash, so keep the digits rather than let maxLength cut the paste short.
   const enterCode = (value: string) => {
@@ -29,20 +29,22 @@ export function EmailCode() {
     if (digits.length === 8 && !pending) submit(digits);
   };
 
-  return <form className="space-y-3" onSubmit={e => { e.preventDefault(); submit(); }}>
-    {!sent && <label className="block text-sm font-medium" htmlFor="login-email">Email address</label>}
-    {sent ? <>
-      <p className="text-sm break-words">Enter the eight-digit code sent to {email}. It expires in 10 minutes.</p>
-      <input required autoFocus aria-label="Sign-in code" className="w-full px-4 py-3 rounded-xl border bg-background"
-        autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{8}" value={code}
-        placeholder="Eight-digit code" onChange={e => enterCode(e.target.value)} />
-    </> : <input id="login-email" required autoFocus type="email" autoComplete="email" aria-label="Email address" placeholder="you@example.com"
-      value={email} onChange={e => setEmail(e.target.value)} disabled={pending}
-      className="w-full px-4 py-3 rounded-xl border bg-background" />}
-    {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-    <button type="submit" disabled={pending} className="w-full rounded-xl bg-primary text-primary-foreground py-3.5 font-medium disabled:opacity-60">
-      {pending ? "Please wait…" : sent ? "Verify and sign in" : "Email me a sign-in code"}
-    </button>
-    {sent && <button type="button" className="text-sm underline" onClick={() => { setSent(false); setCode(""); setError(""); }}>Change email or request another code</button>}
-  </form>;
+  return <>
+    <form className="space-y-3" onSubmit={e => { e.preventDefault(); submit(); }}>
+      {sent ? <>
+        <p className="text-sm break-words">Code sent to {email}</p>
+        <input required autoFocus aria-label="Sign-in code" className="w-full px-4 py-3 rounded-xl border bg-background"
+          autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{8}" value={code}
+          placeholder="Code" onChange={e => enterCode(e.target.value)} />
+      </> : <input required autoFocus type="email" autoComplete="email" aria-label="Email address" placeholder="Email"
+        value={email} onChange={e => setEmail(e.target.value)} disabled={pending}
+        className="w-full px-4 py-3 rounded-xl border bg-background" />}
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      <button type="submit" disabled={pending} className="w-full rounded-xl bg-primary text-primary-foreground py-3.5 font-medium disabled:opacity-60">
+        {pending ? "Please wait…" : sent ? "Sign in" : "Continue"}
+      </button>
+      {sent && <button type="button" className="text-sm underline" onClick={() => { setSent(false); setCode(""); setError(""); }}>Change email</button>}
+    </form>
+    {!sent && alternatives}
+  </>;
 }

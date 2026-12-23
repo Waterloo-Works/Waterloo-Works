@@ -45,18 +45,8 @@ export default function LoginClient() {
     }
   };
 
-  return (
-    <div className="rounded-3xl border bg-card px-6 py-7 shadow-[0_8px_48px_-24px_rgba(87,54,28,.2)] sm:px-10">
-      <CampusGoose scene="login" className="mx-auto mb-3 w-44" />
-      <h1 className="mb-6 text-center font-header text-h3 tracking-tight-04">Welcome back</h1>
-      {error && (
-        <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm font-body mb-4">
-          {error}
-        </div>
-      )}
-
-      <EmailCode />
-
+  const google = (
+    <>
       <div className="relative mb-5 mt-6">
         <div className="absolute inset-0 flex items-center">
           <div className="w-full border-t border-border"></div>
@@ -73,6 +63,20 @@ export default function LoginClient() {
         <img src="/google-sign-in.svg" alt="" width={20} height={20} />
         Continue with Google
       </button>
+    </>
+  );
+
+  return (
+    <div className="rounded-3xl border bg-card px-6 py-7 shadow-[0_8px_48px_-24px_rgba(87,54,28,.2)] sm:px-10">
+      <CampusGoose scene="login" className="mx-auto mb-3 w-44" />
+      <h1 className="mb-6 text-center font-header text-h3 tracking-tight-04">Welcome back</h1>
+      {error && (
+        <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm font-body mb-4">
+          {error}
+        </div>
+      )}
+
+      <EmailCode alternatives={google} />
     </div>
   );
 }
