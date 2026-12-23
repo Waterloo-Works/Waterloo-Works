@@ -26,7 +26,7 @@ export function FeedbackForm() {
       value={text} onChange={event => setText(event.target.value)}
       placeholder="A role, company or city you couldn’t find" className="bg-card"
       aria-describedby={state.status === "error" ? "feedback-error" : undefined} />
-    {state.status === "error" && <p id="feedback-error" role="alert" className="text-sm text-destructive">{state.error}</p>}
+    {state.status === "error" && <p id="feedback-error" role="alert" className="text-sm text-red-700 dark:text-red-300">{state.error}</p>}
     <button type="submit" disabled={pending}
       className="inline-flex min-h-11 items-center rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-60">
       {pending ? "Sending…" : "Send feedback"}
