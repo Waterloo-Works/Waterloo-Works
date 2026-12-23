@@ -128,7 +128,6 @@ test("rejects disallowed origins, oversized requests and out-of-range inputs", a
   assert.ok(body.error || body.result.isError);
 });
 
-// The site's "Let us know!" feedback goes to an MCP feedback tool instead of X.
 test("submit_feedback saves the trimmed note as MCP feedback", async () => {
   saved.length = 0;
   const response = await handle(modernRequest("tools/call", {
