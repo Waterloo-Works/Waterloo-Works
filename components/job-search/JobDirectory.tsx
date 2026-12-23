@@ -23,9 +23,10 @@ export function JobDirectory({ folders, selectedId, bookmarkedIds, onSelect, onC
   const id = useId();
   const list = useRef<HTMLDivElement>(null);
   const selected = folders.find(group => group.some(j => j.id === selectedId))?.[0].company;
-  const [open, setOpen] = useState(() => new Set([selected ?? folders[0]?.[0].company]));
+  // JobSearchClient keys this list by its search, so each new result list starts with every company open.
+  const [open, setOpen] = useState(() => new Set(folders.map(group => group[0].company)));
 
-  // Opening a job from the detail pane or a shared link reveals its folder.
+  // Opening a job in a folder the person collapsed, from the detail pane, reveals it again.
   useEffect(() => {
     if (selected) setOpen(old => old.has(selected) ? old : new Set(old).add(selected));
   }, [selected, selectedId]);
