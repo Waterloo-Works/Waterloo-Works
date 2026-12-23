@@ -612,6 +612,13 @@
   --lg-ring: hsl(var(--foreground));
 }
 
+/* Glisse paints filled labels #fff, about 2.5:1 on the dark theme's light terracotta fill.
+   Its hover and pressed rules change only the fill, so this label holds in every state.
+   Tinted and destructive buttons fill with their own colour, not --lg-fill. */
+.dark .lg-button[data-variant="filled"]:not([data-tint], [data-destructive]) {
+  color: hsl(var(--sidebar-primary-foreground));
+}
+
 /* Reserve the mobile layout before Glisse measures the sidebar on hydration. */
 @media (max-width: 1023px) {
   .shell-layout {
