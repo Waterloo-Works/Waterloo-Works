@@ -1,4 +1,4 @@
-import { claudeDirectoryURL, endpoint, headers, site, art } from "./config.ts";
+import { claudeCodeCommand, claudeDirectoryURL, codexCommand, endpoint, headers, site, art } from "./config.ts";
 
 const claude = claudeDirectoryURL;
 const clients = [
@@ -6,8 +6,8 @@ const clients = [
   ["ChatGPT", "Open Plugins → Add → Add custom MCP server. Paste the link, choose No authentication and create the plugin.", "https://chatgpt.com/?ref=waterloo.app"],
   ["Grok", "Open Connect apps → Add a custom connector. Paste the link and leave headers blank.", "https://grok.com/?ref=waterloo.app"],
   ["Gemini", "Open Connectors → Create custom app. Paste the link, leave OAuth blank and review both actions before connecting.", "https://gemini.google.com/customize/connectors?ref=waterloo.app"],
-  ["Codex", "codex mcp add waterloo --url " + endpoint],
-  ["Claude Code", "claude mcp add --transport http waterloo " + endpoint],
+  ["Codex", codexCommand],
+  ["Claude Code", claudeCodeCommand],
 ] as const;
 
 const intro = "Find and compare public jobs in your AI app. Paste this link into your chat or its remote MCP settings.";

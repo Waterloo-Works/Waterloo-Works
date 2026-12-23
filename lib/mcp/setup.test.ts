@@ -1,7 +1,7 @@
 import test from "node:test";
 import { strict as assert } from "node:assert";
 import { setup } from "./setup.ts";
-import { endpoint } from "./config.ts";
+import { cursorInstallURL, endpoint } from "./config.ts";
 
 const request = (accept: string, method = "GET") => new Request("https://preview.waterloo.app/mcp", {
   method, headers: { accept },
@@ -37,4 +37,12 @@ test("Claude uses the public directory listing in HTML and plain text", async ()
     assert.ok(body.includes("https://claude.ai/directory/waterloo?ref=waterloo.app"));
     assert.doesNotMatch(body, /add-custom-connector|claude\.ai\/directory\/manage|prefilled connector/);
   }
+});
+
+// Source: the homepage Connect Waterloo button's one-click Cursor setup, shared with the For agents page.
+test("Cursor's one-click link installs the public read-only connector", () => {
+  const url = new URL(cursorInstallURL);
+  assert.equal(url.origin + url.pathname, "https://cursor.com/install-mcp");
+  assert.equal(url.searchParams.get("name"), "Waterloo");
+  assert.deepEqual(JSON.parse(atob(url.searchParams.get("config")!)), { url: endpoint });
 });
