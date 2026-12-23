@@ -1,12 +1,11 @@
 "use client";
 
 import { SearchField } from "glisse";
-import { BriefcaseBusiness, ChevronDown, Info, MapPin, Tags, type LucideIcon } from "lucide-react";
+import { BriefcaseBusiness, ChevronDown, MapPin, Tags, type LucideIcon } from "lucide-react";
 import {
   DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent,
   DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { CampusGoose } from "@/components/CampusGoose";
 import { type Changes, type filtersFrom, type optionCounts, type locationOptions } from "@/lib/search/directory";
 import { roles, type Role } from "@/lib/search/rolePresets";
@@ -99,15 +98,6 @@ export function SearchHeader({ options, resultCount, companyCount, tab, filters,
           <span role="status" aria-atomic="true" className="tabular-nums">
             {resultCount} {resultCount === 1 ? "role" : "roles"} · {companyCount} {companyCount === 1 ? "company" : "companies"}
           </span>
-          <Popover>
-            <PopoverTrigger aria-label="How jobs are sorted" className="rounded-full p-2 hover:text-foreground"><Info size={15} /></PopoverTrigger>
-            <PopoverContent align="start" className="rounded-2xl text-sm leading-relaxed">
-              <p className="font-medium">How jobs are sorted</p>
-              <p className="mt-1">We sort companies by their top matching role. We look for a system and a specific constraint in the work, like a compute fleet and its capacity.</p>
-              <p className="mt-2">Cloud infrastructure comes first, then networking, data platforms, distributed systems, robotics and electronics. Other engineering jobs follow, then other roles. Ties sort by title and job ID.</p>
-              <p className="mt-2 text-muted-foreground">Shared shortlists keep their own order within each company.</p>
-            </PopoverContent>
-          </Popover>
         </div>
         {tab === "saved" && <button className="text-sm underline" onClick={() => onChange({ tab: "" })}>All jobs</button>}
         <div className="ml-auto flex shrink-0 items-center gap-3">

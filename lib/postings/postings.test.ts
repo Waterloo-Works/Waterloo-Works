@@ -90,6 +90,7 @@ test("keywords use real word boundaries and descriptions participate in multi-te
   assert.ok(includesTerms(row,"Build with Python","PYTHON toronto sensing"));
   assert.ok(!includesTerms(row,"Build with Python","Toronto Kotlin"));
   assert.ok(!includesTerms(row,"Build with Python","private-user"));
+  assert.ok(!includesTerms(row,"Build with Python","ython"));
 });
 
 test("public Markdown exposes only allowlisted fields and stable production links", () => {

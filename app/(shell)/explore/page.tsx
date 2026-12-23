@@ -7,6 +7,8 @@ import { getBookmarkedJobIds } from "@/app/actions/bookmarks";
 import { formatEmploymentType } from "@/lib/formatEmploymentType";
 export const dynamic = "force-dynamic";
 import { timeAgo } from "@/lib/timeAgo";
+import { atLocation } from "@/lib/search/directory";
+import { classify } from "@/lib/search/rolePresets";
 import { collectionCard, listingMetadata } from "@/lib/listingBrand";
 
 export const metadata = listingMetadata(collectionCard("explore")!, "/explore");
@@ -61,6 +63,9 @@ export default async function ExplorePage() {
               </div>
             </section>
           ))}
+          <p className="text-sm text-muted-foreground">
+            Not what you&apos;re looking for? <Link href="/feedback" className="underline">Let us know!</Link>
+          </p>
         </div>
       )}
     </div>
@@ -72,7 +77,7 @@ const regionHref = (region: string) => region === "Remote"
   : { pathname: "/job-search", query: { loc: region.toLowerCase() } };
 
 const quickSearches = [
-  { label: "All jobs", query: {} },
+  { label: "All jobs", query: { focus: "all" } },
   { label: "Internships", query: { type: "INTERNSHIP" } },
   { label: "Full-time", query: { type: "FULL_TIME" } },
 ];
@@ -80,44 +85,20 @@ const quickSearches = [
 type Jobs = Awaited<ReturnType<typeof getJobs>>;
 type Job = Jobs[number];
 
+// Sections use the same city rules and the Engineering default as the Jobs page they link to, so
+// "See all N" is the number that page shows.
+const sections = [
+  { region: "San Francisco", token: "san francisco" },
+  { region: "New York", token: "new york" },
+  { region: "Toronto", token: "toronto" },
+  { region: "Remote", token: "remote" },
+];
 function groupJobsByRegion(jobs: Jobs): Record<string, Job[]> {
-  const ORDER = ["San Francisco", "New York", "Toronto", "Remote"] as const;
-  const buckets: Record<string, Job[]> = {
-    "San Francisco": [],
-    "New York": [],
-    "Toronto": [],
-    Remote: [],
-  };
-
-  const add = (key: typeof ORDER[number], job: Job) => {
-    buckets[key].push(job);
-  };
-
-  for (const job of jobs) {
-    const loc = (job.location || "").toLowerCase();
-    if (/(remote|anywhere|work from home|wfh|distributed)/.test(loc)) {
-      add("Remote", job);
-      continue;
-    }
-    if (/(san francisco|\bsf\b|bay area|san mateo|palo alto|san jose|oakland|berkeley|mountain view|menlo park|redwood city|cupertino|sunnyvale|santa clara|fremont)/.test(loc)) {
-      add("San Francisco", job);
-      continue;
-    }
-    if (/(new york|nyc|brooklyn|manhattan|queens|bronx|staten island)/.test(loc)) {
-      add("New York", job);
-      continue;
-    }
-    if (/(toronto|gta|mississauga|scarborough|north york|etobicoke|markham|vaughan|richmond hill|brampton)/.test(loc)) {
-      add("Toronto", job);
-      continue;
-    }
-    // Ignore other regions for the Explore page by design
-  }
-
-  // Return only non-empty buckets, in the desired order
+  const engineering = jobs.filter(job => classify(job).engineering);
   const result: Record<string, Job[]> = {};
-  for (const key of ORDER) {
-    if (buckets[key].length > 0) result[key] = buckets[key];
+  for (const { region, token } of sections) {
+    const inRegion = engineering.filter(job => atLocation(job, token));
+    if (inRegion.length) result[region] = inRegion;
   }
   return result;
 }

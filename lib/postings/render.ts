@@ -10,12 +10,13 @@ export type PublicJob = {
   createdAt: Date; location: string; salaryMin: string | null; salaryMax: string | null;
 };
 type Description = { body: string; fetched?: string; source?: string };
+import { startsWord } from "../search/words.ts";
 const normal = (s: string) => s.normalize("NFKC").toLowerCase().replace(/\s+/gu, " ").trim();
 
 export function includesTerms(row: PublicJob, body: string, query: string) {
   const text = normal([row.position, row.company, row.location, ...row.tags, row.employmentType.replaceAll("_", " "),
     body.replace(/\\([\\\x60*[\]~|])/g, "$1")].join(" "));
-  return normal(query).split(" ").every(term => text.includes(term));
+  return normal(query).split(" ").every(term => startsWord(text, term));
 }
 
 export function renderJob(job: PublicJob, doc: Description) {
