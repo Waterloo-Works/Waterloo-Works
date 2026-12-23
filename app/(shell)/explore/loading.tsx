@@ -2,43 +2,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export default function Loading() {
   return (
-    <div className="mx-auto max-w-6xl px-6 md:px-8 py-10 md:py-14">
-      <div className="space-y-10">
-        {/* Section 1 */}
-        <div className="space-y-4">
-          {/* Hide card grid on mobile; show only on md+ */}
-          <div className="hidden md:grid items-stretch gap-7 lg:grid-cols-2 xl:grid-cols-3">
-        
-          </div>
-          {/* Mobile minimal placeholder */}
-          <div className="md:hidden text-center text-sm text-zinc-500">Loading jobs…</div>
-        </div>
-
-        {/* Section 2 */}
-        <div className="space-y-4">
-          <Skeleton className="h-7 w-64 md:w-[28rem] rounded-md" />
-          <div className="hidden md:grid items-stretch gap-7 lg:grid-cols-2 xl:grid-cols-3">
-            <CardSkeleton />
-            <CardSkeleton />
-            <CardSkeleton className="hidden lg:block" />
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function CardSkeleton({ className = "" }: { className?: string }) {
-  return (
-    <div className={`flex h-full flex-col justify-between rounded-2xl border border-border bg-card p-6 shadow-sm ${className}`}>
-      <div className="flex items-start gap-4">
-        <Skeleton className="h-10 w-10 rounded-md" />
-        <div className="min-w-0 flex-1 space-y-2">
-          <Skeleton className="h-4 w-24" />
-          <Skeleton className="h-5 w-4/5" />
-          <Skeleton className="h-4 w-2/3" />
-          <Skeleton className="h-3 w-1/2" />
-        </div>
+    <div role="status" className="mx-auto w-full max-w-[1640px] px-4 pb-10 pt-3 md:px-7 md:pt-5 xl:px-10">
+      <span className="sr-only">Loading jobs…</span>
+      <Skeleton className="h-[150px] rounded-2xl md:h-[clamp(160px,20vh,226px)]" />
+      <Skeleton className="mb-4 mt-7 h-8 w-60" />
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 xl:gap-4">
+        {Array.from({length: 6}, (_, i) => <Skeleton key={i} className="h-40 rounded-2xl" />)}
       </div>
     </div>
   );

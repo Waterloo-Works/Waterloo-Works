@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
+import "glisse/styles.css";
+import "driver.js/dist/driver.css";
 import "./globals.css";
 import { SessionProvider } from "@/providers/SessionProvider";
-import { OnboardingWrapper } from "@/components/OnboardingWrapper";
-import { getCurrentUser } from "@/app/actions/auth";
 import { Toaster as SonnerToaster } from "sonner";
 import QueryProvider from "@/providers/QueryProvider";
 import { PostHogProvider } from "@/providers/PostHogProvider";
@@ -13,6 +13,7 @@ const siteUrl = process.env.NEXT_PUBLIC_APP_URL ||
     (process.env.NODE_ENV === "production" ? "https://waterloo.app" : "http://localhost:3000");
 
 export const metadata: Metadata = {
+    icons: { icon: "/favicon.ico", apple: "/share-assets/waterloo.png" },
     metadataBase: new URL(siteUrl),
     title: "Waterloo App",
     description: "A community job board connecting talent with opportunities",
@@ -54,14 +55,11 @@ export const viewport = {
 // so mark the app as dynamic to avoid static prerender errors.
 export const dynamic = "force-dynamic";
 
-export default async function RootLayout({
+export default function RootLayout({
 	children,
 }: Readonly<{
 	children: React.ReactNode;
 }>) {
-	const user = await getCurrentUser();
-	const hasSource = !!user?.source;
-
 	return (
     <html lang="en" suppressHydrationWarning>
             <body className={`antialiased font-body tracking-wide-01 leading-body`}>
@@ -69,12 +67,10 @@ export default async function RootLayout({
                 <PostHogProvider>
                   <SessionProvider>
                     <Suspense fallback={null}>
-                      <OnboardingWrapper initialHasSource={hasSource}>
-                        <QueryProvider>
-                          {children}
-                        </QueryProvider>
-                        <SonnerToaster richColors closeButton position="top-right" />
-                      </OnboardingWrapper>
+                      <QueryProvider>
+                        {children}
+                      </QueryProvider>
+                      <SonnerToaster richColors closeButton position="top-right" />
                     </Suspense>
                   </SessionProvider>
                 </PostHogProvider>

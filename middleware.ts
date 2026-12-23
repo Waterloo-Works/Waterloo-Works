@@ -1,9 +1,55 @@
+import { cacheCookie, cacheResetLifetime, cacheVersion } from "@/lib/browserCache"
+import { draftGuide } from "@/lib/drafts/guide"
+import { guideResponse, guideVary, wantsMarkdown } from "@/lib/agentGuide"
 import { updateSession } from '@/utils/supabase/middleware'
 import { NextResponse, type NextRequest } from 'next/server'
 
 export async function middleware(request: NextRequest) {
-  if (request.nextUrl.pathname === '/api/mcp') return NextResponse.next()
-  return await updateSession(request)
+  // Keep old preview links working while using a single origin for sign-in.
+  if (process.env.NEXT_PUBLIC_IS_PREVIEW && request.nextUrl.hostname === "preview.waterloo.works") {
+    const target = new URL(process.env.NEXT_PUBLIC_APP_URL!)
+    target.pathname = request.nextUrl.pathname
+    target.search = request.nextUrl.search
+    return NextResponse.redirect(target, 307)
+  }
+
+  // Keep sign-in and its PKCE cookie on the single approved callback origin.
+  if (process.env.NEXT_PUBLIC_IS_PREVIEW && request.nextUrl.pathname === "/login" &&
+      request.nextUrl.hostname.endsWith(".workers.dev")) {
+    const target = new URL(process.env.NEXT_PUBLIC_APP_URL!)
+    target.pathname = request.nextUrl.pathname
+    target.search = request.nextUrl.search
+    return NextResponse.redirect(target, 307)
+  }
+  const path = request.nextUrl.pathname
+  if (path === "/jobs/core" || path === "/jobs/core/") {
+    return NextResponse.redirect(new URL("/job-search?ref=waterloo.app", request.url), 308)
+  }
+  if (path === "/jobs.md" || path.startsWith("/api/jobs/") && path.endsWith(".md")) return NextResponse.next()
+  if (path === "/api/mcp" || path.startsWith("/share/") || path === "/agents.md" || path === "/mcp") return NextResponse.next()
+  if (path === "/agents" && wantsMarkdown(request)) return guideResponse(request)
+  const draft = process.env.NEXT_PUBLIC_IS_PREVIEW === "1" && path === "/post-job"
+  if (draft && wantsMarkdown(request)) return draftGuide(request)
+  const response = await updateSession(request)
+  const maxAge = cacheResetLifetime(request, request.cookies.get(cacheCookie)?.value)
+  if (maxAge > 0) {
+    response.headers.set("Clear-Site-Data", '"cache"')
+    response.headers.set("Cache-Control", "private, no-store, max-age=0, must-revalidate")
+    response.cookies.set(cacheCookie, cacheVersion, {
+      httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge,
+    })
+  }
+  if (draft) {
+    response.headers.append("Vary", guideVary)
+    response.headers.set("Cache-Control", "private, no-store, no-transform")
+    response.headers.set("Referrer-Policy", "no-referrer")
+    response.headers.append("Link", '</post-job?format=md>; rel="alternate"; type="text/markdown"')
+  }
+  if (path === "/agents") {
+    response.headers.append("Vary", guideVary)
+    response.headers.append("Link", '</agents.md>; rel="alternate"; type="text/markdown"')
+  }
+  return response
 }
 
 export const config = {

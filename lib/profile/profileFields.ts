@@ -3,41 +3,51 @@ import { z } from "zod";
 const shortText = z.string().max(300).nullable().optional();
 const list = z.array(z.string().max(300)).max(200).optional();
 const integer = z.number().int().min(0).max(2_147_483_647).nullable().optional();
-const website = z.string().max(2048).refine(value => {
-  if (value === "") return true;
-  try {
-    const url = new URL(value);
-    return (url.protocol === "https:" || url.protocol === "http:") && !url.username && !url.password;
-  } catch {
-    return false;
-  }
-}).nullable().optional();
+const website = z
+  .string()
+  .max(2048)
+  .refine((value) => {
+    if (value === "") return true;
+    try {
+      const url = new URL(value);
+      return (url.protocol === "https:" || url.protocol === "http:") && !url.username && !url.password;
+    } catch {
+      return false;
+    }
+  })
+  .nullable()
+  .optional();
 
-export const profileFields = z.object({
-  headline: shortText,
-  location: shortText,
-  openToRemote: z.boolean().optional(),
-  openToRelocation: z.boolean().optional(),
-  currentRole: shortText,
-  yearsOfExperience: integer,
-  experienceSummary: z.string().max(20_000).nullable().optional(),
-  skills: list,
-  primarySkills: list,
-  degree: shortText,
-  school: shortText,
-  graduationYear: integer,
-  desiredRoles: list,
-  desiredLocations: list,
-  employmentTypes: z.array(z.enum(["FULL_TIME", "PART_TIME", "CONTRACT", "INTERNSHIP", "OTHER"])).max(5).optional(),
-  minSalary: integer,
-  maxSalary: integer,
-  isPublic: z.boolean().optional(),
-  isSearchable: z.boolean().optional(),
-  linkedinUrl: website,
-  githubUrl: website,
-  portfolioUrl: website,
-  personalWebsite: website,
-}).strict();
+export const profileFields = z
+  .object({
+    headline: shortText,
+    location: shortText,
+    openToRemote: z.boolean().optional(),
+    openToRelocation: z.boolean().optional(),
+    currentRole: shortText,
+    yearsOfExperience: integer,
+    experienceSummary: z.string().max(20_000).nullable().optional(),
+    skills: list,
+    primarySkills: list,
+    degree: shortText,
+    school: shortText,
+    graduationYear: integer,
+    desiredRoles: list,
+    desiredLocations: list,
+    employmentTypes: z
+      .array(z.enum(["FULL_TIME", "PART_TIME", "CONTRACT", "INTERNSHIP", "OTHER"]))
+      .max(5)
+      .optional(),
+    minSalary: integer,
+    maxSalary: integer,
+    // Directory visibility is handled separately after both address checks.
+    isSearchable: z.boolean().optional(),
+    linkedinUrl: website,
+    githubUrl: website,
+    portfolioUrl: website,
+    personalWebsite: website,
+  })
+  .strict();
 
 export function calculateCompletionScore(data: Record<string, unknown>): number {
   const weights = {

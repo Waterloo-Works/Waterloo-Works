@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import AppSidebar from "@/components/AppSidebar";
-import HeaderDesktop from "@/components/HeaderDesktop";
+import { SidebarProvider, SidebarInset } from "glisse";
 import HeaderMobile from "@/components/HeaderMobile";
 import GridOverlay from "@/components/ui/GridOverlay";
-import FloatingProfileMenu from "@/components/FloatingProfileMenu";
+import { SidebarProfileMenu } from "@/components/SidebarProfileMenu";
 import { createClient } from "@/utils/supabase/server";
 import { prisma } from "@/utils/prisma";
 
@@ -17,12 +17,15 @@ export default async function ShellLayout({ children }: { children: ReactNode })
   }
 
   return (
-    <div className="shell-layout flex min-h-svh bg-background">
-      <AppSidebar />
-      <main className="relative flex flex-1 flex-col">
-        {/* Mutually exclusive headers */}
+    <SidebarProvider className="shell-layout bg-background" shortcut={false} breakpoint={1024}>
+      <AppSidebar>
+        <SidebarProfileMenu user={user ? {
+          email: user.email, user_metadata: { full_name: user.user_metadata?.full_name },
+        } : null} isAdmin={isAdmin} />
+      </AppSidebar>
+      <SidebarInset>
         <div className="pt-14 lg:pt-0">
-          <HeaderMobile />
+          <HeaderMobile signedIn={!!user} />
         </div>
         {/* Side rails at container edges for layout separation */}
         <GridOverlay
@@ -35,8 +38,8 @@ export default async function ShellLayout({ children }: { children: ReactNode })
           showBottomNodes
           style={{ ['--ticks-top-offset' as any]: '8px', ['--hairline-top' as any]: '0px', ['--hairline-bottom' as any]: '8px' }}
         />
-        <div className="flex-1">{children}</div>
-      </main>
-    </div>
+        <div data-glisse-backdrop="" className="min-w-0 flex-1">{children}</div>
+      </SidebarInset>
+    </SidebarProvider>
   );
 }

@@ -38,13 +38,15 @@ export async function toggleBookmark(jobId: string) {
   }
 }
 
-export async function getBookmarkedJobIds() {
+// One server-side lookup of the session's own bookmarks: null when signed out. The identity comes only
+// from the request's session cookie, never from the caller.
+export async function getSavedJobIds(): Promise<Set<string> | null> {
   try {
     const supabase = await createClient();
     const {
       data: { user },
     } = await supabase.auth.getUser();
-    if (!user) return new Set<string>();
+    if (!user) return null;
     const models = prisma as unknown as { bookmark?: BookmarkModel };
     if (!models.bookmark) return new Set<string>();
     const rows = await models.bookmark.findMany({
@@ -55,4 +57,8 @@ export async function getBookmarkedJobIds() {
   } catch {
     return new Set<string>();
   }
+}
+
+export async function getBookmarkedJobIds() {
+  return (await getSavedJobIds()) ?? new Set<string>();
 }

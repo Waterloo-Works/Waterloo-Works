@@ -1,12 +1,11 @@
-export function getFaviconUrl(websiteUrl: string | null | undefined): string | null {
-  const website = websiteUrl?.trim();
-  if (!website) return null;
+import icons from "../public/company-icons/index.json" with { type: "json" };
+import { domainFromUrl } from "./company.ts";
 
-  const url = URL.parse(/^[a-z][a-z\d+.-]*:\/\//i.test(website) ? website : `https://${website}`);
-  if (!url || !["https:", "http:"].includes(url.protocol) || !url.hostname.includes(".")) return null;
-
-  const favicon = new URL("https://www.google.com/s2/favicons");
-  favicon.searchParams.set("domain", url.hostname);
-  favicon.searchParams.set("sz", "64");
-  return favicon.href;
+// The static inventory contains only reviewed assets from the companies' own sites.
+// Never infer a company domain from a name or load an arbitrary image from a listing.
+export function getFaviconUrl(website?: string | null): string | null {
+  if (!website || !/^https?:\/\//i.test(website)) return null;
+  const domain = domainFromUrl(website);
+  if (!domain || !Object.hasOwn(icons, domain)) return null;
+  return `/company-icons/${icons[domain as keyof typeof icons].file}`;
 }

@@ -9,9 +9,9 @@ const items = [
   { label: "Explore", href: "/explore" },
   { label: "Saved", href: "/bookmarks" },
   { label: "Jobs", href: "/job-search" },
+  { label: "For agents", href: "/agents", iconName: "Terminal", section: "secondary" },
   { label: "Companies", href: "/companies" },
-  { label: "Resources", href: "/resources" },
-  { label: "Events", href: "/events" },
+  { label: "Labs", href: "/labs" },
 ];
 
 export default function MobileNav() {
@@ -43,8 +43,8 @@ export default function MobileNav() {
       </button>
       {open && (
         <div className="fixed inset-x-0 top-14 z-50 pointer-events-none" style={{ paddingLeft: 'env(safe-area-inset-left)', paddingRight: 'env(safe-area-inset-right)' }}>
-          <div className="pointer-events-auto w-full rounded-none border-b border-zinc-200 bg-white shadow-md dark:border-zinc-800 dark:bg-zinc-900">
-            <nav className="max-h-[50vh] overflow-y-auto px-5 py-5">
+          <div className="pointer-events-auto w-full rounded-none border-b border-zinc-200 bg-card shadow-md dark:border-zinc-800 dark:bg-card">
+            <nav className="max-h-[calc(100dvh-3.5rem)] overflow-y-auto px-5 py-5">
               <ul className="space-y-6">
                 {items.map((item) => (
                   <li key={item.href}>

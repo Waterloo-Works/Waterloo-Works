@@ -4,9 +4,9 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 import GridOverlay from "@/components/ui/GridOverlay";
 import FaviconImage from "@/components/FaviconImage";
-import { Metadata } from "next";
+import { companyCard, listingMetadata } from "@/lib/listingBrand";
 import { prisma } from "@/utils/prisma";
-import { domainFromUrl } from "@/lib/company";
+import { getFaviconUrl } from "@/lib/favicon";
 
 export const dynamic = 'force-dynamic';
 
@@ -15,57 +15,16 @@ const getPartner = cache(async (slug: string) => {
 
   const company = await prisma.company.findUnique({
     where: { slug: slug.toLowerCase() },
-    select: { name: true, website: true },
+    select: { name: true, website: true, summary: true, slug: true },
   }).catch(() => null);
   const name = company?.name || slug.charAt(0).toUpperCase() + slug.slice(1);
-  const domain = domainFromUrl(company?.website) ?? (slug.includes(".") ? slug : `${slug}.com`);
-  const favicon = new URL("https://www.google.com/s2/favicons");
-  favicon.searchParams.set("domain", domain);
-  favicon.searchParams.set("sz", "128");
-  return { name, logo: favicon.href };
+  return { company, name, logo: getFaviconUrl(company?.website) };
 });
 
-export async function generateMetadata({
-  params,
-}: {
-  params: Promise<{ company: string }>;
-}): Promise<Metadata> {
-  const { company } = await params;
-  const { name: companyName } = await getPartner(company);
-
-  const title = `Partnership with ${companyName} | waterloo.app`;
-  const description = `Join waterloo.app in matching cracked Canadian youth with ${companyName}. Starting with UWaterloo, we're building an open source marketplace to connect ambitious students with companies who believe in them.`;
-
-  // Generate OG image URL
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://waterloo.works';
-  const ogImageUrl = new URL(`${siteUrl}/api/og/partnership`);
-  ogImageUrl.searchParams.set('company', companyName);
-
-  return {
-    title,
-    description,
-    openGraph: {
-      title,
-      description,
-      url: `${siteUrl}/partnerships/${company}`,
-      siteName: 'waterloo.app',
-      images: [
-        {
-          url: ogImageUrl.toString(),
-          width: 1200,
-          height: 630,
-          alt: `Partnership between ${companyName} and waterloo.app`,
-        },
-      ],
-      type: 'website',
-    },
-    twitter: {
-      card: 'summary_large_image',
-      title,
-      description,
-      images: [ogImageUrl.toString()],
-    },
-  };
+export async function generateMetadata({ params }: { params: Promise<{ company: string }> }) {
+  const { company, logo } = await getPartner((await params).company);
+  if (!company) return { title: "Partnerships | Waterloo.app", robots: { index: false } };
+  return listingMetadata(companyCard(company, 0, logo, true), "/partnerships/" + encodeURIComponent(company.slug));
 }
 
 export default async function PartnershipsPage({

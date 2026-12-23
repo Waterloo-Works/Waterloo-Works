@@ -5,15 +5,9 @@ type Props = {
 };
 
 export default function Footer({ tone = "light" }: Props) {
-  // Organized footer: CTAs on left, social links on right, policies below
   const ctaLinks = [
     { href: "/companies", label: "Companies" },
     { href: "/post-job", label: "Post a Job" },
-  ];
-
-  const socialLinks = [
-    { href: "https://github.com/Waterloo-Works", label: "GitHub", external: true },
-    { href: "https://discord.gg/nZnqjzrp", label: "Discord", external: true },
   ];
 
   const policyLinks = [
@@ -52,9 +46,7 @@ export default function Footer({ tone = "light" }: Props) {
         </>
       )}
       <div className="relative mx-auto max-w-6xl px-6 py-6">
-        {/* Main footer row: CTAs left, Social links right */}
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-          {/* Left: CTA Links */}
           <nav aria-label="Footer CTA" className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
             {ctaLinks.map((item, idx) => (
               <span key={item.href} className="flex items-center">
@@ -62,23 +54,6 @@ export default function Footer({ tone = "light" }: Props) {
                 <Link href={item.href} className={`${linkClass} transition-colors`}>
                   {item.label}
                 </Link>
-              </span>
-            ))}
-          </nav>
-
-          {/* Right: Social Links */}
-          <nav aria-label="Footer Social" className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-            {socialLinks.map((item, idx) => (
-              <span key={item.href} className="flex items-center">
-                {idx > 0 && <span className={`mx-2 ${dotClass}`}>·</span>}
-                <a
-                  href={item.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={`${linkClass} transition-colors`}
-                >
-                  {item.label}
-                </a>
               </span>
             ))}
           </nav>

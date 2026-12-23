@@ -37,23 +37,23 @@
 
     /* === SEMANTIC TOKENS === */
     /* Light mode defaults */
-    --background: 45 10% 96%;         /* base-bg */
-    --foreground: 0 0% 4%;            /* text-main */
+    --background: 42 100% 99%;
+    --foreground: 27 18% 13%;
 
     --card: 0 0% 100%;                /* base-surface */
-    --card-foreground: 0 0% 4%;       /* text-main */
+    --card-foreground: 27 18% 13%;
 
     --popover: 0 0% 100%;             /* base-surface */
     --popover-foreground: 0 0% 4%;    /* text-main */
 
-    --primary: 0 0% 4%;               /* text-main */
+    --primary: 22 14% 16%;
     --primary-foreground: 0 0% 100%;  /* text-inverse */
 
     --secondary: 0 0% 32%;            /* text-subtle */
     --secondary-foreground: 0 0% 100%; /* text-inverse */
 
     --muted: 45 10% 92%;              /* base-hover */
-    --muted-foreground: 0 0% 40%;     /* darker gray for better contrast */
+    --muted-foreground: 32 6% 39%;
 
     --accent: 0 0% 4%;                /* text-main */
     --accent-foreground: 0 0% 100%;   /* text-inverse */
@@ -61,8 +61,8 @@
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 0 0% 100%;  /* text-inverse */
 
-    --border: 45 10% 88%;             /* base-border */
-    --input: 45 10% 88%;              /* base-border */
+    --border: 36 22% 88%;
+    --input: 35 21% 83%;
     --ring: 0 0% 4%;                  /* text-main */
 
     --chart-1: 0 0% 4%;               /* text-main - darkest */
@@ -75,9 +75,9 @@
 
     --sidebar-background: 0 0% 100%;      /* base-surface */
     --sidebar-foreground: 0 0% 4%;        /* text-main */
-    --sidebar-primary: 0 0% 4%;           /* text-main */
+    --sidebar-primary: 18 32% 44%;
     --sidebar-primary-foreground: 0 0% 100%; /* text-inverse */
-    --sidebar-accent: 45 10% 92%;         /* base-hover */
+    --sidebar-accent: 35 33% 94%;
     --sidebar-accent-foreground: 0 0% 4%; /* text-main */
     --sidebar-border: 45 10% 88%;         /* base-border */
     --sidebar-ring: 0 0% 4%;              /* text-main */
@@ -561,82 +561,97 @@
   @keyframes rotate { to { transform: rotate(90deg); } }
 }
 
-/* Driver.js custom styles to match design system */
-.driver-popover {
-  background: hsl(var(--card)) !important;
-  color: hsl(var(--foreground)) !important;
-  border: 1px solid hsl(var(--border)) !important;
-  border-radius: 12px !important;
-  padding: 20px !important;
-  box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1) !important;
+/* Job search tour. Driver positions the popover and its pointer at the live control. */
+.driver-popover.job-tour {
+  max-width: min(21rem, calc(100vw - 1.5rem));
+  color: hsl(var(--foreground));
+  background-color: hsl(var(--card));
+  border-radius: 1.25rem;
+  padding: 1.2rem;
+  box-shadow: 0 12px 42px #18110c18;
 }
-
-.driver-popover-title {
-  @apply pr-8;
-  font-family: '205 Tf Exposure 0', Georgia, serif !important;
-  font-size: 18px !important;
-  font-weight: 500 !important;
-  color: hsl(var(--foreground)) !important;
-  margin-bottom: 8px !important;
+.job-tour .driver-popover-title {
+  @apply text-2xl font-normal leading-tight tracking-tight;
+  font-family: "205 Tf Exposure 0", Georgia, serif;
+  padding-right: 1.75rem;
 }
-
-.driver-popover-description {
-  font-size: 14px !important;
-  color: hsl(var(--muted-foreground)) !important;
-  line-height: 1.5 !important;
+.job-tour .driver-popover-description {
+  @apply mt-2 text-sm leading-relaxed text-muted-foreground;
 }
-
-.driver-popover-progress-text {
-  font-size: 13px !important;
-  color: hsl(var(--muted-foreground)) !important;
+.job-tour .driver-popover-progress-text { @apply text-xs tabular-nums text-muted-foreground; }
+.job-tour .driver-popover-close-btn {
+  @apply right-1 top-1 size-11 rounded-full text-2xl text-muted-foreground;
 }
-
-.driver-popover .driver-popover-footer button {
+.job-tour .driver-popover-footer button {
+  @apply min-h-10 cursor-pointer rounded-full border-0 px-4 text-sm font-medium;
   text-shadow: none;
 }
+.job-tour .driver-popover-footer .driver-popover-next-btn { @apply bg-primary text-primary-foreground; }
+.job-tour .driver-popover-footer .driver-popover-prev-btn { @apply bg-transparent text-foreground; }
+.job-tour .driver-popover-footer button:disabled { display: none !important; }
+.job-tour button:focus-visible { @apply outline outline-2 outline-offset-2 outline-foreground; }
+.job-tour button:hover { opacity: .8; }
+.job-tour .driver-popover-arrow-side-bottom { border-bottom-color: hsl(var(--card)); }
+.job-tour .driver-popover-arrow-side-top { border-top-color: hsl(var(--card)); }
+.job-tour .driver-popover-arrow-side-left { border-left-color: hsl(var(--card)); }
+.job-tour .driver-popover-arrow-side-right { border-right-color: hsl(var(--card)); }
 
-.driver-popover-next-btn,
-.driver-popover-prev-btn {
-  @apply rounded-lg border-0 px-4 py-2 text-sm font-medium !important;
+/* Glisse navigation inherits the same warm palette as the pages under it. */
+:root {
+  --lg-sidebar-width: 188px;
+  --lg-sidebar-width-mobile: 280px;
+  --lg-sidebar-glass: hsl(var(--sidebar-background) / 0.86);
+  --lg-foreground: hsl(var(--foreground));
+  --lg-muted: hsl(var(--muted-foreground));
+  --lg-fill: hsl(var(--sidebar-primary));
+  --lg-selection: hsl(var(--sidebar-primary) / 0.15);
+  --lg-glass: hsl(var(--card) / 0.82);
+  --lg-segment-track: hsl(var(--foreground) / 0.08);
+  --lg-segment-thumb: hsl(var(--card));
+  --lg-segment-label: hsl(var(--foreground));
+  --lg-ring: hsl(var(--foreground));
 }
 
-.driver-popover-close-btn {
-  @apply right-2 top-2 size-8 rounded-md text-lg leading-none text-muted-foreground !important;
+/* Glisse paints filled labels #fff, about 2.5:1 on the dark theme's light terracotta fill.
+   Its hover and pressed rules change only the fill, so this label holds in every state.
+   Tinted and destructive buttons fill with their own colour, not --lg-fill. */
+.dark .lg-button[data-variant="filled"]:not([data-tint], [data-destructive]) {
+  color: hsl(var(--sidebar-primary-foreground));
 }
 
-.driver-popover-next-btn {
-  @apply bg-primary text-primary-foreground !important;
-}
-
-.driver-popover-prev-btn {
-  @apply bg-transparent text-muted-foreground !important;
-}
-
-.driver-popover button:focus-visible {
-  @apply outline outline-2 outline-offset-2 outline-ring;
-}
-
-@media (hover: hover) {
-  .driver-popover-next-btn:hover {
-    @apply bg-primary/90 !important;
+/* Glisse's hover mixes 12% white into the fill, leaving the white label at 4.0:1 in light mode.
+   Darkening 8% holds 5.8:1 and shifts the fill about as visibly as the dark theme's hover.
+   This selector outranks Glisse's pressed and loading fills, so it steps aside for them. */
+@media (hover: hover) and (pointer: fine) {
+  :root:not(.dark) .lg-button[data-variant="filled"]:not([data-tint], [data-destructive], :active, [data-pressed], [data-loading]):hover {
+    background-color: color-mix(in srgb, var(--lg-button-fill) 92%, #000);
   }
-
-  .driver-popover-prev-btn:hover,
-  .driver-popover-close-btn:hover {
-    @apply bg-muted text-foreground !important;
-  }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .driver-popover button {
-    transition: background-color 120ms ease, color 120ms ease, transform 120ms ease-out;
+/* Reserve the mobile layout before Glisse measures the sidebar on hydration. */
+@media (max-width: 1023px) {
+  .shell-layout {
+    --lg-sidebar-width: 0px;
+    --lg-sidebar-inset: 0px;
+    --lg-sidebar-width-mobile: min(20rem, calc(100vw - 3rem));
+    --lg-sidebar-glass: hsl(var(--background) / .81);
   }
-
-  .driver-popover button:active:not(.driver-popover-btn-disabled) {
-    transform: scale(0.97);
+  .shell-layout .lg-sidebar[data-mobile] .lg-sidebar-panel.lg-glass {
+    align-self: flex-start;
+    height: auto;
+    max-height: calc(100dvh - 1rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    margin-top: env(safe-area-inset-top);
+    border-radius: 1.625rem;
+    box-shadow: 0 16px 46px rgb(23 15 9 / .16), inset 0 0 0 1px hsl(var(--foreground) / .09);
+    backdrop-filter: saturate(140%) blur(24px);
+    -webkit-backdrop-filter: saturate(140%) blur(24px);
   }
-}
-
-.driver-overlay {
-  background: rgba(0, 0, 0, 0.5) !important;
+  .shell-layout .lg-sidebar[data-mobile] .lg-sidebar-content { flex: 0 1 auto; gap: 6px; }
+  .shell-layout .lg-sidebar[data-mobile] .lg-sidebar-footer { border-top: 1px solid hsl(var(--foreground) / .08); }
+  .shell-layout .lg-sidebar[data-mobile] .lg-sidebar-scrim { background: rgb(35 25 17 / .22); }
+  @media (prefers-reduced-transparency: reduce) {
+    .shell-layout { --lg-sidebar-glass: hsl(var(--background)); }
+  }
+  .shell-layout:has(> [data-mobile]) { --lg-sidebar-inset: 8px; }
+  .shell-layout > .lg-sidebar:not([data-mobile]) { visibility: hidden; }
 }

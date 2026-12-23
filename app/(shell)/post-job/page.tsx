@@ -1,9 +1,17 @@
+import DraftPage from "./DraftPage";
 import PostJobForm from "./PostJobForm";
 import { Metadata } from "next";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://waterloo.works';
 
-export const metadata: Metadata = {
+const preview = process.env.NEXT_PUBLIC_IS_PREVIEW === "1";
+
+export const metadata: Metadata = preview ? {
+  title: "Draft a job | Waterloo.app",
+  description: "Prepare one employer-sourced draft with your agent and check it privately.",
+  robots: { index: false, follow: false },
+  alternates: { types: { "text/markdown": "/post-job?format=md" } },
+} : {
   title: "Post a Job | Waterloo.app - Hire Top Canadian Students",
   description: "Reach cracked Canadian students from UWaterloo. Post your internship, co-op, or full-time position on waterloo.app and connect with ambitious tech talent ready to match your company's goals.",
   openGraph: {
@@ -29,6 +37,6 @@ export const metadata: Metadata = {
   },
 };
 
-export default async function PostJobPage() {
-    return <PostJobForm />;
+export default async function PostJobPage({ searchParams }: { searchParams: Promise<{company?: string}> }) {
+  return preview ? <DraftPage company={(await searchParams).company} /> : <PostJobForm />;
 }

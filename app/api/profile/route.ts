@@ -7,7 +7,9 @@ import { deleteResumeServer, getResumePath, publicProfile } from "@/lib/profile/
 export async function GET() {
   try {
     const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const profile = await prisma.userProfile.findUnique({ where: { userId: user.id } });
@@ -16,8 +18,8 @@ export async function GET() {
     return NextResponse.json(publicProfile(profile), {
       headers: { "Cache-Control": "private, no-store" },
     });
-  } catch (error) {
-    console.error("Error fetching profile:", error);
+  } catch {
+    console.error("Error fetching profile:");
     return NextResponse.json({ error: "Failed to fetch profile" }, { status: 500 });
   }
 }
@@ -33,7 +35,9 @@ export async function PATCH(request: NextRequest) {
 async function saveProfile(request: NextRequest, allowCreate: boolean) {
   try {
     const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const fields = profileFields.safeParse(await request.json().catch(() => null));
@@ -46,6 +50,11 @@ async function saveProfile(request: NextRequest, allowCreate: boolean) {
       return NextResponse.json({ error: "Profile not found" }, { status: 404 });
     }
 
+    const revision = request.headers.get("x-profile-revision");
+    if (revision && revision !== (existing?.updatedAt.toISOString() ?? "new")) {
+      return NextResponse.json({ error: "Your profile changed. Reload before saving." }, { status: 409 });
+    }
+
     const completionScore = calculateCompletionScore({ ...existing, ...fields.data });
     const data = { ...fields.data, completionScore, isComplete: completionScore >= 80 };
     const profile = existing
@@ -56,11 +65,15 @@ async function saveProfile(request: NextRequest, allowCreate: boolean) {
       headers: { "Cache-Control": "private, no-store" },
     });
   } catch (error) {
-    if (typeof error === "object" && error && "code" in error &&
-        (error.code === "P2025" || error.code === "P2002")) {
+    if (
+      typeof error === "object" &&
+      error &&
+      "code" in error &&
+      (error.code === "P2025" || error.code === "P2002")
+    ) {
       return NextResponse.json({ error: "Profile changed. Please retry." }, { status: 409 });
     }
-    console.error("Error saving profile:", error);
+    console.error("Error saving profile:");
     return NextResponse.json({ error: "Failed to save profile" }, { status: 500 });
   }
 }
@@ -68,24 +81,26 @@ async function saveProfile(request: NextRequest, allowCreate: boolean) {
 export async function DELETE() {
   try {
     const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const profile = await prisma.userProfile.findUnique({ where: { userId: user.id } });
     if (!profile) return NextResponse.json({ success: true });
 
     const path = getResumePath(profile.resumeUrl, user.id);
-    if (path) await deleteResumeServer(supabase, path);
 
     const deleted = await prisma.userProfile.deleteMany({
-      where: { userId: user.id, resumeUrl: profile.resumeUrl },
+      where: { userId: user.id, updatedAt: profile.updatedAt },
     });
     if (!deleted.count) {
       return NextResponse.json({ error: "Profile changed. Please retry." }, { status: 409 });
     }
+    if (path) await deleteResumeServer(supabase, path);
     return NextResponse.json({ success: true });
-  } catch (error) {
-    console.error("Error deleting profile:", error);
+  } catch {
+    console.error("Error deleting profile:");
     return NextResponse.json({ error: "Failed to delete profile" }, { status: 500 });
   }
 }

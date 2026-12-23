@@ -1,0 +1,236 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { zipSync, strToU8 } from "fflate";
+import { proposals, selectedChanges, undoImport, type Editable } from "./choices.ts";
+import { parse } from "./parse.ts";
+import { search } from "./index.ts";
+import { extract, docMime } from "./extract.ts";
+import { eligible, enrich } from "./enrich.ts";
+import { validateFile, maxFileSize } from "./file.ts";
+import { saveResume } from "../../profile/saveResume.ts";
+
+const draft: Editable = {
+  currentRole: "Existing role",
+  skills: ["Go", "SQL"],
+  location: "",
+  school: "",
+  degree: "",
+  graduationYear: null,
+  linkedinUrl: "",
+  githubUrl: "",
+  personalWebsite: "",
+  experienceSummary: "",
+};
+const text = [
+  "Jordan Sample",
+  "jordan@example.com",
+  "Experience",
+  "Software Engineer at Shopify",
+  "2024 - Present",
+  "• Built a Node.js service",
+  "Education",
+  "University of Waterloo",
+  "BS Computer Science 2027",
+  "Skills: SQL, C++, React",
+];
+
+test("DOCX extraction, source evidence and exact same-line search", async () => {
+  const xml =
+    '<w:document xmlns:w="urn:demo">' +
+    text.map((line) => "<w:p><w:t>" + line + "</w:t></w:p>").join("") +
+    "</w:document>";
+  const file = new File([new Uint8Array(zipSync({ "word/document.xml": strToU8(xml) }))], "resume.docx", {
+    type: docMime,
+  });
+  const result = parse((await extract(file)).pages);
+  assert.equal(result.fields.school, "University of Waterloo");
+  assert.equal(result.lines[result.evidence.school[0]].text, result.fields.school);
+  assert.deepEqual(search(result.index, "C++ sql"), [9]);
+  assert.deepEqual(search(result.index, "C++ Node.js"), []);
+  assert.deepEqual(search(structuredClone(result.index), "constructor"), []);
+});
+
+test("apply only reviewed profile fields and undo without erasing later changes", () => {
+  const result = parse([text.join("\n")]);
+  const choices = proposals(result, draft);
+  assert.equal(choices.find((c) => c.key === "currentRole")?.checked, false);
+  const summary = choices.find((c) => c.key === "experienceSummary")!;
+  assert.equal(summary.checked, false);
+  assert.match(summary.value, /Software Engineer at Shopify/);
+  const chosen = choices.map((c) => ({ ...c, checked: c.key === "school", value: "Corrected school" }));
+  const change = selectedChanges(chosen, ["sql", "C++"], draft);
+  assert.deepEqual(change, { school: "Corrected school", skills: ["Go", "SQL", "C++"] });
+  assert.deepEqual(undoImport({ ...draft, ...change }, draft, change), draft);
+  const later = { ...draft, ...change, school: "Manually edited", skills: ["Go", "SQL", "C++", "Rust"] };
+  assert.deepEqual(undoImport(later, draft, change), {
+    ...draft,
+    school: "Manually edited",
+    skills: ["Go", "SQL", "Rust"],
+  });
+});
+
+test("mentions are distinct from listed skills and past roles do not set a title", () => {
+  const result = parse(["Experience\nSoftware Engineer at Shopify\n2023 - 2024\n• Used Python and React"]);
+  assert.equal(result.skillSource, "mentions");
+  assert.equal(result.fields.currentRole, undefined);
+});
+
+test("employer lookup sends only the company and checks competing domains locally", async () => {
+  const calls: string[] = [];
+  const provider = {
+    name: "Epochal" as const,
+    async search(q: string) {
+      calls.push(q);
+      return ["shopify.com", "shopify.io", "unrelated.com"].map((host) => ({
+        url: "https://" + host,
+        title: host,
+      }));
+    },
+  };
+  assert.equal(eligible("jordan@example.com"), false);
+  assert.equal((await enrich(provider, "jordan@example.com")).status, "unavailable");
+  assert.deepEqual(calls, []);
+  const result = await enrich(provider, "Shopify", [
+    { label: "Shopify", page: 1, url: "https://shopify.com/private" },
+  ]);
+  assert.deepEqual(calls, ["Shopify official website"]);
+  assert.equal(result.website, "https://shopify.com");
+  assert.equal(result.basis, "resume_link");
+  assert.equal((await enrich(provider, "Shopify")).status, "ambiguous");
+});
+
+const pdf = (text = "%PDF-1.7") => new File([text], "resume.pdf", { type: "application/pdf" });
+test("reject empty, mismatched and oversized files", async () => {
+  for (const file of [
+    pdf(""),
+    pdf("oops"),
+    pdf("x".repeat(maxFileSize + 1)),
+    new File(["%PDF-"], "x.docx", { type: docMime }),
+  ])
+    assert.ok(await validateFile(file));
+});
+
+const revision = "2026-01-01T00:00:00.000Z";
+function submit(fields: object = {}, action = "replace", version = revision, file = pdf(), confirm = true) {
+  const body = new FormData();
+  body.set("action", action);
+  body.set("fields", JSON.stringify(fields));
+  body.set("revision", version);
+  if (action === "replace") body.set("resume", file);
+  return new Request("http://localhost/api/profile/resume", {
+    method: "POST",
+    body,
+    headers: confirm ? { "x-waterloo-profile": "save" } : {},
+  });
+}
+
+function mock(mode = "ok") {
+  const operations: string[] = [];
+  const before = {
+    updatedAt: new Date(revision),
+    userId: "a",
+    id: "profile",
+    resumeUrl: "a/123-first.pdf",
+    headline: "Original",
+  };
+  let row: Record<string, unknown> | null = mode === "new" ? null : before;
+  const client = {
+    storage: {
+      from: (bucket: string) => {
+        assert.equal(bucket, "resumes");
+        return {
+          upload: async (path: string) => {
+            operations.push("upload " + path);
+            return mode === "uploadError" ? { error: new Error() } : { data: { path } };
+          },
+          remove: async ([key]: string[]) => {
+            operations.push("remove " + key);
+            return { error: null };
+          },
+        };
+      },
+    },
+  };
+  const store = {
+    findUnique: async ({ where }: { where: object }) => {
+      assert.deepEqual(where, { userId: "a" });
+      return row;
+    },
+    update: async ({ where, data }: { where: object; data: object }) => {
+      assert.deepEqual(where, { id: before.id, updatedAt: before.updatedAt });
+      operations.push("update");
+      if (mode === "conflict") throw { code: "P2025" };
+      row = { ...before, ...data };
+      if (mode === "lostResponse") throw new Error("timeout");
+      return row;
+    },
+    create: async ({ data }: { data: Record<string, unknown> }) => {
+      operations.push("create");
+      row = data;
+      return row;
+    },
+  };
+  type Args = Parameters<typeof saveResume>;
+  return {
+    operations,
+    read: () => row,
+    run: (req: Request) => saveResume(req, "a", client as unknown as Args[2], store as unknown as Args[3]),
+  };
+}
+
+test("no writes for old upload requests, managed fields, invalid files, stale edits or unsafe links", async () => {
+  const m = mock();
+  for (const req of [
+    submit({}, "replace", revision, pdf(), false),
+    submit({ resumeUrl: "x" }),
+    submit({ userId: "b" }),
+    submit({ resumeRawText: "x" }),
+    submit({ githubUrl: "javascript:bad" }),
+    submit({}, "replace", "new"),
+    submit({}, "replace", revision, pdf("broken")),
+  ]) {
+    assert.ok((await m.run(req)).status >= 400);
+  }
+  assert.deepEqual(m.operations, []);
+});
+
+test("replace commits under the owner before cleanup and returns a private download route", async () => {
+  const m = mock();
+  const response = await m.run(submit({ school: "Reviewed" }));
+  assert.equal(response.status, 200);
+  assert.match(m.operations[0], /^upload a\/\d+-[a-f0-9-]+-resume.pdf$/);
+  assert.deepEqual(m.operations.slice(1), ["update", "remove a/123-first.pdf"]);
+  const { profile } = await response.json();
+  assert.equal(profile.headline, "Original");
+  assert.equal(profile.school, "Reviewed");
+  assert.equal(profile.resumeUrl, "/api/profile/resume");
+  assert.ok(!("resumeRawText" in profile));
+  assert.equal(m.read()?.resumeRawText, null);
+});
+
+test("file-only create and confirmed removal", async () => {
+  const fresh = mock("new");
+  assert.equal((await fresh.run(submit({}, "replace", "new"))).status, 200);
+  assert.equal(fresh.read()?.userId, "a");
+  assert.equal(fresh.read()?.school, undefined);
+  const m = mock();
+  assert.equal((await m.run(submit({}, "remove"))).status, 200);
+  assert.deepEqual(m.operations, ["update", "remove a/123-first.pdf"]);
+  assert.equal(m.read()?.resumeUrl, null);
+});
+
+test("concurrent change cleans only the new object and preserves the old one", async () => {
+  const m = mock("conflict");
+  assert.equal((await m.run(submit())).status, 409);
+  assert.deepEqual(m.operations.slice(1), ["update", m.operations[0].replace("upload ", "remove ")]);
+  assert.equal(m.read()?.resumeUrl, "a/123-first.pdf");
+});
+
+test("upload failure and uncertain commit never delete the referenced object", async () => {
+  const m = mock("uploadError");
+  assert.equal((await m.run(submit())).status, 502);
+  assert.equal(m.operations.length, 1);
+  const uncertain = mock("lostResponse");
+  assert.equal((await uncertain.run(submit())).status, 500);
+  assert.deepEqual(uncertain.operations.slice(1), ["update"]);
+});

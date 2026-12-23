@@ -1,3 +1,17 @@
+# Resume review in the profile editor
+
+The current upload flow lives in `/profile/edit`. Selecting a file starts a browser worker. It reads text PDFs or DOCX files, builds a temporary search index and proposes edits with source lines. Existing values, inferred skills and the optional experience summary need explicit selection. Scans and legacy DOC files can be attached without importing fields. The attachment limit is 5 MB. The text preview supports up to 12 PDF pages and 100,000 characters.
+
+Review and undo operate on the current draft. Choosing an employer lookup sends just that company name to the authenticated Epochal route. It uses a server-side `EPOCHAL_API_KEY` when configured and otherwise the public, rate-limited tier. Lookups are optional and their results stay in the review.
+
+Save Profile submits the editable fields and revision. A pending attachment change uses multipart POST at `/api/profile/resume`. Saving an ordinary edit uses JSON at `/api/profile`. The server checks authentication and ownership, commits the new reference with the profile and only then removes any previous object. Downloads require an authenticated GET and use a short-lived signed link. The raw text and search index are never submitted.
+
+Run `pnpm test`, `pnpm typecheck` and the production build. Check the browser worker with both document types, a scan, a profile with conflicting fields and an unsaved change.
+
+## Historical Ollama prototype
+
+The following notes are for the older prototype. The current upload route uses neither Ollama nor Reducto.
+
 # Profile System with Ollama Integration
 
 Complete implementation of user profiles with resume upload, AI-powered parsing, and embedding-based job matching.
@@ -181,16 +195,17 @@ Delete user's resume
 
 ## Core Modules
 
-### 1. Resume Upload
-
-The authenticated résumé endpoint handles uploads and deletion. The same endpoint issues a short-lived download redirect on GET.
+### 1. Resume Upload (`resume-upload.ts`)
 
 ```typescript
-const form = new FormData();
-form.set("resume", file);
-await fetch("/api/profile/resume", { method: "POST", body: form });
+import { uploadResume, deleteResume } from "@/lib/profile/resume-upload";
 
-await fetch("/api/profile/resume", { method: "DELETE" });
+// Upload resume
+const result = await uploadResume(userId, file);
+// Returns: { url, path, fileName }
+
+// Delete resume
+await deleteResume(path);
 ```
 
 ### 2. Ollama Client (`ollama-client.ts`)
@@ -488,7 +503,7 @@ For production, consider:
 1. Check Supabase bucket exists: `resumes`
 2. Verify RLS policies are set up correctly
 3. Check file size limits (default: 5MB)
-4. Reopen the authenticated download link to obtain a new one-minute signed URL.
+4. Ensure signed URLs haven't expired (default: 1 year)
 
 ## Performance Considerations
 

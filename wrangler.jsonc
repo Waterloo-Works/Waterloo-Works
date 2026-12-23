@@ -5,7 +5,7 @@
     "NEXT_PUBLIC_APP_URL": "https://waterloo.app",
     "NEXT_PUBLIC_SITE_URL": "https://waterloo.app"
   },
-  "main": ".open-next/worker.js",
+  "main": "worker.mjs",
   "compatibility_date": "2026-11-30",
   // Wrangler bundles the worker with esbuild keepNames by default. That injects
   // a `__name(...)` helper call into next-themes' ThemeScript, which is then
@@ -21,6 +21,10 @@
     "directory": ".open-next/assets",
     "binding": "ASSETS"
   },
+  "send_email": [{
+    "name": "VERIFICATION_EMAIL",
+    "allowed_sender_addresses": ["directory@verify.waterloo.app", "login@verify.waterloo.app"]
+  }],
   "services": [
     {
       "binding": "WORKER_SELF_REFERENCE",

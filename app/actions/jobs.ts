@@ -3,25 +3,12 @@
 import { prisma } from "@/utils/prisma";
 import { createClient } from "@/utils/supabase/server";
 import { revalidatePath } from "next/cache";
+import { publicJobs } from "@/lib/publicListings";
 import { getFaviconUrl } from "@/lib/favicon";
 import { prisma as prismaClient } from "@/utils/prisma";
 
 export async function getJobs() {
-  // Never include the poster's email, user id or review metadata in a public payload.
-  const jobs = await prisma.job.findMany({
-    where: { status: "APPROVED" },
-    orderBy: [{ createdAt: "desc" }, { id: "asc" }],
-    select: {
-      id: true, company: true, companyUrl: true, companyImageUrl: true,
-      position: true, contact: true, contactUrl: true, location: true,
-      employmentType: true, salaryMin: true, salaryMax: true, notes: true,
-      voiceNoteUrl: true, tags: true, createdAt: true,
-    },
-  });
-  return jobs.map(job => ({
-    ...job,
-    companyImageUrl: job.companyImageUrl || getFaviconUrl(job.companyUrl),
-  }));
+  return publicJobs();
 }
 
 export async function postJob(data: {
@@ -37,6 +24,9 @@ export async function postJob(data: {
 	notes?: string;
 	voiceNoteUrl?: string;
 }) {
+  if (process.env.NEXT_PUBLIC_IS_PREVIEW === "1") {
+    return { success: false, error: "Job changes are disabled on preview. Use the draft editor." };
+  }
 	try {
 		const supabase = await createClient();
 		const {
@@ -59,15 +49,11 @@ export async function postJob(data: {
 			update: {}, // Don't update if already exists
 		});
 
-		// Fetch favicon if company URL is provided
-		const faviconUrl = getFaviconUrl(data.companyUrl);
-
 		// Create job with PENDING status by default
 		await prisma.job.create({
 			data: {
 				company: data.company,
 				companyUrl: data.companyUrl || null,
-				companyImageUrl: faviconUrl,
 				position: data.position,
 				contact: data.contact,
 				contactUrl: data.contactUrl || null,
@@ -90,6 +76,9 @@ export async function postJob(data: {
 }
 
 export async function approveJob(jobId: string, revision: string) {
+  if (process.env.NEXT_PUBLIC_IS_PREVIEW === "1") {
+    return { success: false, error: "Job changes are disabled on preview. Use the draft editor." };
+  }
 	try {
 		const supabase = await createClient();
 		const {
@@ -163,6 +152,9 @@ export async function approveJob(jobId: string, revision: string) {
 }
 
 export async function rejectJob(jobId: string, reason: string, revision: string) {
+  if (process.env.NEXT_PUBLIC_IS_PREVIEW === "1") {
+    return { success: false, error: "Job changes are disabled on preview. Use the draft editor." };
+  }
 	try {
 		const supabase = await createClient();
 		const {
@@ -236,10 +228,7 @@ export async function getMyJobs() {
 			},
 		});
 
-		return jobs.map(job => ({
-			...job,
-			companyImageUrl: job.companyImageUrl || getFaviconUrl(job.companyUrl),
-		}));
+		return jobs.map(job => ({ ...job, companyImageUrl: getFaviconUrl(job.companyUrl) }));
 	} catch (error) {
 		console.error("Error fetching my jobs:", error);
 		return [];
@@ -266,7 +255,7 @@ export async function getJobById(jobId: string) {
 			return null;
 		}
 
-		return job;
+		return { ...job, companyImageUrl: getFaviconUrl(job.companyUrl) };
 	} catch (error) {
 		console.error("Error fetching job:", error);
 		return null;
@@ -289,6 +278,9 @@ export async function updateJob(
 		voiceNoteUrl?: string;
 	}
 ) {
+  if (process.env.NEXT_PUBLIC_IS_PREVIEW === "1") {
+    return { success: false, error: "Job changes are disabled on preview. Use the draft editor." };
+  }
 	try {
 		const supabase = await createClient();
 		const {
@@ -316,19 +308,12 @@ export async function updateJob(
 			};
 		}
 
-		// Fetch new favicon if company URL changed
-		let faviconUrl = existingJob.companyImageUrl;
-		if (data.companyUrl && data.companyUrl !== existingJob.companyUrl) {
-		faviconUrl = getFaviconUrl(data.companyUrl);
-		}
-
 		// Require review whenever a poster edits a listing.
 		await prisma.job.update({
 			where: { id: jobId, postedBy: user.id, updatedAt: existingJob.updatedAt },
 			data: {
 				company: data.company,
 				companyUrl: data.companyUrl || null,
-				companyImageUrl: faviconUrl,
 				position: data.position,
 				contact: data.contact,
 				contactUrl: data.contactUrl || null,

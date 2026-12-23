@@ -1,45 +1,16 @@
 import Link from "next/link";
 import Image from "next/image";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Sparkles } from "lucide-react";
 import { getJobs } from "@/app/actions/jobs";
 import FaviconImage from "@/components/FaviconImage";
-import ShareButton from "@/components/ShareButton";
 import BookmarkButton from "@/components/BookmarkButton";
-import CreateAlertButton from "@/components/CreateAlertButton";
-import { getRegionAlertMap } from "@/app/actions/alerts";
 import { getBookmarkedJobIds } from "@/app/actions/bookmarks";
 import { formatEmploymentType } from "@/lib/formatEmploymentType";
 export const dynamic = "force-dynamic";
 import { timeAgo } from "@/lib/timeAgo";
-import { Metadata } from "next";
+import { collectionCard, listingMetadata } from "@/lib/listingBrand";
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://waterloo.works';
-
-export const metadata: Metadata = {
-  title: "Explore Jobs | Waterloo.app - Find Internships & Co-ops",
-  description: "Find internships, co-ops & full-time roles curated for Canadian students. Updated daily with opportunities from top tech companies and startups hiring UWaterloo students.",
-  openGraph: {
-    title: "Explore Job Opportunities on Waterloo.app",
-    description: "Find internships, co-ops & full-time roles for Canadian students. Curated roles, top startups, updated daily.",
-    url: `${siteUrl}/explore`,
-    siteName: 'waterloo.app',
-    images: [
-      {
-        url: `${siteUrl}/api/og/explore`,
-        width: 1200,
-        height: 630,
-        alt: 'Explore job opportunities on waterloo.app',
-      },
-    ],
-    type: 'website',
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: "Explore Job Opportunities on Waterloo.app",
-    description: "Find internships, co-ops & full-time roles for Canadian students. Curated roles, top startups, updated daily.",
-    images: [`${siteUrl}/api/og/explore`],
-  },
-};
+export const metadata = listingMetadata(collectionCard("explore")!, "/explore");
 
 export default async function ExplorePage() {
   const jobs = await getJobs().catch(() => null);
@@ -48,63 +19,28 @@ export default async function ExplorePage() {
 
   const regions = groupJobsByRegion(jobs);
 
-  // Preload initial bookmark/alert state (gracefully no-ops if models missing)
   const bookmarked = await getBookmarkedJobIds();
-  const alertMap = await getRegionAlertMap();
 
   const dmRecipientId = process.env.NEXT_PUBLIC_X_DM_RECIPIENT_ID;
   const dmHref = dmRecipientId
     ? `https://x.com/messages/compose?recipient_id=${dmRecipientId}`
     : "https://x.com/onlychans1";
 
-  const globalAlertActive = Boolean(alertMap.get("ALL"));
-
-  const heroSrc = process.env.NEXT_PUBLIC_EXPLORE_HERO_IMAGE;
-
   return (
-    <>
-      <header className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 pb-6 pt-8 md:px-8 md:pt-14">
-        <h1 className="font-header text-h2 tracking-tight-04 text-foreground">Explore</h1>
-        <CreateAlertButton region="ALL" initialActive={globalAlertActive} />
+    <div className="mx-auto w-full max-w-[1640px] px-4 pb-10 pt-3 md:px-7 md:pt-5 xl:px-10">
+      <header className="relative isolate flex min-h-[150px] flex-col items-start justify-center gap-4 overflow-hidden rounded-2xl border px-5 py-5 md:min-h-[clamp(160px,20vh,226px)] md:px-8">
+        <div aria-hidden data-glisse-backdrop="" className="pointer-events-none absolute inset-0 -z-10">
+          <Image src="/hero.png" unoptimized alt="" fill priority className="object-cover object-[center_30%]" />
+          <div className="absolute inset-0 bg-gradient-to-r from-background via-background/90 via-[27%] to-transparent to-[90%] md:to-[66%]" />
+          <div className="absolute inset-0 hidden bg-background/30 dark:block" />
+        </div>
+        <h1 className="font-header text-4xl tracking-tight-04 md:text-h2">Explore</h1>
+        <Link href="/agents?connect=ai" className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground hover:opacity-90">
+          <Sparkles size={16} aria-hidden/> Connect your AI
+        </Link>
       </header>
 
-      {/* Top hero band with Waterloo building illustration */}
-      <section className="relative h-[42vh] min-h-[280px] w-full overflow-hidden">
-        {heroSrc ? (
-          <Image
-            src={heroSrc}
-            unoptimized
-            alt="Waterloo building illustration"
-            fill
-            priority
-            className="absolute inset-0 z-0 object-cover object-center"
-          />
-        ) : (
-          <Image
-            src="/hero.png"
-            alt="Waterloo building illustration"
-            fill
-            priority
-            className="absolute inset-0 z-0 object-cover object-center"
-          />
-        )}
-        {/* Tint + fade for smooth transition into content */}
-        <div className="absolute inset-0 z-0 bg-gradient-to-b from-background/60 via-background/30 to-background" />
-
-        {/* Pendulum shimmer (loops) under grid; pivot at top for stronger bottom motion */}
-        <div className="absolute inset-0 z-[8] pointer-events-none overflow-hidden motion-reduce:hidden">
-          <div className="ww-pendulum ww-pendulum--force" style={{ ['--pendulum-duration' as any]: '9s', opacity: 0.45 }} />
-          <div className="ww-pendulum ww-pendulum--force" style={{ ['--pendulum-duration' as any]: '13s', opacity: 0.25, ['--pendulum-from' as any]: '-12deg', ['--pendulum-to' as any]: '12deg' }} />
-        </div>
-        {/* Keep grid ticks visible across the hero */}
-        <div className="absolute inset-0 z-10">
-          {/* Using the same utility textures as the shell */}
-          <div className="grid-overlay-vert h-full opacity-40" />
-          <div className="grid-overlay-ticks h-6 opacity-60" />
-        </div>
-      </section>
-
-      <div className="mx-auto max-w-6xl px-4 pb-8 pt-6 md:px-8 md:pb-14">
+      <div className="mt-6 md:mt-7">
       <script dangerouslySetInnerHTML={{ __html: captureSnippet }} />
 
       {Object.keys(regions).length === 0 ? (
@@ -113,11 +49,11 @@ export default async function ExplorePage() {
           <EmptyState />
         </>
       ) : (
-        <div className="space-y-16">
+        <div className="space-y-8 md:space-y-10">
           {Object.entries(regions).map(([region, regionJobs]) => (
-            <section key={region} className="space-y-6">
+            <section key={region} className="space-y-3 md:space-y-4">
               <div className="flex items-center justify-between">
-                <h2 className="font-header text-h3 tracking-tight-02 text-foreground">
+                <h2 className="font-header text-2xl tracking-tight-02 text-foreground md:text-3xl">
                   <Link
                     href={
                       region === "Remote"
@@ -134,7 +70,7 @@ export default async function ExplorePage() {
                 </h2>
               </div>
 
-              <div className="grid items-stretch gap-0 md:gap-7 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 xl:gap-4">
                 {rankJobs(regionJobs).slice(0, 6).map((job) => (
                   <JobPreviewCard key={job.id} job={job} initialBookmarked={bookmarked.has(job.id)} />)
                 )}
@@ -175,7 +111,7 @@ export default async function ExplorePage() {
         </div>
       )}
     </div>
-    </>
+    </div>
   );
 }
 
@@ -284,33 +220,26 @@ function JobPreviewCard({
     : undefined;
 
   return (
-    <article className="relative group flex h-full flex-col justify-between bg-card border-b border-border p-3 md:p-6 md:rounded-2xl md:border md:min-h-[176px] md:shadow-sm md:transition-all md:hover:border-border md:hover:bg-muted md:hover:shadow-md">
-      {/* Full-card interactive overlay for hover and click */}
-      <Link
-        href={{ pathname: "/job-search", query: { selected: job.id } }}
-        aria-label={`${job.company} — ${job.position}`}
-        className="absolute inset-0 z-[10] md:rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      />
-
-      <div className="relative z-0 flex items-start gap-3 md:gap-4">
-        <FaviconImage src={job.companyImageUrl} company={job.company} className="w-9 h-9 md:w-10 md:h-10" />
-        <div className="min-w-0">
-          <div className="font-body text-[13px] text-muted-foreground">{job.company}</div>
-          <h3 className="font-header text-[17px] md:text-lg leading-5 font-semibold text-foreground group-hover:underline line-clamp-2">
-            {job.position}
-          </h3>
-          <div className="font-body text-[13px] md:text-[15px] text-foreground">
-            {compText ? `${compText} · ` : ""}{formatEmploymentType(job.employmentType)}
-          </div>
-          <div className="font-body text-[12px] text-muted-foreground mt-1">
-            {job.location}
-            {" · "}
-            {timeAgo(job.createdAt)}
-          </div>
-        </div>
-        <div className="relative z-[20] ml-auto">
+    <article className="relative flex h-full flex-col gap-2 rounded-2xl border bg-card px-4 pb-4 pt-3 transition-colors hover:border-sidebar-primary/60">
+      <div className="flex items-center gap-2.5">
+        <FaviconImage src={job.companyImageUrl} company={job.company} alt="" className="size-8" />
+        <span className="min-w-0 truncate text-sm text-muted-foreground">{job.company}</span>
+        <div className="relative z-10 -mr-1 ml-auto">
           <BookmarkButton jobId={job.id} initial={initialBookmarked} />
         </div>
+      </div>
+      <h3 className="text-balance font-header text-xl leading-tight tracking-tight-02">
+        <Link href={{ pathname: "/job-search", query: { selected: job.id } }}
+          aria-label={job.position + " at " + job.company}
+          className="after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-foreground">
+          {job.position}
+        </Link>
+      </h3>
+      <div className="mt-auto pt-1 text-sm leading-5 text-muted-foreground">
+        {job.location && <p>{job.location}</p>}
+        <p className="text-[13px]">
+          {compText ? `${compText} · ` : ""}{formatEmploymentType(job.employmentType)} · {timeAgo(job.createdAt)}
+        </p>
       </div>
     </article>
   );

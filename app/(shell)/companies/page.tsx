@@ -1,14 +1,12 @@
+import { collectionCard, listingMetadata } from "@/lib/listingBrand";
+import FaviconImage from "@/components/FaviconImage";
+import { getFaviconUrl } from "@/lib/favicon";
 import Link from "next/link";
 import { prisma } from "@/utils/prisma";
 import { PageViewTracker } from "@/components/PageViewTracker";
-import FaviconImage from "@/components/FaviconImage";
-import { getFaviconUrl } from "@/lib/favicon";
 
 export const dynamic = "force-dynamic";
-export const metadata = {
-  title: "Companies | Waterloo.app",
-  description: "Browse company profiles, career pages and current openings.",
-};
+export const metadata = listingMetadata(collectionCard("companies")!, "/companies");
 
 export default async function CompaniesIndexPage() {
   const [companies, counts] = await Promise.all([
@@ -27,10 +25,10 @@ export default async function CompaniesIndexPage() {
         {profiles.map(company => (
           <Link key={company.slug} href={`/companies/${company.slug}`}
             className="flex flex-col gap-3 rounded-2xl border bg-background p-6 hover:shadow-md">
-            <div className="flex items-center gap-2.5">
-              <FaviconImage src={getFaviconUrl(company.website)} company={company.name} alt="" className="h-7 w-7 p-1" />
-              <h2 className="text-2xl font-semibold">{company.name}</h2>
-            </div>
+            <h2 className="flex items-center gap-3 text-2xl font-semibold">
+              <FaviconImage src={getFaviconUrl(company.website)} alt="" company={company.name} className="size-9"/>
+              {company.name}
+            </h2>
             <p className="text-muted-foreground leading-normal">{company.summary}</p>
             <span className="mt-auto pt-2 text-sm font-medium">
               {company.count ? company.count + (company.count === 1 ? " opening" : " openings") : "Company profile"} →

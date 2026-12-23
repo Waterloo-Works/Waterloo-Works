@@ -1,0 +1,95 @@
+import { descriptionMarkdown, structuredDescription } from "./parse.ts";
+
+export type SourceRow = {
+  id: string; company: string; position: string; contactUrl: string | null;
+};
+export type Document = { source: string; title: string; company: string; body: string; fetched: string };
+export type Snapshot = Record<string, Document>;
+type Source = { url: string; board?: string; key?: string };
+const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
+
+// No caller-selected hosts, redirects, credentials or query parameters in outbound requests.
+export function sourceFor(raw: string | null): Source | undefined {
+  if (!raw || raw.length > 500 || !/^https:\/\/[a-z0-9.]+\/[a-zA-Z0-9_./-]+(?:\?ref=waterloo\.app)?$/.test(raw) ||
+      raw.includes("..") || raw.includes("/./")) return;
+  const url = new URL(raw);
+  url.search = "";
+  const path = url.pathname.replace(/\/$/, "");
+  const [, slug, key, ...extra] = path.split("/");
+  if (url.hostname === "www.ycombinator.com" && /^\/companies\/[a-z0-9-]+\/jobs\/[\w-]+$/.test(path))
+    return { url: url.href };
+  if (extra.length || !uuid.test(key || "")) return;
+  const board = url.hostname === "whop.com" && slug === "careers" ? "whop"
+    : url.hostname === "jobs.ashbyhq.com" && /^[a-zA-Z0-9][\w.-]{0,80}$/.test(slug) ? slug : undefined;
+  if (board) return { url: url.href, key, board };
+}
+
+export function matches(doc: Document | undefined, job: SourceRow): doc is Document {
+  return !!doc && doc.source === sourceFor(job.contactUrl)?.url &&
+    doc.title === job.position && doc.company === job.company && !!doc.body;
+}
+
+async function fetchText(url: string, json: boolean, get: typeof fetch) {
+  const max = json ? 8_000_000 : 1_000_000;
+  // Public source URLs only. Let the edge reuse successful public responses between isolates.
+  const cache = { cf: { cacheEverything: true, cacheTtlByStatus: { "200": 21600, "400-599": 0 } } };
+  const r = await get(url, {
+    ...cache,
+    redirect: "error", credentials: "omit", referrerPolicy: "no-referrer",
+    signal: AbortSignal.timeout(6500), headers: { Accept: json ? "application/json" : "text/html" },
+  });
+  if (!r.ok || !r.body || Number(r.headers.get("content-length")) > max ||
+    !r.headers.get("content-type")?.toLowerCase().includes(json ? "application/json" : "text/html")) throw Error("Source unavailable");
+  let size = 0, body = "";
+  const reader = r.body.getReader();
+  const decoder = new TextDecoder();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > max) { await reader.cancel(); throw Error("Source too large"); }
+    body += decoder.decode(value, { stream: true });
+  }
+  return body + decoder.decode();
+}
+
+type BoardRow = { id: string; title: string; isListed: boolean; jobUrl: string; descriptionHtml: string };
+export async function scrape(rows: SourceRow[], get: typeof fetch = fetch) {
+  const groups = new Map<string, Array<{ job: SourceRow; src: Source }>>();
+  for (const job of rows) {
+    const src = sourceFor(job.contactUrl);
+    if (!src) continue;
+    const url = src.board ? "https://api.ashbyhq.com/posting-api/job-board/" + src.board : src.url;
+    const group = groups.get(url) ?? [];
+    group.push({ job, src });
+    groups.set(url, group);
+  }
+  const docs: Snapshot = Object.create(null);
+  const failed = new Set<string>();
+  const queue = Array.from(groups);
+  async function run() {
+    for (let entry = queue.shift(); entry; entry = queue.shift()) {
+      const [url, group] = entry;
+      try {
+        const board = !!group[0].src.board;
+        const page = await fetchText(url, board, get);
+        const items: BoardRow[] = board ? JSON.parse(page).jobs : [];
+        if (!Array.isArray(items)) throw Error("Invalid board");
+        const jobs = new Map(items.map(row => [row.id, row]));
+        for (const { job, src } of group) {
+          const title = job.position, company = job.company;
+          let body = "";
+          if (src.key) {
+            const item = jobs.get(src.key);
+            if (item?.isListed === true && item.title?.trim() === title.trim() &&
+                item.jobUrl === "https://jobs.ashbyhq.com/" + src.board + "/" + src.key &&
+                typeof item.descriptionHtml === "string") body = descriptionMarkdown(item.descriptionHtml);
+          } else body = structuredDescription(page, { url, title, company });
+          if (body) docs[job.id] = { source: src.url, title, company, body, fetched: new Date().toISOString() };
+        }
+      } catch { for (const { job } of group) failed.add(job.id); }
+    }
+  }
+  await Promise.all(Array.from({length: Math.min(queue.length, 4)}, run));
+  return { docs, failed };
+}

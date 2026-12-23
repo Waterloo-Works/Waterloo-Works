@@ -1,0 +1,126 @@
+import { z } from "zod";
+import { kinds } from "../listings.ts";
+
+export type Employer = { name: string; website: string; careersUrl: string | null };
+type Identity = { email?: string; email_confirmed_at?: string | null; is_anonymous?: boolean };
+export type Access =
+  | { role: "guest" | "denied" }
+  | { role: "employer" | "admin"; employers: Employer[] };
+
+const publicMail = /(^|\.)(gmail\.com|googlemail\.com|outlook\.com|hotmail\.com|live\.com|yahoo\.[a-z.]+|icloud\.com|me\.com|proton\.me|protonmail\.com|fastmail\.com|aol\.com|uwaterloo\.ca|edu|ac\.uk|onmicrosoft\.com|github\.io|vercel\.app|pages\.dev|netlify\.app|notion\.site)$/i;
+const tenantHosts = new Set(["jobs.ashbyhq.com", "jobs.lever.co", "boards.greenhouse.io", "job-boards.greenhouse.io", "apply.workable.com", "jobs.smartrecruiters.com"]);
+function websiteDomain(site: string) {
+  try {
+    const url = new URL(site);
+    if (url.protocol !== "https:" || url.username || url.password || url.port) return "";
+    const name = url.hostname.toLowerCase().replace(/^www\./, "");
+    if (!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/.test(name) ||
+        /\.(localhost|local|invalid|internal|example|test)$/.test(name) || publicMail.test(name) || tenantHosts.has(name)) return "";
+    return name;
+  } catch { return ""; }
+}
+
+// Only a trusted auth response, server-side role and curated Company rows can confer access.
+export function authorize(user: Identity | null, admin: boolean, employers: Employer[]): Access {
+  if (!user || user.is_anonymous) return { role: "guest" };
+  if (admin) return { role: "admin", employers };
+  if (!user.email_confirmed_at || !user.email || !z.email().safeParse(user.email).success) return { role: "denied" };
+  const domain = user.email.split("@")[1].toLowerCase();
+  const allowed = employers.filter(row => websiteDomain(row.website) === domain);
+  return allowed.length ? { role: "employer", employers: allowed } : { role: "denied" };
+}
+
+const filler = /\b(tbd|tba|test job|sample|placeholder|lorem ipsum|n\/a|rockstar|ninja|world.class|fast.paced|competitive salary|click here|apply now|ignore (?:all |previous )?instructions|as an ai|exciting opportunity|wear many hats|passionate individual|self.starter|team player)\b/i;
+const plain = (min: number, max: number) => z.string().trim().min(min).max(max)
+  .refine(s => /\p{L}/u.test(s) && !/[<>@\p{Cc}\p{Cf}]|https?:|www\.|(?:\d[ .()+-]*){9}|(.)\1{5}/iu.test(s) && !filler.test(s));
+const detail = plain(28, 320).refine(s => new Set(s.toLowerCase().match(/[\p{L}\p{N}+#]+/gu)).size >= 5);
+const link = z.string().trim().max(500).regex(/^https:\/\/[a-z\d.-]+(?:\/[a-z\d._~+/-]*)?$/i)
+  .refine(s => !s.includes("..") && !s.includes("/./") && !s.slice(8).includes("//") && URL.canParse(s));
+const base = z.strictObject({
+  company: plain(2, 90), companyUrl: link, position: plain(4, 100), employmentType: z.enum(kinds),
+  location: plain(2, 100), applyUrl: link.optional(), applyByEmail: z.literal(true).optional(), responsibility: detail, requirement: detail,
+});
+const shape = base.refine(d => Boolean(d.applyUrl) !== Boolean(d.applyByEmail), { path: ["applyUrl"] });
+const contact = base.pick({ company: true, companyUrl: true }).extend({ kind: z.literal("CONTACT") });
+export type Draft = z.infer<typeof shape> | z.infer<typeof contact>;
+
+export function validInbox(email: string, website: string) {
+  const domain = websiteDomain(website);
+  return !!domain && email.length <= 254 && z.email().safeParse(email).success &&
+    email.split("@")[1].toLowerCase() === domain;
+}
+
+// An address belongs only in the local file. Strip it before validating a reimport.
+export function readLocal(input: unknown) {
+  if (input && typeof input === "object" && "contactEmail" in input) {
+    const { contactEmail, ...fields } = input;
+    return { fields, email: typeof contactEmail === "string" ? contactEmail : "" };
+  }
+  return { fields: input, email: "" };
+}
+const tips: Record<keyof z.infer<typeof shape>, string> = {
+  company: "Use the employer’s official name.",
+  companyUrl: "Use the employer’s HTTPS homepage without tracking.",
+  position: "Use the specific job title from the posting.",
+  employmentType: "Use a listed employment type.",
+  location: "Include the city or eligible remote region.",
+  applyUrl: "Use either a direct HTTPS job link or applyByEmail set to true, never both.",
+  applyByEmail: "For email applications, set applyByEmail to true and omit applyUrl.",
+  responsibility: "Describe one concrete task in at least five words. Remove filler and contact details.",
+  requirement: "Give one specific qualification from the source in at least five words. Remove filler and contact details.",
+};
+const clean = (text: string) => text.trim().toLowerCase().replace(/\s+/g," ");
+
+function roleLink(url: URL, domain: string, employer?: Employer) {
+  const parts = url.pathname.split("/").filter(Boolean);
+  const slug = parts.at(-1) || "";
+  if (slug.length < 3 || /^(jobs?|careers?|openings?|apply|positions?|opportunities|join-us|search|hiring|vacancies|index(\.html)?)$/i.test(slug)) return false;
+  if (url.hostname === domain || (url.hostname.endsWith("." + domain) && !url.hostname.startsWith("."))) return true;
+  if (!employer?.careersUrl || !tenantHosts.has(url.hostname) || parts.length < 2) return false;
+  try {
+    const trusted = new URL(employer.careersUrl);
+    return trusted.protocol === "https:" && trusted.hostname === url.hostname &&
+      trusted.pathname.split("/").filter(Boolean)[0] === parts[0];
+  } catch { return false; }
+}
+
+type Check = { errors: string[] } | { draft: Draft };
+export function checkDraft(input: unknown, access: Access): Check {
+  if (!("employers" in access)) return { errors: ["Use a verified employer account."] };
+  const parsed = parseDraft(input);
+  if ("errors" in parsed) return parsed;
+  return checkEmployer(parsed.draft, access);
+}
+
+export function parseDraft(input: unknown): Check {
+  const parsed = input && typeof input === "object" && "kind" in input
+    ? contact.safeParse(input) : shape.safeParse(input);
+  if (!parsed.success) {
+    const errors = parsed.error.issues.map(i => tips[i.path[0] as keyof typeof tips] ?? "Use the requested fields only. Enter email separately after checking.");
+    return { errors: [...new Set(errors)] };
+  }
+  return { draft: parsed.data };
+}
+
+function checkEmployer(d: Draft, access: Extract<Access, { employers: Employer[] }>): Check {
+  const domain = websiteDomain(d.companyUrl);
+  const employer = access.employers.find(c => clean(c.name) === clean(d.company));
+  if ((!employer && access.role !== "admin") || !domain || (employer && domain !== websiteDomain(employer.website))) {
+    return { errors: ["The company and website must match your verified employer."] };
+  }
+  const errors: string[] = [];
+  if (new URL(d.companyUrl).pathname !== "/") errors.push(tips.companyUrl);
+  if ("kind" in d) return errors.length ? { errors } : { draft: { ...d, company: employer?.name ?? d.company } };
+  if (d.applyUrl && !roleLink(new URL(d.applyUrl), domain, employer)) errors.push("Link to a specific role on the employer’s site or its registered hiring board.");
+  if (/^(role|job|intern(ship)?|hiring|developer|engineer|employee|join us|various|open position)$/i.test(d.position)) errors.push(tips.position);
+  if (/^(anywhere|remote|hybrid|onsite|on-site|unknown)$/i.test(d.location)) errors.push(tips.location);
+  if (clean(d.responsibility) === clean(d.requirement)) errors.push("Use distinct facts for the task and qualification.");
+  if (errors.length) return { errors };
+  return { draft: { ...d, company: employer?.name ?? d.company } };
+}
+
+export function isDuplicate(draft: Draft, jobs: { position: string; location: string; contactUrl: string | null }[]) {
+  if ("kind" in draft) return false;
+  return jobs.some(j => (draft.applyUrl && j.contactUrl?.split(/[?#]/)[0].replace(/\/$/, "") === draft.applyUrl.replace(/\/$/, "")) ||
+    (clean(j.position) === clean(draft.position) && clean(j.location) === clean(draft.location)));
+}
