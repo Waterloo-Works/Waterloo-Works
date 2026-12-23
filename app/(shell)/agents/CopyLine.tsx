@@ -3,8 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "glisse";
 
-export function CopyLine({ value, label }: { value: string; label: string }) {
-  const field = useRef<HTMLInputElement>(null);
+export function useCopy(value: string, select: () => void) {
   const [status, setStatus] = useState("Copy");
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -14,13 +13,22 @@ export function CopyLine({ value, label }: { value: string; label: string }) {
       await navigator.clipboard.writeText(value);
       setStatus("Copied");
     } catch {
-      field.current?.focus();
-      field.current?.select();
+      select();
       setStatus("Selected");
     }
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setStatus("Copy"), 2200);
   }
+
+  return [status, copy] as const;
+}
+
+export function CopyLine({ value, label }: { value: string; label: string }) {
+  const field = useRef<HTMLInputElement>(null);
+  const [status, copy] = useCopy(value, () => {
+    field.current?.focus();
+    field.current?.select();
+  });
 
   return <div className="flex items-center gap-2 rounded-2xl border bg-card p-1.5 pl-4 shadow-sm">
     <input ref={field} readOnly aria-label={label} value={value} onFocus={event => event.currentTarget.select()}

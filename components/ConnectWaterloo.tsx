@@ -3,9 +3,9 @@
 import { useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { ArrowRight, ChevronDown } from "lucide-react";
-import { SegmentedControl } from "glisse";
+import { Button, SegmentedControl } from "glisse";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { CopyLine } from "@/app/(shell)/agents/CopyLine";
+import { CopyLine, useCopy } from "@/app/(shell)/agents/CopyLine";
 import { ProviderIcon, type Provider } from "@/app/(shell)/agents/ProviderIcon";
 import { ProviderRow } from "@/app/(shell)/agents/Providers";
 import { claudeCodeCommand, codexCommand, cursorInstallURL, endpoint } from "@/lib/mcp/config";
@@ -19,13 +19,19 @@ const tabs = [
   { value: "code", label: <span className="whitespace-nowrap">Coding agents</span> },
 ];
 
+// A command is too long for one line at this width, so it wraps in full under its Copy button
+// instead of scrolling inside a field; the $ prompt is decoration and stays out of selections.
 function Command({ icon, name, command }: { icon: Provider; name: string; command: string }) {
+  const code = useRef<HTMLElement>(null);
+  const [status, copy] = useCopy(command, () => { if (code.current) getSelection()?.selectAllChildren(code.current); });
   return <div className="space-y-2 px-4 py-3">
-    <p className="flex items-center gap-3 font-medium">
+    <div className="flex items-center gap-3 font-medium">
       <ProviderIcon name={icon} />{name}
-      <span className="ml-auto text-sm font-normal text-muted-foreground">Paste in your terminal</span>
-    </p>
-    <CopyLine value={command} label={name + " command"} />
+      <Button size="md" variant="filled" className="ml-auto min-w-20" aria-label={"Copy " + name + " command"} onClick={copy}>
+        <span aria-live="polite">{status}</span>
+      </Button>
+    </div>
+    <code ref={code} className="block select-all rounded-xl border bg-card px-3 py-1.5 font-mono text-xs leading-normal shadow-sm [overflow-wrap:anywhere] before:select-none before:text-muted-foreground before:content-['$_']">{command}</code>
   </div>;
 }
 
