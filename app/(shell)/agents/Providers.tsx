@@ -1,11 +1,9 @@
 import { ArrowUpRight, ChevronDown, Plus } from "lucide-react";
-import { claudeDirectoryURL, endpoint } from "@/lib/mcp/config";
+import { claudeDirectoryURL, cursorInstallURL } from "@/lib/mcp/config";
 import { ProviderIcon, type Provider } from "./ProviderIcon";
 
 // Only use published directory links here. Private review and personal install URLs stay out.
 const directory: Partial<Record<Provider, string>> = { Claude: claudeDirectoryURL };
-const cursorSetup = "https://cursor.com/install-mcp?name=Waterloo&config="
-  + encodeURIComponent(btoa(JSON.stringify({ url: endpoint }))) + "&ref=waterloo.app";
 const row = "flex min-h-12 w-full items-center justify-between gap-4 px-4 py-2 hover:bg-accent/40";
 const action = "inline-flex min-h-8 items-center gap-1.5 rounded-full border bg-background px-3 text-sm font-medium";
 
@@ -18,11 +16,10 @@ const steps = {
   Gemini: <>Open <Open href="https://gemini.google.com/customize/connectors?ref=waterloo.app" text="Gemini Connectors" /> and add a custom app. Paste the URL above, leave OAuth blank and review both tools before connecting.</>,
   Grok: <>In <Open href="https://grok.com/?ref=waterloo.app" text="Grok" />, choose <strong>Connect apps → Add a custom connector</strong>. Paste the URL above and leave headers blank.</>,
   Perplexity: <>In <Open href="https://www.perplexity.ai/?ref=waterloo.app" text="Perplexity" />, open <strong>Settings → Connectors → Custom connector → Remote</strong>. Name it Waterloo and paste the URL above.</>,
-  Cursor: <>Open the <Open href={cursorSetup} text="Cursor installer" /> and confirm the Waterloo URL. To add it manually, use the URL above in your MCP settings.</>,
+  Cursor: <>Open the <Open href={cursorInstallURL} text="Cursor installer" /> and confirm the Waterloo URL. To add it manually, use the URL above in your MCP settings.</>,
 };
 
-function ProviderRow({ name }: { name: Provider }) {
-  const href = directory[name];
+export function ProviderRow({ name, href = directory[name] }: { name: keyof typeof steps | "Claude"; href?: string }) {
   const label = <span className="inline-flex items-center gap-3 font-medium"><ProviderIcon name={name} />{name}</span>;
   if (href) return (
     <a className={row} href={href} target="_blank" rel="noreferrer" aria-label={"Connect Waterloo to " + name}>
