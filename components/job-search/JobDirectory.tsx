@@ -12,7 +12,7 @@ const removalChange = { q: { q: "" }, loc: { loc: "" }, type: { type: "" }, focu
 export type Empty = { removals: ReturnType<typeof removals>; suggestion: string | null } | null;
 
 function Marked({ text, q }: { text: string; q: string }) {
-  return <>{markMatches(text, q).map((part, i) => part.hit ? <b key={i} className="font-semibold text-foreground">{part.text}</b> : part.text)}</>;
+  return <>{markMatches(text, q).map((part, i) => part.hit ? <b key={i} className="font-semibold">{part.text}</b> : part.text)}</>;
 }
 
 export type Job = Awaited<ReturnType<typeof import("@/lib/publicListings").searchDirectory>>[number];
