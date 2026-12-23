@@ -34,8 +34,8 @@ export function JobDirectory({ folders, selectedId, bookmarkedIds, onSelect, onC
   const id = useId();
   const list = useRef<HTMLDivElement>(null);
   const selected = folders.find(group => group.some(j => j.id === selectedId))?.[0].company;
-  // Track what the person collapsed, not what is open, so companies that arrive after mount, such
-  // as Saved jobs once bookmarks load on a phone, start open too.
+  // Track what the person collapsed, not what is open, so every company starts open and companies
+  // that arrive after mount, such as Saved jobs once bookmarks load on a phone, start open too.
   const [collapsed, setCollapsed] = useState(() => new Set<string>());
 
   // Opening a job in a folder the person collapsed, from the detail pane, reveals it again.

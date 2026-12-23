@@ -24,13 +24,17 @@ const csv = (s: string | null) => new Set(s?.split(",").filter(Boolean));
 // Older links name original tags (tags=People Ops); each one counts as its cluster.
 const clusters = (s: string | null) => new Set([...csv(s)].map(tagCluster).filter(c => c !== null));
 
-// The URL is the whole search: a bare /job-search lists every public job, with no implied city or role.
+// The URL is the whole search. With no focus in it, Jobs opens on Engineering, shown as a picked
+// role filter that one click clears ("focus=all"). A link to one job, a shared shortlist or the
+// saved tab names its own jobs, so a default role never hides them.
 export function filtersFrom(params: Params) {
   const loc = csv(params.get("loc")?.toLowerCase() ?? null);
   if (loc.delete("sf")) loc.add("san francisco");
   if (params.get("remote") === "true") loc.add("remote");
+  const named = params.has("selected") || params.has("shortlist") || params.get("tab") === "saved";
+  const focus = params.has("focus") || named ? selectedRoles(params.get("focus")) : new Set<Role>(["engineering"]);
   return {
-    loc, focus: selectedRoles(params.get("focus")),
+    loc, focus,
     type: csv(params.get("type")), tags: clusters(params.get("tags")), q: params.get("q") ?? "",
   };
 }
@@ -42,6 +46,8 @@ export function changeSearch(params: URLSearchParams, changes: Changes) {
   const { loc, focus, tags } = filtersFrom(params);
   params.delete("remote");
   const next = { loc: [...loc].join(","), focus: [...focus].join(","), tags: [...tags].join(","), ...changes };
+  // An empty focus is written as "all", because a missing focus means the Engineering default.
+  if (!next.focus) next.focus = "all";
   for (const [key, value] of Object.entries(next)) {
     if (value) params.set(key, value);
     else params.delete(key);
