@@ -10,27 +10,33 @@ export function EmailCode() {
   const [code, setCode] = useState("");
   const [pending, start] = useTransition();
   const [error, setError] = useState("");
-  const submit = () => start(async () => {
+  const submit = (entered = code) => start(async () => {
     setError("");
     try {
       if (!sent) {
         if (await requestLoginCode(email)) setSent(true);
         else setError("Could not send a code. Check your email address or try again later.");
-      } else if (await confirmLoginCode(email, code)) {
+      } else if (await confirmLoginCode(email, entered)) {
         const next = new URLSearchParams(window.location.search).get("next");
         window.location.assign(afterLogin(window.location.origin, next).href);
       } else setError("The code was not accepted. Check it or request another.");
     } catch { setError("Please try again in a moment."); }
   });
+  // Pasted codes often carry a space or dash, so keep the digits rather than let maxLength cut the paste short.
+  const enterCode = (value: string) => {
+    const digits = value.replace(/\D/g, "").slice(0, 8);
+    setCode(digits);
+    if (digits.length === 8 && !pending) submit(digits);
+  };
 
   return <form className="space-y-3" onSubmit={e => { e.preventDefault(); submit(); }}>
     {!sent && <label className="block text-sm font-medium" htmlFor="login-email">Email address</label>}
     {sent ? <>
       <p className="text-sm break-words">Enter the eight-digit code sent to {email}. It expires in 10 minutes.</p>
-      <input required aria-label="Sign-in code" className="w-full px-4 py-3 rounded-xl border bg-background"
-        autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{8}" maxLength={8} value={code}
-        placeholder="Eight-digit code" onChange={e => setCode(e.target.value)} />
-    </> : <input id="login-email" required type="email" autoComplete="email" aria-label="Email address" placeholder="you@example.com"
+      <input required autoFocus aria-label="Sign-in code" className="w-full px-4 py-3 rounded-xl border bg-background"
+        autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{8}" value={code}
+        placeholder="Eight-digit code" onChange={e => enterCode(e.target.value)} />
+    </> : <input id="login-email" required autoFocus type="email" autoComplete="email" aria-label="Email address" placeholder="you@example.com"
       value={email} onChange={e => setEmail(e.target.value)} disabled={pending}
       className="w-full px-4 py-3 rounded-xl border bg-background" />}
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
