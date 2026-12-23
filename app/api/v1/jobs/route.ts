@@ -1,3 +1,5 @@
+import { searchPostings } from "@/lib/postings/catalog";
+import { markdownUrl } from "@/lib/postings/links";
 import { listingLink, referred } from "@/lib/referral";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/utils/prisma";
@@ -8,30 +10,19 @@ export const dynamic = "force-dynamic";
 const json = (value: unknown, status = 200) => NextResponse.json(value, {
   status, headers: { "Cache-Control": "no-store" },
 });
-const contains = (q: string) => ({ contains: q.replace(/[\\_%]/g, "\\$&"), mode: "insensitive" as const });
-
 export async function GET(req: NextRequest) {
-  const query = jobQuery.safeParse(Object.fromEntries(req.nextUrl.searchParams));
+  const params = new URLSearchParams(req.nextUrl.searchParams);
+  if (params.get("ref") === "waterloo.app") params.delete("ref");
+  const query = jobQuery.safeParse(Object.fromEntries(params));
   if (!query.success) return json({ error: "Invalid search", fields: query.error.flatten() }, 400);
   const { q, limit, offset, company, location, type } = query.data;
-  const match = contains(q);
-  const rows = await prisma.job.findMany({
-    where: {
-      status: "APPROVED", employmentType: type,
-      company: company ? contains(company) : undefined,
-      location: location ? contains(location) : undefined,
-      ...(q ? { OR: [{ position: match }, { company: match }, { location: match }, { tags: { has: q } }] } : {}),
-    },
-    orderBy: [{ createdAt: "desc" }, { id: "asc" }], skip: offset, take: limit + 1,
-    select: {
-      id: true, company: true, position: true, location: true, employmentType: true,
-      tags: true, createdAt: true, companyUrl: true, contactUrl: true,
-    },
-  });
-  return json(pageOf(rows.map(({ contactUrl, ...row }) => ({
-    ...row, companyUrl: row.companyUrl ? referred(row.companyUrl) : null,
-    applyUrl: contactUrl?.startsWith("https://") ? referred(contactUrl) : null,
-    url: "https://waterloo.app" + listingLink(row.id),
+  const rows = await searchPostings({ collection: query.data.collection, query: q, company, location, employmentType: type, limit, offset });
+  return json(pageOf(rows.map(row => ({
+    id: row.id, position: row.position, company: row.company, employmentType: row.employmentType,
+    location: row.location, tags: row.tags, mentions: row.mentions, core: row.core, createdAt: row.createdAt,
+    companyUrl: row.companyUrl ? referred(row.companyUrl) : null,
+    applyUrl: row.contactUrl?.startsWith("https://") ? referred(row.contactUrl) : null,
+    url: "https://waterloo.app" + listingLink(row.id), markdownUrl: markdownUrl(row.id),
   })), limit, offset));
 }
 

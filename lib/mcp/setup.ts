@@ -1,8 +1,8 @@
-import { endpoint, headers, site, art } from "./config.ts";
+import { claudeDirectoryURL, endpoint, headers, site, art } from "./config.ts";
 
-const claude = "https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Waterloo&connectorUrl=" + encodeURIComponent(endpoint) + "&ref=waterloo.app";
+const claude = claudeDirectoryURL;
 const clients = [
-  ["Claude", "Open the prefilled connector, review the URL, then choose Continue and Add.", claude],
+  ["Claude", "Add Waterloo in Claude, then choose Connect if prompted.", claude],
   ["ChatGPT", "Open Plugins → Add → Add custom MCP server. Paste the link, choose No authentication and create the plugin.", "https://chatgpt.com/?ref=waterloo.app"],
   ["Grok", "Open Connect apps → Add a custom connector. Paste the link and leave headers blank.", "https://grok.com/?ref=waterloo.app"],
   ["Gemini", "Open Connectors → Create custom app. Paste the link, leave OAuth blank and review both actions before connecting.", "https://gemini.google.com/customize/connectors?ref=waterloo.app"],
@@ -100,7 +100,7 @@ button{min-width:4.8rem}
 </section>
 <div class="url"><input readonly aria-label="Waterloo MCP URL" value="${endpoint}"><button type="button" aria-live="polite">Copy</button></div>
 <small>${config}</small>
-<nav aria-label="Open your AI app">${clients.map(([name,,href])=>href?'<a rel="noreferrer" href="'+href.replaceAll("&","&amp;")+'">'+(name==="Claude"?"Add to Claude":name)+' <span aria-hidden="true">↗</span></a>':"").join("")}</nav>
+<nav aria-label="Open your AI app">${clients.map(([name,,href])=>href?'<a rel="noreferrer" href="'+href.replaceAll("&","&amp;")+'">'+(name==="Claude"?"Connect in Claude":name)+' <span aria-hidden="true">↗</span></a>':"").join("")}</nav>
 <blockquote><span>Try this in chat</span><p>“${example}”</p></blockquote>
 <details><summary>Setup by app</summary><ul>${clients.map(([name,tip,href])=>'<li><strong>'+name+'</strong> · '+(href?tip:'<code>'+tip+'</code>')+'</li>').join("")}</ul></details>
 <details><summary>Instructions for AI assistants</summary><p>Waterloo · ${endpoint}</p><ol>${steps.map(s=>'<li>'+s+'</li>').join("")}</ol></details>

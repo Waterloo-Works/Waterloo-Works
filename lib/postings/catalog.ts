@@ -1,0 +1,50 @@
+import { rankCore } from "./core";
+import { mentions } from "./keywords";
+import { prisma } from "@/utils/prisma";
+import { jobIdPattern } from "../mcp/jobLinks";
+import { includesTerms } from "./render";
+import { readDescriptions } from "./documents";
+import seed from "./snapshot.generated.json";
+import type { JobSearchFilters } from "../mcp/jobCatalog";
+
+const fields = {
+  id: true, company: true, position: true, location: true, employmentType: true,
+  tags: true, createdAt: true, salaryMin: true, salaryMax: true, companyUrl: true, contactUrl: true,
+} as const;
+export async function posting(id: string) {
+  if (!jobIdPattern.test(id)) return null;
+  const row = await prisma.job.findFirst({
+    where: { id, status: "APPROVED" }, select: { ...fields, notes: true },
+  });
+  if (!row) return null;
+  const [doc] = await readDescriptions([row], seed);
+  return { row, doc };
+}
+
+// Compute one order before applying filters. Only public fields leave this module.
+export async function rankedPostings() {
+  const rows = await prisma.job.findMany({
+    where: { status: "APPROVED" }, select: { ...fields, notes: true },
+    orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+  });
+  const docs = await readDescriptions(rows, seed);
+  const ranks = rankCore(rows, docs);
+  return rows.map(({ notes: _notes, ...row }, i) => ({
+    ...row, core: ranks.get(row.id), body: docs[i].body,
+  }));
+}
+
+export async function searchPostings({ collection, query, company, location, employmentType, limit, offset }: JobSearchFilters) {
+  const rows = await rankedPostings();
+  const results = rows.filter(row =>
+    (!collection || row.core) &&
+    (!employmentType || row.employmentType === employmentType) &&
+    (!company || row.company.toLowerCase().includes(company.toLowerCase())) &&
+    (!location || row.location.toLowerCase().includes(location.toLowerCase())) &&
+    (!query || includesTerms(row, row.body, query))
+  );
+  if (collection) results.sort((a, b) => a.core!.rank - b.core!.rank);
+  return results.slice(offset, offset + limit + 1).map(({ body, ...row }) => ({
+    ...row, mentions: mentions(row.position, row.tags, body),
+  }));
+}

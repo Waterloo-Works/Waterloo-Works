@@ -2,7 +2,7 @@ import GridOverlay from "@/components/ui/GridOverlay";
 
 export default function ShellLoading() {
   return (
-    <section className="relative flex min-h-screen items-center justify-center overflow-hidden bg-white">
+    <section className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background">
       <GridOverlay
         className="z-10"
         fullHeight
@@ -16,8 +16,8 @@ export default function ShellLoading() {
 
       {/* Minimal spinner */}
       <div className="relative z-20 flex flex-col items-center gap-4">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-zinc-200 border-t-zinc-900" />
-        <p className="text-sm text-zinc-600">Loading...</p>
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-border border-t-foreground" />
+        <p className="text-sm text-muted-foreground">Loading...</p>
       </div>
     </section>
   );

@@ -22,6 +22,10 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(target, 307)
   }
   const path = request.nextUrl.pathname
+  if (path === "/jobs/core" || path === "/jobs/core/") {
+    return NextResponse.redirect(new URL("/job-search?ref=waterloo.app", request.url), 308)
+  }
+  if (path === "/jobs.md" || path.startsWith("/api/jobs/") && path.endsWith(".md")) return NextResponse.next()
   if (path === "/api/mcp" || path.startsWith("/share/") || path === "/agents.md" || path === "/mcp") return NextResponse.next()
   if (path === "/agents" && wantsMarkdown(request)) return guideResponse(request)
   const draft = process.env.NEXT_PUBLIC_IS_PREVIEW === "1" && path === "/post-job"

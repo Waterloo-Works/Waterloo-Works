@@ -23,7 +23,7 @@ export default async function Agents() {
     </div>
     <section className="mt-9 space-y-4 border-t pt-6">
       <h2 className="font-header text-2xl">Search</h2>
-      <p>Try <a className="underline" href="/api/jobs?type=INTERNSHIP">internships</a> or <a className="underline" href="/api/v1/people?q=robotics">people working in robotics</a>.</p>
+      <p>Try <a className="underline" href="https://waterloo.app/api/jobs?type=INTERNSHIP&ref=waterloo.app">internships</a> or <a className="underline" href="/api/v1/people?q=robotics">people working in robotics</a>.</p>
     </section>
     <section className="mt-9 space-y-4 border-t pt-6">
       <h2 className="font-header text-2xl">Submit a job</h2>

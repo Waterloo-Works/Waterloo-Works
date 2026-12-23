@@ -1,3 +1,6 @@
+import { rankCore } from "./postings/core";
+import { readDescriptions } from "./postings/documents";
+import seed from "./postings/snapshot.generated.json";
 import { cache } from "react";
 import { prisma } from "@/utils/prisma";
 import { getFaviconUrl } from "./favicon";
@@ -21,6 +24,14 @@ export const publicJobs = cache(async () => {
     },
   })]);
   return jobs.map(job => ({ ...job, companyImageUrl: getFaviconUrl(websites.get(job.company) ?? job.companyUrl) }));
+});
+
+// Send only compact ranking evidence to the browser. Full employer text stays on the detail page.
+export const searchDirectory = cache(async () => {
+  const rows = await publicJobs();
+  const docs = await readDescriptions(rows, seed);
+  const ranks = rankCore(rows, docs);
+  return rows.map(job => ({ ...job, core: ranks.get(job.id) }));
 });
 
 export const companyListing = cache(async (slug: string) => {
@@ -53,7 +64,8 @@ export const publicPosting = cache(async (key: string, slug?: string) => {
   const team = companies.find(c => c.name === job.company);
   if (slug !== undefined && team?.slug !== slug) return null;
   const related = jobs.filter(j => j.company === job.company && j.id !== job.id).slice(0, 5);
-  return { job, team, related };
+  const [description] = await readDescriptions([job], seed);
+  return { job: { ...job, notes: description.body || null }, team, related };
 });
 
 export async function getCard(kind: string, id: string) {

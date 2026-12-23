@@ -1,5 +1,6 @@
 "use client";
 
+import { markdownPath } from "@/lib/postings/links";
 import { referred } from "@/lib/referral";
 import { jobPath } from "@/lib/listingBrand";
 import FaviconImage from "../FaviconImage";
@@ -17,7 +18,7 @@ type Job = Awaited<ReturnType<typeof import("@/app/actions/jobs").getJobs>>[numb
 export type Team = { name: string; summary: string; slug: string };
 
 export function JobDetail({ job, team, related, initialSaved, onSelect }: {
-  job: Job; team?: Team; related: Job[]; initialSaved: boolean; onSelect?: (id: string) => void;
+  job: Job & { core?: { reason: string } }; team?: Team; related: Job[]; initialSaved: boolean; onSelect?: (id: string) => void;
 }) {
   const Heading = onSelect ? "h2" : "h1";
   const comp = job.salaryMin && job.salaryMax ? `${job.salaryMin} – ${job.salaryMax}`
@@ -36,21 +37,29 @@ export function JobDetail({ job, team, related, initialSaved, onSelect }: {
       </div>
     </header>
     <Heading className="mt-6 font-header text-3xl tracking-tight-04 lg:text-h3">{job.position}</Heading>
+    {job.core && <p className="mt-3 text-base leading-relaxed">{job.core.reason}</p>}
     <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted-foreground">
       {job.location && <span className="inline-flex items-center gap-1.5"><MapPin size={15}/>{job.location}</span>}
       <span className="inline-flex items-center gap-1.5"><BriefcaseBusiness size={15}/>{formatEmploymentType(job.employmentType)}</span>
       {comp && <span>{comp}</span>}
+      <a href={markdownPath(job.id) + "?ref=waterloo.app"} className="inline-flex items-center gap-1 underline underline-offset-4">
+        Markdown <ArrowUpRight size={14} aria-hidden />
+      </a>
     </div>
     {job.tags?.length > 0 && <div className="mt-4 flex flex-wrap gap-1.5">
       {job.tags.map(tag => <span key={tag} className="rounded-full border bg-card px-3 py-1 text-xs text-muted-foreground">{tag}</span>)}
     </div>}
-    {url && <div className="mt-5" data-tour="apply-button">
+    <div className="mt-5 flex flex-wrap items-center gap-4">
+      {url && <div data-tour="apply-button">
       <a href={referred(url)} target="_blank" rel="noopener noreferrer"
         onClick={() => posthog.capture("job_apply_clicked",{job_id:job.id, job_position:job.position, job_company:job.company})}
         className="inline-flex items-center gap-3 rounded-full bg-primary px-6 py-3 text-sm font-medium text-primary-foreground hover:opacity-90">
         {job.contact || "Apply now"} <ArrowUpRight size={16}/>
       </a>
-    </div>}
+      </div>}
+      {onSelect && <Link href={jobPath(job.id, team?.slug) + "?ref=waterloo.app"}
+        className="text-sm underline underline-offset-4">Full description</Link>}
+    </div>
     {team?.summary && <section className="mt-7 border-t pt-6">
       <h3 className="font-header text-2xl tracking-tight-02">About {job.company}</h3>
       <p className="mt-2 leading-relaxed text-muted-foreground">{team.summary}</p>
