@@ -13,8 +13,8 @@ export default async function SavedPage() {
     <div className="mx-auto max-w-6xl px-4 py-8 md:px-8 md:py-14">
       <h1 className="mb-6 font-header text-h2 tracking-tight-04 text-foreground">Saved</h1>
       <Suspense fallback={<SavedSkeleton />}> 
-        {/* Server fragment renders saved jobs */}
-        <SavedList />
+        {/* One wrapper fades in whichever result SavedList returns: signed out, empty or the grid. */}
+        <div className="motion-safe:animate-view-in"><SavedList /></div>
       </Suspense>
     </div>
   );
@@ -33,33 +33,43 @@ async function SavedList() {
         <h3 className="font-header text-xl text-foreground mb-2">No saved jobs yet</h3>
         <p className="font-body text-muted-foreground">Tap the bookmark icon on any job to save it for later.</p>
         <div className="mt-6">
-          <Link href="/explore" className="rounded-full border border-border bg-card px-4 py-2 text-sm text-foreground hover:bg-muted">Back to Explore</Link>
+          <Link href="/explore" className="rounded-full border border-border bg-card px-4 py-2 text-sm text-foreground transition-colors hover:bg-muted">Back to Explore</Link>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="grid items-stretch gap-6 md:grid-cols-2 lg:grid-cols-3">
-      {jobs.map((job: Awaited<ReturnType<typeof getJobs>>[number]) => (
-        <article key={job.id} className="rounded-2xl border border-border bg-card p-6 shadow-sm">
-          <div className="flex items-start gap-4">
-            <FaviconImage src={job.companyImageUrl} company={job.company} />
-            <div className="min-w-0">
-              <div className="font-body text-sm text-muted-foreground">{job.company}</div>
-              <Link href={{ pathname: "/job-search", query: { selected: job.id } }} className="group block">
-                <h3 className="font-header text-lg font-semibold text-foreground group-hover:underline line-clamp-2">{job.position}</h3>
-              </Link>
-              <div className="font-body text-[15px] text-foreground">
-                {job.salaryMin && job.salaryMax ? `${job.salaryMin} - ${job.salaryMax} · ` : ""}
-                {formatEmploymentType(job.employmentType)}
-              </div>
-              <div className="font-body text-sm text-muted-foreground mt-1">{job.location} · {timeAgo(job.createdAt)}</div>
-            </div>
-          </div>
-        </article>
-      ))}
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 xl:gap-4">
+      {jobs.map(job => <SavedJobCard key={job.id} job={job} />)}
     </div>
+  );
+}
+
+// Same surface, border, grid and type scale as Explore's JobPreviewCard, so a saved job looks as it
+// did where it was saved. The employment type is a chip and the details stay on one line.
+function SavedJobCard({ job }: { job: Awaited<ReturnType<typeof getJobs>>[number] }) {
+  const pay = job.salaryMin && job.salaryMax ? `${job.salaryMin} - ${job.salaryMax}`
+    : job.salaryMin ? `${job.salaryMin}+` : job.salaryMax ? `Up to ${job.salaryMax}` : "";
+  const details = [job.location, pay, timeAgo(job.createdAt)].filter(Boolean).join(" · ");
+  return (
+    <article className="relative flex h-full flex-col gap-2 rounded-2xl border bg-card px-4 pb-4 pt-3 transition-colors hover:border-sidebar-primary/60">
+      <div className="flex items-center gap-2.5">
+        <FaviconImage src={job.companyImageUrl} company={job.company} alt="" className="size-8" />
+        <span className="min-w-0 truncate text-sm text-muted-foreground">{job.company}</span>
+        <span className="ml-auto shrink-0 rounded-full border px-2.5 py-0.5 text-xs text-muted-foreground">
+          {formatEmploymentType(job.employmentType)}
+        </span>
+      </div>
+      <h3 className="text-balance font-header text-xl leading-tight tracking-tight-02">
+        <Link href={{ pathname: "/job-search", query: { selected: job.id } }}
+          aria-label={job.position + " at " + job.company}
+          className="after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-foreground">
+          {job.position}
+        </Link>
+      </h3>
+      <p title={details} className="mt-auto truncate pt-1 text-[13px] leading-5 text-muted-foreground">{details}</p>
+    </article>
   );
 }
 
@@ -73,26 +83,27 @@ function SignedOut() {
       </p>
       <div className="mt-6 flex flex-wrap justify-center gap-3">
         <Link href={{ pathname: "/login", query: { next: "/bookmarks" } }}
-          className="rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">Sign in</Link>
-        <Link href="/job-search" className="rounded-full border border-border bg-card px-4 py-2 text-sm text-foreground hover:bg-muted">Browse jobs</Link>
+          className="rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90">Sign in</Link>
+        <Link href="/job-search" className="rounded-full border border-border bg-card px-4 py-2 text-sm text-foreground transition-colors hover:bg-muted">Browse jobs</Link>
       </div>
     </div>
   );
 }
 
+// The skeleton waits 400ms to appear, so a quick load fades the list in once instead of blinking
+// from skeleton to blank to list.
 function SavedSkeleton() {
   return (
-    <div className="grid items-stretch gap-6 md:grid-cols-2 lg:grid-cols-3">
+    <div className="grid gap-3 motion-safe:animate-view-in-late sm:grid-cols-2 xl:grid-cols-3 xl:gap-4">
       {Array.from({ length: 6 }).map((_, i) => (
-        <div key={i} className="animate-pulse rounded-2xl border border-border bg-card p-6 shadow-sm">
-          <div className="flex items-start gap-4">
-            <div className="h-10 w-10 rounded-lg bg-muted" />
-            <div className="flex-1 space-y-2">
-              <div className="h-4 w-1/3 bg-muted rounded" />
-              <div className="h-5 w-2/3 bg-muted rounded" />
-              <div className="h-4 w-1/2 bg-muted rounded" />
-            </div>
+        <div key={i} className="flex animate-pulse flex-col gap-2 rounded-2xl border bg-card px-4 pb-4 pt-3">
+          <div className="flex items-center gap-2.5">
+            <div className="size-8 rounded-lg bg-muted" />
+            <div className="h-4 w-24 rounded bg-muted" />
+            <div className="ml-auto h-6 w-16 rounded-full bg-muted" />
           </div>
+          <div className="h-6 w-3/4 rounded bg-muted" />
+          <div className="mt-1 h-4 w-2/3 rounded bg-muted" />
         </div>
       ))}
     </div>

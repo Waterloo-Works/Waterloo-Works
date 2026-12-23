@@ -38,7 +38,8 @@ export default async function ShellLayout({ children }: { children: ReactNode })
           showBottomNodes
           style={{ ['--ticks-top-offset' as any]: '8px', ['--hairline-top' as any]: '0px', ['--hairline-bottom' as any]: '8px' }}
         />
-        <div data-glisse-backdrop="" className="min-w-0 flex-1">{children}</div>
+        {/* Each route's loading view and page mount as direct children here, so each fades in on arrival. */}
+        <div data-glisse-backdrop="" className="min-w-0 flex-1 motion-safe:[&>*]:animate-view-in">{children}</div>
       </SidebarInset>
     </SidebarProvider>
   );

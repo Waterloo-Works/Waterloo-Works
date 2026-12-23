@@ -2,6 +2,7 @@ import { publicCompanies, publicJobs, searchDirectory } from "@/lib/publicListin
 import { collectionCard, jobCard, listingMetadata } from "@/lib/listingBrand";
 import { Suspense } from "react";
 import JobSearchClient from "@/components/job-search/JobSearchClient";
+import { JobSearchSkeleton } from "@/components/job-search/JobSearchSkeleton";
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -16,10 +17,14 @@ export async function generateMetadata({ searchParams }: Props) {
 }
 
 export default function JobSearchPage() {
+  // The shell fades in its direct child on arrival. This div is that child, so the jobs replace their
+  // look-alike skeleton in place instead of fading in a second time from blank.
   return (
-    <Suspense fallback={<JobSearchSkeleton />}> 
-      <JobSearchContent />
-    </Suspense>
+    <div>
+      <Suspense fallback={<JobSearchSkeleton />}>
+        <JobSearchContent />
+      </Suspense>
+    </div>
   );
 }
 
@@ -30,38 +35,4 @@ async function JobSearchContent() {
   ]);
   if (!jobs) return <p role="alert" className="p-8">Jobs are temporarily unavailable. Please refresh in a moment.</p>;
   return <JobSearchClient teams={teams.map(({name, summary, slug}) => ({name, summary, slug}))} jobs={jobs} />;
-}
-
-function JobSearchSkeleton() {
-  return (
-    <div className="flex h-[calc(100svh-3.5rem)] lg:h-svh">
-      <div className="w-[360px] border-r border-border bg-card">
-        <div className="border-b border-border p-3">
-          <div className="mb-3 flex gap-2">
-            <div className="h-7 w-16 rounded-full bg-muted" />
-            <div className="h-7 w-16 rounded-full bg-muted" />
-          </div>
-          <div className="h-9 w-full rounded-xl bg-muted" />
-        </div>
-        <div className="space-y-0">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <div key={i} className="border-b border-border px-3 py-4">
-              <div className="h-4 w-1/2 bg-muted rounded" />
-              <div className="mt-2 h-5 w-3/4 bg-muted rounded" />
-            </div>
-          ))}
-        </div>
-      </div>
-      <div className="flex-1">
-        <div className="m-auto max-w-3xl p-8">
-          <div className="h-6 w-1/3 bg-muted rounded" />
-          <div className="mt-4 h-4 w-1/2 bg-muted rounded" />
-          <div className="mt-6 space-y-2 rounded-2xl border border-border bg-card p-6 shadow-sm">
-            <div className="h-5 w-1/4 bg-muted rounded" />
-            <div className="h-4 w-1/2 bg-muted rounded" />
-          </div>
-        </div>
-      </div>
-    </div>
-  );
 }

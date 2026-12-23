@@ -30,7 +30,7 @@ export default async function ExplorePage() {
           <div className="absolute inset-0 hidden bg-background/30 dark:block" />
         </div>
         <h1 className="font-header text-4xl tracking-tight-04 md:text-h2">Explore</h1>
-        <Link href="/agents?connect=ai" className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground hover:opacity-90">
+        <Link href="/agents?connect=ai" className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90">
           <Sparkles size={16} aria-hidden/> Connect your AI
         </Link>
       </header>
@@ -89,7 +89,7 @@ export default async function ExplorePage() {
                   <Link
                     key={s.label}
                     href={{ pathname: "/job-search", query: s.query }}
-                    className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1 text-sm text-foreground shadow-sm hover:bg-muted"
+                    className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1 text-sm text-foreground shadow-sm transition-colors hover:bg-muted"
                   >
                     <span>🔍</span>
                     <span>{s.label}</span>

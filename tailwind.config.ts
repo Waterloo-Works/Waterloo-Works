@@ -156,11 +156,21 @@ export default {
   				to: {
   					height: '0'
   				}
+  			},
+  			// Opacity only: a transform would make a page root the containing block of its
+  			// fixed children for as long as the fade runs.
+  			'view-in': {
+  				from: {
+  					opacity: '0'
+  				}
   			}
   		},
   		animation: {
   			'accordion-down': 'accordion-down 0.2s ease-out',
-  			'accordion-up': 'accordion-up 0.2s ease-out'
+  			'accordion-up': 'accordion-up 0.2s ease-out',
+  			'view-in': 'view-in 200ms cubic-bezier(0.2, 0, 0, 1) backwards',
+  			// Held back 400ms so a quick load never flashes a spinner or skeleton before its content.
+  			'view-in-late': 'view-in 200ms cubic-bezier(0.2, 0, 0, 1) 400ms backwards'
   		}
   	}
   },
