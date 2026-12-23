@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createWaterlooMcp } from "./handler.ts";
 import { parseJobShortlist } from "./jobLinks.ts";
+import type { SaveFeedback } from "../feedback/intake.ts";
 
 const base = "https://waterloo.example";
 const endpoint = `${base}/api/mcp`;
@@ -19,11 +20,13 @@ const listing = {
   notes: "Public listing notes.",
 };
 
-const handle = createWaterlooMcp(base, {
-  searchJobs: async ({ employmentType }) => employmentType === "INTERNSHIP" ? [listing, { ...listing, id: "job-2" }] : [],
-  getJob: async id => id === listing.id ? listing : null,
-  getAvailableJobIds: async ids => ids.filter(id => id === listing.id || id === "job-2"),
-});
+const catalog = {
+  searchJobs: async ({ employmentType }: { employmentType?: string }) => employmentType === "INTERNSHIP" ? [listing, { ...listing, id: "job-2" }] : [],
+  getJob: async (id: string) => id === listing.id ? listing : null,
+  getAvailableJobIds: async (ids: string[]) => ids.filter(id => id === listing.id || id === "job-2"),
+};
+const saved: Parameters<SaveFeedback>[0][] = [];
+const handle = createWaterlooMcp(base, catalog, async note => { saved.push(note); });
 
 function modernRequest(method: string, params: Record<string, unknown> = {}) {
   const headers: Record<string, string> = {
@@ -52,14 +55,16 @@ function modernRequest(method: string, params: Record<string, unknown> = {}) {
   });
 }
 
-test("lists all three read-only tools over the current MCP protocol", async () => {
+test("lists the three read-only job tools and the feedback tool over the current MCP protocol", async () => {
   const response = await handle(modernRequest("tools/list"));
   const body = await response.json();
   assert.equal(response.status, 200, JSON.stringify(body));
-  assert.deepEqual(body.result.tools.map((tool: { name: string }) => tool.name).sort(), [
-    "create_shortlist_link", "get_job", "search_jobs",
-  ]);
-  assert.ok(body.result.tools.every((tool: { annotations: { readOnlyHint: boolean } }) => tool.annotations.readOnlyHint));
+  const readOnly = Object.fromEntries(body.result.tools.map(
+    (tool: { name: string; annotations: { readOnlyHint: boolean } }) => [tool.name, tool.annotations.readOnlyHint],
+  ));
+  assert.deepEqual(readOnly, {
+    search_jobs: true, get_job: true, create_shortlist_link: true, submit_feedback: false,
+  });
 });
 
 test("accepts the legacy MCP Streamable HTTP initialization handshake", async () => {
@@ -121,4 +126,33 @@ test("rejects disallowed origins, oversized requests and out-of-range inputs", a
   const response = await handle(modernRequest("tools/call", { name: "search_jobs", arguments: { limit: 21 } }));
   const body = await response.json();
   assert.ok(body.error || body.result.isError);
+});
+
+// The site's "Let us know!" feedback goes to an MCP feedback tool instead of X.
+test("submit_feedback saves the trimmed note as MCP feedback", async () => {
+  saved.length = 0;
+  const response = await handle(modernRequest("tools/call", {
+    name: "submit_feedback", arguments: { message: "  No robotics co-op roles in Montreal yet.  " },
+  }));
+  const { result } = await response.json();
+  assert.deepEqual(result.structuredContent, { received: true });
+  assert.deepEqual(saved, [{ message: "No robotics co-op roles in Montreal yet.", source: "mcp" }]);
+});
+
+test("submit_feedback refuses blank, overlong and unexpected input without saving", async () => {
+  saved.length = 0;
+  for (const args of [{ message: "   " }, { message: "x".repeat(2001) }, { message: "Hi", email: "a@example.com" }]) {
+    const body = await (await handle(modernRequest("tools/call", { name: "submit_feedback", arguments: args }))).json();
+    assert.ok(body.error || body.result.isError, JSON.stringify(args));
+  }
+  assert.deepEqual(saved, []);
+});
+
+test("submit_feedback reports a failed save as a tool error", async () => {
+  const failing = createWaterlooMcp(base, catalog, async () => { throw new Error('relation "Feedback" does not exist'); });
+  const body = await (await failing(modernRequest("tools/call", {
+    name: "submit_feedback", arguments: { message: "Please add Waterloo Region startups." },
+  }))).json();
+  assert.equal(body.result.isError, true);
+  assert.equal(body.result.content[0].text, "Feedback could not be sent right now. Please try again later.");
 });

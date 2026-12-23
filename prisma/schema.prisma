@@ -351,3 +351,11 @@ model MailLimit {
   count Int
   expires DateTime @db.Timestamptz(6)
 }
+
+// Created by prisma/migrations/manual_feedback.sql. The Worker may only insert rows.
+model Feedback {
+  id        String   @id @default(cuid())
+  message   String
+  source    String
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+}
