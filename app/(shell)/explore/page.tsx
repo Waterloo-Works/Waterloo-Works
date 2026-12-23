@@ -7,8 +7,7 @@ import { getBookmarkedJobIds } from "@/app/actions/bookmarks";
 import { formatEmploymentType } from "@/lib/formatEmploymentType";
 export const dynamic = "force-dynamic";
 import { timeAgo } from "@/lib/timeAgo";
-import { atLocation } from "@/lib/search/directory";
-import { classify } from "@/lib/search/rolePresets";
+import { atLocation, filtersFrom, resultsFor } from "@/lib/search/directory";
 import { collectionCard, listingMetadata } from "@/lib/listingBrand";
 
 export const metadata = listingMetadata(collectionCard("explore")!, "/explore");
@@ -42,17 +41,17 @@ export default async function ExplorePage() {
         </nav>
       </header>
 
-      {Object.keys(regions).length === 0 ? <EmptyState /> : (
+      {regions.length === 0 ? <EmptyState /> : (
         <div className="mt-8 space-y-8 md:space-y-10">
-          {Object.entries(regions).map(([region, regionJobs]) => (
+          {regions.map(({ region, href, jobs: regionJobs }) => (
             <section key={region} className="space-y-3 md:space-y-4">
               <div className="flex items-baseline justify-between gap-3">
                 <h2 className="font-header text-2xl tracking-tight-02 text-foreground md:text-3xl">
-                  <Link href={regionHref(region)} className="hover:underline underline-offset-4">
+                  <Link href={href} className="hover:underline underline-offset-4">
                     {region === "Remote" ? "Remote jobs" : `Job picks in ${region}`}
                   </Link>
                 </h2>
-                <Link href={regionHref(region)} className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-sm text-muted-foreground hover:text-foreground">
+                <Link href={href} className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-sm text-muted-foreground hover:text-foreground">
                   See all {regionJobs.length} <ChevronRight className="h-4 w-4" aria-hidden />
                 </Link>
               </div>
@@ -64,17 +63,13 @@ export default async function ExplorePage() {
             </section>
           ))}
           <p className="text-sm text-muted-foreground">
-            Not what you&apos;re looking for? <Link href="/feedback" className="underline">Let us know!</Link>
+            Not what you&apos;re looking for? Let us know!
           </p>
         </div>
       )}
     </div>
   );
 }
-
-const regionHref = (region: string) => region === "Remote"
-  ? { pathname: "/job-search", query: { remote: "true" } }
-  : { pathname: "/job-search", query: { loc: region.toLowerCase() } };
 
 const quickSearches = [
   { label: "All jobs", query: { focus: "all" } },
@@ -85,22 +80,23 @@ const quickSearches = [
 type Jobs = Awaited<ReturnType<typeof getJobs>>;
 type Job = Jobs[number];
 
-// Sections use the same city rules and the Engineering default as the Jobs page they link to, so
-// "See all N" is the number that page shows.
+// Each section is the search its link opens: the cities a section covers, with the Engineering
+// default, run through the same filters as the Jobs page, so "See all N" is the number that page shows.
 const sections = [
-  { region: "San Francisco", token: "san francisco" },
-  { region: "New York", token: "new york" },
-  { region: "Toronto", token: "toronto" },
-  { region: "Remote", token: "remote" },
+  { region: "San Francisco", cities: ["san francisco", "palo alto", "san mateo", "san jose", "oakland", "berkeley", "mountain view", "menlo park", "redwood city", "cupertino", "sunnyvale", "santa clara", "fremont"] },
+  { region: "New York", cities: ["new york", "brooklyn", "manhattan", "queens", "bronx", "staten island"] },
+  { region: "Toronto", cities: ["toronto", "mississauga", "scarborough", "north york", "etobicoke", "markham", "vaughan", "richmond hill", "brampton"] },
+  { region: "Remote", cities: ["remote"] },
 ];
-function groupJobsByRegion(jobs: Jobs): Record<string, Job[]> {
-  const engineering = jobs.filter(job => classify(job).engineering);
-  const result: Record<string, Job[]> = {};
-  for (const { region, token } of sections) {
-    const inRegion = engineering.filter(job => atLocation(job, token));
-    if (inRegion.length) result[region] = inRegion;
-  }
-  return result;
+function groupJobsByRegion(jobs: Jobs) {
+  return sections.flatMap(({ region, cities }) => {
+    // Only cities that listings actually name go in the link, so the Jobs page's filters stay readable.
+    const named = cities.filter(city => jobs.some(job => atLocation(job, city)));
+    const query = region === "Remote" ? { remote: "true" } : { loc: named.join(",") };
+    const params = new URLSearchParams(query);
+    const found = named.length ? resultsFor(jobs, filtersFrom(params)) : [];
+    return found.length ? [{ region, href: { pathname: "/job-search", query }, jobs: found }] : [];
+  });
 }
 
 // Lightweight ranking to prioritize relevant engineering roles.

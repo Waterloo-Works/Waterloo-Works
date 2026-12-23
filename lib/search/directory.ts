@@ -68,7 +68,7 @@ export function atLocation(job: Pick<Listing, "location" | "tags">, token: strin
 // Short forms people type for what the listings spell out. "sf" is handled by atLocation.
 const aliases: Record<string, string[]> = {
   nyc: ["new york"], ny: ["new york"], ml: ["machine learning"], swe: ["software engineer"],
-  pm: ["product manager"], bayarea: ["san francisco", "palo alto"],
+  pm: ["product manager"], bayarea: ["san francisco", "palo alto", "bay area"],
 };
 // Own keys only: a typed "constructor" or "__proto__" must be an ordinary word, not an inherited member.
 const expansions = (term: string) => Object.hasOwn(aliases, term) ? aliases[term] : [];
