@@ -33,7 +33,9 @@ export function ConnectWaterloo() {
   const [tab, setTab] = useState("chat");
   const panel = useRef<HTMLDivElement>(null);
   return <Popover>
-    <PopoverTrigger className="group inline-flex min-h-12 items-center gap-2.5 rounded-full border border-[#8a4525]/30 bg-[#8a4525]/[0.06] py-1.5 pl-2 pr-4 font-medium text-[#8a4525] ring-offset-background transition-colors hover:bg-[#8a4525]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:border-[#ffd49b]/30 dark:bg-[#ffd49b]/[0.07] dark:text-[#ffd49b] dark:hover:bg-[#ffd49b]/[0.12]">
+    {/* The tint is painted over an opaque page-colour fill: on desktop the pill sits over the hero
+        drawing, and a see-through fill let it pull the label below 4.5:1 contrast. */}
+    <PopoverTrigger className="group inline-flex min-h-12 items-center gap-2.5 rounded-full border border-[#8a4525]/30 bg-background bg-[linear-gradient(var(--tint),var(--tint))] py-1.5 pl-2 pr-4 font-medium text-[#8a4525] ring-offset-background [--tint:rgb(138_69_37/0.06)] hover:[--tint:rgb(138_69_37/0.1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:border-[#ffd49b]/30 dark:text-[#ffd49b] dark:[--tint:rgb(255_212_155/0.07)] dark:hover:[--tint:rgb(255_212_155/0.12)]">
       <span className="flex" aria-hidden>
         {(["Claude", "ChatGPT", "Cursor"] as const).map(name =>
           <span key={name} className="-ml-1.5 flex size-7 items-center justify-center rounded-full border bg-card text-foreground first:ml-0 [&_svg]:size-4">
