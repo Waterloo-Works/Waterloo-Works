@@ -93,7 +93,6 @@ test("company order follows its best remaining role, without a posting volume bo
   assert.deepEqual(directory(jobs, true), [["new", "two"], ["remote"], ["first", "one"]]);
 });
 
-// WAW-8 fixes 1 and 3: skills, word-start matching, short forms and typos.
 const real = [
   { id: "a", company: "Waymo", position: "Software Engineer, Perception", tags: [], location: "New York, NY", employmentType: "FULL_TIME", mentions: ["python", "c++"] },
   { id: "b", company: "Emailer", position: "Account Manager", tags: [], location: "Toronto, ON", employmentType: "INTERNSHIP", mentions: [] },
@@ -118,11 +117,12 @@ test("a misspelled word offers the listing word it likely meant, and a nonsense 
   assert.equal(didYouMean(real, "zzzzzz"), null);
 });
 
-// WAW-8 fixes 4 and 5: counts per option and what dropping each filter would give.
 test("option counts ignore their own filter, and an empty result names what each removal would give", () => {
   const f = filtersFrom(new URLSearchParams("loc=new+york&type=INTERNSHIP&focus=all"));
   assert.equal(resultsFor(real, f).length, 0);
   assert.deepEqual(removals(real, f), [{ facet: "loc", count: 2 }, { facet: "type", count: 1 }]);
+  // Dropping the type filter would still find nothing in Waterloo, so only the location is offered.
+  assert.deepEqual(removals(real, filtersFrom(new URLSearchParams("loc=waterloo&type=INTERNSHIP&focus=all"))), [{ facet: "loc", count: 2 }]);
   const counts = optionCounts(real, f);
   assert.equal(counts.loc.toronto, 2);
   assert.equal(counts.loc["new york"], 0);
@@ -131,7 +131,6 @@ test("option counts ignore their own filter, and an empty result names what each
   assert.equal(counts.type.PART_TIME, undefined);
 });
 
-// WAW-8 fix 5: cities that listings use but the fixed list lacks get their own option.
 test("locations outside the fixed cities become options, most common first", () => {
   const rows = [...real,
     { ...real[0], id: "d", location: "Austin, TX" }, { ...real[0], id: "e", location: "Austin, TX (Hybrid)" },
@@ -141,7 +140,6 @@ test("locations outside the fixed cities become options, most common first", () 
   assert.equal(optionCounts(rows, filtersFrom(new URLSearchParams("focus=all"))).loc.austin, 2);
 });
 
-// WAW-8 fix 6: the Jobs link returns to the last search, never to an arbitrary address.
 test("Jobs link restores only a stored Jobs search, without its open job", () => {
   assert.equal(jobsHref("/job-search?q=python&loc=toronto&selected=abc"), "/job-search?q=python&loc=toronto");
   assert.equal(jobsHref("/job-search?selected=abc"), "/job-search");
@@ -149,9 +147,9 @@ test("Jobs link restores only a stored Jobs search, without its open job", () =>
   assert.equal(jobsHref("https://evil.example/job-search"), "/job-search");
   assert.equal(jobsHref("//evil.example"), "/job-search");
   assert.equal(jobsHref("/job-search/../admin"), "/job-search");
+  assert.equal(jobsHref("/job-search?q=go&onboarding=forced&selected=a"), "/job-search?q=go");
 });
 
-// WAW-8 fix 2: matches are bolded where a term starts a word.
 test("matching words are marked, including a short form's spelled-out words", () => {
   assert.deepEqual(markMatches("Machine Learning Intern, Email", "intern"),
     [{ text: "Machine Learning ", hit: false }, { text: "Intern", hit: true }, { text: ", Email", hit: false }]);
@@ -159,8 +157,7 @@ test("matching words are marked, including a short form's spelled-out words", ()
   assert.deepEqual(markMatches("Plain", ""), [{ text: "Plain", hit: false }]);
 });
 
-// Captain: the Engineering filter showed a People director and an accountant. Rows are real
-// Whop and Mecka listings, with the categories the board shows as tags.
+// Rows are real Whop listings, with the categories the board shows as tags.
 test("the Engineering default keeps engineering titles and drops people, finance and recruiting roles", () => {
   const row = (position: string, tag: string) => ({ ...job, position, tags: [tag, "On-site"] });
   const whop = [
@@ -173,4 +170,23 @@ test("the Engineering default keeps engineering titles and drops people, finance
   const f = filtersFrom(new URLSearchParams());
   assert.deepEqual(filterByRole(whop, f.focus).results.map(j => j.position), whop.slice(0, 3).map(j => j.position));
   assert.equal(filterByRole(whop, filtersFrom(new URLSearchParams("focus=all")).focus).results.length, whop.length);
+});
+
+test("typed words that name Object.prototype members are plain words", () => {
+  for (const word of ["constructor", "__proto__", "toString", "hasOwnProperty"]) {
+    assert.deepEqual(ids(word), [], word);
+    assert.equal(didYouMean(real, word), null, word);
+    assert.equal(markMatches("Plain", word)[0].hit, false, word);
+  }
+});
+
+test("bay area and pm expand to what listings spell out, and notes are searched", () => {
+  const rows = [
+    { ...real[0], id: "pa", location: "Palo Alto, CA", position: "Product Manager" },
+    { ...real[1], id: "sf", location: "San Francisco, CA", notes: "Our stack is Rust and Go" },
+  ];
+  const find = (q: string) => resultsFor(rows, filtersFrom(new URLSearchParams("focus=all&q=" + encodeURIComponent(q)))).map(j => j.id);
+  assert.deepEqual(find("bay area"), ["pa", "sf"]);
+  assert.deepEqual(find("pm"), ["pa"]);
+  assert.deepEqual(find("rust"), ["sf"]);
 });

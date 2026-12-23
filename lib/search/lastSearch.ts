@@ -4,8 +4,9 @@ const key = "lastJobSearch";
 export function jobsHref(stored: string | null | undefined) {
   if (!stored || !/^\/job-search(?:\?[^#\s]*)?$/.test(stored)) return "/job-search";
   const params = new URLSearchParams(stored.split("?")[1] ?? "");
-  // A job opened from the list belongs to that visit, not to the search.
+  // An open job and a replayed tour belong to that visit, not to the search.
   params.delete("selected");
+  params.delete("onboarding");
   const query = params.toString();
   return "/job-search" + (query ? "?" + query : "");
 }

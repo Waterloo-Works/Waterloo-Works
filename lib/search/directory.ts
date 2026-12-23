@@ -1,10 +1,11 @@
 import { byTitle, type CorePick } from "../postings/core.ts";
+import { escapeRegExp as escape, startsWord } from "./words.ts";
 import { classify, filterByRole, selectedRoles, type Role } from "./rolePresets.ts";
 import { tagCluster } from "./tagClusters.ts";
 
 type Listing = {
   id: string; company: string; position: string; tags: string[]; location: string;
-  employmentType: string; core?: CorePick; mentions?: string[];
+  employmentType: string; core?: CorePick; mentions?: string[]; notes?: string | null;
 };
 
 const fixedLocations = [
@@ -65,25 +66,26 @@ export function atLocation(job: Pick<Listing, "location" | "tags">, token: strin
 }
 
 // Short forms people type for what the listings spell out. "sf" is handled by atLocation.
-const aliases: Record<string, string> = {
-  nyc: "new york", ml: "machine learning", swe: "software engineer", ny: "new york",
+const aliases: Record<string, string[]> = {
+  nyc: ["new york"], ny: ["new york"], ml: ["machine learning"], swe: ["software engineer"],
+  pm: ["product manager"], bayarea: ["san francisco", "palo alto"],
 };
-const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-// A term matches at the start of a word, so "intern" finds Internship but "ai" does not find "email".
-function startsWord(text: string, term: string) {
-  return new RegExp("(?:^|[^a-z0-9])" + escape(term)).test(text);
-}
-export const searchTerms = (q: string) => q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+// Own keys only: a typed "constructor" or "__proto__" must be an ordinary word, not an inherited member.
+const expansions = (term: string) => Object.hasOwn(aliases, term) ? aliases[term] : [];
+// "bay area" is two words but one place, so it is joined before the query is split into terms.
+export const searchTerms = (q: string) =>
+  q.trim().toLowerCase().replace(/\bbay area\b/g, "bayarea").split(/\s+/).filter(Boolean);
 const textOf = (job: Listing) =>
-  [job.position, job.company, job.location, ...job.tags, ...(job.mentions ?? []), job.core?.reason].join(" ").toLowerCase();
+  [job.position, job.company, job.location, ...job.tags, ...(job.mentions ?? []), job.core?.reason, job.notes]
+    .join(" ").toLowerCase();
 function hasTerm(job: Listing, text: string, term: string) {
   if (term === "sf") return atLocation(job, "san francisco");
-  return startsWord(text, term) || (term in aliases && startsWord(text, aliases[term]));
+  return startsWord(text, term) || expansions(term).some(long => startsWord(text, long));
 }
 
 // Splits text into pieces, marking those a search term (or its spelled-out form) starts.
 export function markMatches(text: string, q: string) {
-  const words = searchTerms(q).flatMap(t => t === "sf" ? [] : [t, ...(t in aliases ? [aliases[t]] : [])]);
+  const words = searchTerms(q).flatMap(t => t === "sf" ? [] : [t, ...expansions(t)]);
   if (!words.length) return [{ text, hit: false }];
   const pattern = new RegExp("(?<![a-z0-9])(?:" + words.map(escape).join("|") + ")[a-z0-9]*", "gi");
   const parts: { text: string; hit: boolean }[] = [];
@@ -174,7 +176,7 @@ export function didYouMean(jobs: Listing[], q: string) {
   for (const text of texts) for (const w of text.match(/[a-z][a-z0-9+#]{2,}/g) ?? []) vocabulary.set(w, (vocabulary.get(w) ?? 0) + 1);
   let changed = false;
   const fixed = terms.map(term => {
-    if (term.length < 4 || term in aliases || texts.some(text => startsWord(text, term))) return term;
+    if (term.length < 4 || Object.hasOwn(aliases, term) || texts.some(text => startsWord(text, term))) return term;
     let best: string | undefined, bestScore = Infinity;
     for (const [word, n] of vocabulary) {
       const d = distance(term, word);

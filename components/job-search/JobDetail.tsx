@@ -24,8 +24,9 @@ export function JobDetail({ job, team, related, initialSaved, onSelect }: {
   const comp = job.salaryMin && job.salaryMax ? `${job.salaryMin} – ${job.salaryMax}`
     : job.salaryMin ? `${job.salaryMin}+` : job.salaryMax ? `Up to ${job.salaryMax}` : null;
   const url = job.contactUrl && /^(https?:\/\/|mailto:)/i.test(job.contactUrl) ? job.contactUrl : null;
-  // The posting often has its own About section; showing the company summary too would repeat it.
-  const hasAbout = /^#{1,6}\s+about\b/im.test(job.notes ?? "");
+  // A posting that opens with its own About company section already says what the summary would.
+  const name = job.company.trim().split(/\s+/)[0].replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const hasAbout = new RegExp("^#{1,6}\\s+about\\s+(?:us|" + name + ")\\b", "im").test(job.notes ?? "");
   return <article className="mx-auto w-full max-w-3xl break-words px-1 pb-4 pt-2 md:p-7 xl:p-10">
     {!onSelect && <BackToResults />}
     <header className="flex flex-wrap items-center gap-3">
@@ -64,7 +65,7 @@ export function JobDetail({ job, team, related, initialSaved, onSelect }: {
       <h3 className="font-header text-2xl tracking-tight-02">About {job.company}</h3>
       <p className="mt-2 leading-relaxed text-muted-foreground">{team.summary}</p>
     </section>}
-    {job.notes && <section className="prose prose-base mt-6 max-w-none dark:prose-invert prose-headings:[font-family:'205_Tf_Exposure_0',Georgia,serif] prose-headings:text-2xl prose-headings:tracking-tight-02 prose-li:marker:text-foreground prose-headings:text-foreground prose-p:leading-relaxed prose-p:text-foreground">
+    {job.notes && <section className="prose prose-base mt-6 max-w-none dark:prose-invert prose-headings:[font-family:'205_Tf_Exposure_0',Georgia,serif] prose-headings:text-2xl prose-headings:font-normal prose-headings:tracking-tight-02 prose-li:marker:text-foreground prose-headings:text-foreground prose-p:leading-relaxed prose-p:text-foreground">
       <Markdown components={{ a: ({ href, children }) => <a href={href ? referred(href) : undefined} rel="noopener noreferrer">{children}</a> }}>{job.notes}</Markdown>
     </section>}
     {job.voiceNoteUrl && <div className="mt-7">
