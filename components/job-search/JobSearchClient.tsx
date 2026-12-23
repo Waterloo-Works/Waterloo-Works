@@ -10,7 +10,8 @@ import { Sheet } from "glisse";
 import { TourGate } from "@/components/TourGate";
 import { SearchHeader } from "./SearchHeader";
 import { filterByRole } from "@/lib/search/rolePresets";
-import { changeSearch, clearedFilters, filterDirectory, filtersFrom, groupDirectory, type Changes } from "@/lib/search/directory";
+import { changeSearch, clearedFilters, didYouMean, filterDirectory, filtersFrom, groupDirectory, locationOptions, optionCounts, removals, type Changes } from "@/lib/search/directory";
+import { rememberSearch } from "@/lib/search/lastSearch";
 import { tagCluster, tagClusters } from "@/lib/search/tagClusters";
 import { JobDirectory, type Job } from "./JobDirectory";
 import { JobDetail, type Team } from "./JobDetail";
@@ -26,6 +27,8 @@ export default function JobSearchClient({ jobs, teams }: { teams: Team[]; jobs: 
     mq.addEventListener("change", onChange);
     return () => mq.removeEventListener("change", onChange);
   }, []);
+
+  useEffect(() => rememberSearch(window.location.search), []);
 
   const tab = sp.get("tab") === "saved" ? "saved" : "search";
   const shortlist = sp.get("shortlist");
@@ -50,6 +53,7 @@ export default function JobSearchClient({ jobs, teams }: { teams: Team[]; jobs: 
     setSelectedId(url.searchParams.get("selected"));
     const sheet = !!url.searchParams.get("selected") && (push || inSheetEntry());
     window.history[push ? "pushState" : "replaceState"](sheet ? { [sheetEntry]: true } : null, "", url);
+    rememberSearch(url.search);
   }
   function closeSheet() {
     if (inSheetEntry()) window.history.back();
@@ -104,6 +108,14 @@ export default function JobSearchClient({ jobs, teams }: { teams: Team[]; jobs: 
     });
   }
 
+  const options = useMemo(() => ({
+    counts: optionCounts(base, { ...filters, q: query }), locations: locationOptions(base),
+  }), [base, filters, query]);
+  const empty = useMemo(() => results.length ? null : {
+    removals: removals(base, { ...filters, q: query }),
+    suggestion: filters.q.trim() ? didYouMean(base, filters.q) : null,
+  }, [results.length, base, filters, query]);
+
   const selectedJob = results.find(j => j.id === selectedId);
   useEffect(() => {
     const card = selectedJob && jobCard(selectedJob);
@@ -133,11 +145,11 @@ export default function JobSearchClient({ jobs, teams }: { teams: Team[]; jobs: 
   const directory = <JobDirectory key={directoryKey}
     folders={folders} bookmarkedIds={bookmarkedIds} selectedId={displayJob?.id}
     onSelect={onListSelect} onClear={clearFilters} onClearQuery={clearQuery}
-    filtered={filtersActive} query={filters.q} />;
+    filtered={filtersActive} query={filters.q} empty={empty} onChange={onChange} />;
 
   return (
     <div className="flex h-[calc(100svh-3.5rem)] flex-col lg:h-svh">
-      <SearchHeader filters={filters} counts={counts} availableTags={availableTags}
+      <SearchHeader filters={filters} counts={counts} options={options} availableTags={availableTags}
         onClear={clearFilters} onChange={onChange}
         resultCount={results.length} companyCount={folders.length} tab={tab} />
       {shortlist !== null && (

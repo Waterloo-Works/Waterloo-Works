@@ -5,6 +5,15 @@ import { ChevronRight } from "lucide-react";
 import FaviconImage from "@/components/FaviconImage";
 import BookmarkButton from "@/components/BookmarkButton";
 import { formatEmploymentType } from "@/lib/formatEmploymentType";
+import { markMatches, type Changes, type removals } from "@/lib/search/directory";
+
+const removalLabel = { q: "the search words", loc: "the location", type: "the job type", focus: "the role", tags: "the tags" };
+const removalChange = { q: { q: "" }, loc: { loc: "" }, type: { type: "" }, focus: { focus: "" }, tags: { tags: "" } } satisfies Record<string, Changes>;
+export type Empty = { removals: ReturnType<typeof removals>; suggestion: string | null } | null;
+
+function Marked({ text, q }: { text: string; q: string }) {
+  return <>{markMatches(text, q).map((part, i) => part.hit ? <b key={i} className="font-semibold text-foreground">{part.text}</b> : part.text)}</>;
+}
 
 export type Job = Awaited<ReturnType<typeof import("@/lib/publicListings").searchDirectory>>[number];
 
@@ -17,9 +26,11 @@ type Props = {
   onClearQuery: () => void;
   filtered: boolean;
   query: string;
+  empty: Empty;
+  onChange: (changes: Changes) => void;
 };
 
-export function JobDirectory({ folders, selectedId, bookmarkedIds, onSelect, onClear, onClearQuery, filtered, query }: Props) {
+export function JobDirectory({ folders, selectedId, bookmarkedIds, onSelect, onClear, onClearQuery, filtered, query, empty, onChange }: Props) {
   const id = useId();
   const list = useRef<HTMLDivElement>(null);
   const selected = folders.find(group => group.some(j => j.id === selectedId))?.[0].company;
@@ -59,6 +70,14 @@ export function JobDirectory({ folders, selectedId, bookmarkedIds, onSelect, onC
   return <nav ref={list} aria-label="Job results" className="h-full overflow-y-auto overscroll-contain px-2 py-2 sm:px-3">
     {!folders.length && <div className="px-4 py-8 text-center">
       <p className="font-header text-xl">No matching jobs</p>
+      {empty?.suggestion && <p className="mt-2 text-sm">Did you mean{" "}
+        <button onClick={() => onChange({ q: empty.suggestion! })} className="font-medium underline underline-offset-4">{empty.suggestion}</button>?</p>}
+      {!!empty?.removals.length && <ul className="mt-3 space-y-1 text-sm">
+        {empty.removals.map(({ facet, count }) => <li key={facet}>
+          <button onClick={() => onChange(removalChange[facet])} className="min-h-11 underline underline-offset-4">
+            Without {removalLabel[facet]}: {count} {count === 1 ? "role" : "roles"}
+          </button></li>)}
+      </ul>}
       <div className="flex flex-wrap justify-center gap-x-4">
         {filtered && <button onClick={onClear} className="min-h-11 text-sm underline underline-offset-4">Clear filters</button>}
         {!!query && <button onClick={onClearQuery} className="min-h-11 text-sm underline underline-offset-4">Clear search</button>}
@@ -75,7 +94,7 @@ export function JobDirectory({ folders, selectedId, bookmarkedIds, onSelect, onC
             className="flex min-h-12 w-full items-center gap-2.5 rounded-xl px-2 py-2 text-left hover:bg-muted focus-visible:outline-primary">
             <ChevronRight size={16} aria-hidden className={"shrink-0 text-muted-foreground transition-transform " + (expanded ? "rotate-90" : "")} />
             <FaviconImage src={companyImageUrl} company={company} alt="" className="size-7" />
-            <span className="min-w-0 flex-1 break-words font-semibold">{company}</span>
+            <span className="min-w-0 flex-1 break-words font-semibold"><Marked text={company} q={query} /></span>
             <span className="pr-2 text-sm tabular-nums text-muted-foreground">{group.length}<span className="sr-only">{group.length === 1 ? " role" : " roles"}</span></span>
           </button>
           <ul id={folderId} hidden={!expanded} className="mb-2 ml-4 space-y-0.5 border-l border-border pl-3">
@@ -87,9 +106,9 @@ export function JobDirectory({ folders, selectedId, bookmarkedIds, onSelect, onC
                 <button type="button" aria-current={active ? "true" : undefined}
                   aria-label={job.position + " at " + job.company} onClick={() => onSelect(job.id)}
                   className="min-w-0 flex-1 break-words rounded-xl py-2.5 pl-3 pr-1 text-left focus-visible:outline-primary">
-                  <span className="block text-sm font-medium leading-snug">{job.position}</span>
+                  <span className="block text-sm font-medium leading-snug"><Marked text={job.position} q={query} /></span>
                   <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">
-                    {formatEmploymentType(job.employmentType)} · {job.location}
+                    {formatEmploymentType(job.employmentType)} · <Marked text={job.location} q={query} />
                   </span>
                 </button>
                 <div data-tour="bookmark-button" className="mr-0.5 mt-0.5 shrink-0">

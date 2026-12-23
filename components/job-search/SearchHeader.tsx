@@ -8,7 +8,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { CampusGoose } from "@/components/CampusGoose";
-import { locations, type Changes, type filtersFrom } from "@/lib/search/directory";
+import { type Changes, type filtersFrom, type optionCounts, type locationOptions } from "@/lib/search/directory";
 import { roles, type Role } from "@/lib/search/rolePresets";
 
 const roleNames = { engineering: "Engineering", ops: "Ops", research: "Research" };
@@ -65,7 +65,18 @@ function FilterMenu({ label, icon: Icon, facets }: { label: string; icon: Lucide
   </DropdownMenu>;
 }
 
+// An option that would find nothing is left out, unless it is already picked and so must stay clearable.
+function offered<T extends { value: string }>(choices: T[], counts: Record<string, number>, selected: ReadonlySet<string>) {
+  return choices.flatMap(choice => {
+    const count = counts[choice.value] ?? 0;
+    return count || selected.has(choice.value) ? [{ ...choice, count }] : [];
+  });
+}
+
+export type Options = { counts: ReturnType<typeof optionCounts>; locations: ReturnType<typeof locationOptions> };
+
 type Props = {
+  options: Options;
   resultCount: number;
   companyCount: number;
   tab: string;
@@ -76,7 +87,7 @@ type Props = {
   onChange: (next: Changes) => void;
 };
 
-export function SearchHeader({ resultCount, companyCount, tab, filters, counts, availableTags, onClear, onChange }: Props) {
+export function SearchHeader({ options, resultCount, companyCount, tab, filters, counts, availableTags, onClear, onChange }: Props) {
   const { q, type, focus, loc, tags } = filters;
   // Clear drops filters only; the search field's own clear button and Escape remove the text.
   const active = type.size || focus.size || loc.size || tags.size;
@@ -113,12 +124,12 @@ export function SearchHeader({ resultCount, companyCount, tab, filters, counts, 
         </div>
         <div data-tour="job-filters" className="flex items-center gap-1.5 max-md:[&>button]:grow sm:gap-2">
           <FilterMenu label="Location" icon={MapPin} facets={[
-            { name: "Locations", choices: locations, selected: loc, change: loc => onChange({ loc }) },
+            { name: "Locations", choices: offered(options.locations, options.counts.loc, loc), selected: loc, change: loc => onChange({ loc }) },
           ]} />
           <FilterMenu label="Job type" icon={BriefcaseBusiness} facets={[
-            { name: "Roles", choices: roles.map(value => ({value, label: roleNames[value], count: counts[value]})),
+            { name: "Roles", choices: roles.filter(value => counts[value] || focus.has(value)).map(value => ({value, label: roleNames[value], count: counts[value]})),
               selected: focus, change: focus => onChange({ focus }) },
-            { name: "Employment types", choices: types, selected: type, change: type => onChange({ type }) },
+            { name: "Employment types", choices: offered(types, options.counts.type, type), selected: type, change: type => onChange({ type }) },
           ]} />
           <FilterMenu label="Tags" icon={Tags} facets={[
             { name: "Tags", choices: availableTags, selected: tags, change: tags => onChange({ tags }) },

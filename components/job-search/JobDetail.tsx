@@ -1,6 +1,5 @@
 "use client";
 
-import { markdownPath } from "@/lib/postings/links";
 import { referred } from "@/lib/referral";
 import { jobPath } from "@/lib/listingBrand";
 import FaviconImage from "../FaviconImage";
@@ -10,6 +9,7 @@ import Markdown from "react-markdown";
 import posthog from "posthog-js";
 import BookmarkButton from "../BookmarkButton";
 import ShareButton from "../ShareButton";
+import { BackToResults } from "./BackToResults";
 import { VoiceNotePlayer } from "../VoiceNotePlayer";
 import { timeAgo } from "@/lib/timeAgo";
 import { formatEmploymentType } from "@/lib/formatEmploymentType";
@@ -24,7 +24,10 @@ export function JobDetail({ job, team, related, initialSaved, onSelect }: {
   const comp = job.salaryMin && job.salaryMax ? `${job.salaryMin} – ${job.salaryMax}`
     : job.salaryMin ? `${job.salaryMin}+` : job.salaryMax ? `Up to ${job.salaryMax}` : null;
   const url = job.contactUrl && /^(https?:\/\/|mailto:)/i.test(job.contactUrl) ? job.contactUrl : null;
+  // The posting often has its own About section; showing the company summary too would repeat it.
+  const hasAbout = /^#{1,6}\s+about\b/im.test(job.notes ?? "");
   return <article className="mx-auto w-full max-w-3xl break-words px-1 pb-4 pt-2 md:p-7 xl:p-10">
+    {!onSelect && <BackToResults />}
     <header className="flex flex-wrap items-center gap-3">
       <FaviconImage company={job.company} src={job.companyImageUrl} alt="" className="size-12" />
       <div className="min-w-0 flex-1">
@@ -42,9 +45,6 @@ export function JobDetail({ job, team, related, initialSaved, onSelect }: {
       {job.location && <span className="inline-flex items-center gap-1.5"><MapPin size={15}/>{job.location}</span>}
       <span className="inline-flex items-center gap-1.5"><BriefcaseBusiness size={15}/>{formatEmploymentType(job.employmentType)}</span>
       {comp && <span>{comp}</span>}
-      <a href={markdownPath(job.id) + "?ref=waterloo.app"} className="inline-flex items-center gap-1 underline underline-offset-4">
-        Markdown <ArrowUpRight size={14} aria-hidden />
-      </a>
     </div>
     {job.tags?.length > 0 && <div className="mt-4 flex flex-wrap gap-1.5">
       {job.tags.map(tag => <span key={tag} className="rounded-full border bg-card px-3 py-1 text-xs text-muted-foreground">{tag}</span>)}
@@ -60,11 +60,11 @@ export function JobDetail({ job, team, related, initialSaved, onSelect }: {
       {onSelect && <Link href={jobPath(job.id, team?.slug) + "?ref=waterloo.app"}
         className="text-sm underline underline-offset-4">Full description</Link>}
     </div>
-    {team?.summary && <section className="mt-7 border-t pt-6">
+    {team?.summary && !hasAbout && <section className="mt-7 border-t pt-6">
       <h3 className="font-header text-2xl tracking-tight-02">About {job.company}</h3>
       <p className="mt-2 leading-relaxed text-muted-foreground">{team.summary}</p>
     </section>}
-    {job.notes && <section className="prose prose-sm mt-6 max-w-none dark:prose-invert prose-headings:font-header prose-headings:text-2xl prose-headings:text-foreground prose-p:leading-relaxed prose-p:text-foreground">
+    {job.notes && <section className="prose prose-base mt-6 max-w-none dark:prose-invert prose-headings:font-header prose-headings:text-2xl prose-headings:tracking-tight-02 prose-li:marker:text-foreground prose-headings:text-foreground prose-p:leading-relaxed prose-p:text-foreground">
       <Markdown components={{ a: ({ href, children }) => <a href={href ? referred(href) : undefined} rel="noopener noreferrer">{children}</a> }}>{job.notes}</Markdown>
     </section>}
     {job.voiceNoteUrl && <div className="mt-7">
