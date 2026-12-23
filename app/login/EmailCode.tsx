@@ -4,8 +4,9 @@ import { useState, useTransition } from "react";
 import { requestLoginCode, confirmLoginCode } from "@/app/actions/email-login";
 import { afterLogin } from "@/lib/auth/provision-user";
 
-export function EmailCode({ initialSent, email, onChange }: { initialSent: boolean; email: string; onChange: (email: string) => void }) {
-  const [sent, setSent] = useState(initialSent);
+export function EmailCode() {
+  const [email, setEmail] = useState("");
+  const [sent, setSent] = useState(false);
   const [code, setCode] = useState("");
   const [pending, start] = useTransition();
   const [error, setError] = useState("");
@@ -30,7 +31,7 @@ export function EmailCode({ initialSent, email, onChange }: { initialSent: boole
         autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{8}" maxLength={8} value={code}
         placeholder="Eight-digit code" onChange={e => setCode(e.target.value)} />
     </> : <input id="login-email" required type="email" autoComplete="email" aria-label="Email address" placeholder="you@example.com"
-      value={email} onChange={e => onChange(e.target.value)} disabled={pending}
+      value={email} onChange={e => setEmail(e.target.value)} disabled={pending}
       className="w-full px-4 py-3 rounded-xl border bg-background" />}
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     <button type="submit" disabled={pending} className="w-full rounded-xl bg-primary text-primary-foreground py-3.5 font-medium disabled:opacity-60">

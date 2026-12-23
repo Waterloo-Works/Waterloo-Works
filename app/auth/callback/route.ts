@@ -27,7 +27,7 @@ export async function GET(request: NextRequest) {
     return failure("profile_creation_failed");
   }
 
-  const next = params.get("reset") === "true" ? "/auth/update-password" : params.get("next") ?? request.cookies.get("waterloo_next")?.value ?? null;
+  const next = params.get("next") ?? request.cookies.get("waterloo_next")?.value ?? null;
   const response = NextResponse.redirect(afterLogin(PUBLIC_APP_URL, next));
   response.headers.set("Cache-Control", "private, no-store");
   response.headers.set("Referrer-Policy", "no-referrer");
