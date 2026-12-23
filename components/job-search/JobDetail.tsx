@@ -64,7 +64,7 @@ export function JobDetail({ job, team, related, initialSaved, onSelect }: {
       <h3 className="font-header text-2xl tracking-tight-02">About {job.company}</h3>
       <p className="mt-2 leading-relaxed text-muted-foreground">{team.summary}</p>
     </section>}
-    {job.notes && <section className="prose prose-base mt-6 max-w-none dark:prose-invert prose-headings:font-header prose-headings:text-2xl prose-headings:tracking-tight-02 prose-li:marker:text-foreground prose-headings:text-foreground prose-p:leading-relaxed prose-p:text-foreground">
+    {job.notes && <section className="prose prose-base mt-6 max-w-none dark:prose-invert prose-headings:[font-family:'205_Tf_Exposure_0',Georgia,serif] prose-headings:text-2xl prose-headings:tracking-tight-02 prose-li:marker:text-foreground prose-headings:text-foreground prose-p:leading-relaxed prose-p:text-foreground">
       <Markdown components={{ a: ({ href, children }) => <a href={href ? referred(href) : undefined} rel="noopener noreferrer">{children}</a> }}>{job.notes}</Markdown>
     </section>}
     {job.voiceNoteUrl && <div className="mt-7">
