@@ -619,6 +619,15 @@
   color: hsl(var(--sidebar-primary-foreground));
 }
 
+/* Glisse's hover mixes 12% white into the fill, leaving the white label at 4.0:1 in light mode.
+   Darkening 8% holds 5.8:1 and shifts the fill about as visibly as the dark theme's hover.
+   This selector outranks Glisse's pressed and loading fills, so it steps aside for them. */
+@media (hover: hover) and (pointer: fine) {
+  :root:not(.dark) .lg-button[data-variant="filled"]:not([data-tint], [data-destructive], :active, [data-pressed], [data-loading]):hover {
+    background-color: color-mix(in srgb, var(--lg-button-fill) 92%, #000);
+  }
+}
+
 /* Reserve the mobile layout before Glisse measures the sidebar on hydration. */
 @media (max-width: 1023px) {
   .shell-layout {
