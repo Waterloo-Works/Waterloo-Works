@@ -44,18 +44,16 @@ export default async function ExplorePage() {
         <div className="mt-8 space-y-8 md:space-y-10">
           {Object.entries(regions).map(([region, regionJobs]) => (
             <section key={region} className="space-y-3 md:space-y-4">
-              <h2 className="font-header text-2xl tracking-tight-02 text-foreground md:text-3xl">
-                <Link
-                  href={region === "Remote"
-                    ? { pathname: "/job-search", query: { remote: "true" } }
-                    : { pathname: "/job-search", query: { loc: region.toLowerCase() } }}
-                  className="group inline-flex items-center gap-2 hover:underline underline-offset-4"
-                >
-                  {region === "Remote" ? "Remote jobs" : `Job picks in ${region}`}
-                  <span className="text-base text-muted-foreground">See all {regionJobs.length}</span>
-                  <ChevronRight className="h-5 w-5 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+              <div className="flex items-baseline justify-between gap-3">
+                <h2 className="font-header text-2xl tracking-tight-02 text-foreground md:text-3xl">
+                  <Link href={regionHref(region)} className="hover:underline underline-offset-4">
+                    {region === "Remote" ? "Remote jobs" : `Job picks in ${region}`}
+                  </Link>
+                </h2>
+                <Link href={regionHref(region)} className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-sm text-muted-foreground hover:text-foreground">
+                  See all {regionJobs.length} <ChevronRight className="h-4 w-4" aria-hidden />
                 </Link>
-              </h2>
+              </div>
               <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 xl:gap-4">
                 {rankJobs(regionJobs).slice(0, 3).map((job) => (
                   <JobPreviewCard key={job.id} job={job} initialBookmarked={bookmarked.has(job.id)} />)
@@ -68,6 +66,10 @@ export default async function ExplorePage() {
     </div>
   );
 }
+
+const regionHref = (region: string) => region === "Remote"
+  ? { pathname: "/job-search", query: { remote: "true" } }
+  : { pathname: "/job-search", query: { loc: region.toLowerCase() } };
 
 const quickSearches = [
   { label: "All jobs", query: {} },
