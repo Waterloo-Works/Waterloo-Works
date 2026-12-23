@@ -1,3 +1,4 @@
+import { rankedPostings, searchPostings } from "../postings/catalog";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/utils/prisma";
 
@@ -13,10 +14,11 @@ const publicFields = {
   createdAt: true,
 } satisfies Prisma.JobSelect;
 
-export type CatalogJob = Prisma.JobGetPayload<{ select: typeof publicFields }>;
+export type CatalogJob = Prisma.JobGetPayload<{ select: typeof publicFields }> & { core?: import("../postings/core").CorePick };
 
 export type JobSearchFilters = {
   query?: string;
+  collection?: "core";
   company?: string;
   location?: string;
   employmentType?: CatalogJob["employmentType"];
@@ -24,35 +26,13 @@ export type JobSearchFilters = {
   offset: number;
 };
 
-function literalContains(value: string): Prisma.StringFilter {
-  return { contains: value.replace(/[\\%_]/g, "\\$&"), mode: "insensitive" };
-}
+export const searchJobs = searchPostings;
 
-export function searchJobs({ query, company, location, employmentType, limit, offset }: JobSearchFilters) {
-  const terms = query?.split(/\s+/).slice(0, 8) ?? [];
-  return prisma.job.findMany({
-    where: {
-      status: "APPROVED",
-      company: company ? literalContains(company) : undefined,
-      location: location ? literalContains(location) : undefined,
-      employmentType,
-      AND: terms.map(term => {
-        const contains = literalContains(term);
-        return { OR: [{ position: contains }, { company: contains }, { location: contains }] };
-      }),
-    },
-    select: publicFields,
-    orderBy: [{ createdAt: "desc" }, { id: "asc" }],
-    skip: offset,
-    take: limit + 1,
-  });
-}
-
-export function getJob(id: string) {
-  return prisma.job.findUnique({
-    where: { id, status: "APPROVED" },
-    select: { ...publicFields, notes: true },
-  });
+export async function getJob(id: string) {
+  const result = (await rankedPostings()).find(job => job.id === id);
+  if (!result) return null;
+  const { body, ...row } = result;
+  return { ...row, notes: body || null };
 }
 
 export async function getAvailableJobIds(ids: string[]): Promise<string[]> {

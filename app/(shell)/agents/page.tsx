@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { ArrowUpRight, ChevronDown } from "lucide-react";
+import { ArrowUpRight, ChevronDown, ShieldCheck } from "lucide-react";
 import { CampusGoose } from "@/components/CampusGoose";
-import { guideCommand, jobCommand, peopleCommand } from "@/lib/agentGuide";
+import { guideCommand } from "@/lib/agentGuide";
 import { endpoint } from "@/lib/mcp/config";
-import { TestServer } from "./TestServer";
+import { Providers } from "./Providers";
 import { CopyLine } from "./CopyLine";
 
 export const dynamic = "force-dynamic";
@@ -11,6 +11,11 @@ export const metadata = {
   title: "For agents | Waterloo.app",
   alternates: { types: { "text/markdown": "/agents.md" } },
 };
+
+const section = "space-y-3 border-t py-6";
+const heading = "font-header text-2xl tracking-tight-02";
+const lead = "text-sm text-muted-foreground";
+const link = "inline-flex min-h-10 items-center gap-1 underline underline-offset-4 hover:text-muted-foreground";
 
 export default async function Agents() {
   const preview = process.env.NEXT_PUBLIC_IS_PREVIEW === "1";
@@ -22,38 +27,31 @@ export default async function Agents() {
       </p>
       <CampusGoose scene="search" className="col-start-2 row-start-1 w-full sm:row-span-2"/>
     </header>
-    <section className="space-y-3 border-t py-5">
-      <h2 className="font-header text-2xl tracking-tight-02">Connect your AI app</h2>
-      <p className="text-sm text-muted-foreground">Paste this link into your MCP settings to find and compare public jobs. No sign-in required.</p>
+    <section className={section}>
+      <h2 className={heading}>Connect your AI app</h2>
+      <p className={lead}>No Waterloo login or API key required.</p>
       <CopyLine value={endpoint} label="Waterloo MCP URL"/>
-      <div className="flex flex-wrap items-center gap-x-5">
-      <a className="inline-flex items-center gap-1 text-sm font-medium underline underline-offset-4" href="https://mcp.waterloo.app/?ref=waterloo.app">
-        Setup by app <ArrowUpRight size={15} aria-hidden />
-      </a>
-      {!preview && <TestServer />}
-      </div>
+      <Providers />
+      <details className="group text-sm">
+        <summary className="inline-flex min-h-10 cursor-pointer list-none items-center gap-1.5 text-muted-foreground hover:text-foreground">
+          <ShieldCheck size={15} aria-hidden /> Privacy <ChevronDown size={15} aria-hidden className="group-open:rotate-180" />
+        </summary>
+        <div className="mt-1 space-y-2 border-l-2 pl-4 text-muted-foreground">
+          <p>Use only public filters and job IDs. Keep your résumé, contact details and passwords out of tool requests. Waterloo can’t read your profile or apply for you.</p>
+          <p>The server processes requests in memory. Cloudflare handles network traffic. Rate limits use a hash of the connecting IP in 60-second windows. Waterloo caches public listings for one minute. Job links use the same referral label for everyone.</p>
+          <p>See the <a className="underline underline-offset-4" href="https://waterloo.app/privacy?ref=waterloo.app">privacy policy</a>.</p>
+        </div>
+      </details>
     </section>
-    <section className="space-y-3 border-t py-5">
-      <h2 className="font-header text-2xl tracking-tight-02">Get the Markdown guide</h2>
-      <p className="text-sm text-muted-foreground">Share this link with an agent for search filters, examples and draft instructions.</p>
+    <section className={section}>
+      <h2 className={heading}>Give a coding agent the guide</h2>
+      <p className={lead}>One link covers search filters, the API and job drafts.</p>
       <CopyLine value={guideCommand} label="agent guide link"/>
-      <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm font-medium underline underline-offset-4">
-        <a href="/agents.md">View Markdown</a><a href="/openapi.json">OpenAPI schema</a><a href="/llms.txt">llms.txt</a>
+      <div className="flex flex-wrap items-center gap-x-6 text-sm font-medium">
+        <a className={link} href="/agents.md">View guide</a>
+        {!preview && <Link className={link} href="/agents/api">Developer API <ArrowUpRight size={15} aria-hidden /></Link>}
+        <a className={link} href="https://preview.waterloo.app/post-job?ref=waterloo.app">Draft a job <ArrowUpRight size={15} aria-hidden /></a>
       </div>
-    </section>
-    {!preview && <Link href="/agents/api" className="mb-5 inline-flex items-center gap-2 text-sm underline underline-offset-4">Developer API <ArrowUpRight size={15} aria-hidden /></Link>}
-    <details className="group border-t pb-1">
-      <summary className="flex cursor-pointer list-none items-center justify-between py-4 font-header text-xl">
-        Search jobs and people <ChevronDown size={18} aria-hidden className="group-open:rotate-180" />
-      </summary>
-      <p className="text-sm text-muted-foreground">Search approved jobs and opt-in directory cards without a token.</p>
-      <pre className="my-4 max-w-full overflow-x-auto rounded-xl border bg-card p-4 text-sm"><code>{jobCommand + "\n" + peopleCommand}</code></pre>
-      <p className="mb-4 text-sm">Try <a className="underline" href="/api/jobs?type=INTERNSHIP">internships</a> or <a className="underline" href="/api/v1/people?q=robotics">people working in robotics</a>.</p>
-    </details>
-    <section className="space-y-2 border-t py-5 text-sm">
-      <h2 className="font-header text-xl">Draft a job</h2>
-      <p>Draft a confirmed role or a general hiring contact. Enter the company email privately in the editor. Nothing is posted.</p>
-      <a href="https://preview.waterloo.app/post-job?ref=waterloo.app" className="inline-flex min-h-11 items-center gap-1 underline underline-offset-4">Open draft editor <ArrowUpRight size={15} aria-hidden /></a>
     </section>
   </div>;
 }

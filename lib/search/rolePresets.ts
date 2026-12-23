@@ -7,13 +7,13 @@ export function selectedRoles(csv: string | null) {
 }
 
 // Match public role titles and team tags only. Descriptions often mention other teams.
-function classify({ position, tags }: { position: string; tags: readonly string[] }) {
+export function classify({ position, tags }: { position: string; tags: readonly string[] }) {
   const group = [position, ...tags].join(" ");
   const recruiting = /\b(recruit(er|ment|ing)|talent acquisition)\b/i.test(position);
   return {
     engineering: !recruiting &&
-      !/\b(product manager|supply chain|procurement|sourcing)\b/i.test(position) &&
-      /\b(engineer(ing)?|developer|technical staff|software|infrastructure|sre)\b/i.test(group),
+      !/\b(product manager|it manager|head of it|supply chain|procurement|sourcing)\b/i.test(position) &&
+      /\b(engineer(ing)?|developer|technical staff|software|infrastructure|sre|devops)\b/i.test(group),
     ops: /\b(operations?|ops|facilities|supply chain|procurement|logistics|office manager)\b/i.test(group),
     research: !recruiting &&
       /\b(research(er|ers)?|sciences?|r&d|labs|machine learning|foundation models)\b/i.test(group),

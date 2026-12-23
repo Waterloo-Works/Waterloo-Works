@@ -220,6 +220,9 @@ importers:
       pg:
         specifier: ^8.23.1
         version: 8.23.1
+      parse5:
+        specifier: 8.1.1
+        version: 8.1.1
       posthog-js:
         specifier: ^1.274.1
         version: 1.274.1

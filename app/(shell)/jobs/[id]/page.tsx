@@ -1,3 +1,4 @@
+import { markdownUrl } from "@/lib/postings/links";
 import { notFound } from "next/navigation";
 import { getBookmarkedJobIds } from "@/app/actions/bookmarks";
 import { JobDetail } from "@/components/job-search/JobDetail";
@@ -13,7 +14,8 @@ export async function generateMetadata({ params }: Props) {
   const { id, slug } = await params;
   const data = await publicPosting(id, slug);
   if (!data) notFound();
-  return listingMetadata(jobCard(data.job), jobPath(data.job.id, data.team?.slug));
+  const metadata = listingMetadata(jobCard(data.job), jobPath(data.job.id, data.team?.slug));
+  return { ...metadata, alternates: { ...metadata.alternates, types: { "text/markdown": markdownUrl(data.job.id) } } };
 }
 
 export default async function JobPage({ params }: Props) {

@@ -1,6 +1,12 @@
 import type { NextConfig } from "next";
 import { withContentCollections } from "@content-collections/next";
 
+import { existsSync, writeFileSync } from "node:fs";
+
+// A fresh checkout can run without the optional, server-only jobs:markdown prefetch.
+const snapshot = "lib/postings/snapshot.generated.json";
+if (!existsSync(snapshot)) writeFileSync(snapshot, "{}", { flag: "wx" });
+
 const nextConfig: NextConfig = {
   // Give each deployed build a fresh URL for its JavaScript and CSS.
   deploymentId: process.env.WATERLOO_RELEASE || process.env.WORKERS_CI_COMMIT_SHA || process.env.GITHUB_SHA,

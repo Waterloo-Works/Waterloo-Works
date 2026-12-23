@@ -7,6 +7,8 @@ Search approved jobs and public member cards. No login is needed for GET or for 
 - [Companies](https://waterloo.app/companies)
 - [Directory](https://waterloo.app/directory)
 
+Search titles, tags and descriptions. Follow markdownUrl for the cleaned posting.
+GET /jobs.md?q=python
 GET /api/jobs?q=robotics&location=Toronto
 GET /api/jobs?company=Revyl&type=INTERNSHIP
 GET /api/v1/people?q=engineering

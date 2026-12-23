@@ -30,3 +30,11 @@ test("non-browser clients still receive a plain guide without HTML", async () =>
   assert.doesNotMatch(guide, /<script/);
   assert.equal((await setup(request("text/html","HEAD"),true).text()), "");
 });
+
+test("Claude uses the public directory listing in HTML and plain text", async () => {
+  for (const accept of ["text/html", "text/plain"]) {
+    const body = await setup(request(accept), true).text();
+    assert.ok(body.includes("https://claude.ai/directory/waterloo?ref=waterloo.app"));
+    assert.doesNotMatch(body, /add-custom-connector|claude\.ai\/directory\/manage|prefilled connector/);
+  }
+});

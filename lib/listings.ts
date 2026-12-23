@@ -22,6 +22,7 @@ export const paging = z.object({
   offset: z.coerce.number().int().min(0).max(10000).default(0),
 });
 export const jobQuery = paging.extend({
+  collection: z.literal("core").optional(),
   company: text(90).optional(), location: text(100).optional(), type: z.enum(kinds).optional(),
 }).strict();
 
