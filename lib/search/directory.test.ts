@@ -1,6 +1,7 @@
 import { strict as assert } from "node:assert";
 import test from "node:test";
-import { atLocation, changeSearch, clearedFilters, filterDirectory, filtersFrom, groupDirectory } from "./directory.ts";
+import { jobsHref } from "./lastSearch.ts";
+import { atLocation, changeSearch, clearedFilters, didYouMean, filterDirectory, filtersFrom, groupDirectory, locationOptions, markMatches, optionCounts, removals, resultsFor } from "./directory.ts";
 import { filterByRole } from "./rolePresets.ts";
 
 const job = { company: "Z", id: "one", position: "Engineer", tags: ["Data"], location: "Toronto · San Francisco", employmentType: "FULL_TIME" };
@@ -81,4 +82,70 @@ test("company order follows its best remaining role, without a posting volume bo
   assert.deepEqual(directory([...jobs].reverse()), directory(jobs));
   assert.equal(directory(jobs.filter(j => j.id !== "first"))[0][0], "two");
   assert.deepEqual(directory(jobs, true), [["new", "two"], ["remote"], ["first", "one"]]);
+});
+
+// WAW-8 fixes 1 and 3: skills, word-start matching, short forms and typos.
+const real = [
+  { id: "a", company: "Waymo", position: "Software Engineer, Perception", tags: [], location: "New York, NY", employmentType: "FULL_TIME", mentions: ["python", "c++"] },
+  { id: "b", company: "Emailer", position: "Account Manager", tags: [], location: "Toronto, ON", employmentType: "INTERNSHIP", mentions: [] },
+  { id: "c", company: "Cohere", position: "Machine Learning Intern", tags: ["AI"], location: "Toronto, ON", employmentType: "INTERNSHIP", mentions: ["pytorch"] },
+];
+const ids = (q: string, extra = "") => resultsFor(real, filtersFrom(new URLSearchParams("q=" + encodeURIComponent(q) + extra))).map(j => j.id);
+
+test("search finds skills a posting mentions, short forms, and word starts but not word middles", () => {
+  assert.deepEqual(ids("python"), ["a"]);
+  assert.deepEqual(ids("c++"), ["a"]);
+  assert.deepEqual(ids("nyc"), ["a"]);
+  assert.deepEqual(ids("ml"), ["c"]);
+  assert.deepEqual(ids("swe"), ["a"]);
+  assert.deepEqual(ids("intern"), ["c"]);
+  assert.deepEqual(ids("ai"), ["c"]);
+});
+
+test("a misspelled word offers the listing word it likely meant, and a nonsense word offers none", () => {
+  assert.equal(didYouMean(real, "enginer"), "engineer");
+  assert.equal(didYouMean(real, "pythn toronto"), "python toronto");
+  assert.equal(didYouMean(real, "python"), null);
+  assert.equal(didYouMean(real, "zzzzzz"), null);
+});
+
+// WAW-8 fixes 4 and 5: counts per option and what dropping each filter would give.
+test("option counts ignore their own filter, and an empty result names what each removal would give", () => {
+  const f = filtersFrom(new URLSearchParams("loc=new+york&type=INTERNSHIP"));
+  assert.equal(resultsFor(real, f).length, 0);
+  assert.deepEqual(removals(real, f), [{ facet: "loc", count: 2 }, { facet: "type", count: 1 }]);
+  const counts = optionCounts(real, f);
+  assert.equal(counts.loc.toronto, 2);
+  assert.equal(counts.loc["new york"], 0);
+  assert.equal(counts.loc.waterloo, 0);
+  assert.equal(counts.type.FULL_TIME, 1);
+  assert.equal(counts.type.PART_TIME, undefined);
+});
+
+// WAW-8 fix 5: cities that listings use but the fixed list lacks get their own option.
+test("locations outside the fixed cities become options, most common first", () => {
+  const rows = [...real,
+    { ...real[0], id: "d", location: "Austin, TX" }, { ...real[0], id: "e", location: "Austin, TX (Hybrid)" },
+    { ...real[0], id: "f", location: "London, UK" }];
+  assert.deepEqual(locationOptions(rows).slice(-2), [{ value: "austin", label: "Austin" }, { value: "london", label: "London" }]);
+  assert.equal(locationOptions(rows).length, 8);
+  assert.equal(optionCounts(rows, filtersFrom(new URLSearchParams())).loc.austin, 2);
+});
+
+// WAW-8 fix 6: the Jobs link returns to the last search, never to an arbitrary address.
+test("Jobs link restores only a stored Jobs search, without its open job", () => {
+  assert.equal(jobsHref("/job-search?q=python&loc=toronto&selected=abc"), "/job-search?q=python&loc=toronto");
+  assert.equal(jobsHref("/job-search?selected=abc"), "/job-search");
+  assert.equal(jobsHref(null), "/job-search");
+  assert.equal(jobsHref("https://evil.example/job-search"), "/job-search");
+  assert.equal(jobsHref("//evil.example"), "/job-search");
+  assert.equal(jobsHref("/job-search/../admin"), "/job-search");
+});
+
+// WAW-8 fix 2: matches are bolded where a term starts a word.
+test("matching words are marked, including a short form's spelled-out words", () => {
+  assert.deepEqual(markMatches("Machine Learning Intern, Email", "intern"),
+    [{ text: "Machine Learning ", hit: false }, { text: "Intern", hit: true }, { text: ", Email", hit: false }]);
+  assert.deepEqual(markMatches("New York, NY", "nyc").map(p => p.text + p.hit), ["New York" + true, ", NY" + false]);
+  assert.deepEqual(markMatches("Plain", ""), [{ text: "Plain", hit: false }]);
 });

@@ -21,86 +21,59 @@ export default async function ExplorePage() {
 
   const bookmarked = await getBookmarkedJobIds();
 
+  const dmRecipientId = process.env.NEXT_PUBLIC_X_DM_RECIPIENT_ID;
+  const dmHref = dmRecipientId
+    ? `https://x.com/messages/compose?recipient_id=${dmRecipientId}`
+    : "https://x.com/onlychans1";
+
   return (
-    <div className="mx-auto w-full max-w-[1640px] px-4 pb-10 pt-3 md:px-7 md:pt-5 xl:px-10">
-      <ExploreHeader />
-
-      <div className="mt-6 md:mt-7">
+    <div className="mx-auto w-full max-w-[1640px] px-4 pb-10 pt-6 md:px-7 md:pt-10 xl:px-10">
       <script dangerouslySetInnerHTML={{ __html: captureSnippet }} />
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="font-header text-4xl tracking-tight-04 md:text-h2">Explore</h1>
+        <nav aria-label="Quick searches" className="flex flex-wrap gap-2">
+          {quickSearches.map(s => (
+            <Link key={s.label} href={{ pathname: "/job-search", query: s.query }}
+              className="inline-flex min-h-11 items-center rounded-full border border-border bg-card px-4 text-sm hover:bg-muted">
+              {s.label}
+            </Link>
+          ))}
+        </nav>
+      </header>
 
-      {Object.keys(regions).length === 0 ? (
-        <>
-
-          <EmptyState />
-        </>
-      ) : (
-        <div className="space-y-8 md:space-y-10">
+      {Object.keys(regions).length === 0 ? <EmptyState /> : (
+        <div className="mt-8 space-y-8 md:space-y-10">
           {Object.entries(regions).map(([region, regionJobs]) => (
             <section key={region} className="space-y-3 md:space-y-4">
-              <div className="flex items-center justify-between">
-                <h2 className="font-header text-2xl tracking-tight-02 text-foreground md:text-3xl">
-                  <Link
-                    href={
-                      region === "Remote"
-                        ? { pathname: "/job-search", query: { remote: "true" } }
-                        : { pathname: "/job-search", query: { loc: region.toLowerCase() } }
-                    }
-                    className="group inline-flex items-center gap-2 hover:underline underline-offset-4"
-                  >
-                    {region === "Remote"
-                      ? "Remote jobs"
-                      : `Job picks in ${region}`}
-                    <ChevronRight className="h-5 w-5 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-                  </Link>
-                </h2>
-              </div>
-
+              <h2 className="font-header text-2xl tracking-tight-02 text-foreground md:text-3xl">
+                <Link
+                  href={region === "Remote"
+                    ? { pathname: "/job-search", query: { remote: "true" } }
+                    : { pathname: "/job-search", query: { loc: region.toLowerCase() } }}
+                  className="group inline-flex items-center gap-2 hover:underline underline-offset-4"
+                >
+                  {region === "Remote" ? "Remote jobs" : `Job picks in ${region}`}
+                  <span className="text-base text-muted-foreground">See all {regionJobs.length}</span>
+                  <ChevronRight className="h-5 w-5 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+                </Link>
+              </h2>
               <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 xl:gap-4">
-                {rankJobs(regionJobs).slice(0, 6).map((job) => (
+                {rankJobs(regionJobs).slice(0, 3).map((job) => (
                   <JobPreviewCard key={job.id} job={job} initialBookmarked={bookmarked.has(job.id)} />)
                 )}
               </div>
             </section>
           ))}
-
-          <section className="space-y-3">
-            <div className="font-body text-sm text-muted-foreground">
-              Not what you&apos;re looking for? {" "}
-              <Link href="/feedback" className="underline">
-                Let us know!
-              </Link>
-              .
-            </div>
-
-            <div className="pt-2">
-              <h3 className="mb-4 text-lg font-medium text-foreground">Suggested job searches</h3>
-              <div className="flex flex-wrap gap-3">
-                {suggestedSearches.map((s) => (
-                  <Link
-                    key={s.label}
-                    href={{ pathname: "/job-search", query: s.query }}
-                    className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1 text-sm text-foreground shadow-sm transition-colors hover:bg-muted"
-                  >
-                    <span>🔍</span>
-                    <span>{s.label}</span>
-                  </Link>
-                ))}
-              </div>
-            </div>
-          </section>
         </div>
       )}
-    </div>
     </div>
   );
 }
 
-const suggestedSearches = [
-  { label: "San Francisco", query: { loc: "san francisco" } },
-  { label: "New York", query: { loc: "new york" } },
-  { label: "Toronto", query: { loc: "toronto" } },
-  { label: "Remote", query: { remote: "true" } },
-  { label: "Internship", query: { type: "INTERNSHIP" } },
+const quickSearches = [
+  { label: "All jobs", query: {} },
+  { label: "Internships", query: { type: "INTERNSHIP" } },
+  { label: "Full-time", query: { type: "FULL_TIME" } },
 ];
 
 type Jobs = Awaited<ReturnType<typeof getJobs>>;

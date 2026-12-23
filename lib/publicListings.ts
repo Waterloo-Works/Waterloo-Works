@@ -1,4 +1,5 @@
 import { rankCore } from "./postings/core";
+import { mentions } from "./postings/keywords";
 import { readDescriptions } from "./postings/documents";
 import seed from "./postings/snapshot.generated.json";
 import { cache } from "react";
@@ -31,7 +32,8 @@ export const searchDirectory = cache(async () => {
   const rows = await publicJobs();
   const docs = await readDescriptions(rows, seed);
   const ranks = rankCore(rows, docs);
-  return rows.map(job => ({ ...job, core: ranks.get(job.id) }));
+  // Skills the posting mentions travel with the row, so searching "python" needs no description text in the browser.
+  return rows.map((job, i) => ({ ...job, core: ranks.get(job.id), mentions: mentions(job.position, job.tags, docs[i].body) }));
 });
 
 export const companyListing = cache(async (slug: string) => {

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Menu, X } from "lucide-react";
+import { useJobsHref } from "@/hooks/useJobsHref";
 
 const items = [
   { label: "Explore", href: "/explore" },
@@ -18,6 +19,7 @@ export default function MobileNav() {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const router = useRouter();
+  const jobsHref = useJobsHref();
   const [isPending, startTransition] = useTransition();
 
   useEffect(() => {
@@ -46,8 +48,10 @@ export default function MobileNav() {
           <div className="pointer-events-auto w-full rounded-none border-b border-zinc-200 bg-card shadow-md dark:border-zinc-800 dark:bg-card">
             <nav className="max-h-[calc(100dvh-3.5rem)] overflow-y-auto px-5 py-5">
               <ul className="space-y-6">
-                {items.map((item) => (
-                  <li key={item.href}>
+                {items.map((entry) => {
+                  const item = entry.href === "/job-search" ? { ...entry, href: jobsHref } : entry;
+                  return (
+                  <li key={entry.href}>
                     <Link
                       href={item.href}
                       prefetch={true}
@@ -64,7 +68,8 @@ export default function MobileNav() {
                       {item.label}
                     </Link>
                   </li>
-                ))}
+                  );
+                })}
               </ul>
             </nav>
           </div>

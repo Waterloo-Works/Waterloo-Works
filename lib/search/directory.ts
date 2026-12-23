@@ -1,13 +1,13 @@
 import { byTitle, type CorePick } from "../postings/core.ts";
-import { classify, selectedRoles } from "./rolePresets.ts";
+import { classify, filterByRole, selectedRoles, type Role } from "./rolePresets.ts";
 import { tagCluster } from "./tagClusters.ts";
 
 type Listing = {
   id: string; company: string; position: string; tags: string[]; location: string;
-  employmentType: string; core?: CorePick;
+  employmentType: string; core?: CorePick; mentions?: string[];
 };
 
-export const locations = [
+const fixedLocations = [
   { value: "san francisco", label: "San Francisco" },
   { value: "palo alto", label: "Palo Alto" },
   { value: "new york", label: "New York" },
@@ -15,6 +15,8 @@ export const locations = [
   { value: "waterloo", label: "Waterloo" },
   { value: "remote", label: "Remote" },
 ];
+
+export const locations = fixedLocations;
 
 export type Changes = Partial<Record<"tab" | "q" | "type" | "loc" | "tags" | "focus" | "selected" | "shortlist", string>>;
 type Params = Pick<URLSearchParams, "has" | "get">;
@@ -56,8 +58,41 @@ export function atLocation(job: Pick<Listing, "location" | "tags">, token: strin
   }
 }
 
+// Short forms people type for what the listings spell out. "sf" is handled by atLocation.
+const aliases: Record<string, string> = {
+  nyc: "new york", ml: "machine learning", swe: "software engineer", ny: "new york",
+};
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+// A term matches at the start of a word, so "intern" finds Internship but "ai" does not find "email".
+function startsWord(text: string, term: string) {
+  return new RegExp("(?:^|[^a-z0-9])" + escape(term)).test(text);
+}
+export const searchTerms = (q: string) => q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+const textOf = (job: Listing) =>
+  [job.position, job.company, job.location, ...job.tags, ...(job.mentions ?? []), job.core?.reason].join(" ").toLowerCase();
+function hasTerm(job: Listing, text: string, term: string) {
+  if (term === "sf") return atLocation(job, "san francisco");
+  return startsWord(text, term) || (term in aliases && startsWord(text, aliases[term]));
+}
+
+// Splits text into pieces, marking those a search term (or its spelled-out form) starts.
+export function markMatches(text: string, q: string) {
+  const words = searchTerms(q).flatMap(t => t === "sf" ? [] : [t, ...(t in aliases ? [aliases[t]] : [])]);
+  if (!words.length) return [{ text, hit: false }];
+  const pattern = new RegExp("(?<![a-z0-9])(?:" + words.map(escape).join("|") + ")[a-z0-9]*", "gi");
+  const parts: { text: string; hit: boolean }[] = [];
+  let last = 0;
+  for (const m of text.matchAll(pattern)) {
+    if (m.index > last) parts.push({ text: text.slice(last, m.index), hit: false });
+    parts.push({ text: m[0], hit: true });
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) parts.push({ text: text.slice(last), hit: false });
+  return parts;
+}
+
 export function filterDirectory<T extends Listing>(jobs: T[], f: ReturnType<typeof filtersFrom>) {
-  const terms = f.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const terms = searchTerms(f.q);
   return jobs.filter(job => {
     if (f.type.size && !f.type.has(job.employmentType)) return false;
     if (f.loc.size && ![...f.loc].some(token => atLocation(job, token))) return false;
@@ -65,9 +100,84 @@ export function filterDirectory<T extends Listing>(jobs: T[], f: ReturnType<type
       const cluster = tagCluster(tag);
       return cluster !== null && f.tags.has(cluster);
     })) return false;
-    const text = [job.position, job.company, job.location, ...job.tags, job.core?.reason].join(" ").toLowerCase();
-    return terms.every(term => term === "sf" ? atLocation(job, "san francisco") : text.includes(term));
+    const text = textOf(job);
+    return terms.every(term => hasTerm(job, text, term));
   });
+}
+
+type Filters = ReturnType<typeof filtersFrom>;
+export function resultsFor<T extends Listing>(jobs: T[], f: Filters) {
+  return filterByRole(filterDirectory(jobs, f), f.focus).results;
+}
+
+// The fixed cities, then any other city that listings use, most common first.
+export function locationOptions(jobs: Pick<Listing, "location" | "tags">[]) {
+  const extra = new Map<string, { label: string; n: number }>();
+  for (const job of jobs) {
+    if (fixedLocations.some(l => atLocation(job, l.value))) continue;
+    const label = job.location.split(/[,·(]/)[0].trim();
+    const value = label.toLowerCase();
+    if (!value) continue;
+    extra.set(value, { label, n: (extra.get(value)?.n ?? 0) + 1 });
+  }
+  return [...fixedLocations, ...[...extra].sort((a, b) => b[1].n - a[1].n).map(([value, { label }]) => ({ value, label }))];
+}
+
+// How many roles each option would give if picked on its own, other filters kept. Zero-count options
+// are left out by the caller, so the menus only offer choices that find something.
+export function optionCounts<T extends Listing>(jobs: T[], f: Filters) {
+  const inLoc = resultsFor(jobs, { ...f, loc: new Set() });
+  const locations = locationOptions(jobs);
+  const inType = resultsFor(jobs, { ...f, type: new Set() });
+  return {
+    loc: Object.fromEntries(locations.map(l => [l.value, inLoc.filter(job => atLocation(job, l.value)).length])),
+    type: Object.fromEntries([...new Set(inType.map(j => j.employmentType))].map(t =>
+      [t, inType.filter(job => job.employmentType === t).length])),
+  };
+}
+
+// For an empty result: each active filter, with the roles left if only that one were dropped.
+export function removals<T extends Listing>(jobs: T[], f: Filters) {
+  const out: { facet: "q" | "loc" | "type" | "focus" | "tags"; count: number }[] = [];
+  const blank = { q: "", loc: new Set<string>(), type: new Set<string>(), focus: new Set<Role>(), tags: new Set<string>() };
+  for (const facet of ["q", "loc", "type", "focus", "tags"] as const) {
+    const active = facet === "q" ? f.q.trim() : f[facet].size;
+    if (!active) continue;
+    const count = resultsFor(jobs, { ...f, [facet]: blank[facet] }).length;
+    if (count) out.push({ facet, count });
+  }
+  return out;
+}
+
+const distance = (a: string, b: string) => {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++)
+      next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    row = next;
+  }
+  return row[b.length];
+};
+
+// Offer a corrected search only for a word no listing contains, using words that listings do contain.
+export function didYouMean(jobs: Listing[], q: string) {
+  const terms = searchTerms(q);
+  const texts = jobs.map(textOf);
+  const vocabulary = new Map<string, number>();
+  for (const text of texts) for (const w of text.match(/[a-z][a-z0-9+#]{2,}/g) ?? []) vocabulary.set(w, (vocabulary.get(w) ?? 0) + 1);
+  let changed = false;
+  const fixed = terms.map(term => {
+    if (term.length < 4 || term in aliases || texts.some(text => startsWord(text, term))) return term;
+    let best: string | undefined, bestScore = Infinity;
+    for (const [word, n] of vocabulary) {
+      const d = distance(term, word);
+      if (d <= (term.length > 6 ? 2 : 1) && d - n / 1000 < bestScore) { best = word; bestScore = d - n / 1000; }
+    }
+    if (best) changed = true;
+    return best ?? term;
+  });
+  return changed ? fixed.join(" ") : null;
 }
 
 function byWork(a: Listing, b: Listing) {
