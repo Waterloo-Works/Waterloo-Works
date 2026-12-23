@@ -16,7 +16,9 @@ export NEXT_PUBLIC_SITE_URL=https://preview.waterloo.app
 export NEXT_PUBLIC_APP_URL=https://preview.waterloo.app
 export NEXT_PUBLIC_IS_PREVIEW=1
 export NEXT_PUBLIC_SUPABASE_URL=https://auth.waterloo.app
-# The build never connects to Postgres; at runtime the Worker uses Hyperdrive.
+# Unreachable on purpose: generate-content skips its Postgres reads when the
+# connection fails, so the build never reads production. At runtime the Worker
+# uses Hyperdrive.
 export DATABASE_URL=postgresql://localhost:1/unused
 export DIRECT_URL=postgresql://localhost:1/unused
 
