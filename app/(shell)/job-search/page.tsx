@@ -1,4 +1,4 @@
-import { publicCompanies, publicJobs } from "@/lib/publicListings";
+import { publicCompanies, publicJobs, searchDirectory } from "@/lib/publicListings";
 import { collectionCard, jobCard, listingMetadata } from "@/lib/listingBrand";
 import { Suspense } from "react";
 import JobSearchClient from "@/components/job-search/JobSearchClient";
@@ -15,22 +15,21 @@ export async function generateMetadata({ searchParams }: Props) {
   return listingMetadata(collectionCard("search")!, "/job-search");
 }
 
-export default async function JobSearchPage({ searchParams }: Props) {
-  const sp = await searchParams;
+export default function JobSearchPage() {
   return (
     <Suspense fallback={<JobSearchSkeleton />}> 
-      <JobSearchContent initialSearchParams={sp} />
+      <JobSearchContent />
     </Suspense>
   );
 }
 
-async function JobSearchContent({ initialSearchParams }: { initialSearchParams: Record<string, string | string[] | undefined> }) {
+async function JobSearchContent() {
   const [jobs, teams] = await Promise.all([
-    publicJobs().catch(() => null),
+    searchDirectory().catch(() => null),
     publicCompanies().catch(() => []),
   ]);
   if (!jobs) return <p role="alert" className="p-8">Jobs are temporarily unavailable. Please refresh in a moment.</p>;
-  return <JobSearchClient teams={teams} jobs={jobs} initialSearchParams={initialSearchParams} />;
+  return <JobSearchClient teams={teams.map(({name, summary, slug}) => ({name, summary, slug}))} jobs={jobs} />;
 }
 
 function JobSearchSkeleton() {
@@ -46,7 +45,7 @@ function JobSearchSkeleton() {
         </div>
         <div className="space-y-0">
           {Array.from({ length: 8 }).map((_, i) => (
-            <div key={i} className="border-b border-zinc-100 px-3 py-4">
+            <div key={i} className="border-b border-border px-3 py-4">
               <div className="h-4 w-1/2 bg-muted rounded" />
               <div className="mt-2 h-5 w-3/4 bg-muted rounded" />
             </div>
