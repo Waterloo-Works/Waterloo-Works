@@ -17,8 +17,6 @@ function visible(params: URLSearchParams) {
   return filterByRole(filterDirectory(jobs, f), f.focus).results.map(j => j.id);
 }
 
-// Reported bug: a bare search showed a hidden San Francisco + Engineering preset. Captain's ruling:
-// Jobs opens on Engineering, but visibly, and one clear shows every role.
 test("a bare search opens on Engineering, and every other link or focus=all lists all jobs", () => {
   for (const search of ["", "ref=waterloo.app", "loc="]) {
     assert.deepEqual(visible(new URLSearchParams(search)), ["two", "remote", "first", "one"], search);
@@ -184,9 +182,10 @@ test("bay area and pm expand to what listings spell out, and notes are searched"
   const rows = [
     { ...real[0], id: "pa", location: "Palo Alto, CA", position: "Product Manager" },
     { ...real[1], id: "sf", location: "San Francisco, CA", notes: "Our stack is Rust and Go" },
+    { ...real[2], id: "bay", location: "Hybrid, Bay Area" },
   ];
   const find = (q: string) => resultsFor(rows, filtersFrom(new URLSearchParams("focus=all&q=" + encodeURIComponent(q)))).map(j => j.id);
-  assert.deepEqual(find("bay area"), ["pa", "sf"]);
+  assert.deepEqual(find("bay area"), ["pa", "sf", "bay"]);
   assert.deepEqual(find("pm"), ["pa"]);
   assert.deepEqual(find("rust"), ["sf"]);
 });
