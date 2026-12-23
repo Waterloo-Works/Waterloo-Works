@@ -43,7 +43,7 @@ export default async function ExplorePage() {
 
       {regions.length === 0 ? <EmptyState /> : (
         <div className="mt-8 space-y-8 md:space-y-10">
-          {regions.map(({ region, href, jobs: regionJobs }) => (
+          {regions.map(({ region, href, jobs: regionJobs, cards }) => (
             <section key={region} className="space-y-3 md:space-y-4">
               <div className="flex items-baseline justify-between gap-3">
                 <h2 className="font-header text-2xl tracking-tight-02 text-foreground md:text-3xl">
@@ -56,7 +56,7 @@ export default async function ExplorePage() {
                 </Link>
               </div>
               <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 xl:gap-4">
-                {rankJobs(regionJobs).slice(0, 3).map((job) => (
+                {cards.map((job) => (
                   <JobPreviewCard key={job.id} job={job} initialBookmarked={bookmarked.has(job.id)} />)
                 )}
               </div>
@@ -89,13 +89,21 @@ const sections = [
   { region: "Remote", cities: ["remote"] },
 ];
 function groupJobsByRegion(jobs: Jobs) {
+  // A role in two cities counts in both, but its card is shown once: later sections pick roles not
+  // shown above, and repeat only when they have nothing new.
+  const shown = new Set<string>();
   return sections.flatMap(({ region, cities }) => {
     // Only cities that listings actually name go in the link, so the Jobs page's filters stay readable.
     const named = cities.filter(city => jobs.some(job => atLocation(job, city)));
     const query = region === "Remote" ? { remote: "true" } : { loc: named.join(",") };
     const params = new URLSearchParams(query);
     const found = named.length ? resultsFor(jobs, filtersFrom(params)) : [];
-    return found.length ? [{ region, href: { pathname: "/job-search", query }, jobs: found }] : [];
+    if (!found.length) return [];
+    const ranked = rankJobs(found);
+    const fresh = ranked.filter(job => !shown.has(job.id));
+    const cards = (fresh.length ? fresh : ranked).slice(0, 3);
+    for (const job of cards) shown.add(job.id);
+    return [{ region, href: { pathname: "/job-search", query }, jobs: found, cards }];
   });
 }
 
