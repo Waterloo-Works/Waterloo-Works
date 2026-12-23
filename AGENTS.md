@@ -19,6 +19,13 @@
 
 Example: `pnpm dev` then open http://localhost:3000.
 
+## Preview Deploys
+- preview.waterloo.app is the Cloudflare Worker `waterloo-labs-preview` (`wrangler.preview.jsonc`). Cloudflare Workers Builds redeploys it on every push to the `preview` branch; other branches do not build.
+- Build command: `bash scripts/build-preview.sh` (public preview settings, then the OpenNext build and `scripts/preview-draft-docs.mjs`). Deploy command: `npx wrangler deploy --config wrangler.preview.jsonc`. Keep `--config`: without it Workers Builds would deploy the production config under the preview Worker's name.
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY` is a Workers Builds build secret. Change public build settings in `scripts/build-preview.sh`, build settings in the Cloudflare dashboard (Worker → Settings → Build).
+- Each deploy's asset URLs carry `dpl=<commit SHA>` (`next.config.ts` reads `WORKERS_CI_COMMIT_SHA`), so you can check which commit preview.waterloo.app serves.
+- Production (`waterloo-works`, `wrangler.jsonc`) is not connected and is deployed by hand.
+
 ## Coding Style & Naming Conventions
 - Always use TypeScript (no `.js` files); 2‑space indentation; prefer named exports.
 - Filenames: React components `PascalCase.tsx`; utilities `camelCase.ts`.
