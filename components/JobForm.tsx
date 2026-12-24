@@ -386,7 +386,7 @@ export default function JobForm({ mode, jobId, initialData }: JobFormProps) {
 								<button
 									type="button"
 									onClick={() => setFormData({ ...formData, voiceNoteUrl: '' })}
-									className="text-xs text-destructive hover:text-destructive/90 underline"
+									className="text-xs text-red-700 hover:text-red-800 dark:text-red-300 dark:hover:text-red-200 underline"
 								>
 									Clear
 								</button>
@@ -419,9 +419,9 @@ export default function JobForm({ mode, jobId, initialData }: JobFormProps) {
 					</div>
 				</div>
 
-				{/* Error Message */}
+				{/* Error Message: --destructive is a fill red and reads below 4.5:1 as text in both themes. */}
 				{error && (
-					<div className="p-3 bg-destructive/10 border border-destructive/20 rounded-lg text-destructive text-sm">
+					<div className="p-3 bg-destructive/10 border border-destructive/20 rounded-lg text-red-700 dark:text-red-300 text-sm">
 						{error}
 					</div>
 				)}

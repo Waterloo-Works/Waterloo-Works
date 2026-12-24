@@ -39,8 +39,8 @@ export function EmailCode({ alternatives }: { alternatives?: ReactNode }) {
       </> : <input required autoFocus type="email" autoComplete="email" aria-label="Email address" placeholder="Email"
         value={email} onChange={e => setEmail(e.target.value)} disabled={pending}
         className="w-full px-4 py-3 rounded-xl border bg-background" />}
-      {/* Dark mode's --destructive is a fill red that reads about 1.4:1 as text on the card. */}
-      {error && <p role="alert" className="text-sm text-destructive dark:text-red-300">{error}</p>}
+      {/* --destructive is a fill red: as text it reads about 3.8:1 on the white card and 1.4:1 on the dark one. */}
+      {error && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{error}</p>}
       <button type="submit" disabled={pending} className="w-full rounded-xl bg-primary text-primary-foreground py-3.5 font-medium disabled:opacity-60">
         {pending ? "Please wait…" : sent ? "Sign in" : "Continue"}
       </button>
