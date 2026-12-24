@@ -1,75 +1,104 @@
 "use client";
 
-import { useRef, useState, type CSSProperties } from "react";
-import Link from "next/link";
-import { ArrowRight, ChevronDown } from "lucide-react";
-import { Button, SegmentedControl } from "glisse";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { ArrowUpRight, ChevronDown, MessageCircle, Terminal } from "lucide-react";
+import { SegmentedControl } from "glisse";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { CopyLine, useCopy } from "@/app/(shell)/agents/CopyLine";
+import { CopyButton } from "@/components/CopyButton";
 import { ProviderIcon, type Provider } from "@/app/(shell)/agents/ProviderIcon";
-import { ProviderRow } from "@/app/(shell)/agents/Providers";
-import { claudeCodeCommand, codexCommand, cursorInstallURL, endpoint } from "@/lib/mcp/config";
+import { agentLinks, chatgptPluginsURL, claudeDirectoryURL, cursorInstallURL, endpoint, setupPrompts } from "@/lib/mcp/config";
+import { cn } from "@/lib/utils";
 
-// Two segments across the panel's inner width (its width less 24px padding and 2px border).
+// Two segments across the panel's inner width (its width less 12px padding and 2px border).
 // Glisse sizes every segment from --lg-tab-width, so a percentage would resolve per element.
-const fill = { "--lg-tab-width": "calc((min(23rem, 100vw - 2rem) - 26px) / 2)" } as CSSProperties;
-const chatApps = ["Claude", "ChatGPT", "Gemini", "Grok", "Perplexity"] as const;
+const fill = { "--lg-tab-width": "calc((min(23.25rem, 100vw - 2rem) - 14px) / 2)" } as CSSProperties;
+const tab = (icon: ReactNode, text: string) => <span className="inline-flex items-center gap-1.5 whitespace-nowrap">{icon}{text}</span>;
 const tabs = [
-  { value: "chat", label: "AI chat" },
-  { value: "code", label: <span className="whitespace-nowrap">Coding agents</span> },
+  { value: "code", label: tab(<Terminal size={15} aria-hidden />, "Coding agents") },
+  { value: "chat", label: tab(<MessageCircle size={15} aria-hidden />, "AI Chat") },
 ];
 
-// A command is too long for one line at this width, so it wraps in full under its Copy button
-// instead of scrolling inside a field; the $ prompt is decoration and stays out of selections.
-function Command({ icon, name, command }: { icon: Provider; name: string; command: string }) {
-  const code = useRef<HTMLElement>(null);
-  const [status, copy] = useCopy(command, () => { if (code.current) getSelection()?.selectAllChildren(code.current); });
-  return <div className="space-y-2 px-4 py-3">
-    <div className="flex items-center gap-3 font-medium">
-      <ProviderIcon name={icon} />{name}
-      <Button size="md" variant="filled" className="ml-auto min-w-20" aria-label={"Copy " + name + " command"} onClick={copy}>
-        <span aria-live="polite">{status}</span>
-      </Button>
-    </div>
-    <code ref={code} className="block select-all rounded-xl border bg-card px-3 py-1.5 font-mono text-xs leading-normal shadow-sm [overflow-wrap:anywhere] before:select-none before:text-muted-foreground before:content-['$_']">{command}</code>
-  </div>;
+type App = { icon: Provider; name: string; detail: string; href: string };
+const coding: App[] = [
+  { icon: "Claude", name: "Claude Code", detail: "Opens in your terminal", href: agentLinks.claudeCode },
+  { icon: "Codex", name: "Codex", detail: "Opens in the Codex app", href: agentLinks.codex },
+  { icon: "Cursor", name: "Cursor", detail: "Opens in the Cursor agent", href: agentLinks.cursor },
+];
+const chat: App[] = [
+  { icon: "Claude", name: "Claude", detail: "From the Claude directory", href: claudeDirectoryURL },
+  { icon: "ChatGPT", name: "ChatGPT", detail: "Paste the URL in Plugins", href: chatgptPluginsURL },
+  { icon: "Cursor", name: "Cursor", detail: "One-click install from Cursor", href: cursorInstallURL },
+];
+
+const row = "flex h-[3.25rem] items-center gap-3 rounded-[0.625rem] pl-2.5 pr-3";
+const pressable = "hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+// Not hover:bg-accent: the theme's light --accent is near-black, which hides the dark label.
+const footer = "flex h-11 w-full items-center justify-center gap-2 rounded-[0.625rem] bg-muted font-medium hover:bg-foreground/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+// Claude's mark is drawn white on its own orange; the others are white on black.
+function Badge({ icon, className }: { icon: Provider; className?: string }) {
+  return <span aria-hidden className={cn("flex size-8 shrink-0 items-center justify-center rounded-full text-white [&_svg]:size-[18px]",
+    icon === "Claude" ? "bg-[#d97757] [&_path]:fill-white" : "bg-black dark:ring-1 dark:ring-white/20", className)}>
+    <ProviderIcon name={icon} />
+  </span>;
+}
+
+function Name({ app }: { app: App }) {
+  return <>
+    <Badge icon={app.icon} />
+    <span className="min-w-0 flex-1 leading-tight">
+      <span className="block truncate font-medium">{app.name}</span>
+      <span className="block truncate text-xs text-muted-foreground">{app.detail}</span>
+    </span>
+  </>;
+}
+
+function Action({ text }: { text: string }) {
+  return <span className="inline-flex shrink-0 items-center gap-1 text-sm text-muted-foreground">{text}<ArrowUpRight size={14} aria-hidden /></span>;
+}
+
+// Web links open in a new tab so the page stays put; app links hand off to the installed app.
+function external(href: string) {
+  return href.startsWith("https:") ? { target: "_blank", rel: "noreferrer" } : {};
 }
 
 export function ConnectWaterloo() {
-  const [tab, setTab] = useState("chat");
-  const panel = useRef<HTMLDivElement>(null);
-  return <Popover>
+  const [view, setView] = useState("code");
+  // Text the clipboard refused, shown selected for copying by hand; n re-selects on each refusal.
+  const [manual, setManual] = useState<{ text: string; n: number }>();
+  const manualField = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => { manualField.current?.focus(); manualField.current?.select(); }, [manual]);
+  const refused = (text: string) => () => setManual(prior => ({ text, n: (prior?.n ?? 0) + 1 }));
+
+  return <Popover onOpenChange={open => { if (!open) setManual(undefined); }}>
     {/* The tint is painted over an opaque page-colour fill: on desktop the pill sits over the hero
         drawing, and a see-through fill let it pull the label below 4.5:1 contrast. */}
     <PopoverTrigger className="group inline-flex min-h-12 items-center gap-2.5 rounded-full border border-[#8a4525]/30 bg-background bg-[linear-gradient(var(--tint),var(--tint))] py-1.5 pl-2 pr-4 font-medium text-[#8a4525] ring-offset-background [--tint:rgb(138_69_37/0.06)] hover:[--tint:rgb(138_69_37/0.1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:border-[#ffd49b]/30 dark:text-[#ffd49b] dark:[--tint:rgb(255_212_155/0.07)] dark:hover:[--tint:rgb(255_212_155/0.12)]">
-      <span className="flex" aria-hidden>
-        {(["Claude", "ChatGPT", "Cursor"] as const).map(name =>
-          <span key={name} className="-ml-1.5 flex size-7 items-center justify-center rounded-full border bg-card text-foreground first:ml-0 [&_svg]:size-4">
-            <ProviderIcon name={name} />
-          </span>)}
+      <span className="flex">
+        {(["Claude", "Codex", "Cursor"] as const).map(icon =>
+          <Badge key={icon} icon={icon} className="-ml-2 size-7 ring-2 ring-background first:ml-0 dark:ring-2 dark:ring-background [&_svg]:size-4" />)}
       </span>
-      Connect Waterloo
-      <ChevronDown size={16} aria-hidden className="transition-transform group-data-[state=open]:rotate-180" />
+      <span className="whitespace-nowrap">Connect Waterloo</span>
+      <ChevronDown size={16} aria-hidden className="opacity-70 transition-transform group-data-[state=open]:rotate-180" />
     </PopoverTrigger>
-    {/* Focus the panel itself on open: the first control is the URL field, which selects its text on focus. */}
-    <PopoverContent ref={panel} tabIndex={-1} align="start" sideOffset={8} collisionPadding={16} aria-label="Connect Waterloo to your AI app"
-      onOpenAutoFocus={event => { event.preventDefault(); panel.current?.focus(); }}
-      className="max-h-[var(--radix-popover-content-available-height)] w-[min(23rem,100vw-2rem)] overflow-y-auto rounded-2xl p-0 text-left text-foreground">
-      <div className="space-y-3 p-3">
-        <p className="px-1 text-sm text-muted-foreground">Search Waterloo jobs from your AI app. No login or API key required.</p>
-        <CopyLine value={endpoint} label="Waterloo MCP URL" />
-        <SegmentedControl aria-label="App type" size="md" items={tabs} value={tab} onValueChange={setTab} style={fill} />
-      </div>
-      <div className="divide-y border-t">
-        {tab === "chat" ? chatApps.map(name => <ProviderRow key={name} name={name} />) : <>
-          <Command icon="Claude" name="Claude Code" command={claudeCodeCommand} />
-          <Command icon="Codex" name="Codex" command={codexCommand} />
-          <ProviderRow name="Cursor" href={cursorInstallURL} />
-        </>}
-      </div>
-      <Link href="/agents" className="flex min-h-11 items-center justify-center gap-1.5 border-t text-sm font-medium hover:bg-muted">
-        More setup options <ArrowRight size={15} aria-hidden />
-      </Link>
+    <PopoverContent align="start" sideOffset={8} collisionPadding={16} aria-label="Connect Waterloo to your AI app"
+      className="flex max-h-[var(--radix-popover-content-available-height)] w-[min(23.25rem,100vw-2rem)] flex-col gap-1 overflow-y-auto rounded-2xl p-1.5 text-left text-foreground">
+      <SegmentedControl aria-label="App type" size="md" items={tabs} value={view} onValueChange={setView} style={fill} />
+      {view === "code" ? <>
+        {coding.map(app => <a key={app.name} href={app.href} className={cn(row, pressable)}><Name app={app} /><Action text="Open" /></a>)}
+        <CopyButton value={setupPrompts.other} label="Copy prompt for another agent" showLabel onFallback={refused(setupPrompts.other)} className={footer} />
+      </> : <>
+        {chat.map(app => app.icon === "ChatGPT"
+          ? <div key={app.name} className={row}>
+            <Name app={app} />
+            <CopyButton value={endpoint} label="Copy Waterloo MCP URL" onFallback={refused(endpoint)} className={cn("size-8 shrink-0 rounded-full text-muted-foreground", pressable)} />
+            <a href={app.href} {...external(app.href)} aria-label="Install in ChatGPT" className={cn("-mr-1.5 rounded-md px-1.5 py-1", pressable)}><Action text="Install" /></a>
+          </div>
+          : <a key={app.name} href={app.href} {...external(app.href)} className={cn(row, pressable)}><Name app={app} /><Action text="Install" /></a>)}
+        <a href={endpoint + "/?ref=waterloo.app"} {...external(endpoint)} className={footer}>Other MCP clients <ArrowUpRight size={15} aria-hidden /></a>
+      </>}
+      {manual && <textarea ref={manualField} readOnly value={manual.text} aria-label="Text to copy" rows={3}
+        className="w-full resize-none rounded-[0.625rem] border bg-card px-3 py-2 font-mono text-xs" />}
     </PopoverContent>
   </Popover>;
 }

@@ -1,9 +1,10 @@
 import Link from "next/link";
 import Image from "next/image";
-import { ChevronRight, Sparkles } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { getJobs } from "@/app/actions/jobs";
 import FaviconImage from "@/components/FaviconImage";
 import BookmarkButton from "@/components/BookmarkButton";
+import { ConnectWaterloo } from "@/components/ConnectWaterloo";
 import { getBookmarkedJobIds } from "@/app/actions/bookmarks";
 import { formatEmploymentType } from "@/lib/formatEmploymentType";
 export const dynamic = "force-dynamic";
@@ -30,9 +31,7 @@ export default async function ExplorePage() {
           <div className="absolute inset-0 hidden bg-background/30 dark:block" />
         </div>
         <h1 className="font-header text-4xl tracking-tight-04 md:text-h2">Explore</h1>
-        <Link href="/agents?connect=ai" className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground hover:opacity-90">
-          <Sparkles size={16} aria-hidden/> Connect your AI
-        </Link>
+        <ConnectWaterloo />
       </header>
 
       <div className="mt-6 md:mt-7">
