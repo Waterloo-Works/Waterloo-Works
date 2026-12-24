@@ -168,7 +168,8 @@ export default function JobForm({ mode, initialData, attachmentsOffered }: JobFo
           </label>
         </fieldset>
         {attachmentsOffered && <JobAttachments files={files} disabled={submitting || checking} onChange={setFiles} onChecking={setChecking} />}
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        {/* --destructive is a fill red and reads below 4.5:1 as text on the page in both themes. */}
+        {error && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{error}</p>}
         <button
           type="submit"
           disabled={submitting || checking}
