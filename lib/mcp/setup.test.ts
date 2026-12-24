@@ -48,9 +48,10 @@ test("Cursor's one-click link installs the public read-only connector", () => {
 });
 
 // Source: the Connect Waterloo control's Open rows, one click per coding agent with no command to paste.
+// Claude Code's link opens in the home folder, so its add must be user-scoped to reach the person's projects.
 test("each coding agent's Open link fills that app's composer with the public connector setup", () => {
   const cases = [
-    [agentLinks.claudeCode, "claude-cli://open", "q", "claude mcp add --transport http waterloo https://mcp.waterloo.app"],
+    [agentLinks.claudeCode, "claude-cli://open", "q", "claude mcp add --transport http --scope user waterloo https://mcp.waterloo.app"],
     [agentLinks.codex, "codex://new", "prompt", "codex mcp add waterloo --url https://mcp.waterloo.app"],
     [agentLinks.cursor, "cursor://anysphere.cursor-deeplink/prompt", "text", '{"mcpServers":{"waterloo":{"url":"https://mcp.waterloo.app"}}}'],
   ];
