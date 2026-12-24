@@ -20,7 +20,15 @@ export async function GET(request: NextRequest) {
       token_hash,
     })
     if (!error) {
-      if (data.user && data.session) await saveAccount(data.user)
+      if (data.user && data.session) {
+        try {
+          await saveAccount(data.user)
+        } catch (err) {
+          console.error('Email confirmation provisioning failed', err instanceof Error ? err.name : 'database')
+          await supabase.auth.signOut({ scope: 'local' })
+          redirect('/auth/error?error=Account%20setup%20failed')
+        }
+      }
       redirect(next.href)
     } else {
       // redirect the user to an error page with some instructions
