@@ -21,11 +21,6 @@ export default async function ExplorePage() {
 
   const bookmarked = await getBookmarkedJobIds();
 
-  const dmRecipientId = process.env.NEXT_PUBLIC_X_DM_RECIPIENT_ID;
-  const dmHref = dmRecipientId
-    ? `https://x.com/messages/compose?recipient_id=${dmRecipientId}`
-    : "https://x.com/onlychans1";
-
   return (
     <div className="mx-auto w-full max-w-[1640px] px-4 pb-10 pt-3 md:px-7 md:pt-5 xl:px-10">
       <header className="relative isolate flex min-h-[150px] flex-col items-start justify-center gap-4 overflow-hidden rounded-2xl border px-5 py-5 md:min-h-[clamp(160px,20vh,226px)] md:px-8">
@@ -81,14 +76,9 @@ export default async function ExplorePage() {
           <section className="space-y-3">
             <div className="font-body text-sm text-muted-foreground">
               Not what you&apos;re looking for? {" "}
-              <a
-                href={dmHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="underline"
-              >
+              <Link href="/feedback" className="underline">
                 Let us know!
-              </a>
+              </Link>
               .
             </div>
 
