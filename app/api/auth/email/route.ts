@@ -1,5 +1,6 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { Webhook } from "standardwebhooks";
+import { redeemPass } from "@/lib/auth/codeLimits";
 import { authMessages } from "@/lib/auth/mail";
 import { prisma } from "@/utils/prisma";
 import { charge } from "@/lib/directory/server";
@@ -27,6 +28,7 @@ export async function POST(request: Request) {
     await prisma.$transaction(async tx => {
       await charge(tx, "hook:" + request.headers.get("webhook-id"), 1, 600);
       for (const item of messages) {
+        if (await redeemPass(tx, item.to)) continue;
         await charge(tx, "auth:" + item.to.toLowerCase(), 5, 3600);
         await charge(tx, "site:verification", 80, 86400);
       }
