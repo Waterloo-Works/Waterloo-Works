@@ -75,12 +75,12 @@ test("tags filter by cluster, and an old link's original tag counts as its clust
   assert.deepEqual(shown("tags=finance,hardware"), ["counsel", "tax", "teleop"]);
   assert.deepEqual(shown("tags=People+Ops"), ["counsel", "recruiter"]);
   assert.deepEqual(shown("tags=Hybrid"), ["counsel", "tax", "recruiter", "teleop"]);
-  const p = new URLSearchParams("tags=People+Ops&ref=waterloo.app");
+  const p = new URLSearchParams("tags=People+Ops&ref=waterloo.app&focus=all");
   changeSearch(p, { loc: "toronto" });
-  assert.equal(p.toString(), "tags=operations&ref=waterloo.app&loc=toronto");
-  const hidden = new URLSearchParams("tags=Hybrid&ref=waterloo.app");
+  assert.equal(p.toString(), "tags=operations&ref=waterloo.app&focus=all&loc=toronto");
+  const hidden = new URLSearchParams("tags=Hybrid&ref=waterloo.app&focus=all");
   changeSearch(hidden, { loc: "toronto" });
-  assert.equal(hidden.toString(), "ref=waterloo.app&loc=toronto");
+  assert.equal(hidden.toString(), "ref=waterloo.app&focus=all&loc=toronto");
 });
 
 test("company order follows its best remaining role, without a posting volume boost", () => {
