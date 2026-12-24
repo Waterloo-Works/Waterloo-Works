@@ -95,7 +95,7 @@ function groupJobsByRegion(jobs: Jobs) {
   return sections.flatMap(({ region, cities }) => {
     // Only cities that listings actually name go in the link, so the Jobs page's filters stay readable.
     const named = cities.filter(city => jobs.some(job => atLocation(job, city)));
-    const query = region === "Remote" ? { remote: "true" } : { loc: named.join(",") };
+    const query: Record<string, string> = region === "Remote" ? { remote: "true" } : { loc: named.join(",") };
     const params = new URLSearchParams(query);
     const found = named.length ? resultsFor(jobs, filtersFrom(params)) : [];
     if (!found.length) return [];
