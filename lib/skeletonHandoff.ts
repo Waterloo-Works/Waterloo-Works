@@ -9,7 +9,8 @@
 // frame on dark hard loads before the theme script had set the dark class.
 // A skeleton's removal and its page's insertion arrive in one batch of records (one React commit, or
 // one streamed swap), before the page paints. Elapsed time counts from when the observer saw the
-// skeleton inserted, which is at most a frame before its fade starts.
+// skeleton inserted, which is at most a frame before its fade starts. A skeleton that replaces another
+// (the shell's, then the route's own on a hard load) starts its count where the first had reached.
 export const SKELETON_HANDOFF_SCRIPT = `(function () {
   var shown = new WeakMap();
   new MutationObserver(function (records) {
@@ -20,8 +21,8 @@ export const SKELETON_HANDOFF_SCRIPT = `(function () {
     records.forEach(function (r) {
       r.addedNodes.forEach(function (n) {
         if (n.nodeType !== 1) return;
-        if (n.hasAttribute("data-skeleton")) shown.set(n, now);
         var elapsed = replaced.get(r.target);
+        if (n.hasAttribute("data-skeleton")) shown.set(n, now - (elapsed || 0));
         if (elapsed !== undefined) n.getAnimations().forEach(function (a) { a.currentTime = Math.max(Number(a.currentTime) || 0, elapsed); });
       });
     });
