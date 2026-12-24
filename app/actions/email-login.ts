@@ -1,12 +1,22 @@
 "use server";
 
+import { headers } from "next/headers";
 import { z } from "zod";
 import { saveOrSignOut } from "@/lib/auth/account";
+import { chargeCodeRequest } from "@/lib/auth/codeLimits";
+import { requesterOf } from "@/lib/auth/requester";
+import { prisma } from "@/utils/prisma";
 import { createClient } from "@/utils/supabase/server";
 
 export async function requestLoginCode(address: string) {
   const parsed = z.string().trim().email().max(254).safeParse(address);
   if (!parsed.success) return false;
+  const requester = requesterOf((await headers()).get("cf-connecting-ip"));
+  try {
+    await prisma.$transaction(tx => chargeCodeRequest(tx, requester, parsed.data));
+  } catch {
+    return false;
+  }
   const client = await createClient();
   const { error } = await client.auth.signInWithOtp({ email: parsed.data });
   return !error;
