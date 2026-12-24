@@ -8,6 +8,7 @@ import QueryProvider from "@/providers/QueryProvider";
 import { PostHogProvider } from "@/providers/PostHogProvider";
 import { ThemeProvider } from "@/providers/ThemeProvider";
 import { Suspense } from "react";
+import { SKELETON_HANDOFF_SCRIPT } from "@/lib/skeletonHandoff";
 
 const siteUrl = process.env.NEXT_PUBLIC_APP_URL ||
     (process.env.NODE_ENV === "production" ? "https://waterloo.app" : "http://localhost:3000");
@@ -63,6 +64,7 @@ export default function RootLayout({
 	return (
     <html lang="en" suppressHydrationWarning>
             <body className={`antialiased font-body tracking-wide-01 leading-body`}>
+              <script dangerouslySetInnerHTML={{ __html: SKELETON_HANDOFF_SCRIPT }} />
               <ThemeProvider>
                 <PostHogProvider>
                   <SessionProvider>

@@ -9,7 +9,7 @@ import { useSignedIn } from "@/components/ShellViews";
 
 // Loading views drawn with each page's own container, card classes and line heights, so the page
 // replaces its loading view in place. Text that never changes, like a page title, is drawn for real.
-// data-skeleton marks a whole-page loading view for ShellViews.
+// data-skeleton marks a whole-page loading view, whose fade the page continues (lib/skeletonHandoff.ts).
 
 function Loading({ label }: { label: string }) {
   return <span className="sr-only">{label}</span>;
