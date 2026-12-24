@@ -63,8 +63,10 @@ export default function RootLayout({
 }>) {
 	return (
     <html lang="en" suppressHydrationWarning>
-            <body className={`antialiased font-body tracking-wide-01 leading-body`}>
+            <head>
               <script dangerouslySetInnerHTML={{ __html: SKELETON_HANDOFF_SCRIPT }} />
+            </head>
+            <body className={`antialiased font-body tracking-wide-01 leading-body`}>
               <ThemeProvider>
                 <PostHogProvider>
                   <SessionProvider>

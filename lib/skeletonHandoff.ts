@@ -5,6 +5,8 @@
 // It must run as the HTML is parsed: on a hard load the server streams the page in place of the
 // skeleton before React hydrates, so an effect would attach too late. The root layout renders once
 // per document, so one observer serves every later client navigation as well.
+// It belongs in <head>: placed ahead of the theme script in <body>, it let Chrome paint one white
+// frame on dark hard loads before the theme script had set the dark class.
 // A skeleton's removal and its page's insertion arrive in one batch of records (one React commit, or
 // one streamed swap), before the page paints. Elapsed time counts from when the observer saw the
 // skeleton inserted, which is at most a frame before its fade starts.
