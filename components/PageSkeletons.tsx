@@ -5,7 +5,7 @@ import { Skeleton, SkeletonLine as Line } from "@/components/ui/skeleton";
 import ExploreHeader from "@/components/ExploreHeader";
 import SavedSignedOut from "@/components/SavedSignedOut";
 import { JobSearchSkeleton } from "@/components/job-search/JobSearchSkeleton";
-import { useSignedIn } from "@/components/ShellViews";
+import { useSignedIn } from "@/components/SignedIn";
 
 // Loading views drawn with each page's own container, card classes and line heights, so the page
 // replaces its loading view in place. Text that never changes, like a page title, is drawn for real.
