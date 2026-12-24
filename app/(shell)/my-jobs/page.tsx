@@ -79,8 +79,8 @@ export default async function MyJobsPage() {
                             >
 								<div className="space-y-4">
 									{/* Header with Status Badge */}
-									<div className="flex items-start justify-between gap-4">
-										<div className="flex items-start gap-3 flex-1">
+									<div className="flex flex-col items-start gap-2 sm:flex-row sm:justify-between sm:gap-4">
+										<div className="flex items-start gap-3 sm:flex-1">
 											<FaviconImage
 												src={job.companyImageUrl}
 												company={job.company}

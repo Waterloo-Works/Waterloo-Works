@@ -51,8 +51,8 @@ export default async function AdminPage() {
             {pendingJobs.map((job) => (
               <div key={job.id} className="rounded-2xl bg-card p-6 ring-1 ring-border shadow-sm">
                 <div className="space-y-4">
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="flex items-start gap-3 flex-1">
+                  <div className="flex flex-col items-start gap-2 sm:flex-row sm:justify-between sm:gap-4">
+                    <div className="flex items-start gap-3 sm:flex-1">
                       <FaviconImage src={getFaviconUrl(job.companyUrl)} company={job.company} />
                       <h3 className="font-header text-xl md:text-2xl font-semibold text-foreground">{job.position}</h3>
                     </div>
