@@ -1,27 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef } from "react";
 import { Button } from "glisse";
-
-export function useCopy(value: string, select: () => void) {
-  const [status, setStatus] = useState("Copy");
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(value);
-      setStatus("Copied");
-    } catch {
-      select();
-      setStatus("Selected");
-    }
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => setStatus("Copy"), 2200);
-  }
-
-  return [status, copy] as const;
-}
+import { useCopy } from "@/hooks/useCopy";
 
 export function CopyLine({ value, label }: { value: string; label: string }) {
   const field = useRef<HTMLInputElement>(null);

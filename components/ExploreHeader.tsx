@@ -1,6 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
-import { Sparkles } from "lucide-react";
+import { ConnectWaterloo } from "@/components/ConnectWaterloo";
 
 // Shared by the Explore page and its loading view, so the banner is already in place while jobs load.
 export default function ExploreHeader() {
@@ -12,9 +11,7 @@ export default function ExploreHeader() {
         <div className="absolute inset-0 hidden bg-background/30 dark:block" />
       </div>
       <h1 className="font-header text-4xl tracking-tight-04 md:text-h2">Explore</h1>
-      <Link href="/agents?connect=ai" className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90">
-        <Sparkles size={16} aria-hidden/> Connect your AI
-      </Link>
+      <ConnectWaterloo />
     </header>
   );
 }

@@ -19,7 +19,8 @@ const steps = {
   Cursor: <>Open the <Open href={cursorInstallURL} text="Cursor installer" /> and confirm the Waterloo URL. To add it manually, use the URL above in your MCP settings.</>,
 };
 
-export function ProviderRow({ name, href = directory[name] }: { name: keyof typeof steps | "Claude"; href?: string }) {
+function ProviderRow({ name }: { name: keyof typeof steps | "Claude" }) {
+  const href = directory[name];
   const label = <span className="inline-flex items-center gap-3 font-medium"><ProviderIcon name={name} />{name}</span>;
   if (href) return (
     <a className={row} href={href} target="_blank" rel="noreferrer" aria-label={"Connect Waterloo to " + name}>
