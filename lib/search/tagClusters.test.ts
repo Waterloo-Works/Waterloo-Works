@@ -2,8 +2,8 @@ import { strict as assert } from "node:assert";
 import test from "node:test";
 import { tagCluster, tagClusters } from "./tagClusters.ts";
 
-// Requested: "too many specific tags that can be clustered up better", with no duplicates and no
-// work-arrangement tags in the Tags filter. These are the 26 tags the public jobs feed carried then.
+// Requested: the Tags filter offers a few broad clusters, with no duplicates and no work-arrangement
+// tags. These are the 26 tags the public jobs feed carried then.
 const publicTags = {
   "On-site": null, "Hybrid": null, "Local or remote": null, "Remote": null,
   "Engineering": "engineering", "Platform Engineering & Infrastructure": "engineering", "Security & IT": "engineering",
