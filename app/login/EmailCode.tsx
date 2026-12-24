@@ -14,7 +14,9 @@ export function EmailCode({ alternatives }: { alternatives?: ReactNode }) {
   const [code, setCode] = useState("");
   const [pending, start] = useTransition();
   const [error, setError] = useState("");
+  const emailField = useRef<HTMLInputElement>(null);
   const codeField = useRef<HTMLInputElement>(null);
+  const submitButton = useRef<HTMLButtonElement>(null);
   const sent = expiresAt > 0;
   const secondsLeft = Math.max(0, Math.ceil((expiresAt - now) / 1000));
   const expired = sent && secondsLeft === 0;
@@ -22,7 +24,6 @@ export function EmailCode({ alternatives }: { alternatives?: ReactNode }) {
   // Ticks four times a second so the shown second never skips when the interval drifts.
   useEffect(() => {
     if (!expiresAt) return;
-    codeField.current?.focus();
     const timer = setInterval(() => {
       const time = Date.now();
       setNow(time);
@@ -30,6 +31,14 @@ export function EmailCode({ alternatives }: { alternatives?: ReactNode }) {
     }, 250);
     return () => clearInterval(timer);
   }, [expiresAt]);
+
+  // Disabling the focused control (the code field at expiry, a field or button while a request runs) drops focus to the
+  // page, stranding keyboard and screen-reader users; once the step settles, focus moves to what it now asks for.
+  useEffect(() => {
+    const focused = document.activeElement as HTMLElement & { disabled?: boolean } | null;
+    if (pending || (focused && focused !== document.body && !focused.disabled)) return;
+    (expired ? submitButton : sent ? codeField : emailField).current?.focus();
+  }, [pending, expired, sent]);
 
   const send = async () => {
     // Supabase starts the code's lifetime while handling this request, so counting from before it never overstates the time left.
@@ -68,12 +77,12 @@ export function EmailCode({ alternatives }: { alternatives?: ReactNode }) {
         <p role="timer" className="text-sm text-muted-foreground tabular-nums">
           {expired ? "Code expired" : `Expires in ${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, "0")}`}
         </p>
-      </> : <input required autoFocus type="email" autoComplete="email" aria-label="Email address" placeholder="Email"
+      </> : <input ref={emailField} required autoFocus type="email" autoComplete="email" aria-label="Email address" placeholder="Email"
         value={email} onChange={e => setEmail(e.target.value)} disabled={pending}
         className="w-full px-4 py-3 rounded-xl border bg-background" />}
       {/* Dark mode's --destructive is a fill red that reads about 1.4:1 as text on the card. */}
       {error && <p role="alert" className="text-sm text-destructive dark:text-red-300">{error}</p>}
-      <button type="submit" disabled={pending} className="w-full rounded-xl bg-primary text-primary-foreground py-3.5 font-medium disabled:opacity-60">
+      <button ref={submitButton} type="submit" disabled={pending} className="w-full rounded-xl bg-primary text-primary-foreground py-3.5 font-medium disabled:opacity-60">
         {pending ? "Please wait…" : !sent ? "Continue" : expired ? "Send again" : "Sign in"}
       </button>
       {sent && <button type="button" className="text-sm underline" onClick={() => { setExpiresAt(0); setCode(""); setError(""); }}>Change email</button>}
