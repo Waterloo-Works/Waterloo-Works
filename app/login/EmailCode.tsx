@@ -21,15 +21,20 @@ export function EmailCode({ alternatives }: { alternatives?: ReactNode }) {
   const secondsLeft = Math.max(0, Math.ceil((expiresAt - now) / 1000));
   const expired = sent && secondsLeft === 0;
 
-  // Ticks four times a second so the shown second never skips when the interval drifts.
+  // Each tick lands when the shown second changes, so the step turns to expired at expiresAt itself; a fixed interval
+  // could show 0:01 for up to one interval longer, after Supabase has already expired the code.
   useEffect(() => {
     if (!expiresAt) return;
-    const timer = setInterval(() => {
-      const time = Date.now();
-      setNow(time);
-      if (time >= expiresAt) clearInterval(timer);
-    }, 250);
-    return () => clearInterval(timer);
+    let timer: ReturnType<typeof setTimeout>;
+    const schedule = (time: number) => {
+      timer = setTimeout(() => {
+        const next = Date.now();
+        setNow(next);
+        if (next < expiresAt) schedule(next);
+      }, (expiresAt - time) % 1000 || 1000);
+    };
+    schedule(Date.now());
+    return () => clearTimeout(timer);
   }, [expiresAt]);
 
   // Disabling the focused control (the code field at expiry, a field or button while a request runs) drops focus to the
@@ -46,7 +51,7 @@ export function EmailCode({ alternatives }: { alternatives?: ReactNode }) {
     const result = await requestLoginCode(email);
     if (result === "sent") {
       setCode("");
-      setNow(requestedAt);
+      setNow(Date.now());
       setExpiresAt(requestedAt + CODE_LIFETIME_MS);
     } else setError(result === "limited" ? "Too many codes. Try again later." : "Couldn't send a code. Try again.");
   };
