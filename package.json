@@ -24,7 +24,7 @@
 		"seo:urls:raw": "tsx scripts/get-all-urls.ts raw",
 		"seo:urls:export": "tsx scripts/get-all-urls.ts export",
 		"seo:urls:indexnow": "tsx scripts/get-all-urls.ts indexnow",
-		"test": "node --test lib/browserCache.test.ts lib/db/hyperdrive.test.ts lib/auth/provision-user.test.ts lib/auth/mail.test.ts lib/profile/security.test.ts lib/directory/policy.test.ts lib/favicon.test.ts lib/events.test.ts lib/search/*.test.ts lib/mcp/setup.test.ts lib/agentGuide.test.ts lib/listingBrand.test.ts lib/share/glimmer.test.ts lib/mcp/handler.test.ts lib/matching.test.ts lib/resume/review/*.test.ts lib/drafts/draft.test.ts lib/postings/*.test.ts"
+		"test": "node --test lib/browserCache.test.ts lib/db/hyperdrive.test.ts lib/auth/provision-user.test.ts lib/auth/mail.test.ts lib/profile/security.test.ts lib/directory/policy.test.ts lib/favicon.test.ts lib/events.test.ts lib/search/*.test.ts lib/mcp/setup.test.ts lib/agentGuide.test.ts lib/listingBrand.test.ts lib/share/glimmer.test.ts lib/mcp/handler.test.ts lib/matching.test.ts lib/resume/review/*.test.ts lib/drafts/draft.test.ts lib/postings/*.test.ts scripts/build-preview.test.ts"
 	},
 	"dependencies": {
 		"@hookform/resolvers": "^4.1.3",
