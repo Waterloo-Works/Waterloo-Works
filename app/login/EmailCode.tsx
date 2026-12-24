@@ -1,22 +1,51 @@
 "use client";
 
-import { useState, useTransition, type ReactNode } from "react";
+import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { requestLoginCode, confirmLoginCode } from "@/app/actions/email-login";
 import { afterLogin } from "@/lib/auth/provision-user";
 
+// Matches Supabase Auth's email OTP expiry (600 seconds) and the code email's "It expires in 10 minutes."
+const CODE_LIFETIME_MS = 10 * 60 * 1000;
+
 export function EmailCode({ alternatives }: { alternatives?: ReactNode }) {
   const [email, setEmail] = useState("");
-  const [sent, setSent] = useState(false);
+  const [expiresAt, setExpiresAt] = useState(0);
+  const [now, setNow] = useState(0);
   const [code, setCode] = useState("");
   const [pending, start] = useTransition();
   const [error, setError] = useState("");
+  const codeField = useRef<HTMLInputElement>(null);
+  const sent = expiresAt > 0;
+  const secondsLeft = Math.max(0, Math.ceil((expiresAt - now) / 1000));
+  const expired = sent && secondsLeft === 0;
+
+  // Ticks four times a second so the shown second never skips when the interval drifts.
+  useEffect(() => {
+    if (!expiresAt) return;
+    codeField.current?.focus();
+    const timer = setInterval(() => {
+      const time = Date.now();
+      setNow(time);
+      if (time >= expiresAt) clearInterval(timer);
+    }, 250);
+    return () => clearInterval(timer);
+  }, [expiresAt]);
+
+  const send = async () => {
+    // Supabase starts the code's lifetime while handling this request, so counting from before it never overstates the time left.
+    const requestedAt = Date.now();
+    const result = await requestLoginCode(email);
+    if (result === "sent") {
+      setCode("");
+      setNow(requestedAt);
+      setExpiresAt(requestedAt + CODE_LIFETIME_MS);
+    } else setError(result === "limited" ? "Too many codes. Try again later." : "Couldn't send a code. Try again.");
+  };
   const submit = (entered = code) => start(async () => {
     setError("");
     try {
-      if (!sent) {
-        if (await requestLoginCode(email)) setSent(true);
-        else setError("Couldn't send a code. Try again.");
-      } else if (await confirmLoginCode(email, entered)) {
+      if (!sent || expired) await send();
+      else if (await confirmLoginCode(email, entered)) {
         const next = new URLSearchParams(window.location.search).get("next");
         window.location.assign(afterLogin(window.location.origin, next).href);
       } else setError("That code didn't work.");
@@ -33,18 +62,21 @@ export function EmailCode({ alternatives }: { alternatives?: ReactNode }) {
     <form className="space-y-3" onSubmit={e => { e.preventDefault(); submit(); }}>
       {sent ? <>
         <p className="text-sm break-words">Code sent to {email}</p>
-        <input required autoFocus aria-label="Sign-in code" className="w-full px-4 py-3 rounded-xl border bg-background"
-          autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{8}" value={code}
+        <input ref={codeField} required autoFocus aria-label="Sign-in code" className="w-full px-4 py-3 rounded-xl border bg-background disabled:opacity-60"
+          autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{8}" value={code} disabled={expired}
           placeholder="Code" onChange={e => enterCode(e.target.value)} />
+        <p role="timer" className="text-sm text-muted-foreground tabular-nums">
+          {expired ? "Code expired" : `Expires in ${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, "0")}`}
+        </p>
       </> : <input required autoFocus type="email" autoComplete="email" aria-label="Email address" placeholder="Email"
         value={email} onChange={e => setEmail(e.target.value)} disabled={pending}
         className="w-full px-4 py-3 rounded-xl border bg-background" />}
       {/* Dark mode's --destructive is a fill red that reads about 1.4:1 as text on the card. */}
       {error && <p role="alert" className="text-sm text-destructive dark:text-red-300">{error}</p>}
       <button type="submit" disabled={pending} className="w-full rounded-xl bg-primary text-primary-foreground py-3.5 font-medium disabled:opacity-60">
-        {pending ? "Please wait…" : sent ? "Sign in" : "Continue"}
+        {pending ? "Please wait…" : !sent ? "Continue" : expired ? "Send again" : "Sign in"}
       </button>
-      {sent && <button type="button" className="text-sm underline" onClick={() => { setSent(false); setCode(""); setError(""); }}>Change email</button>}
+      {sent && <button type="button" className="text-sm underline" onClick={() => { setExpiresAt(0); setCode(""); setError(""); }}>Change email</button>}
     </form>
     {!sent && alternatives}
   </>;

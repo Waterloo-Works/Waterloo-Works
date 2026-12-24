@@ -35,8 +35,9 @@ export async function POST(request: Request) {
     await Promise.all(messages.map(item => sender.send(item)));
     return Response.json({});
   } catch (err) {
-    const limited = err instanceof Error && err.message === "RATE_LIMIT";
-    return Response.json({ error: { message: limited ? "Please try again later." : "Email delivery failed." } },
-      { status: limited ? 429 : 500 });
+    // Supabase Auth reports a hook's bare 429 to the sign-in page as a 500; an error body's http_code reaches it as is.
+    if (err instanceof Error && err.message === "RATE_LIMIT")
+      return Response.json({ error: { http_code: 429, message: "Please try again later." } });
+    return Response.json({ error: { message: "Email delivery failed." } }, { status: 500 });
   }
 }
