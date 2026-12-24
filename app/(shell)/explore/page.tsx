@@ -21,11 +21,6 @@ export default async function ExplorePage() {
 
   const bookmarked = await getBookmarkedJobIds();
 
-  const dmRecipientId = process.env.NEXT_PUBLIC_X_DM_RECIPIENT_ID;
-  const dmHref = dmRecipientId
-    ? `https://x.com/messages/compose?recipient_id=${dmRecipientId}`
-    : "https://x.com/onlychans1";
-
   return (
     <div className="mx-auto w-full max-w-[1640px] px-4 pb-10 pt-6 md:px-7 md:pt-10 xl:px-10">
       <script dangerouslySetInnerHTML={{ __html: captureSnippet }} />
