@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
 import { CampusBackdrop } from "@/components/CampusBackdrop";
+import { ConnectWaterloo } from "@/components/ConnectWaterloo";
 import { WelcomeHeader } from "@/components/WelcomeHeader";
 
 export default async function Home() {
@@ -19,12 +20,15 @@ export default async function Home() {
       <p className="mx-auto mt-5 max-w-sm text-pretty text-base leading-relaxed text-foreground/85 md:mx-0 md:max-w-[36%] lg:text-lg">
         An unofficial job board for the Waterloo community.
       </p>
-      <Link
-        href="/job-search"
-        className="mt-7 inline-flex min-h-12 items-center self-center rounded-full bg-primary px-6 py-3.5 font-medium text-primary-foreground transition-opacity hover:opacity-90 md:self-start"
-      >
-        Explore jobs
-      </Link>
+      <div className="mt-7 flex flex-wrap items-center justify-center gap-3 md:justify-start">
+        <Link
+          href="/job-search"
+          className="inline-flex min-h-12 items-center rounded-full bg-primary px-6 py-3.5 font-medium text-primary-foreground transition-opacity hover:opacity-90"
+        >
+          Explore jobs
+        </Link>
+        <ConnectWaterloo />
+      </div>
     </main>
     <footer className="mx-auto flex w-full max-w-6xl flex-wrap justify-center gap-x-5 gap-y-1 px-5 py-5 text-sm text-foreground/85 sm:px-10 md:justify-start [&_a:hover]:underline [&_a]:py-2">
       <Link href="/companies">Companies</Link><Link href="/post-job">Post a job</Link>
