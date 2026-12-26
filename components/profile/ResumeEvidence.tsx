@@ -34,7 +34,7 @@ function EmployerSite({ company, links }: { company: string; links: Preview["lin
   }
   if (!eligible(company)) return null;
   return (
-    <div className="mt-1 text-xs text-zinc-600" aria-live="polite">
+    <div className="mt-1 text-xs text-muted-foreground" aria-live="polite">
       {status && <span>{status} </span>}
       {url ? (
         <a className="underline" href={url} target="_blank" rel="noopener noreferrer">
@@ -60,11 +60,11 @@ export function ResumeEvidence({ review, links }: Preview) {
   return (
     <div className="space-y-3 text-sm">
       {!!review.workHistory.length && (
-        <details className="rounded-lg border bg-white px-4 py-3">
+        <details className="rounded-lg border bg-card px-4 py-3">
           <summary className="cursor-pointer font-medium">
             Work history ({review.workHistory.length})
           </summary>
-          <p className="mt-3 text-xs text-zinc-600">
+          <p className="mt-3 text-xs text-muted-foreground">
             Website lookups send only the employer name to Epochal. Results stay in this review.
           </p>
           {review.workHistory.map((job, i) => (
@@ -72,12 +72,12 @@ export function ResumeEvidence({ review, links }: Preview) {
               <p className="font-medium">
                 {job.company} · {job.position}
               </p>
-              <p className="mt-1 text-xs text-zinc-600">
+              <p className="mt-1 text-xs text-muted-foreground">
                 {[job.location, job.startDate + " – " + job.endDate].filter(Boolean).join(" · ")}
               </p>
               <EmployerSite company={job.company} links={links} />
               {job.highlights && (
-                <ul className="ml-4 mt-2 list-disc space-y-1 text-zinc-700">
+                <ul className="ml-4 mt-2 list-disc space-y-1 text-foreground">
                   {job.highlights.map((point, k) => (
                     <li key={k}>{point.text}</li>
                   ))}
@@ -88,7 +88,7 @@ export function ResumeEvidence({ review, links }: Preview) {
         </details>
       )}
       {!!review.projects.length && (
-        <details className="rounded-lg border bg-white px-4 py-3">
+        <details className="rounded-lg border bg-card px-4 py-3">
           <summary className="cursor-pointer font-medium">Projects ({review.projects.length})</summary>
           {review.projects.map((p, i) => (
             <p className="mt-3" key={i}>
@@ -97,21 +97,21 @@ export function ResumeEvidence({ review, links }: Preview) {
           ))}
         </details>
       )}
-      <details className="rounded-lg border bg-white px-4 py-3">
+      <details className="rounded-lg border bg-card px-4 py-3">
         <summary className="cursor-pointer font-medium">Search resume text</summary>
         <input
           type="search"
           value={query}
           aria-label="Search resume text"
           onChange={(e) => setQuery(e.target.value)}
-          className="mt-3 w-full rounded-md border p-2"
+          className="mt-3 w-full rounded-md border border-input bg-background p-2 text-foreground placeholder:text-muted-foreground"
           placeholder="Search skills, companies or keywords"
         />
         <div className="mt-2 max-h-60 divide-y overflow-auto">
-          {!ids.length && <p className="py-3 text-zinc-500">No matching lines.</p>}
+          {!ids.length && <p className="py-3 text-muted-foreground">No matching lines.</p>}
           {ids.slice(0, 200).map((id) => (
             <div className="py-2" key={id}>
-              <div className="text-xs text-zinc-500">
+              <div className="text-xs text-muted-foreground">
                 {review.lines[id].section} · Line {id + 1}
               </div>
               {review.lines[id].text}

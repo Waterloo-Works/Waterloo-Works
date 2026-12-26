@@ -192,7 +192,7 @@ export default function EditProfilePage() {
     return (
       <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
         <div className="text-center">
-          <p className="text-zinc-600">Loading profile...</p>
+          <p className="text-muted-foreground">Loading profile...</p>
         </div>
       </div>
     );
@@ -218,11 +218,11 @@ export default function EditProfilePage() {
       </div>
 
       <section
-        className="mb-8 rounded-lg border border-zinc-200 bg-white p-4 text-zinc-900 [color-scheme:light] sm:p-6"
+        className="mb-8 rounded-lg border border-border bg-card p-4 sm:p-6"
         aria-label="Resume"
       >
-        <h2 className="mb-4 text-lg font-semibold text-zinc-900">
-          Resume <span className="text-sm font-normal text-zinc-500">Optional</span>
+        <h2 className="mb-4 text-lg font-semibold text-foreground">
+          Resume <span className="text-sm font-normal text-muted-foreground">Optional</span>
         </h2>
         <ResumeUploader
           current={formData}
@@ -232,31 +232,31 @@ export default function EditProfilePage() {
           onStage={stage}
         />
       </section>
-      <form onSubmit={handleSubmit} className="ph-no-capture ph-mask text-zinc-900 [color-scheme:light]">
+      <form onSubmit={handleSubmit} className="ph-no-capture ph-mask">
         <fieldset className="min-w-0 space-y-8 disabled:opacity-60" disabled={saving || reviewing}>
           {/* Basic Info */}
-          <section className="rounded-lg border border-zinc-200 bg-white p-6">
-            <h2 className="mb-4 text-lg font-semibold text-zinc-900">Basic Info</h2>
+          <section className="rounded-lg border border-border bg-card p-6">
+            <h2 className="mb-4 text-lg font-semibold text-foreground">Basic Info</h2>
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-zinc-700">Headline</label>
+                <label className="block text-sm font-medium text-foreground">Headline</label>
                 <input
                   type="text"
                   value={formData.headline}
                   onChange={(e) => setFormData({ ...formData, headline: e.target.value })}
                   placeholder="e.g., Software Engineer | React & Node.js"
-                  className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none focus:ring-1 focus:ring-zinc-900"
+                  className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-zinc-700">Location</label>
+                <label className="block text-sm font-medium text-foreground">Location</label>
                 <input
                   type="text"
                   value={formData.location}
                   onChange={(e) => setFormData({ ...formData, location: e.target.value })}
                   placeholder="e.g., Waterloo, ON"
-                  className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none focus:ring-1 focus:ring-zinc-900"
+                  className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
                 />
               </div>
 
@@ -266,9 +266,9 @@ export default function EditProfilePage() {
                     type="checkbox"
                     checked={formData.openToRemote}
                     onChange={(e) => setFormData({ ...formData, openToRemote: e.target.checked })}
-                    className="h-4 w-4 rounded border-zinc-300 text-zinc-900 focus:ring-zinc-900"
+                    className="h-4 w-4 accent-primary"
                   />
-                  <span className="text-sm text-zinc-700">Open to remote work</span>
+                  <span className="text-sm text-foreground">Open to remote work</span>
                 </label>
 
                 <label className="flex items-center gap-2">
@@ -281,31 +281,31 @@ export default function EditProfilePage() {
                         openToRelocation: e.target.checked,
                       })
                     }
-                    className="h-4 w-4 rounded border-zinc-300 text-zinc-900 focus:ring-zinc-900"
+                    className="h-4 w-4 accent-primary"
                   />
-                  <span className="text-sm text-zinc-700">Open to relocation</span>
+                  <span className="text-sm text-foreground">Open to relocation</span>
                 </label>
               </div>
             </div>
           </section>
 
           {/* Experience */}
-          <section className="rounded-lg border border-zinc-200 bg-white p-6">
-            <h2 className="mb-4 text-lg font-semibold text-zinc-900">Experience</h2>
+          <section className="rounded-lg border border-border bg-card p-6">
+            <h2 className="mb-4 text-lg font-semibold text-foreground">Experience</h2>
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-zinc-700">Current Role</label>
+                <label className="block text-sm font-medium text-foreground">Current Role</label>
                 <input
                   type="text"
                   value={formData.currentRole}
                   onChange={(e) => setFormData({ ...formData, currentRole: e.target.value })}
                   placeholder="e.g., Senior Software Engineer"
-                  className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none focus:ring-1 focus:ring-zinc-900"
+                  className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-zinc-700">Years of Experience</label>
+                <label className="block text-sm font-medium text-foreground">Years of Experience</label>
                 <input
                   type="number"
                   value={formData.yearsOfExperience || ""}
@@ -317,26 +317,26 @@ export default function EditProfilePage() {
                   }
                   placeholder="e.g., 5"
                   min="0"
-                  className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none focus:ring-1 focus:ring-zinc-900"
+                  className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-zinc-700">Experience Summary</label>
+                <label className="block text-sm font-medium text-foreground">Experience Summary</label>
                 <textarea
                   value={formData.experienceSummary}
                   onChange={(e) => setFormData({ ...formData, experienceSummary: e.target.value })}
                   placeholder="Describe your work experience, key achievements, and responsibilities..."
                   rows={4}
-                  className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none focus:ring-1 focus:ring-zinc-900"
+                  className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
                 />
               </div>
             </div>
           </section>
 
           {/* Skills */}
-          <section className="rounded-lg border border-zinc-200 bg-white p-6">
-            <h2 className="mb-4 text-lg font-semibold text-zinc-900">Skills</h2>
+          <section className="rounded-lg border border-border bg-card p-6">
+            <h2 className="mb-4 text-lg font-semibold text-foreground">Skills</h2>
             <div className="space-y-4">
               <SkillsInput
                 skills={formData.skills}
@@ -356,33 +356,33 @@ export default function EditProfilePage() {
           </section>
 
           {/* Education */}
-          <section className="rounded-lg border border-zinc-200 bg-white p-6">
-            <h2 className="mb-4 text-lg font-semibold text-zinc-900">Education</h2>
+          <section className="rounded-lg border border-border bg-card p-6">
+            <h2 className="mb-4 text-lg font-semibold text-foreground">Education</h2>
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-zinc-700">Degree</label>
+                <label className="block text-sm font-medium text-foreground">Degree</label>
                 <input
                   type="text"
                   value={formData.degree}
                   onChange={(e) => setFormData({ ...formData, degree: e.target.value })}
                   placeholder="e.g., Bachelor of Computer Science"
-                  className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none focus:ring-1 focus:ring-zinc-900"
+                  className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-zinc-700">School</label>
+                <label className="block text-sm font-medium text-foreground">School</label>
                 <input
                   type="text"
                   value={formData.school}
                   onChange={(e) => setFormData({ ...formData, school: e.target.value })}
                   placeholder="e.g., University of Waterloo"
-                  className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none focus:ring-1 focus:ring-zinc-900"
+                  className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-zinc-700">Graduation Year</label>
+                <label className="block text-sm font-medium text-foreground">Graduation Year</label>
                 <input
                   type="number"
                   value={formData.graduationYear || ""}
@@ -395,15 +395,15 @@ export default function EditProfilePage() {
                   placeholder="e.g., 2020"
                   min="1950"
                   max={new Date().getFullYear() + 10}
-                  className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none focus:ring-1 focus:ring-zinc-900"
+                  className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
                 />
               </div>
             </div>
           </section>
 
           {/* Job Preferences */}
-          <section className="rounded-lg border border-zinc-200 bg-white p-6">
-            <h2 className="mb-4 text-lg font-semibold text-zinc-900">Job Preferences</h2>
+          <section className="rounded-lg border border-border bg-card p-6">
+            <h2 className="mb-4 text-lg font-semibold text-foreground">Job Preferences</h2>
             <div className="space-y-4">
               <SkillsInput
                 skills={formData.desiredRoles}
@@ -420,7 +420,7 @@ export default function EditProfilePage() {
               />
 
               <div>
-                <label className="block text-sm font-medium text-zinc-700">Employment Types</label>
+                <label className="block text-sm font-medium text-foreground">Employment Types</label>
                 <div className="mt-2 space-y-2">
                   {(["FULL_TIME", "PART_TIME", "CONTRACT", "INTERNSHIP"] as EmploymentType[]).map(
                     (type) => (
@@ -441,9 +441,9 @@ export default function EditProfilePage() {
                               });
                             }
                           }}
-                          className="h-4 w-4 rounded border-zinc-300 text-zinc-900 focus:ring-zinc-900"
+                          className="h-4 w-4 accent-primary"
                         />
-                        <span className="text-sm text-zinc-700">{type.replace("_", " ")}</span>
+                        <span className="text-sm text-foreground">{type.replace("_", " ")}</span>
                       </label>
                     ),
                   )}
@@ -452,7 +452,7 @@ export default function EditProfilePage() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-zinc-700">Min Salary ($)</label>
+                  <label className="block text-sm font-medium text-foreground">Min Salary ($)</label>
                   <input
                     type="number"
                     value={formData.minSalary || ""}
@@ -465,12 +465,12 @@ export default function EditProfilePage() {
                     placeholder="e.g., 100000"
                     min="0"
                     step="1000"
-                    className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none focus:ring-1 focus:ring-zinc-900"
+                    className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-zinc-700">Max Salary ($)</label>
+                  <label className="block text-sm font-medium text-foreground">Max Salary ($)</label>
                   <input
                     type="number"
                     value={formData.maxSalary || ""}
@@ -483,7 +483,7 @@ export default function EditProfilePage() {
                     placeholder="e.g., 150000"
                     min="0"
                     step="1000"
-                    className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none focus:ring-1 focus:ring-zinc-900"
+                    className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
                   />
                 </div>
               </div>
@@ -491,57 +491,57 @@ export default function EditProfilePage() {
           </section>
 
           {/* Links */}
-          <section className="rounded-lg border border-zinc-200 bg-white p-6">
-            <h2 className="mb-4 text-lg font-semibold text-zinc-900">Links</h2>
+          <section className="rounded-lg border border-border bg-card p-6">
+            <h2 className="mb-4 text-lg font-semibold text-foreground">Links</h2>
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-zinc-700">LinkedIn</label>
+                <label className="block text-sm font-medium text-foreground">LinkedIn</label>
                 <input
                   type="url"
                   value={formData.linkedinUrl}
                   onChange={(e) => setFormData({ ...formData, linkedinUrl: e.target.value })}
                   placeholder="https://linkedin.com/in/yourprofile"
-                  className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none focus:ring-1 focus:ring-zinc-900"
+                  className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-zinc-700">GitHub</label>
+                <label className="block text-sm font-medium text-foreground">GitHub</label>
                 <input
                   type="url"
                   value={formData.githubUrl}
                   onChange={(e) => setFormData({ ...formData, githubUrl: e.target.value })}
                   placeholder="https://github.com/yourusername"
-                  className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none focus:ring-1 focus:ring-zinc-900"
+                  className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-zinc-700">Portfolio</label>
+                <label className="block text-sm font-medium text-foreground">Portfolio</label>
                 <input
                   type="url"
                   value={formData.portfolioUrl}
                   onChange={(e) => setFormData({ ...formData, portfolioUrl: e.target.value })}
                   placeholder="https://yourportfolio.com"
-                  className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none focus:ring-1 focus:ring-zinc-900"
+                  className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-zinc-700">Personal Website</label>
+                <label className="block text-sm font-medium text-foreground">Personal Website</label>
                 <input
                   type="url"
                   value={formData.personalWebsite}
                   onChange={(e) => setFormData({ ...formData, personalWebsite: e.target.value })}
                   placeholder="https://yourwebsite.com"
-                  className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none focus:ring-1 focus:ring-zinc-900"
+                  className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
                 />
               </div>
             </div>
           </section>
 
           {saveError && (
-            <p role="alert" className="rounded-lg bg-red-50 p-4 text-sm text-red-800">
+            <p role="alert" className="rounded-lg bg-red-50 p-4 text-sm text-red-800 dark:bg-red-950/40 dark:text-red-300">
               {saveError}
             </p>
           )}
@@ -554,14 +554,14 @@ export default function EditProfilePage() {
           <div className="flex gap-4">
             <Link
               href="/profile"
-              className="rounded-lg border border-zinc-300 bg-white px-6 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
+              className="rounded-lg border border-input bg-card px-6 py-2 text-sm font-medium text-foreground hover:bg-muted"
             >
               Cancel
             </Link>
             <button
               type="submit"
               disabled={saving || reviewing}
-              className="flex-1 rounded-lg border border-zinc-600 bg-zinc-900 px-6 py-2 text-sm font-medium text-white hover:bg-zinc-800 disabled:opacity-50"
+              className="flex-1 rounded-lg border border-primary bg-primary px-6 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
             >
               {saving ? "Saving..." : "Save Profile"}
             </button>

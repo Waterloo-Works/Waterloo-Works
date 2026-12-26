@@ -98,12 +98,12 @@ export function ResumeUploader({ current, pending, disabled, onReview, onStage }
       else void choose(files[0]);
     },
   });
-  const link = "text-sm font-medium text-zinc-700 underline underline-offset-2 disabled:opacity-50";
+  const link = "text-sm font-medium text-foreground underline underline-offset-2 disabled:opacity-50";
   return (
-    <div className="ph-no-capture ph-mask space-y-4 text-zinc-900" data-private>
+    <div className="ph-no-capture ph-mask space-y-4" data-private>
       {read ? (
         <>
-          <div className="flex items-center gap-2 rounded-lg bg-zinc-50 px-3 py-2 text-sm">
+          <div className="flex items-center gap-2 rounded-lg bg-background px-3 py-2 text-sm">
             <FileText className="h-4 w-4 shrink-0" />
             <span className="truncate">{read.file.name}</span>
           </div>
@@ -112,7 +112,7 @@ export function ResumeUploader({ current, pending, disabled, onReview, onStage }
           ) : (
             <div className="space-y-3">
               {read.error ? (
-                <p role="alert" className="text-sm text-amber-900">
+                <p role="alert" className="text-sm text-amber-900 dark:text-amber-200">
                   {read.error}
                 </p>
               ) : (
@@ -135,7 +135,7 @@ export function ResumeUploader({ current, pending, disabled, onReview, onStage }
           )}
         </>
       ) : pending ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-amber-50 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-amber-50 p-4 text-amber-950 dark:bg-amber-950/40 dark:text-amber-100">
           <div role="status" className="min-w-0 text-sm">
             <p className="break-all font-medium">
               {pending.action === "remove" ? "Resume marked for removal" : pending.file.name}
@@ -157,7 +157,7 @@ export function ResumeUploader({ current, pending, disabled, onReview, onStage }
       ) : (
         <>
           {current.resumeUrl && (
-            <div className="flex items-center justify-between gap-3 rounded-lg bg-zinc-50 p-3">
+            <div className="flex items-center justify-between gap-3 rounded-lg bg-background p-3">
               <a
                 className="truncate text-sm underline"
                 href="/api/profile/resume"
@@ -178,10 +178,10 @@ export function ResumeUploader({ current, pending, disabled, onReview, onStage }
           )}
           <div
             {...getRootProps()}
-            className={`cursor-pointer rounded-xl border border-dashed p-6 text-center focus-visible:ring-2 ${isDragActive ? "border-zinc-800 bg-zinc-100" : "border-zinc-300 hover:bg-zinc-50"}`}
+            className={`cursor-pointer rounded-xl border border-dashed p-6 text-center focus-visible:ring-2 ${isDragActive ? "border-ring bg-muted" : "border-input hover:bg-background"}`}
           >
             <input {...getInputProps()} aria-label="Choose resume" />
-            <Upload className="mx-auto mb-3 h-6 w-6 text-zinc-600" />
+            <Upload className="mx-auto mb-3 h-6 w-6 text-muted-foreground" />
             <p className="text-sm font-semibold">
               {isDragActive
                 ? "Drop your resume here"
@@ -189,16 +189,16 @@ export function ResumeUploader({ current, pending, disabled, onReview, onStage }
                   ? "Choose a replacement resume"
                   : "Choose a resume or drop it here"}
             </p>
-            <p className="mt-1 text-xs text-zinc-600">PDF or DOCX up to 5 MB · DOC attachment only</p>
+            <p className="mt-1 text-xs text-muted-foreground">PDF or DOCX up to 5 MB · DOC attachment only</p>
           </div>
-          <p className="text-xs text-zinc-600">
+          <p className="text-xs text-muted-foreground">
             Review suggestions on this device before saving. Your file uploads only when you choose Save
             Profile.
           </p>
         </>
       )}
       {problem && (
-        <p role="alert" className="text-sm text-red-700">
+        <p role="alert" className="text-sm text-red-700 dark:text-red-300">
           {problem}
         </p>
       )}

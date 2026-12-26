@@ -54,10 +54,10 @@ export function SkillsInput({
 	return (
 		<div className="space-y-2">
 			{label && (
-				<label className="block text-sm font-medium text-zinc-700">
+				<label className="block text-sm font-medium text-foreground">
 					{label}
 					{maxSkills && (
-						<span className="ml-2 text-xs text-zinc-500">
+						<span className="ml-2 text-xs text-muted-foreground">
 							({skills.length}/{maxSkills})
 						</span>
 					)}
@@ -66,17 +66,17 @@ export function SkillsInput({
 
 			{/* Skills Display */}
 			{skills.length > 0 && (
-				<div className="flex flex-wrap gap-2 rounded-lg border border-zinc-200 bg-zinc-50 p-3">
+				<div className="flex flex-wrap gap-2 rounded-lg border border-border bg-background p-3">
 					{skills.map((skill) => (
 						<span
 							key={skill}
-							className="inline-flex items-center gap-1 rounded-full bg-zinc-900 px-3 py-1 text-xs font-medium text-white"
+							className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1 text-xs font-medium text-primary-foreground"
 						>
 							{skill}
 							<button
 								type="button"
 								onClick={() => removeSkill(skill)}
-								className="ml-1 hover:text-zinc-300"
+								className="ml-1 hover:text-primary-foreground/70"
 								aria-label={`Remove ${skill}`}
 							>
 								<svg
@@ -107,7 +107,7 @@ export function SkillsInput({
 					onKeyDown={handleKeyDown}
 					placeholder={placeholder}
 					disabled={maxSkills ? skills.length >= maxSkills : false}
-					className="flex-1 rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none focus:ring-1 focus:ring-zinc-900 disabled:bg-zinc-100 disabled:cursor-not-allowed"
+					className="flex-1 rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring disabled:bg-muted disabled:cursor-not-allowed"
 				/>
 				<button
 					type="button"
@@ -115,13 +115,13 @@ export function SkillsInput({
 					disabled={
 						!inputValue.trim() || (maxSkills ? skills.length >= maxSkills : false)
 					}
-					className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800 disabled:opacity-50 disabled:cursor-not-allowed"
+					className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed"
 				>
 					Add
 				</button>
 			</div>
 
-			<p className="text-xs text-zinc-500">
+			<p className="text-xs text-muted-foreground">
 				Press Enter or click Add to add a skill
 			</p>
 		</div>
