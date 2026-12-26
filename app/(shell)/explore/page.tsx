@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import Image from "next/image";
+import { ChevronRight, Sparkles } from "lucide-react";
 import { getJobs } from "@/app/actions/jobs";
 import FaviconImage from "@/components/FaviconImage";
 import BookmarkButton from "@/components/BookmarkButton";
@@ -22,19 +23,27 @@ export default async function ExplorePage() {
   const bookmarked = await getBookmarkedJobIds();
 
   return (
-    <div className="mx-auto w-full max-w-[1640px] px-4 pb-10 pt-6 md:px-7 md:pt-10 xl:px-10">
+    <div className="mx-auto w-full max-w-[1640px] px-4 pb-10 pt-3 md:px-7 md:pt-5 xl:px-10">
       <script dangerouslySetInnerHTML={{ __html: captureSnippet }} />
-      <header className="flex flex-wrap items-center justify-between gap-4">
+      <header className="relative isolate flex min-h-[150px] flex-col items-start justify-center gap-4 overflow-hidden rounded-2xl border px-5 py-5 md:min-h-[clamp(160px,20vh,226px)] md:px-8">
+        <div aria-hidden data-glisse-backdrop="" className="pointer-events-none absolute inset-0 -z-10">
+          <Image src="/hero.png" unoptimized alt="" fill priority className="object-cover object-[center_30%]" />
+          <div className="absolute inset-0 bg-gradient-to-r from-background via-background/90 via-[27%] to-transparent to-[90%] md:to-[66%]" />
+          <div className="absolute inset-0 hidden bg-background/30 dark:block" />
+        </div>
         <h1 className="font-header text-4xl tracking-tight-04 md:text-h2">Explore</h1>
-        <nav aria-label="Quick searches" className="flex flex-wrap gap-2">
-          {quickSearches.map(s => (
-            <Link key={s.label} href={{ pathname: "/job-search", query: s.query }}
-              className="inline-flex min-h-11 items-center rounded-full border border-border bg-card px-4 text-sm hover:bg-muted">
-              {s.label}
-            </Link>
-          ))}
-        </nav>
+        <Link href="/agents?connect=ai" className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground hover:opacity-90">
+          <Sparkles size={16} aria-hidden/> Connect your AI
+        </Link>
       </header>
+      <nav aria-label="Quick searches" className="mt-5 flex flex-wrap gap-2">
+        {quickSearches.map(s => (
+          <Link key={s.label} href={{ pathname: "/job-search", query: s.query }}
+            className="inline-flex min-h-11 items-center rounded-full border border-border bg-card px-4 text-sm hover:bg-muted">
+            {s.label}
+          </Link>
+        ))}
+      </nav>
 
       {regions.length === 0 ? <EmptyState /> : (
         <div className="mt-8 space-y-8 md:space-y-10">
