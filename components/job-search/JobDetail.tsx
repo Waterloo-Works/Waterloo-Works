@@ -53,7 +53,7 @@ export function JobDetail({ job, team, related, initialSaved, onSelect }: {
       {url && <div data-tour="apply-button">
       <a href={referred(url)} target="_blank" rel="noopener noreferrer"
         onClick={() => posthog.capture("job_apply_clicked",{job_id:job.id, job_position:job.position, job_company:job.company})}
-        className="inline-flex items-center gap-3 rounded-full bg-primary px-6 py-3 text-sm font-medium text-primary-foreground hover:opacity-90">
+        className="inline-flex items-center gap-3 rounded-full bg-primary px-6 py-3 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90">
         {job.contact || "Apply now"} <ArrowUpRight size={16}/>
       </a>
       </div>}
@@ -80,7 +80,7 @@ export function JobDetail({ job, team, related, initialSaved, onSelect }: {
             event.preventDefault();
             onSelect(other.id);
           }}
-          className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-muted">
+          className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-muted">
           <span><span className="block text-sm font-medium">{other.position}</span>
             <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">{[formatEmploymentType(other.employmentType),other.location].filter(Boolean).join(" · ")}</span>
           </span><ArrowRight size={16} className="shrink-0 text-muted-foreground"/>

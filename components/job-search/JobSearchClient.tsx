@@ -14,6 +14,7 @@ import { changeSearch, clearedFilters, filterDirectory, filtersFrom, groupDirect
 import { tagCluster, tagClusters } from "@/lib/search/tagClusters";
 import { JobDirectory, type Job } from "./JobDirectory";
 import { JobDetail, type Team } from "./JobDetail";
+import { JobPanesSkeleton } from "./JobSearchSkeleton";
 import { useBookmarkedIds } from "@/hooks/useBookmarks";
 
 export default function JobSearchClient({ jobs, teams }: { teams: Team[]; jobs: Job[] }) {
@@ -105,6 +106,9 @@ export default function JobSearchClient({ jobs, teams }: { teams: Team[]; jobs: 
   }
 
   const selectedJob = results.find(j => j.id === selectedId);
+  // The phone's sheet keeps showing its job while it slides closed, rather than emptying and collapsing first.
+  const [sheetJob, setSheetJob] = useState(selectedJob);
+  if (selectedJob && selectedJob !== sheetJob) setSheetJob(selectedJob);
   useEffect(() => {
     const card = selectedJob && jobCard(selectedJob);
     document.title = (card?.title ?? "Job search") + " | Waterloo.app";
@@ -122,12 +126,15 @@ export default function JobSearchClient({ jobs, teams }: { teams: Team[]; jobs: 
   }, [selectedJob]);
 
   const displayJob = selectedJob ?? (isMobile === false ? folders[0]?.[0] : undefined);
-  const related = folders.find(group => group.some(j => j.id === displayJob?.id)) ?? [];
-  const detail = displayJob && <JobDetail key={displayJob.id} job={displayJob}
-    initialSaved={bookmarkedIds.has(displayJob.id)} onSelect={onSelect}
-    team={teams.find(t => t.name === displayJob.company)}
-    related={related.filter(other => other.id !== displayJob.id).slice(0, 3)}
-  />;
+  const detailFor = (job: Job) => {
+    const related = folders.find(group => group.some(j => j.id === job.id)) ?? [];
+    return <JobDetail key={job.id} job={job}
+      initialSaved={bookmarkedIds.has(job.id)} onSelect={onSelect}
+      team={teams.find(t => t.name === job.company)}
+      related={related.filter(other => other.id !== job.id).slice(0, 3)}
+    />;
+  };
+  const detail = displayJob && detailFor(displayJob);
   const filtersActive = !!(filters.type.size || filters.focus.size || filters.loc.size || filters.tags.size);
   const directoryKey = JSON.stringify([tab, shortlist, query, [...filters.focus], [...filters.loc], [...filters.tags], [...filters.type]]);
   const directory = <JobDirectory key={directoryKey}
@@ -143,11 +150,13 @@ export default function JobSearchClient({ jobs, teams }: { teams: Team[]; jobs: 
       {shortlist !== null && (
         <div className="flex items-center justify-between gap-4 border-b border-border px-4 py-2 text-sm">
           <span>Job shortlist</span>
-          <button type="button" className="rounded-md px-2 py-1 text-muted-foreground underline underline-offset-2 hover:text-foreground"
+          <button type="button" className="rounded-md px-2 py-1 text-muted-foreground underline underline-offset-2 transition-colors hover:text-foreground"
             onClick={() => onChange({ shortlist: "" })}>Show all jobs</button>
         </div>
       )}
       {(isMobile !== false || !folders.length) && <div className={"min-h-0 flex-1" + (folders.length ? " md:hidden" : "")}>{directory}</div>}
+      {/* Until hydration tells the layouts apart, a wide screen shows the panes' placeholders, not an empty body. */}
+      {isMobile === undefined && folders.length > 0 && <JobPanesSkeleton className="max-md:hidden" />}
       {isMobile === false && folders.length > 0 && (
         <ResizablePanelGroup direction="horizontal" className="min-h-0 flex-1 bg-background">
           <ResizablePanel defaultSize={36} minSize={28} maxSize={50} className="min-w-[220px] border-r border-border">
@@ -162,7 +171,7 @@ export default function JobSearchClient({ jobs, teams }: { teams: Team[]; jobs: 
       {isMobile && (
         <Sheet aria-label={selectedJob?.position ?? "Job details"} closeButton open={!!selectedJob}
           onOpenChange={open => { if (!open) closeSheet(); }}>
-          {detail}
+          {selectedJob ? detail : sheetJob && detailFor(sheetJob)}
         </Sheet>
       )}
       {isMobile !== undefined && <TourGate replay={sp.get("onboarding") === "forced"} />}

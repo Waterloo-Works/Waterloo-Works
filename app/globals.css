@@ -628,6 +628,26 @@
   }
 }
 
+/* Sidebar rows fade their hover and selected fill in 150ms, like the app's other hover states.
+   Glisse transitions only their width and padding, so the fill cut over at once. */
+@media (prefers-reduced-motion: no-preference) {
+  .lg-sidebar-menu-button {
+    transition: width var(--lg-sidebar-ease), padding var(--lg-sidebar-ease),
+      background-color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+}
+
+/* A row whose page is still loading takes the selected fill from the current row, so the click shows
+   even while the old page stays up. */
+.lg-sidebar-menu-button:has(> [data-link-pending]) {
+  background: var(--lg-sidebar-selection, var(--lg-selection));
+  color: var(--lg-sidebar-selection-foreground, inherit);
+}
+.lg-sidebar-content:has([data-link-pending]) .lg-sidebar-menu-button[data-active]:not(:has(> [data-link-pending])) {
+  background: transparent;
+  color: inherit;
+}
+
 /* Reserve the mobile layout before Glisse measures the sidebar on hydration. */
 @media (max-width: 1023px) {
   .shell-layout {

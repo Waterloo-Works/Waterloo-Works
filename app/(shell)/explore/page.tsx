@@ -1,7 +1,7 @@
 import Link from "next/link";
-import Image from "next/image";
-import { ChevronRight, Sparkles } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { getJobs } from "@/app/actions/jobs";
+import ExploreHeader from "@/components/ExploreHeader";
 import FaviconImage from "@/components/FaviconImage";
 import BookmarkButton from "@/components/BookmarkButton";
 import { getBookmarkedJobIds } from "@/app/actions/bookmarks";
@@ -23,17 +23,7 @@ export default async function ExplorePage() {
 
   return (
     <div className="mx-auto w-full max-w-[1640px] px-4 pb-10 pt-3 md:px-7 md:pt-5 xl:px-10">
-      <header className="relative isolate flex min-h-[150px] flex-col items-start justify-center gap-4 overflow-hidden rounded-2xl border px-5 py-5 md:min-h-[clamp(160px,20vh,226px)] md:px-8">
-        <div aria-hidden data-glisse-backdrop="" className="pointer-events-none absolute inset-0 -z-10">
-          <Image src="/hero.png" unoptimized alt="" fill priority className="object-cover object-[center_30%]" />
-          <div className="absolute inset-0 bg-gradient-to-r from-background via-background/90 via-[27%] to-transparent to-[90%] md:to-[66%]" />
-          <div className="absolute inset-0 hidden bg-background/30 dark:block" />
-        </div>
-        <h1 className="font-header text-4xl tracking-tight-04 md:text-h2">Explore</h1>
-        <Link href="/agents?connect=ai" className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground hover:opacity-90">
-          <Sparkles size={16} aria-hidden/> Connect your AI
-        </Link>
-      </header>
+      <ExploreHeader />
 
       <div className="mt-6 md:mt-7">
       <script dangerouslySetInnerHTML={{ __html: captureSnippet }} />
@@ -89,7 +79,7 @@ export default async function ExplorePage() {
                   <Link
                     key={s.label}
                     href={{ pathname: "/job-search", query: s.query }}
-                    className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1 text-sm text-foreground shadow-sm hover:bg-muted"
+                    className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1 text-sm text-foreground shadow-sm transition-colors hover:bg-muted"
                   >
                     <span>🔍</span>
                     <span>{s.label}</span>
@@ -238,7 +228,6 @@ function JobPreviewCard({
 function EmptyState() {
   return (
     <div className="text-center py-20">
-      <div className="inline-block h-16 w-16 rounded-full bg-muted mb-4" />
       <h3 className="font-header text-xl text-foreground mb-2">No listings yet</h3>
       <p className="font-body text-muted-foreground">Check back soon for fresh roles.</p>
     </div>

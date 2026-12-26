@@ -6,7 +6,7 @@ import { ProviderIcon, type Provider } from "./ProviderIcon";
 const directory: Partial<Record<Provider, string>> = { Claude: claudeDirectoryURL };
 const cursorSetup = "https://cursor.com/install-mcp?name=Waterloo&config="
   + encodeURIComponent(btoa(JSON.stringify({ url: endpoint }))) + "&ref=waterloo.app";
-const row = "flex min-h-12 w-full items-center justify-between gap-4 px-4 py-2 hover:bg-accent/40";
+const row = "flex min-h-12 w-full items-center justify-between gap-4 px-4 py-2 transition-colors hover:bg-accent/40";
 const action = "inline-flex min-h-8 items-center gap-1.5 rounded-full border bg-background px-3 text-sm font-medium";
 
 function Open({ href, text }: { href: string; text: string }) {
@@ -33,7 +33,7 @@ function ProviderRow({ name }: { name: Provider }) {
   return <details name="provider" className="group">
     <summary className={row + " cursor-pointer list-none"}>
       {label}
-      <span className={action}>Set up <ChevronDown size={15} className="group-open:rotate-180" aria-hidden /></span>
+      <span className={action}>Set up <ChevronDown size={15} className="transition-transform group-open:rotate-180" aria-hidden /></span>
     </summary>
     <p className="mb-4 ml-12 mr-5 text-sm leading-relaxed">{name !== "Claude" && steps[name]}</p>
   </details>;
