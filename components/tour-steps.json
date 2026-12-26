@@ -12,7 +12,7 @@
   {
     "target": "company-folder",
     "title": "Browse by company",
-    "body": "Open a company to see its matching roles. Select a role for the full details."
+    "body": "Roles are grouped by company. Select a company to collapse it, or a role for the full details."
   },
   {
     "target": "bookmark-button",

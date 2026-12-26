@@ -54,6 +54,27 @@ test("clearing filters keeps the search text in the URL, and the query clears on
   assert.equal(p.toString(), "ref=waterloo.app");
 });
 
+// Requested: group the Tags filter into clusters; older links that name an original tag still work.
+test("tags filter by cluster, and an old link's original tag counts as its cluster", () => {
+  const roles = [
+    { ...job, id: "counsel", company: "Mecka AI", position: "Data Privacy Counsel", tags: ["Operations", "Finance & Legal", "Hybrid"] },
+    { ...job, id: "tax", company: "Whop", position: "US Indirect Tax Lead", tags: ["Finance", "On-site"] },
+    { ...job, id: "recruiter", company: "Mecka AI", position: "Technical Recruiter", tags: ["People", "Talent Acquisition", "Hybrid"] },
+    { ...job, id: "teleop", company: "Mecka AI", position: "Robotics Engineer, Teleoperation", tags: ["Hardware Ops & Deployment", "Robotics Deployment", "Hybrid"] },
+  ];
+  const shown = (search: string) => filterDirectory(roles, filtersFrom(new URLSearchParams(search))).map(j => j.id);
+  assert.deepEqual(shown("tags=finance"), ["counsel", "tax"]);
+  assert.deepEqual(shown("tags=finance,hardware"), ["counsel", "tax", "teleop"]);
+  assert.deepEqual(shown("tags=People+Ops"), ["counsel", "recruiter"]);
+  assert.deepEqual(shown("tags=Hybrid"), ["counsel", "tax", "recruiter", "teleop"]);
+  const p = new URLSearchParams("tags=People+Ops&ref=waterloo.app");
+  changeSearch(p, { loc: "toronto" });
+  assert.equal(p.toString(), "tags=operations&ref=waterloo.app&loc=toronto");
+  const hidden = new URLSearchParams("tags=Hybrid&ref=waterloo.app");
+  changeSearch(hidden, { loc: "toronto" });
+  assert.equal(hidden.toString(), "ref=waterloo.app&loc=toronto");
+});
+
 test("company order follows its best remaining role, without a posting volume boost", () => {
   const directory = (rows: typeof jobs, keep = false) => groupDirectory(rows, keep).map(g => g.map(j => j.id));
   assert.deepEqual(directory(jobs), [["first", "one"], ["two", "new"], ["remote"]]);

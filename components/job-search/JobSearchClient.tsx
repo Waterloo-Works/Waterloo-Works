@@ -11,6 +11,7 @@ import { TourGate } from "@/components/TourGate";
 import { SearchHeader } from "./SearchHeader";
 import { filterByRole } from "@/lib/search/rolePresets";
 import { changeSearch, clearedFilters, filterDirectory, filtersFrom, groupDirectory, type Changes } from "@/lib/search/directory";
+import { tagCluster, tagClusters } from "@/lib/search/tagClusters";
 import { JobDirectory, type Job } from "./JobDirectory";
 import { JobDetail, type Team } from "./JobDetail";
 import { useBookmarkedIds } from "@/hooks/useBookmarks";
@@ -33,8 +34,10 @@ export default function JobSearchClient({ jobs, teams }: { teams: Team[]; jobs: 
   const query = useDeferredValue(filters.q);
   const { data } = useBookmarkedIds();
   const bookmarkedIds = useMemo(() => new Set(data?.ids ?? []), [data]);
-  const availableTags = useMemo(() =>
-    [...new Set([...jobs.flatMap(job => job.tags), ...filters.tags])].sort(), [jobs, filters.tags]);
+  const availableTags = useMemo(() => {
+    const present = new Set(jobs.flatMap(job => job.tags.map(tagCluster)));
+    return tagClusters.filter(({ value }) => present.has(value) || filters.tags.has(value));
+  }, [jobs, filters.tags]);
 
   // A phone opens a job from the list in its own history entry, marked so that Back, Forward and
   // Close step between the same results and the sheet. Desktop and shared links keep one entry.
