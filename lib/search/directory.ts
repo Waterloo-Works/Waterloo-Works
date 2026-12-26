@@ -1,5 +1,6 @@
 import { byTitle, type CorePick } from "../postings/core.ts";
 import { classify, selectedRoles } from "./rolePresets.ts";
+import { tagCluster } from "./tagClusters.ts";
 
 type Listing = {
   id: string; company: string; position: string; tags: string[]; location: string;
@@ -18,6 +19,8 @@ export const locations = [
 export type Changes = Partial<Record<"tab" | "q" | "type" | "loc" | "tags" | "focus" | "selected" | "shortlist", string>>;
 type Params = Pick<URLSearchParams, "has" | "get">;
 const csv = (s: string | null) => new Set(s?.split(",").filter(Boolean));
+// Older links name original tags (tags=People Ops); each one counts as its cluster.
+const clusters = (s: string | null) => new Set([...csv(s)].map(tagCluster).filter(c => c !== null));
 
 // The URL is the whole search: a bare /job-search lists every public job, with no implied city or role.
 export function filtersFrom(params: Params) {
@@ -26,7 +29,7 @@ export function filtersFrom(params: Params) {
   if (params.get("remote") === "true") loc.add("remote");
   return {
     loc, focus: selectedRoles(params.get("focus")),
-    type: csv(params.get("type")), tags: csv(params.get("tags")), q: params.get("q") ?? "",
+    type: csv(params.get("type")), tags: clusters(params.get("tags")), q: params.get("q") ?? "",
   };
 }
 
@@ -34,9 +37,9 @@ export function filtersFrom(params: Params) {
 export const clearedFilters = { focus: "", type: "", loc: "", tags: "" } satisfies Changes;
 
 export function changeSearch(params: URLSearchParams, changes: Changes) {
-  const { loc, focus } = filtersFrom(params);
+  const { loc, focus, tags } = filtersFrom(params);
   params.delete("remote");
-  const next = { loc: [...loc].join(","), focus: [...focus].join(","), ...changes };
+  const next = { loc: [...loc].join(","), focus: [...focus].join(","), tags: [...tags].join(","), ...changes };
   for (const [key, value] of Object.entries(next)) {
     if (value) params.set(key, value);
     else params.delete(key);
@@ -58,7 +61,10 @@ export function filterDirectory<T extends Listing>(jobs: T[], f: ReturnType<type
   return jobs.filter(job => {
     if (f.type.size && !f.type.has(job.employmentType)) return false;
     if (f.loc.size && ![...f.loc].some(token => atLocation(job, token))) return false;
-    if (f.tags.size && !job.tags.some(tag => f.tags.has(tag))) return false;
+    if (f.tags.size && !job.tags.some(tag => {
+      const cluster = tagCluster(tag);
+      return cluster !== null && f.tags.has(cluster);
+    })) return false;
     const text = [job.position, job.company, job.location, ...job.tags, job.core?.reason].join(" ").toLowerCase();
     return terms.every(term => term === "sf" ? atLocation(job, "san francisco") : text.includes(term));
   });

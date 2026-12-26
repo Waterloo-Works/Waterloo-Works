@@ -23,11 +23,18 @@ export function JobDirectory({ folders, selectedId, bookmarkedIds, onSelect, onC
   const id = useId();
   const list = useRef<HTMLDivElement>(null);
   const selected = folders.find(group => group.some(j => j.id === selectedId))?.[0].company;
-  const [open, setOpen] = useState(() => new Set([selected ?? folders[0]?.[0].company]));
+  // Track what the person collapsed, not what is open, so companies that arrive after mount, such
+  // as Saved jobs once bookmarks load on a phone, start open too.
+  const [collapsed, setCollapsed] = useState(() => new Set<string>());
 
-  // Opening a job from the detail pane or a shared link reveals its folder.
+  // Opening a job in a folder the person collapsed, from the detail pane, reveals it again.
   useEffect(() => {
-    if (selected) setOpen(old => old.has(selected) ? old : new Set(old).add(selected));
+    if (selected) setCollapsed(old => {
+      if (!old.has(selected)) return old;
+      const next = new Set(old);
+      next.delete(selected);
+      return next;
+    });
   }, [selected, selectedId]);
 
   useEffect(() => {
@@ -43,7 +50,7 @@ export function JobDirectory({ folders, selectedId, bookmarkedIds, onSelect, onC
   }, [selectedId, folders]);
 
   const toggle = (name: string) => {
-    setOpen(previous => {
+    setCollapsed(previous => {
       const next = new Set(previous);
       if (!next.delete(name)) next.add(name);
       return next;
@@ -60,7 +67,7 @@ export function JobDirectory({ folders, selectedId, bookmarkedIds, onSelect, onC
     <ul className="divide-y divide-border">
       {folders.map((group, index) => {
         const { company, companyImageUrl } = group[0];
-        const expanded = open.has(company);
+        const expanded = !collapsed.has(company);
         const folderId = id + "-" + index;
         return <li key={company} className="py-1">
           <button type="button" onClick={() => toggle(company)} aria-expanded={expanded} aria-controls={folderId}

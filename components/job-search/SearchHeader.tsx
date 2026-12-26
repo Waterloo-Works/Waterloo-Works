@@ -22,7 +22,7 @@ const types = [
 
 type Facet = {
   name: string;
-  choices: { value: string; label: string; count?: number }[];
+  choices: readonly { value: string; label: string; count?: number }[];
   selected: ReadonlySet<string>;
   change: (csv: string) => void;
 };
@@ -71,7 +71,7 @@ type Props = {
   tab: string;
   filters: ReturnType<typeof filtersFrom>;
   counts: Record<Role, number>;
-  availableTags: string[];
+  availableTags: readonly { value: string; label: string }[];
   onClear: () => void;
   onChange: (next: Changes) => void;
 };
@@ -121,7 +121,7 @@ export function SearchHeader({ resultCount, companyCount, tab, filters, counts, 
             { name: "Employment types", choices: types, selected: type, change: type => onChange({ type }) },
           ]} />
           <FilterMenu label="Tags" icon={Tags} facets={[
-            { name: "Tags", choices: availableTags.map(value => ({ label: value, value })), selected: tags, change: tags => onChange({ tags }) },
+            { name: "Tags", choices: availableTags, selected: tags, change: tags => onChange({ tags }) },
           ]} />
         </div>
       </div>

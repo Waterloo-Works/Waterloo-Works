@@ -30,7 +30,7 @@ export function authMessages(input: unknown) {
       ? [message(user.email, "Approve your Waterloo.app email change", link(data.token_hash_new)), next]
       : [next];
   }
-  if (type === "recovery") return [message(user.email, "Reset your Waterloo.app password", "Reset your password at " + link(data.token_hash))];
+  if (type === "recovery") return [message(user.email, "Your Waterloo.app sign-in link", "Sign in at " + link(data.token_hash))];
   if (type === "invite") return [message(user.email, "Your Waterloo.app invitation", "Accept your invitation at " + link(data.token_hash))];
   if (["signup", "magiclink", "reauthentication"].includes(type)) {
     const code = z.string().regex(/^\d{6,10}$/).parse(data.token);

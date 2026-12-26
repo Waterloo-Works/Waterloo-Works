@@ -45,27 +45,27 @@ export default async function MyJobsPage() {
             <main className="mx-auto max-w-6xl px-6 py-12">
 				{/* Header */}
                 <div className="mb-8">
-                    <h1 className="font-header text-3xl md:text-4xl font-semibold tracking-tight text-zinc-900 mb-2">
+                    <h1 className="font-header text-3xl md:text-4xl font-semibold tracking-tight text-foreground mb-2">
                         My Job Submissions
                     </h1>
-                    <p className="font-body text-zinc-700">
+                    <p className="font-body text-muted-foreground">
                         Track the status of your job postings
                     </p>
                 </div>
 
 				{/* Job Listings */}
                 {myJobs.length === 0 ? (
-                    <div className="text-center py-20 rounded-2xl bg-white ring-1 ring-zinc-200">
-                        <div className="inline-block w-16 h-16 bg-gray-200 rounded-full mb-4"></div>
-                        <h3 className="font-header text-xl text-zinc-900 mb-2">
+                    <div className="text-center py-20 rounded-2xl bg-card ring-1 ring-border">
+                        <div className="inline-block w-16 h-16 bg-muted rounded-full mb-4"></div>
+                        <h3 className="font-header text-xl text-foreground mb-2">
                             No job submissions yet
                         </h3>
-                        <p className="font-body text-zinc-600 mb-6">
+                        <p className="font-body text-muted-foreground mb-6">
                             Post your first job to get started
                         </p>
                         <Link
                             href="/post-job"
-                            className="inline-block rounded-full bg-zinc-900 px-6 py-3 text-white hover:bg-zinc-800 transition-colors"
+                            className="inline-block rounded-full bg-primary px-6 py-3 text-primary-foreground hover:bg-primary/90 transition-colors"
                         >
                             Post a Job
                         </Link>
@@ -75,17 +75,17 @@ export default async function MyJobsPage() {
 						{myJobs.map(job => (
                             <div
                                 key={job.id}
-                                className="rounded-2xl bg-white p-6 ring-1 ring-zinc-200 shadow-sm"
+                                className="rounded-2xl bg-card p-6 ring-1 ring-border shadow-sm"
                             >
 								<div className="space-y-4">
 									{/* Header with Status Badge */}
-									<div className="flex items-start justify-between gap-4">
-										<div className="flex items-start gap-3 flex-1">
+									<div className="flex flex-col items-start gap-2 sm:flex-row sm:justify-between sm:gap-4">
+										<div className="flex items-start gap-3 sm:flex-1">
 											<FaviconImage
 												src={job.companyImageUrl}
 												company={job.company}
 											/>
-                                        <h3 className="font-header text-xl md:text-2xl font-semibold text-zinc-900">
+                                        <h3 className="font-header text-xl md:text-2xl font-semibold text-foreground">
                                             {job.position}
                                         </h3>
 										</div>
@@ -107,7 +107,7 @@ export default async function MyJobsPage() {
 									{/* Job Details Grid */}
 									<div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-3">
 										<div>
-                                            <div className="text-sm text-zinc-500 mb-1">
+                                            <div className="text-sm text-muted-foreground mb-1">
 												Company
 											</div>
 											{job.companyUrl ? (
@@ -115,20 +115,20 @@ export default async function MyJobsPage() {
 													href={job.companyUrl}
 													target="_blank"
 													rel="noopener noreferrer"
-                                                    className="text-zinc-900 hover:underline flex items-center gap-1"
+                                                    className="text-foreground hover:underline flex items-center gap-1"
 												>
 													{job.company}
 													<span className="text-xs">↗</span>
 												</a>
 											) : (
-                                                <div className="text-zinc-900">
+                                                <div className="text-foreground">
 													{job.company}
 												</div>
 											)}
 										</div>
 
 										<div>
-                                            <div className="text-sm text-zinc-500 mb-1">
+                                            <div className="text-sm text-muted-foreground mb-1">
 												Contact Name
 											</div>
 											{job.contactUrl ? (
@@ -136,42 +136,42 @@ export default async function MyJobsPage() {
 													href={job.contactUrl}
 													target="_blank"
 													rel="noopener noreferrer"
-                                                    className="text-zinc-900 hover:underline flex items-center gap-1"
+                                                    className="text-foreground hover:underline flex items-center gap-1"
 												>
 													{job.contact}
 													<span className="text-xs">↗</span>
 												</a>
 											) : (
-                                                <div className="text-zinc-900">
+                                                <div className="text-foreground">
 													{job.contact}
 												</div>
 											)}
 										</div>
 
 										<div>
-                                            <div className="text-sm text-zinc-500 mb-1">
+                                            <div className="text-sm text-muted-foreground mb-1">
 												Location
 											</div>
-                                            <div className="text-zinc-900">
+                                            <div className="text-foreground">
 												{job.location}
 											</div>
 										</div>
 
 										<div>
-                                            <div className="text-sm text-zinc-500 mb-1">
+                                            <div className="text-sm text-muted-foreground mb-1">
 												Employment Type
 											</div>
-                                            <div className="text-zinc-900">
+                                            <div className="text-foreground">
 												{formatEmploymentType(job.employmentType)}
 											</div>
 										</div>
 
 										{(job.salaryMin || job.salaryMax) && (
 											<div>
-                                                <div className="text-sm text-zinc-500 mb-1">
+                                                <div className="text-sm text-muted-foreground mb-1">
 													Salary Range
 												</div>
-                                                <div className="text-zinc-900">
+                                                <div className="text-foreground">
 													{job.salaryMin && job.salaryMax
 														? `${job.salaryMin} - ${job.salaryMax}`
 														: job.salaryMin
@@ -187,10 +187,10 @@ export default async function MyJobsPage() {
 									{/* Notes */}
 									{job.notes && (
 										<div>
-                                            <div className="text-sm text-zinc-500 mb-1">
+                                            <div className="text-sm text-muted-foreground mb-1">
                                                 Notes
                                             </div>
-                                            <p className="text-zinc-700 whitespace-pre-wrap">
+                                            <p className="text-foreground whitespace-pre-wrap">
                                                 {job.notes}
                                             </p>
                                         </div>
@@ -209,7 +209,7 @@ export default async function MyJobsPage() {
 									)}
 
 									{/* Footer */}
-                                    <div className="pt-4 border-t border-zinc-200 flex items-center justify-between text-xs text-zinc-500">
+                                    <div className="pt-4 border-t border-border flex items-center justify-between text-xs text-muted-foreground">
 										<div className="flex items-center gap-4">
 											<span>
 												Submitted{" "}
@@ -240,7 +240,7 @@ export default async function MyJobsPage() {
 										</div>
                                     <Link
                                         href={`/jobs/${job.id}/edit`}
-                                        className="rounded-full bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800 transition-colors"
+                                        className="rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 transition-colors"
                                     >
                                         Edit
                                     </Link>
