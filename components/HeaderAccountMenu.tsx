@@ -17,6 +17,7 @@ export default function HeaderAccountMenu({ initials, children }: { initials: st
         {initials}
       </PopoverTrigger>
       <PopoverContent
+        aria-label="User menu"
         align="end"
         sideOffset={12}
         onOpenAutoFocus={(event) => {
