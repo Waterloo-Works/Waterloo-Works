@@ -8,6 +8,7 @@ import { getBookmarkedJobIds } from "@/app/actions/bookmarks";
 import { formatEmploymentType } from "@/lib/formatEmploymentType";
 export const dynamic = "force-dynamic";
 import { timeAgo } from "@/lib/timeAgo";
+import { atLocation, filtersFrom, resultsFor } from "@/lib/search/directory";
 import { collectionCard, listingMetadata } from "@/lib/listingBrand";
 
 export const metadata = listingMetadata(collectionCard("explore")!, "/explore");
@@ -23,6 +24,7 @@ export default async function ExplorePage() {
 
   return (
     <div className="mx-auto w-full max-w-[1640px] px-4 pb-10 pt-3 md:px-7 md:pt-5 xl:px-10">
+      <script dangerouslySetInnerHTML={{ __html: captureSnippet }} />
       <header className="relative isolate flex min-h-[150px] flex-col items-start justify-center gap-4 overflow-hidden rounded-2xl border px-5 py-5 md:min-h-[clamp(160px,20vh,226px)] md:px-8">
         <div aria-hidden data-glisse-backdrop="" className="pointer-events-none absolute inset-0 -z-10">
           <Image src="/hero.png" unoptimized alt="" fill priority className="object-cover object-[center_30%]" />
@@ -34,128 +36,79 @@ export default async function ExplorePage() {
           <Sparkles size={16} aria-hidden/> Connect your AI
         </Link>
       </header>
+      <nav aria-label="Quick searches" className="mt-5 flex flex-wrap gap-2">
+        {quickSearches.map(s => (
+          <Link key={s.label} href={{ pathname: "/job-search", query: s.query }}
+            className="inline-flex min-h-11 items-center rounded-full border border-border bg-card px-4 text-sm hover:bg-muted">
+            {s.label}
+          </Link>
+        ))}
+      </nav>
 
-      <div className="mt-6 md:mt-7">
-      <script dangerouslySetInnerHTML={{ __html: captureSnippet }} />
-
-      {Object.keys(regions).length === 0 ? (
-        <>
-
-          <EmptyState />
-        </>
-      ) : (
-        <div className="space-y-8 md:space-y-10">
-          {Object.entries(regions).map(([region, regionJobs]) => (
+      {regions.length === 0 ? <EmptyState /> : (
+        <div className="mt-8 space-y-8 md:space-y-10">
+          {regions.map(({ region, href, jobs: regionJobs, cards }) => (
             <section key={region} className="space-y-3 md:space-y-4">
-              <div className="flex items-center justify-between">
+              <div className="flex items-baseline justify-between gap-3">
                 <h2 className="font-header text-2xl tracking-tight-02 text-foreground md:text-3xl">
-                  <Link
-                    href={
-                      region === "Remote"
-                        ? { pathname: "/job-search", query: { remote: "true" } }
-                        : { pathname: "/job-search", query: { loc: region.toLowerCase() } }
-                    }
-                    className="group inline-flex items-center gap-2 hover:underline underline-offset-4"
-                  >
-                    {region === "Remote"
-                      ? "Remote jobs"
-                      : `Job picks in ${region}`}
-                    <ChevronRight className="h-5 w-5 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+                  <Link href={href} className="hover:underline underline-offset-4">
+                    {region === "Remote" ? "Remote jobs" : `Job picks in ${region}`}
                   </Link>
                 </h2>
+                <Link href={href} className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-sm text-muted-foreground hover:text-foreground">
+                  See all {regionJobs.length} <ChevronRight className="h-4 w-4" aria-hidden />
+                </Link>
               </div>
-
               <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 xl:gap-4">
-                {rankJobs(regionJobs).slice(0, 6).map((job) => (
+                {cards.map((job) => (
                   <JobPreviewCard key={job.id} job={job} initialBookmarked={bookmarked.has(job.id)} />)
                 )}
               </div>
             </section>
           ))}
-
-          <section className="space-y-3">
-            <div className="font-body text-sm text-muted-foreground">
-              Not what you&apos;re looking for? {" "}
-              <Link href="/feedback" className="underline">
-                Let us know!
-              </Link>
-              .
-            </div>
-
-            <div className="pt-2">
-              <h3 className="mb-4 text-lg font-medium text-foreground">Suggested job searches</h3>
-              <div className="flex flex-wrap gap-3">
-                {suggestedSearches.map((s) => (
-                  <Link
-                    key={s.label}
-                    href={{ pathname: "/job-search", query: s.query }}
-                    className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1 text-sm text-foreground shadow-sm hover:bg-muted"
-                  >
-                    <span>🔍</span>
-                    <span>{s.label}</span>
-                  </Link>
-                ))}
-              </div>
-            </div>
-          </section>
+          <p className="text-sm text-muted-foreground">
+            Not what you&apos;re looking for? <Link href="/feedback" className="underline">Let us know!</Link>
+          </p>
         </div>
       )}
-    </div>
     </div>
   );
 }
 
-const suggestedSearches = [
-  { label: "San Francisco", query: { loc: "san francisco" } },
-  { label: "New York", query: { loc: "new york" } },
-  { label: "Toronto", query: { loc: "toronto" } },
-  { label: "Remote", query: { remote: "true" } },
-  { label: "Internship", query: { type: "INTERNSHIP" } },
+const quickSearches = [
+  { label: "All jobs", query: { focus: "all" } },
+  { label: "Internships", query: { type: "INTERNSHIP" } },
+  { label: "Full-time", query: { type: "FULL_TIME" } },
 ];
 
 type Jobs = Awaited<ReturnType<typeof getJobs>>;
 type Job = Jobs[number];
 
-function groupJobsByRegion(jobs: Jobs): Record<string, Job[]> {
-  const ORDER = ["San Francisco", "New York", "Toronto", "Remote"] as const;
-  const buckets: Record<string, Job[]> = {
-    "San Francisco": [],
-    "New York": [],
-    "Toronto": [],
-    Remote: [],
-  };
-
-  const add = (key: typeof ORDER[number], job: Job) => {
-    buckets[key].push(job);
-  };
-
-  for (const job of jobs) {
-    const loc = (job.location || "").toLowerCase();
-    if (/(remote|anywhere|work from home|wfh|distributed)/.test(loc)) {
-      add("Remote", job);
-      continue;
-    }
-    if (/(san francisco|\bsf\b|bay area|san mateo|palo alto|san jose|oakland|berkeley|mountain view|menlo park|redwood city|cupertino|sunnyvale|santa clara|fremont)/.test(loc)) {
-      add("San Francisco", job);
-      continue;
-    }
-    if (/(new york|nyc|brooklyn|manhattan|queens|bronx|staten island)/.test(loc)) {
-      add("New York", job);
-      continue;
-    }
-    if (/(toronto|gta|mississauga|scarborough|north york|etobicoke|markham|vaughan|richmond hill|brampton)/.test(loc)) {
-      add("Toronto", job);
-      continue;
-    }
-    // Ignore other regions for the Explore page by design
-  }
-
-  // Return only non-empty buckets, in the desired order
-  const result: Record<string, Job[]> = {};
-  for (const key of ORDER) {
-    if (buckets[key].length > 0) result[key] = buckets[key];
-  }
-  return result;
+// Each section is the search its link opens: the cities a section covers, with the Engineering
+// default, run through the same filters as the Jobs page, so "See all N" is the number that page shows.
+const sections = [
+  { region: "San Francisco", cities: ["san francisco", "palo alto", "san mateo", "san jose", "oakland", "berkeley", "mountain view", "menlo park", "redwood city", "cupertino", "sunnyvale", "santa clara", "fremont"] },
+  { region: "New York", cities: ["new york", "brooklyn", "manhattan", "queens", "bronx", "staten island"] },
+  { region: "Toronto", cities: ["toronto", "mississauga", "scarborough", "north york", "etobicoke", "markham", "vaughan", "richmond hill", "brampton"] },
+  { region: "Remote", cities: ["remote"] },
+];
+function groupJobsByRegion(jobs: Jobs) {
+  // A role in two cities counts in both, but its card is shown once: later sections pick roles not
+  // shown above, and repeat only when they have nothing new.
+  const shown = new Set<string>();
+  return sections.flatMap(({ region, cities }) => {
+    // Only cities that listings actually name go in the link, so the Jobs page's filters stay readable.
+    const named = cities.filter(city => jobs.some(job => atLocation(job, city)));
+    const query: Record<string, string> = region === "Remote" ? { remote: "true" } : { loc: named.join(",") };
+    const params = new URLSearchParams(query);
+    const found = named.length ? resultsFor(jobs, filtersFrom(params)) : [];
+    if (!found.length) return [];
+    const ranked = rankJobs(found);
+    const fresh = ranked.filter(job => !shown.has(job.id));
+    const cards = (fresh.length ? fresh : ranked).slice(0, 3);
+    for (const job of cards) shown.add(job.id);
+    return [{ region, href: { pathname: "/job-search", query }, jobs: found, cards }];
+  });
 }
 
 // Lightweight ranking to prioritize relevant engineering roles.
