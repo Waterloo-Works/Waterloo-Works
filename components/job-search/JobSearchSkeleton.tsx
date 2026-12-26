@@ -8,9 +8,9 @@ import { CampusGoose } from "@/components/CampusGoose";
 
 const filters = [["Location", MapPin], ["Job type", BriefcaseBusiness], ["Tags", Tags]] as const;
 
-// The list pane is narrow on wide screens and often wraps a job title onto a second line, so the first
-// row stands for one that does.
-function Folder({ open }: { open?: boolean }) {
+// Every company group starts open. The list pane is narrow on wide screens and often wraps a job title
+// onto a second line, so each group's first row stands for one that does.
+function Folder() {
   return <li className="py-1">
     <div className="flex min-h-12 items-center gap-2.5 px-2 py-2">
       <Skeleton className="size-4" />
@@ -18,13 +18,13 @@ function Folder({ open }: { open?: boolean }) {
       <Skeleton className="h-4 w-28 flex-1 sm:max-w-32" />
       <Skeleton className="mr-2 h-3.5 w-5" />
     </div>
-    {open && <ul className="mb-2 ml-4 space-y-0.5 border-l border-border pl-3">
+    <ul className="mb-2 ml-4 space-y-0.5 border-l border-border pl-3">
       {["w-4/5", "w-3/5", "w-2/3", "w-1/2"].map((width, row) => <li key={width} className="py-2.5 pl-3 pr-1">
         <Line box="h-[19px]" bar={"h-3.5 " + width} />
         {row === 0 && <Line box="h-[19px] max-md:hidden" bar="h-3.5 w-1/4" />}
         <Line box="mt-1 h-5" bar="h-3 w-3/5" />
       </li>)}
-    </ul>}
+    </ul>
   </li>;
 }
 
@@ -60,7 +60,7 @@ export function JobPanesSkeleton({ className = "" }: { className?: string }) {
   return <div aria-hidden className={"flex min-h-0 flex-1 " + className}>
     <div className="w-full overflow-hidden px-2 py-2 sm:px-3 md:w-[36%] md:min-w-[220px] md:border-r md:border-border">
       <ul className="divide-y divide-border">
-        <Folder open /><Folder /><Folder /><Folder />
+        <Folder /><Folder /><Folder /><Folder />
       </ul>
     </div>
     <div className="hidden min-w-0 flex-1 overflow-hidden md:block"><Detail /></div>
