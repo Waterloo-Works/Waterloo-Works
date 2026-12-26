@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { signOut } from "@/app/actions/auth";
 
 interface SidebarProfileMenuProps {
@@ -16,6 +16,27 @@ interface SidebarProfileMenuProps {
 
 export function SidebarProfileMenu({ user, isAdmin }: SidebarProfileMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [loggingOut, startLogOut] = useTransition();
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  // The sidebar's glass panel is the containing block for fixed children, so a full-screen
+  // backdrop inside it only covers the sidebar; listening on the document closes the menu
+  // from a press anywhere on the page.
+  useEffect(() => {
+    if (!isOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!menuRef.current?.contains(event.target as Node)) setIsOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [isOpen]);
 
   const initials = (() => {
     if (user?.user_metadata?.full_name) {
@@ -26,8 +47,10 @@ export function SidebarProfileMenu({ user, isAdmin }: SidebarProfileMenuProps) {
     return (user?.email?.[0] || "U").toUpperCase();
   })();
 
-  const handleSignOut = async () => {
-    await signOut();
+  const handleLogOut = () => {
+    startLogOut(async () => {
+      await signOut();
+    });
   };
 
   if (!user) {
@@ -44,11 +67,13 @@ export function SidebarProfileMenu({ user, isAdmin }: SidebarProfileMenuProps) {
   }
 
   return (
-    <div className="p-3 relative">
+    <div ref={menuRef} className="p-3 relative">
       <button
         onClick={() => setIsOpen(!isOpen)}
         className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-sm transition-colors hover:bg-sidebar-accent"
         aria-label="User menu"
+        aria-haspopup="true"
+        aria-expanded={isOpen}
       >
         <div className="flex h-8 w-8 items-center justify-center rounded-full bg-sidebar-primary text-sidebar-primary-foreground text-xs font-medium shadow-sm">
           {initials}
@@ -62,49 +87,42 @@ export function SidebarProfileMenu({ user, isAdmin }: SidebarProfileMenuProps) {
       </button>
 
       {isOpen && (
-        <>
-          {/* Backdrop to close menu when clicking outside */}
-          <div
-            className="fixed inset-0 z-40"
-            onClick={() => setIsOpen(false)}
-          />
-
-          {/* Menu that opens UPWARD */}
-          <div className="absolute bottom-full left-3 right-3 mb-2 z-50 rounded-2xl border border-sidebar-border bg-sidebar-background shadow-lg">
-            <div className="py-2">
+        /* Opens upward over the navigation, as wide as its rows, with a solid fill so no row shows through. */
+        <div className="absolute bottom-full inset-x-0 mb-2 z-50 rounded-2xl border border-sidebar-border bg-sidebar shadow-lg">
+          <div className="py-2">
+            <Link
+              href="/profile"
+              onClick={() => setIsOpen(false)}
+              className="flex items-center gap-3 px-4 py-2.5 text-sm text-sidebar-foreground transition-colors hover:bg-sidebar-accent"
+            >
+              <span>Profile</span>
+            </Link>
+            <Link
+              href="/my-jobs"
+              onClick={() => setIsOpen(false)}
+              className="flex items-center gap-3 px-4 py-2.5 text-sm text-sidebar-foreground transition-colors hover:bg-sidebar-accent"
+            >
+              <span>My Job Submissions</span>
+            </Link>
+            {isAdmin && (
               <Link
-                href="/profile"
+                href="/admin"
                 onClick={() => setIsOpen(false)}
                 className="flex items-center gap-3 px-4 py-2.5 text-sm text-sidebar-foreground transition-colors hover:bg-sidebar-accent"
               >
-                <span>Profile</span>
+                <span>Admin</span>
               </Link>
-              <Link
-                href="/my-jobs"
-                onClick={() => setIsOpen(false)}
-                className="flex items-center gap-3 px-4 py-2.5 text-sm text-sidebar-foreground transition-colors hover:bg-sidebar-accent"
-              >
-                <span>My Job Submissions</span>
-              </Link>
-              {isAdmin && (
-                <Link
-                  href="/admin"
-                  onClick={() => setIsOpen(false)}
-                  className="flex items-center gap-3 px-4 py-2.5 text-sm text-sidebar-foreground transition-colors hover:bg-sidebar-accent"
-                >
-                  <span>Admin</span>
-                </Link>
-              )}
-              <div className="my-1 border-t border-sidebar-border" />
-              <button
-                onClick={handleSignOut}
-                className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm text-sidebar-foreground transition-colors hover:bg-sidebar-accent"
-              >
-                <span>Sign out</span>
-              </button>
-            </div>
+            )}
+            <div className="my-1 border-t border-sidebar-border" />
+            <button
+              onClick={handleLogOut}
+              disabled={loggingOut}
+              className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm text-sidebar-foreground transition-colors hover:bg-sidebar-accent disabled:opacity-60"
+            >
+              <span>{loggingOut ? "Logging out…" : "Log out"}</span>
+            </button>
           </div>
-        </>
+        </div>
       )}
     </div>
   );

@@ -30,7 +30,7 @@ export default async function ProfilePage() {
 	return (
 		<div className="mx-auto max-w-4xl px-6 py-8">
 			{/* Header */}
-			<div className="mb-8 flex items-start justify-between">
+			<div className="mb-8 flex items-start justify-between gap-4">
 				<div>
 					<h1 className="text-3xl font-bold text-foreground">Profile</h1>
 					<p className="mt-1 text-sm text-muted-foreground">
@@ -39,7 +39,7 @@ export default async function ProfilePage() {
 				</div>
 				<Link
 					href="/profile/edit"
-					className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800"
+					className="shrink-0 whitespace-nowrap rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
 				>
 					Edit Profile
 				</Link>
