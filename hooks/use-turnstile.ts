@@ -57,6 +57,8 @@ export function useTurnstile() {
       const id = turnstile.render(box, {
         sitekey: siteKey,
         appearance: "interaction-only",
+        // Flexible fills the form but needs 300px; compact fits a narrower phone form.
+        size: box.clientWidth < 300 ? "compact" : "flexible",
         theme: theme.current === "dark" ? "dark" : "light",
         callback: (token: string) => {
           if (waiter.current) waiter.current(token);

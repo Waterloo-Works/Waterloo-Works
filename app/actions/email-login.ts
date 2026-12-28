@@ -9,7 +9,7 @@ import { requesterOf } from "@/lib/auth/requester";
 import { prisma } from "@/utils/prisma";
 import { createClient } from "@/utils/supabase/server";
 
-export async function requestLoginCode(address: string, captchaToken?: string): Promise<"sent" | "limited" | "failed"> {
+export async function requestLoginCode(address: string, captchaToken: string | undefined): Promise<"sent" | "limited" | "failed"> {
   const parsed = z.string().trim().email().max(254).safeParse(address);
   if (!parsed.success || !z.string().min(1).max(2048).optional().safeParse(captchaToken).success) return "failed";
   const requester = requesterOf((await headers()).get("cf-connecting-ip"));
