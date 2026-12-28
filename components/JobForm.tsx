@@ -7,6 +7,7 @@ import { useState } from "react";
 import { formatEmploymentType } from "@/lib/formatEmploymentType";
 import { kinds } from "@/lib/listings";
 import { jobSubmission, type JobAttachment, type SavedJob } from "@/lib/postings/attachments";
+import { examplePosting, preparePosting } from "@/lib/postings/examplePosting";
 import { JobAttachments } from "./JobAttachments";
 
 type JobFormProps = {
@@ -40,10 +41,37 @@ export default function JobForm({ mode, initialData }: JobFormProps) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  function exampleField(name: keyof typeof examplePosting, saved?: string) {
+    if (mode === "edit") return { defaultValue: saved ?? "" };
+    return {
+      defaultValue: examplePosting[name],
+      "data-example": examplePosting[name],
+      onFocus: (event: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+        const input = event.currentTarget;
+        if (input.dataset.exampleSeen === "1" || input.value !== examplePosting[name]) return;
+        input.dataset.exampleSeen = "1";
+        input.dataset.exampleFresh = "1";
+        input.select();
+      },
+      // The click that focuses a field would otherwise drop the selection before typing can replace it.
+      onMouseUp: (event: React.MouseEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+        if (event.currentTarget.dataset.exampleFresh !== "1") return;
+        event.currentTarget.dataset.exampleFresh = "";
+        event.preventDefault();
+      },
+    };
+  }
+
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (checking || submitting) return;
-    const fields = Object.fromEntries(new FormData(event.currentTarget));
+    const raw = Object.fromEntries(new FormData(event.currentTarget));
+    const prepared = preparePosting(raw, mode);
+    if ("error" in prepared) {
+      setError(prepared.error);
+      return;
+    }
+    const fields = prepared.fields;
     setSubmitting(true);
     setError(null);
 
@@ -80,52 +108,55 @@ export default function JobForm({ mode, initialData }: JobFormProps) {
   return (
     <main className="mx-auto max-w-3xl px-5 py-8 sm:px-6">
       <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-header text-h3 tracking-tight-02">{mode === "edit" ? "Edit job" : "Post a job"}</h1>
+        <div>
+          <h1 className="font-header text-h3 tracking-tight-02">{mode === "edit" ? "Edit job" : "Post a job"}</h1>
+          {mode === "create" && <p className="mt-1 text-sm text-muted-foreground">Replace the example with your role.</p>}
+        </div>
         <Link href="/my-jobs" className="text-sm underline underline-offset-4">My submissions</Link>
       </header>
       <form method="post" onSubmit={handleSubmit} className="space-y-5">
         <fieldset disabled={submitting} className="grid min-w-0 gap-4 text-sm font-medium text-muted-foreground sm:grid-cols-2">
           <label>
             Company *
-            <input name="company" defaultValue={initialData?.company} required className={field} />
+            <input name="company" required className={field} {...exampleField("company", initialData?.company)} />
           </label>
           <label>
             Company website
-            <input name="companyUrl" type="url" defaultValue={initialData?.companyUrl} className={field} />
+            <input name="companyUrl" type="url" className={field} {...exampleField("companyUrl", initialData?.companyUrl)} />
           </label>
           <label className="sm:col-span-2">
             Position *
-            <input name="position" defaultValue={initialData?.position} required className={field} />
+            <input name="position" required className={field} {...exampleField("position", initialData?.position)} />
           </label>
           <label>
             Location *
-            <input name="location" defaultValue={initialData?.location} required className={field} />
+            <input name="location" required className={field} {...exampleField("location", initialData?.location)} />
           </label>
           <label>
             Employment type *
-            <select name="employmentType" defaultValue={initialData?.employmentType ?? "FULL_TIME"} required className={control}>
+            <select name="employmentType" defaultValue={initialData?.employmentType ?? examplePosting.employmentType} required className={control}>
               {kinds.map(type => <option key={type} value={type}>{formatEmploymentType(type)}</option>)}
             </select>
           </label>
           <label>
             Hiring contact *
-            <input name="contact" defaultValue={initialData?.contact} required className={field} />
+            <input name="contact" required className={field} {...exampleField("contact", initialData?.contact)} />
           </label>
           <label>
             Application link
-            <input name="contactUrl" type="url" defaultValue={initialData?.contactUrl} className={field} />
+            <input name="contactUrl" type="url" className={field} {...exampleField("contactUrl", initialData?.contactUrl)} />
           </label>
           <label>
             Minimum salary
-            <input name="salaryMin" defaultValue={initialData?.salaryMin} className={field} />
+            <input name="salaryMin" className={field} {...exampleField("salaryMin", initialData?.salaryMin)} />
           </label>
           <label>
             Maximum salary
-            <input name="salaryMax" defaultValue={initialData?.salaryMax} className={field} />
+            <input name="salaryMax" className={field} {...exampleField("salaryMax", initialData?.salaryMax)} />
           </label>
           <label className="sm:col-span-2">
             Job description
-            <textarea name="notes" defaultValue={initialData?.notes} rows={4} className={field} />
+            <textarea name="notes" rows={5} className={field} {...exampleField("notes", initialData?.notes)} />
           </label>
         </fieldset>
         <JobAttachments files={files} disabled={submitting || checking} onChange={setFiles} onChecking={setChecking} />
