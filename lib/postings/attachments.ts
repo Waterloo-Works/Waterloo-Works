@@ -1,0 +1,52 @@
+import { maxFileSize, validateFile } from "../resume/review/file.ts";
+
+export type JobAttachment = { id: string; name: string };
+export type SavedJob = { id: string; revision: string; attachments: JobAttachment[] };
+export const maxAttachments = 3;
+export const maxSubmissionBytes = maxAttachments * maxFileSize + 512 * 1024;
+export const attachmentTypes = {
+  "application/pdf": [".pdf"],
+  "application/msword": [".doc"],
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [".docx"],
+  "image/jpeg": [".jpg", ".jpeg"],
+  "image/png": [".png"],
+};
+export const formatError = "Choose a PDF, Word, JPG or PNG file.";
+
+export async function checkAttachments(files: File[], savedCount: number) {
+  if (files.length + savedCount > maxAttachments) return `Attach up to ${maxAttachments} files.`;
+  for (const file of files) {
+    if (!file.size || file.size > maxFileSize) return "Choose a nonempty file up to 5 MB.";
+    if (file.name.length > 255 || /[\\/\p{Cc}\p{Cf}]/u.test(file.name)) return "Rename the file and try again.";
+    const extensions = Object.entries(attachmentTypes).find(([type]) => file.type === type)?.[1];
+    if (!extensions?.some(ext => file.name.toLowerCase().endsWith(ext))) return formatError;
+    if (file.type === "image/png" || file.type === "image/jpeg") {
+      const signature = file.type === "image/png" ? [137, 80, 78, 71, 13, 10, 26, 10] : [255, 216, 255];
+      const head = new Uint8Array(await file.slice(0, signature.length).arrayBuffer());
+      if (!signature.every((byte, i) => head[i] === byte)) return "The file does not match its image type.";
+    } else {
+      const issue = await validateFile(file);
+      if (issue) return issue;
+    }
+  }
+}
+
+export function attachmentUrl(id: string) {
+  return `/api/jobs/attachments/${id}`;
+}
+
+export function jobSubmission(fields: object, files: (JobAttachment | File)[], saved?: SavedJob) {
+  const form = new FormData();
+  form.set("fields", JSON.stringify(fields));
+  if (saved) {
+    form.set("jobId", saved.id);
+    form.set("revision", saved.revision);
+    for (const original of saved.attachments) {
+      if (!files.some(file => "id" in file && file.id === original.id)) form.append("remove", original.id);
+    }
+  }
+  for (const file of files) {
+    if (file instanceof File) form.append("attachment", file);
+  }
+  return form;
+}

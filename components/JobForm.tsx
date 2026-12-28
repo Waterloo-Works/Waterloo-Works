@@ -1,30 +1,33 @@
 "use client";
 
 import { useState } from "react";
-import { postJob, updateJob } from "@/app/actions/jobs";
+import { JobAttachments } from "./JobAttachments";
+import { jobSubmission, type JobAttachment, type SavedJob } from "@/lib/postings/attachments";
 import { useRouter } from "next/navigation";
 import posthog from 'posthog-js';
 
-interface JobFormProps {
-	mode: "create" | "edit";
-	jobId?: string;
-	initialData?: {
-		company: string;
-		companyUrl?: string;
-		position: string;
-		contact: string;
-		contactUrl?: string;
-		location: string;
+type JobFormProps = {
+  mode: "create";
+  initialData?: never;
+} | {
+  mode: "edit";
+  initialData: SavedJob & {
+    company: string;
+    companyUrl?: string;
+    position: string;
+    contact: string;
+    contactUrl?: string;
+    location: string;
     employmentType: "FULL_TIME" | "PART_TIME" | "CONTRACT" | "INTERNSHIP" | "OTHER";
-		salaryMin?: string;
-		salaryMax?: string;
-		notes?: string;
-		voiceNoteUrl?: string;
-	};
-}
+    salaryMin?: string;
+    salaryMax?: string;
+    notes?: string;
+  };
+};
 
-export default function JobForm({ mode, jobId, initialData }: JobFormProps) {
-	const router = useRouter();
+export default function JobForm({ mode, initialData }: JobFormProps) {
+  const router = useRouter();
+  const jobId = initialData?.id;
 	const [formData, setFormData] = useState({
 		company: initialData?.company || "",
 		companyUrl: initialData?.companyUrl || "",
@@ -42,70 +45,49 @@ export default function JobForm({ mode, jobId, initialData }: JobFormProps) {
 		salaryMin: initialData?.salaryMin || "",
 		salaryMax: initialData?.salaryMax || "",
 		notes: initialData?.notes || "",
-		voiceNoteUrl: initialData?.voiceNoteUrl || "",
 	});
 	const [error, setError] = useState<string | null>(null);
 	const [success, setSuccess] = useState(false);
 	const [submitting, setSubmitting] = useState(false);
 
-	// Helper to extract gist URL for display (before the pipe)
-	const getDisplayUrl = (url: string) => {
-		if (!url) return '';
-		return url.includes('|') ? url.split('|')[0] : url;
-	};
+  const [files, setFiles] = useState<(JobAttachment | File)[]>(initialData?.attachments ?? []);
+  const [checking, setChecking] = useState(false);
 
-	const handleSubmit = async (e: React.FormEvent) => {
-		e.preventDefault();
-		setSubmitting(true);
-		setError(null);
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (checking || submitting) return;
+    setSubmitting(true);
+    setError(null);
 
-		const jobData = {
-			company: formData.company,
-			companyUrl: formData.companyUrl || undefined,
-			position: formData.position,
-			contact: formData.contact,
-			contactUrl: formData.contactUrl || undefined,
-			location: formData.location,
-			employmentType: formData.employmentType,
-			salaryMin: formData.salaryMin || undefined,
-			salaryMax: formData.salaryMax || undefined,
-			notes: formData.notes || undefined,
-			voiceNoteUrl: formData.voiceNoteUrl || undefined,
-		};
-
-    const result =
-            mode === "edit" && jobId
-                ? await updateJob(jobId, jobData)
-                : await postJob(jobData);
-
-        if (result.success) {
-			posthog.capture('job_form_submitted', {
-                mode: mode,
-                jobId: jobId,
-                company: formData.company,
-                position: formData.position,
-                employmentType: formData.employmentType,
-                has_salary_range: !!(formData.salaryMin || formData.salaryMax)
-            });
-			setSuccess(true);
-			setTimeout(() => router.push("/my-jobs"), 2000);
-        } else {
-            // If user is not authenticated, redirect to login and preserve intent
-            if (result.error && /logged in/i.test(result.error)) {
-                router.push("/login?next=/post-job");
-                setSubmitting(false);
-                return;
-            }
-            posthog.capture('job_form_submission_failed', {
-                mode: mode,
-                jobId: jobId,
-                error: result.error || `Failed to ${mode} job`
-            });
-            setError(result.error || `Failed to ${mode} job`);
-        }
-
-		setSubmitting(false);
-	};
+    try {
+      const response = await fetch("/api/jobs/submit", {
+        method: "POST",
+        headers: { "X-Waterloo-Job": "save" },
+        body: jobSubmission(formData, files, initialData),
+      });
+      if (response.status === 401) {
+        router.push("/login?next=/post-job");
+        return;
+      }
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        posthog.capture("job_form_submission_failed", { mode, jobId, error: result.error });
+        setError(result.error || `Failed to ${mode} job`);
+        return;
+      }
+      posthog.capture("job_form_submitted", {
+        mode, jobId, company: formData.company, position: formData.position,
+        employmentType: formData.employmentType,
+        has_salary_range: !!(formData.salaryMin || formData.salaryMax),
+      });
+      setSuccess(true);
+      setTimeout(() => router.push("/my-jobs"), 2000);
+    } catch {
+      setError("Could not confirm the save. Check My Jobs before retrying.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
 	if (success) {
 		return (
@@ -367,61 +349,16 @@ export default function JobForm({ mode, jobId, initialData }: JobFormProps) {
 					></textarea>
 				</div>
 
-				{/* Voice Note */}
-				<div>
-					<label className="block text-sm font-medium text-muted-foreground mb-2">
-						Voice/Video Note (Optional)
-						<span className="text-xs text-muted-foreground ml-2">
-							Paste a link to an external recording
-						</span>
-					</label>
-
-					{/* Manual URL Input */}
-					<div>
-						<div className="flex items-center justify-between mb-1.5">
-							<label htmlFor="voiceNoteUrl" className="block text-xs text-muted-foreground">
-								{formData.voiceNoteUrl.includes('|') ? 'Uploaded video' : 'Recording URL'}
-							</label>
-							{formData.voiceNoteUrl && (
-								<button
-									type="button"
-									onClick={() => setFormData({ ...formData, voiceNoteUrl: '' })}
-									className="text-xs text-destructive hover:text-destructive/90 underline"
-								>
-									Clear
-								</button>
-							)}
-						</div>
-						<input
-							type="url"
-							id="voiceNoteUrl"
-							value={getDisplayUrl(formData.voiceNoteUrl)}
-							onChange={e =>
-								setFormData({ ...formData, voiceNoteUrl: e.target.value })
-							}
-							placeholder="https://loom.com/share/... or https://drive.google.com/..."
-							className="w-full px-4 py-2.5 rounded-lg bg-card ring-1 ring-border focus:outline-none focus:ring-2 focus:ring-ring text-sm"
-							readOnly={formData.voiceNoteUrl.includes('|')}
-						/>
-						{formData.voiceNoteUrl.includes('|') && (
-							<p className="mt-1 text-xs text-secondary flex items-center gap-1">
-								<svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-									<path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-								</svg>
-								Video saved to GitHub Gist • <a href={getDisplayUrl(formData.voiceNoteUrl)} target="_blank" rel="noopener noreferrer" className="underline hover:text-secondary/90">View Gist Page</a>
-							</p>
-						)}
-						{!formData.voiceNoteUrl.includes('|') && (
-							<p className="mt-1 text-xs text-muted-foreground">
-								Supported: Loom, YouTube, Vimeo, Google Drive, Dropbox, or direct video/audio links
-							</p>
-						)}
-					</div>
-				</div>
+        <JobAttachments
+          files={files}
+          disabled={submitting || checking}
+          onChange={setFiles}
+          onChecking={setChecking}
+        />
 
 				{/* Error Message */}
 				{error && (
-					<div className="p-3 bg-destructive/10 border border-destructive/20 rounded-lg text-destructive text-sm">
+					<div role="alert" className="p-3 bg-destructive/10 border border-destructive/20 rounded-lg text-destructive text-sm">
 						{error}
 					</div>
 				)}
@@ -429,7 +366,7 @@ export default function JobForm({ mode, jobId, initialData }: JobFormProps) {
 				{/* Submit Button */}
 				<button
 					type="submit"
-					disabled={submitting}
+					disabled={submitting || checking}
 					className="w-full px-6 py-3 bg-primary text-primary-foreground rounded-full hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed font-medium"
 				>
 					{submitting
