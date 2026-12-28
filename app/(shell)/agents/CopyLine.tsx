@@ -1,21 +1,18 @@
 "use client";
 
 import { useRef } from "react";
-import { Button } from "glisse";
-import { useCopy } from "@/hooks/useCopy";
+import { CopyButton } from "@/components/CopyButton";
 
 export function CopyLine({ value, label }: { value: string; label: string }) {
   const field = useRef<HTMLInputElement>(null);
-  const [status, copy] = useCopy(value, () => {
+  function select() {
     field.current?.focus();
     field.current?.select();
-  });
+  }
 
   return <div className="flex items-center gap-2 rounded-2xl border bg-card p-1.5 pl-4 shadow-sm">
     <input ref={field} readOnly aria-label={label} value={value} onFocus={event => event.currentTarget.select()}
       className="min-w-0 flex-1 rounded-md bg-transparent py-2 font-mono text-xs sm:text-sm" />
-    <Button size="lg" variant="filled" className="min-w-20" aria-label={"Copy " + label} onClick={copy}>
-      <span aria-live="polite">{status}</span>
-    </Button>
+    <CopyButton value={value} label={"Copy " + label} onFallback={select} className="bg-primary text-primary-foreground hover:bg-primary/90" />
   </div>;
 }

@@ -33,7 +33,7 @@ const chat: App[] = [
 const row = "flex h-[3.25rem] items-center gap-3 rounded-[0.625rem] pl-2.5 pr-3";
 const pressable = "hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 // Not hover:bg-accent: the theme's light --accent is near-black, which hides the dark label.
-const footer = "flex h-11 w-full items-center justify-center gap-2 rounded-[0.625rem] bg-muted font-medium hover:bg-foreground/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const footer = "w-full rounded-[0.625rem] bg-muted font-medium hover:bg-foreground/15";
 
 // Claude's mark is drawn white on its own orange; the others are white on black.
 function Badge({ icon, className }: { icon: Provider; className?: string }) {
@@ -68,7 +68,7 @@ export function ConnectWaterloo() {
   const [manual, setManual] = useState<{ text: string; n: number }>();
   const manualField = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { manualField.current?.focus(); manualField.current?.select(); }, [manual]);
-  const refused = (text: string) => () => setManual(prior => ({ text, n: (prior?.n ?? 0) + 1 }));
+  const refused = (text: string) => setManual(prior => ({ text, n: (prior?.n ?? 0) + 1 }));
 
   return <Popover onOpenChange={open => { if (!open) setManual(undefined); }}>
     {/* The tint is painted over an opaque page-colour fill: on desktop the pill sits over the hero
@@ -89,13 +89,15 @@ export function ConnectWaterloo() {
         {chat.map(app => app.icon === "ChatGPT"
           ? <div key={app.name} className={row}>
             <Name app={app} />
-            <CopyButton value={endpoint} label="Copy Waterloo MCP URL" onFallback={refused(endpoint)} className={cn("size-8 shrink-0 rounded-full text-muted-foreground", pressable)} />
+            <CopyButton value={endpoint} label="Copy Waterloo MCP URL" onFallback={refused} className="size-8 text-muted-foreground hover:bg-muted" />
             <a href={app.href} {...external(app.href)} aria-label="Install in ChatGPT" className={cn("-mr-1.5 rounded-md px-1.5 py-1", pressable)}><Action text="Install" /></a>
           </div>
           : <a key={app.name} href={app.href} {...external(app.href)} className={cn(row, pressable)}><Name app={app} /><Action text="Install" /></a>)}
       </> : <>
         {coding.map(app => <a key={app.name} href={app.href} className={cn(row, pressable)}><Name app={app} /><Action text="Open" /></a>)}
-        <CopyButton value={setupPrompts.other} label="Copy prompt for another agent" showLabel onFallback={refused(setupPrompts.other)} className={footer} />
+        <CopyButton value={setupPrompts.other} label="Copy prompt for another agent" onFallback={refused} className={footer}>
+          Prompt for another agent
+        </CopyButton>
       </>}
       {manual && <textarea ref={manualField} readOnly value={manual.text} aria-label="Text to copy" rows={3}
         className="w-full resize-none rounded-[0.625rem] border bg-card px-3 py-2 font-mono text-xs" />}

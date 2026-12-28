@@ -26,7 +26,7 @@ const guide = [
   "## Try in chat", example,
 ].join("\n\n")+"\n";
 
-// All copy and links are fixed. Only the copy button uses JavaScript. No trackers or third-party assets.
+// The standalone Worker cannot load React or Tailwind. Keep the inline control in sync with CopyButton.
 const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Connect Waterloo · Find and compare public jobs</title>
@@ -49,7 +49,11 @@ p{margin:0;color:var(--muted);text-wrap:pretty}
 .intro img{width:32%;height:auto}
 .url{border-radius:1rem;padding:.4rem .4rem .4rem .95rem;border:1px solid var(--line);background:var(--card);box-shadow:0 2px 5px #40201008}
 .url:focus-within{border-color:var(--accent)}
-button{border:0;background:var(--button);color:var(--label);min-height:44px;min-width:6rem;border-radius:2rem;cursor:pointer;font:600 .93rem Arial,sans-serif}
+button{display:grid;place-items:center;flex:none;width:44px;height:44px;border:0;background:var(--button);color:var(--label);border-radius:50%;cursor:pointer}
+button svg{grid-area:1/1;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:opacity .2s ease-out,transform .2s ease-out}
+button:not(.copied) svg:last-child,button.copied svg:first-child{opacity:0;transform:scale(.5)}
+@media(prefers-reduced-motion:reduce){button svg{transition:none}}
+.url [aria-live]{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 input{background:transparent;color:inherit;font:500 clamp(.85rem,3vw,1.06rem) Arial,sans-serif;flex:1;min-width:0;border:0;padding:.6rem 0;user-select:all}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 small,footer{display:block;color:var(--muted);font-size:.875rem}
@@ -82,7 +86,6 @@ footer{padding-top:1rem;border-top:1px solid var(--line)}
 h1{margin:0}
 nav{display:grid;grid-template-columns:1fr 1fr;gap:.45rem}
 nav a{padding:.5rem .35rem;justify-content:center}
-button{min-width:4.8rem}
 .url{padding-left:.75rem}
 </style>
 <style media="(min-width:541px)">
@@ -98,7 +101,14 @@ button{min-width:4.8rem}
 <p>Find and compare Waterloo jobs in your AI app. Paste this link into your chat or your app’s MCP settings.</p>
 <img alt="" width="304" height="170" src="${art}">
 </section>
-<div class="url"><input readonly aria-label="Waterloo MCP URL" value="${endpoint}"><button type="button" aria-live="polite">Copy</button></div>
+<div class="url">
+  <input readonly aria-label="Waterloo MCP URL" value="${endpoint}">
+  <button type="button" aria-label="Copy Waterloo MCP URL" title="Copy Waterloo MCP URL">
+    <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="8" width="14" height="14" rx="2"/><path d="M4 16a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2"/></svg>
+    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg>
+  </button>
+  <span aria-live="polite"></span>
+</div>
 <small>${config}</small>
 <nav aria-label="Open your AI app">${clients.map(([name,,href])=>href?'<a rel="noreferrer" href="'+href.replaceAll("&","&amp;")+'">'+(name==="Claude"?"Connect in Claude":name)+' <span aria-hidden="true">↗</span></a>':"").join("")}</nav>
 <blockquote><span>Try this in chat</span><p>“${example}”</p></blockquote>
@@ -106,13 +116,20 @@ button{min-width:4.8rem}
 <details><summary>Instructions for AI assistants</summary><p>Waterloo · ${endpoint}</p><ol>${steps.map(s=>'<li>'+s+'</li>').join("")}</ol></details>
 <footer>${privacy}</footer></main>
 <script nonce="NONCE">
-const button=document.querySelector("button"),url=document.querySelector("input");
+const button=document.querySelector("button"),url=document.querySelector("input"),feedback=document.querySelector("[aria-live]");
 let reset;
 button.onclick=async()=>{
+  try{
+    await navigator.clipboard.writeText(url.value);
+    button.classList.add("copied");
+    feedback.textContent="Copied";
+  }catch{
+    button.classList.remove("copied");
+    url.focus();url.select();
+    feedback.textContent="Selected for manual copying.";
+  }
   clearTimeout(reset);
-  try{await navigator.clipboard.writeText(url.value);button.textContent="Copied"}
-  catch{url.focus();url.select();button.textContent="Selected"}
-  reset=setTimeout(()=>{button.textContent="Copy"},2200);
+  reset=setTimeout(()=>{button.classList.remove("copied");feedback.textContent=""},1500);
 };
 </script></body></html>`;
 
