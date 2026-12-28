@@ -80,14 +80,14 @@ export function createWaterlooMcp(baseUrl: string, catalog: JobCatalog, saveFeed
 
     server.registerTool("submit_feedback", {
       title: "Send feedback to Waterloo",
-      description: "Send the Waterloo team a note when the user asks to, such as a role, company or city they could not find, or a problem with the site. Keep the user's words. Leave out names, contact details and other private information. Waterloo keeps only the note and when it arrived, and does not reply.",
+      description: "Send the Waterloo team a note when the user asks to, such as a role, company or city they could not find, or a problem with the site. Keep the user's words.",
       inputSchema: z.strictObject({
         message: feedbackMessage.describe("The user's feedback, up to 2,000 characters."),
       }),
       annotations: addsNote,
     }, async ({ message }) => {
       try {
-        await saveFeedback({ message, source: "mcp" });
+        await saveFeedback({ message, source: "mcp", userId: null });
         return result({ received: true });
       } catch {
         return toolError("Feedback could not be sent right now. Please try again later.");

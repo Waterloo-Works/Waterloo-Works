@@ -135,7 +135,7 @@ test("submit_feedback saves the trimmed note as MCP feedback", async () => {
   }));
   const { result } = await response.json();
   assert.deepEqual(result.structuredContent, { received: true });
-  assert.deepEqual(saved, [{ message: "No robotics co-op roles in Montreal yet.", source: "mcp" }]);
+  assert.deepEqual(saved, [{ message: "No robotics co-op roles in Montreal yet.", source: "mcp", userId: null }]);
 });
 
 test("submit_feedback refuses blank, overlong and unexpected input without saving", async () => {

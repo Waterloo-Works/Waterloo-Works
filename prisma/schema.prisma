@@ -357,5 +357,6 @@ model Feedback {
   id        String   @id @default(cuid())
   message   String
   source    String
+  userId    String?
   createdAt DateTime @default(now()) @db.Timestamptz(6)
 }
