@@ -14,8 +14,8 @@ import { cn } from "@/lib/utils";
 const fill = { "--lg-tab-width": "calc((min(23.25rem, 100vw - 2rem) - 14px) / 2)" } as CSSProperties;
 const tab = (icon: ReactNode, text: string) => <span className="inline-flex items-center gap-1.5 whitespace-nowrap">{icon}{text}</span>;
 const tabs = [
-  { value: "code", label: tab(<Terminal size={15} aria-hidden />, "Coding agents") },
   { value: "chat", label: tab(<MessageCircle size={15} aria-hidden />, "AI Chat") },
+  { value: "code", label: tab(<Terminal size={15} aria-hidden />, "Coding agents") },
 ];
 
 type App = { icon: Provider; name: string; detail: string; href: string };
@@ -63,7 +63,7 @@ function external(href: string) {
 }
 
 export function ConnectWaterloo() {
-  const [view, setView] = useState("code");
+  const [view, setView] = useState("chat");
   // Text the clipboard refused, shown selected for copying by hand; n re-selects on each refusal.
   const [manual, setManual] = useState<{ text: string; n: number }>();
   const manualField = useRef<HTMLTextAreaElement>(null);
@@ -84,10 +84,7 @@ export function ConnectWaterloo() {
     <PopoverContent align="start" sideOffset={8} collisionPadding={16} aria-label="Connect Waterloo to your AI app"
       className="flex max-h-[var(--radix-popover-content-available-height)] w-[min(23.25rem,100vw-2rem)] flex-col gap-1 overflow-y-auto rounded-2xl p-1.5 text-left text-foreground">
       <SegmentedControl aria-label="App type" size="md" items={tabs} value={view} onValueChange={setView} style={fill} />
-      {view === "code" ? <>
-        {coding.map(app => <a key={app.name} href={app.href} className={cn(row, pressable)}><Name app={app} /><Action text="Open" /></a>)}
-        <CopyButton value={setupPrompts.other} label="Copy prompt for another agent" showLabel onFallback={refused(setupPrompts.other)} className={footer} />
-      </> : <>
+      {view === "chat" ? <>
         {chat.map(app => app.icon === "ChatGPT"
           ? <div key={app.name} className={row}>
             <Name app={app} />
@@ -95,7 +92,9 @@ export function ConnectWaterloo() {
             <a href={app.href} {...external(app.href)} aria-label="Install in ChatGPT" className={cn("-mr-1.5 rounded-md px-1.5 py-1", pressable)}><Action text="Install" /></a>
           </div>
           : <a key={app.name} href={app.href} {...external(app.href)} className={cn(row, pressable)}><Name app={app} /><Action text="Install" /></a>)}
-        <a href={endpoint + "/?ref=waterloo.app"} {...external(endpoint)} className={footer}>Other MCP clients <ArrowUpRight size={15} aria-hidden /></a>
+      </> : <>
+        {coding.map(app => <a key={app.name} href={app.href} className={cn(row, pressable)}><Name app={app} /><Action text="Open" /></a>)}
+        <CopyButton value={setupPrompts.other} label="Copy prompt for another agent" showLabel onFallback={refused(setupPrompts.other)} className={footer} />
       </>}
       {manual && <textarea ref={manualField} readOnly value={manual.text} aria-label="Text to copy" rows={3}
         className="w-full resize-none rounded-[0.625rem] border bg-card px-3 py-2 font-mono text-xs" />}
