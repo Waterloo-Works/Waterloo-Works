@@ -1,3 +1,4 @@
+import { JobAttachmentLinks } from "@/components/JobAttachmentLinks";
 import { getFaviconUrl } from "@/lib/favicon";
 import { createClient } from "@/utils/supabase/server";
 import { redirect } from "next/navigation";
@@ -26,6 +27,7 @@ export default async function AdminPage() {
       contact: true, contactUrl: true, location: true, employmentType: true,
       salaryMin: true, salaryMax: true, notes: true, voiceNoteUrl: true,
       createdAt: true, updatedAt: true,
+      attachments: { select: { id: true, name: true }, orderBy: { name: "asc" } },
       poster: { select: { fullName: true, email: true } },
     },
   });
@@ -111,6 +113,7 @@ export default async function AdminPage() {
                   </div>
 
                     {job.notes && <p className="whitespace-pre-wrap text-sm">{job.notes}</p>}
+                    <JobAttachmentLinks files={job.attachments} className="text-zinc-900" />
                     {job.voiceNoteUrl && (
                       <p className="break-all text-sm">Recording URL: {job.voiceNoteUrl}</p>
                     )}
