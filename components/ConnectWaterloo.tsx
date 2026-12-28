@@ -83,8 +83,10 @@ export function ConnectWaterloo() {
       <span className="whitespace-nowrap">Connect Waterloo</span>
       <ChevronDown size={16} aria-hidden className="opacity-70 transition-transform group-data-[state=open]:rotate-180" />
     </PopoverTrigger>
+    {/* Chromium scrolls a focused control only until its border box meets the panel's edge, which hid
+        the bottom of the prompt's 2px focus ring in a short window; scroll-py-1.5 keeps p-1.5's room. */}
     <PopoverContent align="start" sideOffset={8} collisionPadding={16} aria-label="Connect Waterloo to your AI app"
-      className="flex max-h-[var(--radix-popover-content-available-height)] w-[min(23.25rem,100vw-2rem)] flex-col gap-1 overflow-y-auto rounded-2xl p-1.5 text-left text-foreground">
+      className="flex max-h-[var(--radix-popover-content-available-height)] w-[min(23.25rem,100vw-2rem)] scroll-py-1.5 flex-col gap-1 overflow-y-auto rounded-2xl p-1.5 text-left text-foreground">
       {/* Glisse hangs the tab labels 16px past each end of the bar, room for the lifted lens, which gave
           this scroll container 10px of sideways range: a sideways scroll or an arrow key slid the tabs and
           focus rings off its left edge. The wrapper clips them sideways at the panel's padding edge (its
