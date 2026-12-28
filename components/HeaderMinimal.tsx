@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { signOutSession } from "@/lib/auth/account";
 import { createClient } from "@/utils/supabase/server";
 import { prisma } from "@/utils/prisma";
 import { redirect } from "next/navigation";
@@ -18,8 +19,7 @@ export default async function HeaderMinimal() {
 
   async function handleSignOut() {
     "use server";
-    const s = await createClient();
-    await s.auth.signOut();
+    await signOutSession(await createClient(), "global");
     redirect("/");
   }
 

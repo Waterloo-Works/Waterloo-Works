@@ -10,11 +10,19 @@ type CookieJar = {
  * or 404, so the session cookies, their chunks (.0, .1, …) and the PKCE code verifier are
  * expired here instead.
  */
-export async function signOutLocally(client: SupabaseClient, jar: CookieJar, cookieName: string) {
-  const { error } = await client.auth.signOut({ scope: "local" });
-  if (!error) return;
-  console.error("Supabase sign-out failed; expiring the session cookies", error.name);
-  for (const { name } of jar.getAll()) {
-    if (name.startsWith(cookieName)) jar.set(name, "", { path: "/", maxAge: 0 });
+export async function signOutWithFallback(
+  client: SupabaseClient,
+  jar: CookieJar,
+  cookieName: string,
+  scope: "local" | "global",
+) {
+  try {
+    const { error } = await client.auth.signOut({ scope });
+    if (error) throw error;
+  } catch (error) {
+    console.error("Supabase sign-out failed; expiring the session cookies", error instanceof Error ? error.name : "unknown");
+    for (const { name } of jar.getAll()) {
+      if (name.startsWith(cookieName)) jar.set(name, "", { path: "/", maxAge: 0 });
+    }
   }
 }
