@@ -22,7 +22,8 @@ export function FeedbackForm({ labelledBy, senderEmail }: { labelledBy: string; 
 
   return <form action={action} className="mt-6 space-y-3">
     <Textarea id="feedback-message" name="message" required rows={6} maxLength={maxFeedbackLength}
-      value={text} onChange={event => setText(event.target.value)} className="bg-card"
+      value={text} onChange={event => setText(event.target.value)}
+      placeholder="A role, company or city you couldn’t find" className="bg-card"
       aria-labelledby={labelledBy}
       aria-describedby={state.status === "error" ? "feedback-error" : undefined} />
     {state.status === "error" && <p id="feedback-error" role="alert" className="text-sm text-red-700 dark:text-red-300">{state.error}</p>}
