@@ -19,8 +19,9 @@ export async function confirmLoginCode(address: string, code: string): Promise<"
   if (!z.string().trim().email().max(254).safeParse(address).success || !/^\d{8}$/.test(code)) return "wrong";
   const client = await createClient();
   const { data, error } = await client.auth.verifyOtp({ email: address.trim(), token: code, type: "email" });
-  // A dropped connection or a 502, 503 or 504 means Supabase Auth never checked the code, so the same digits can be tried again.
-  if (isAuthRetryableFetchError(error)) return "failed";
+  // A lost reply, a rate limit or a server error leaves the outcome unknown and says nothing about the digits, so they
+  // stay for another try; Supabase Auth still decides whether that try is accepted.
+  if (error && (isAuthRetryableFetchError(error) || error.status === 429 || (error.status ?? 0) >= 500)) return "failed";
   if (error || !data.user || !data.session) return "wrong";
   return (await saveOrSignOut(client, data.user, "Sign-in code")) ? "signed-in" : "wrong";
 }

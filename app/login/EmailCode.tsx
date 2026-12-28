@@ -23,9 +23,9 @@ export function EmailCode({ alternatives }: { alternatives?: ReactNode }) {
   const sent = expiresAt > 0;
   const secondsLeft = Math.max(0, Math.ceil((expiresAt - now) / 1000));
   const expired = sent && secondsLeft === 0;
-  // A complete code left in a usable field is one whose check never ran: the 8th digit starts the check, a wrong code
-  // and Send again empty the field. The code step has no submit button and a phone's numeric keypad has no Enter key,
-  // so the message's "Try again" then submits the code as shown.
+  // A complete code left in a usable field is one whose check ended without a clear answer: the 8th digit starts the
+  // check, and a wrong code and Send again empty the field. The code step has no submit button and a phone's numeric
+  // keypad has no Enter key, so the message's "Try again" then submits the code as shown.
   const retry = sent && !expired && code.length === 8;
 
   // Each tick lands when the shown second changes, so the step turns to expired at expiresAt itself; a fixed interval
