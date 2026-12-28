@@ -4,8 +4,6 @@ export const headers = { "X-Content-Type-Options": "nosniff", "Referrer-Policy":
 export const site = "";
 export const art = "/illustrations/search.svg";
 export const claudeDirectoryURL = "https://claude.ai/directory/waterloo?ref=waterloo.app";
-export const claudeCodeCommand = "claude mcp add --transport http waterloo " + endpoint;
-export const codexCommand = "codex mcp add waterloo --url " + endpoint;
 export const cursorInstallURL = "https://cursor.com/install-mcp?name=Waterloo&config="
   + encodeURIComponent(btoa(JSON.stringify({ url: endpoint }))) + "&ref=waterloo.app";
 export const chatgptPluginsURL = "https://chatgpt.com/plugins?ref=waterloo.app";
@@ -16,7 +14,7 @@ const connect = "Add Waterloo's job search MCP server, " + endpoint + " (read-on
 // agents' add commands can default to project scope too, hence user-level settings in the last prompt.
 export const setupPrompts = {
   claudeCode: connect + " Run `claude mcp add --transport http --scope user waterloo " + endpoint + "`.",
-  codex: connect + " Run `" + codexCommand + "`.",
+  codex: connect + " Run `codex mcp add waterloo --url " + endpoint + "`.",
   cursor: connect + " Add " + JSON.stringify({ mcpServers: { waterloo: { url: endpoint } } })
     + " to ~/.cursor/mcp.json, keeping any existing servers.",
   other: connect + " Register it as a remote MCP server named waterloo (Streamable HTTP, no headers) in my user-level settings so every project sees it, keeping existing settings.",
