@@ -106,40 +106,42 @@ export default async function ProfilePage() {
 			)}
 
 			{/* Basic Info */}
-			<section className="mb-8 rounded-lg border border-border bg-card p-6">
-				<h2 className="mb-4 text-lg font-semibold text-foreground">Basic info</h2>
-				<dl className="space-y-3">
-					{profile.headline && (
-						<div>
-							<dt className="text-sm font-medium text-muted-foreground">Headline</dt>
-							<dd className="mt-1 text-sm text-foreground">{profile.headline}</dd>
-						</div>
-					)}
-					{profile.location && (
-						<div>
-							<dt className="text-sm font-medium text-muted-foreground">Location</dt>
-							<dd className="mt-1 text-sm text-foreground">{profile.location}</dd>
-						</div>
-					)}
-					{(profile.openToRemote || profile.openToRelocation) && (
-						<div>
-							<dt className="sr-only">Work preferences</dt>
-							<dd className="flex flex-wrap gap-2">
-								{profile.openToRemote && (
-									<span className="inline-flex items-center rounded-full border border-border bg-muted px-3 py-1 text-xs font-medium text-foreground">
-										Open to remote work
-									</span>
-								)}
-								{profile.openToRelocation && (
-									<span className="inline-flex items-center rounded-full border border-border bg-muted px-3 py-1 text-xs font-medium text-foreground">
-										Open to relocation
-									</span>
-								)}
-							</dd>
-						</div>
-					)}
-				</dl>
-			</section>
+			{(profile.headline || profile.location || profile.openToRemote || profile.openToRelocation) && (
+				<section className="mb-8 rounded-lg border border-border bg-card p-6">
+					<h2 className="mb-4 text-lg font-semibold text-foreground">Basic info</h2>
+					<dl className="space-y-3">
+						{profile.headline && (
+							<div>
+								<dt className="text-sm font-medium text-muted-foreground">Headline</dt>
+								<dd className="mt-1 text-sm text-foreground">{profile.headline}</dd>
+							</div>
+						)}
+						{profile.location && (
+							<div>
+								<dt className="text-sm font-medium text-muted-foreground">Location</dt>
+								<dd className="mt-1 text-sm text-foreground">{profile.location}</dd>
+							</div>
+						)}
+						{(profile.openToRemote || profile.openToRelocation) && (
+							<div>
+								<dt className="sr-only">Work preferences</dt>
+								<dd className="flex flex-wrap gap-2">
+									{profile.openToRemote && (
+										<span className="inline-flex items-center rounded-full border border-border bg-muted px-3 py-1 text-xs font-medium text-foreground">
+											Open to remote work
+										</span>
+									)}
+									{profile.openToRelocation && (
+										<span className="inline-flex items-center rounded-full border border-border bg-muted px-3 py-1 text-xs font-medium text-foreground">
+											Open to relocation
+										</span>
+									)}
+								</dd>
+							</div>
+						)}
+					</dl>
+				</section>
+			)}
 
 			{/* Experience */}
 			{(profile.currentRole || profile.experienceSummary) && (

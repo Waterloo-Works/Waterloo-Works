@@ -442,7 +442,7 @@ export default function EditProfilePage() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label htmlFor="profile-min-salary" className="block text-sm font-medium text-foreground">Minimum salary</label>
+                  <label htmlFor="profile-min-salary" className="block text-sm font-medium text-foreground">Minimum salary ($)</label>
                   <input
                     id="profile-min-salary"
                     type="number"
@@ -460,7 +460,7 @@ export default function EditProfilePage() {
                 </div>
 
                 <div>
-                  <label htmlFor="profile-max-salary" className="block text-sm font-medium text-foreground">Maximum salary</label>
+                  <label htmlFor="profile-max-salary" className="block text-sm font-medium text-foreground">Maximum salary ($)</label>
                   <input
                     id="profile-max-salary"
                     type="number"

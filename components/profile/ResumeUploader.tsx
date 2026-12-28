@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { FileText, LoaderCircle, Upload } from "lucide-react";
 import { useDropzone } from "react-dropzone";
 import { validateFile } from "@/lib/resume/review/file";
@@ -22,6 +22,7 @@ export function ResumeUploader({ current, pending, disabled, onReview, onStage }
   const sequence = useRef(0);
   const worker = useRef<Worker | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const captionId = useId();
 
   function stop() {
     sequence.current++;
@@ -177,9 +178,9 @@ export function ResumeUploader({ current, pending, disabled, onReview, onStage }
             {...getRootProps()}
             className={`cursor-pointer rounded-xl border border-dashed p-6 text-center focus-visible:ring-2 ${isDragActive ? "border-ring bg-muted" : "border-input hover:bg-background"}`}
           >
-            <input {...getInputProps()} aria-label="Choose resume" />
+            <input {...getInputProps()} aria-labelledby={captionId} />
             <Upload className="mx-auto mb-3 h-6 w-6 text-muted-foreground" />
-            <p className="text-sm font-semibold">
+            <p id={captionId} className="text-sm font-semibold">
               {isDragActive
                 ? "Drop your resume here"
                 : current.resumeUrl

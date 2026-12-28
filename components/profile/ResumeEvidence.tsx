@@ -104,8 +104,7 @@ export function ResumeEvidence({ review, links }: Preview) {
           value={query}
           aria-label="Search resume text"
           onChange={(e) => setQuery(e.target.value)}
-          className="mt-3 w-full rounded-md border border-input bg-background p-2 text-foreground placeholder:text-muted-foreground"
-          placeholder="Search"
+          className="mt-3 w-full rounded-md border border-input bg-background p-2 text-foreground"
         />
         <div className="mt-2 max-h-60 divide-y overflow-auto">
           {!ids.length && <p className="py-3 text-muted-foreground">No matches.</p>}
