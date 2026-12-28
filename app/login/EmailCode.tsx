@@ -3,6 +3,7 @@
 import { useState, useTransition, type ReactNode } from "react";
 import { requestLoginCode, confirmLoginCode } from "@/app/actions/email-login";
 import { afterLogin } from "@/lib/auth/provision-user";
+import { useTurnstile } from "@/hooks/use-turnstile";
 
 export function EmailCode({ alternatives }: { alternatives?: ReactNode }) {
   const [email, setEmail] = useState("");
@@ -10,11 +11,12 @@ export function EmailCode({ alternatives }: { alternatives?: ReactNode }) {
   const [code, setCode] = useState("");
   const [pending, start] = useTransition();
   const [error, setError] = useState("");
+  const turnstile = useTurnstile();
   const submit = (entered = code) => start(async () => {
     setError("");
     try {
       if (!sent) {
-        if (await requestLoginCode(email)) setSent(true);
+        if (await requestLoginCode(email, await turnstile.token())) setSent(true);
         else setError("Couldn't send a code. Try again.");
       } else if (await confirmLoginCode(email, entered)) {
         const next = new URLSearchParams(window.location.search).get("next");
@@ -39,6 +41,7 @@ export function EmailCode({ alternatives }: { alternatives?: ReactNode }) {
       </> : <input required autoFocus type="email" autoComplete="email" aria-label="Email address" placeholder="Email"
         value={email} onChange={e => setEmail(e.target.value)} disabled={pending}
         className="w-full px-4 py-3 rounded-xl border bg-background" />}
+      {!sent && turnstile.box && <div ref={turnstile.box} className={turnstile.shown ? undefined : "!mt-0"} />}
       {/* Dark mode's --destructive is a fill red that reads about 1.4:1 as text on the card. */}
       {error && <p role="alert" className="text-sm text-destructive dark:text-red-300">{error}</p>}
       <button type="submit" disabled={pending} className="w-full rounded-xl bg-primary text-primary-foreground py-3.5 font-medium disabled:opacity-60">
