@@ -1,26 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef } from "react";
 import { Button } from "glisse";
+import { useCopy } from "@/hooks/useCopy";
 
 export function CopyLine({ value, label }: { value: string; label: string }) {
   const field = useRef<HTMLInputElement>(null);
-  const [status, setStatus] = useState("Copy");
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(value);
-      setStatus("Copied");
-    } catch {
-      field.current?.focus();
-      field.current?.select();
-      setStatus("Selected");
-    }
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => setStatus("Copy"), 2200);
-  }
+  const [status, copy] = useCopy(value, () => {
+    field.current?.focus();
+    field.current?.select();
+  });
 
   return <div className="flex items-center gap-2 rounded-2xl border bg-card p-1.5 pl-4 shadow-sm">
     <input ref={field} readOnly aria-label={label} value={value} onFocus={event => event.currentTarget.select()}
