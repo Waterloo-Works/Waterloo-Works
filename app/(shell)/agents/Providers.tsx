@@ -2,7 +2,6 @@ import { ArrowUpRight, ChevronDown, Plus } from "lucide-react";
 import { agentLinks, claudeDirectoryURL, cursorInstallURL } from "@/lib/mcp/config";
 import { ProviderIcon, type Provider } from "./ProviderIcon";
 
-// Only use published directory links here. Private review and personal install URLs stay out.
 const otherApps = "https://mcp.waterloo.app/?ref=waterloo.app";
 const row = "flex min-h-12 w-full items-center justify-between gap-4 px-4 py-2 transition-colors hover:bg-accent/40";
 const mark = "shrink-0 text-muted-foreground";
@@ -45,6 +44,8 @@ function StepRow({ name }: { name: keyof typeof steps }) {
   </details>;
 }
 
+// Published directory links and the app links from lib/mcp/config belong here.
+// Private review and personal install URLs stay out.
 export function Providers() {
   return <div className="overflow-hidden rounded-2xl border bg-card">
     <StepRow name="ChatGPT" />
