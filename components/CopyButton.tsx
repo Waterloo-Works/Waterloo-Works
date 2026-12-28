@@ -32,7 +32,7 @@ export function CopyButton({ value, label, onFallback, children, className }: {
       </span>
       {children}
     </button>
-    <span aria-live="polite" className={status === "Blocked" ? "basis-full text-sm text-destructive" : "sr-only"}>
+    <span aria-live="polite" className={status === "Blocked" ? "basis-full text-sm text-red-700 dark:text-red-300" : "sr-only"}>
       {feedback[status]}
     </span>
   </>;
