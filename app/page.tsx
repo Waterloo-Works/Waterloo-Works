@@ -17,9 +17,6 @@ export default async function Home() {
       <h1 className="font-header text-5xl leading-heading tracking-tight-04 sm:text-6xl lg:text-7xl">
         we help our<br/>friends get<br className="hidden md:block"/> hired <span className="whitespace-nowrap italic text-[#8a4525] dark:text-[#ffd49b]">&gt;:)</span>
       </h1>
-      <p className="mx-auto mt-5 max-w-sm text-pretty text-base leading-relaxed text-foreground/85 md:mx-0 md:max-w-[36%] lg:text-lg">
-        An unofficial job board for the Waterloo community.
-      </p>
       <div className="mt-7 flex flex-wrap items-center justify-center gap-3 md:justify-start">
         <Link
           href="/job-search"
