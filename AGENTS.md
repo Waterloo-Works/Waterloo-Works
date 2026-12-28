@@ -55,7 +55,7 @@ Example: `pnpm dev` then open http://localhost:3000.
 - Secrets in `/.env.local` (not committed). Prisma expects `DATABASE_URL` and `DIRECT_URL` when used.
 - Use test credentials and Bitcoin Testnet keys in development only.
 - Validate and sanitize all API inputs in `app/api/*`.
-- Sign-in code requests carry a Cloudflare Turnstile token when `NEXT_PUBLIC_TURNSTILE_SITE_KEY` is set at build time. Supabase Auth's captcha protection holds the Turnstile secret; once it is on, Supabase refuses code requests without a valid token, so every deployed build needs the site key first. A build without the key shows no check.
+- Sign-in code requests carry a Cloudflare Turnstile token when `NEXT_PUBLIC_TURNSTILE_SITE_KEY` is set at build time. Supabase Auth's captcha protection holds the Turnstile secret; once it is on, Supabase refuses code requests without a valid token, so every deployed build needs the site key first. A build without the key shows no check. The key belongs to the Turnstile widget "Waterloo sign-in" (hostnames waterloo.app and preview.waterloo.app); `scripts/build-preview.sh` sets it for preview, and the hand-deployed production build needs it in its environment.
 
 ## Design System — Tailwind‑First (Classes Only)
 
