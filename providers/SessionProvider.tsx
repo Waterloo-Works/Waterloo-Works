@@ -34,21 +34,19 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 			setLoading(false);
 		});
 
-		// Listen for auth changes
+		// Supabase reports the session it finds at start-up as a sign-in. The server drew this page from
+		// the same cookie, since every sign-in finishes in a server route (auth callback, email code), so a
+		// refresh then would only draw the page again and drop the links' prefetched loading views. Refresh
+		// only when the signed-in account changes after that, or its details do.
+		let knownUser: string | null | undefined;
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
       setUser(session?.user ?? null);
-      // Avoid redundant refreshes that can cause extra renders on auth pages.
-      // Refresh only for meaningful transitions.
-      if (
-        event === "SIGNED_IN" ||
-        event === "SIGNED_OUT" ||
-        event === "TOKEN_REFRESHED" ||
-        event === "USER_UPDATED"
-      ) {
-        router.refresh();
-      }
+      const id = session?.user?.id ?? null;
+      const changed = knownUser !== undefined && id !== knownUser;
+      knownUser = id;
+      if (changed || event === "USER_UPDATED") router.refresh();
     });
 
 		return () => {

@@ -15,7 +15,7 @@ export const metadata = {
 const section = "space-y-3 border-t py-6";
 const heading = "font-header text-2xl tracking-tight-02";
 const lead = "text-sm text-muted-foreground";
-const link = "inline-flex min-h-10 items-center gap-1 underline underline-offset-4 hover:text-muted-foreground";
+const link = "inline-flex min-h-10 items-center gap-1 underline underline-offset-4 transition-colors hover:text-muted-foreground";
 
 export default async function Agents() {
   const preview = process.env.NEXT_PUBLIC_IS_PREVIEW === "1";
@@ -33,8 +33,8 @@ export default async function Agents() {
       <CopyLine value={endpoint} label="Waterloo MCP URL"/>
       <Providers />
       <details className="group text-sm">
-        <summary className="inline-flex min-h-10 cursor-pointer list-none items-center gap-1.5 text-muted-foreground hover:text-foreground">
-          <ShieldCheck size={15} aria-hidden /> Privacy <ChevronDown size={15} aria-hidden className="group-open:rotate-180" />
+        <summary className="inline-flex min-h-10 cursor-pointer list-none items-center gap-1.5 text-muted-foreground transition-colors hover:text-foreground">
+          <ShieldCheck size={15} aria-hidden /> Privacy <ChevronDown size={15} aria-hidden className="transition-transform group-open:rotate-180" />
         </summary>
         <div className="mt-1 space-y-2 border-l-2 pl-4 text-muted-foreground">
           <p>Use only public filters and job IDs. Keep your résumé, contact details and passwords out of tool requests. Waterloo can’t read your profile or apply for you.</p>

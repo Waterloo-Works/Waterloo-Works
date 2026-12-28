@@ -72,7 +72,7 @@ export function JobDirectory({ folders, selectedId, bookmarkedIds, onSelect, onC
         return <li key={company} className="py-1">
           <button type="button" onClick={() => toggle(company)} aria-expanded={expanded} aria-controls={folderId}
             data-tour={index === 0 ? "company-folder" : undefined}
-            className="flex min-h-12 w-full items-center gap-2.5 rounded-xl px-2 py-2 text-left hover:bg-muted focus-visible:outline-primary">
+            className="flex min-h-12 w-full items-center gap-2.5 rounded-xl px-2 py-2 text-left transition-colors hover:bg-muted focus-visible:outline-primary">
             <ChevronRight size={16} aria-hidden className={"shrink-0 text-muted-foreground transition-transform " + (expanded ? "rotate-90" : "")} />
             <FaviconImage src={companyImageUrl} company={company} alt="" className="size-7" />
             <span className="min-w-0 flex-1 break-words font-semibold">{company}</span>
@@ -81,7 +81,7 @@ export function JobDirectory({ folders, selectedId, bookmarkedIds, onSelect, onC
           <ul id={folderId} hidden={!expanded} className="mb-2 ml-4 space-y-0.5 border-l border-border pl-3">
             {group.map(job => {
               const active = selectedId === job.id;
-              return <li key={job.id} className={"relative flex items-start rounded-xl " +
+              return <li key={job.id} className={"relative flex items-start rounded-xl transition-colors " +
                 (active ? "bg-accent text-accent-foreground" : "hover:bg-muted/70")}>
                 <span aria-hidden className="absolute -left-3 top-5 w-2 border-t border-border" />
                 <button type="button" aria-current={active ? "true" : undefined}

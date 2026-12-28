@@ -89,7 +89,7 @@ export function SearchHeader({ resultCount, companyCount, tab, filters, counts, 
             {resultCount} {resultCount === 1 ? "role" : "roles"} · {companyCount} {companyCount === 1 ? "company" : "companies"}
           </span>
           <Popover>
-            <PopoverTrigger aria-label="How jobs are sorted" className="rounded-full p-2 hover:text-foreground"><Info size={15} /></PopoverTrigger>
+            <PopoverTrigger aria-label="How jobs are sorted" className="rounded-full p-2 transition-colors hover:text-foreground"><Info size={15} /></PopoverTrigger>
             <PopoverContent align="start" className="rounded-2xl text-sm leading-relaxed">
               <p className="font-medium">How jobs are sorted</p>
               <p className="mt-1">We sort companies by their top matching role. We look for a system and a specific constraint in the work, like a compute fleet and its capacity.</p>
@@ -101,7 +101,7 @@ export function SearchHeader({ resultCount, companyCount, tab, filters, counts, 
         {tab === "saved" && <button className="text-sm underline" onClick={() => onChange({ tab: "" })}>All jobs</button>}
         <div className="ml-auto flex shrink-0 items-center gap-3">
           {!!active && <button onClick={onClear} aria-label="Clear filters"
-            className="min-h-11 text-sm underline underline-offset-4 hover:text-muted-foreground">Clear</button>}
+            className="min-h-11 text-sm underline underline-offset-4 transition-colors hover:text-muted-foreground">Clear</button>}
           <CampusGoose scene="search" className="hidden w-20 sm:block md:w-24 xl:w-32"/>
         </div>
       </header>
