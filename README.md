@@ -48,3 +48,11 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+## Job attachments
+
+Before deploying, apply `prisma/migrations/manual_job_attachments.sql` once to the Supabase database used by the app, then regenerate the Prisma client. The migration adds the job attachment table and a private `job-attachments` bucket. Keep the bucket private with no direct client access, including through existing storage policies.
+
+Set `SUPABASE_SECRET_KEY` as a server-only runtime secret for the same project as `NEXT_PUBLIC_SUPABASE_URL`. Never expose it through a public variable. The server uses it only for this bucket. Uploads and downloads need this secret, not ordinary job submissions.
+
+Posters can attach up to three PDFs, Word documents, JPEGs or PNGs (5 MB each). Files upload to Supabase Storage on submit, not selection. Posters can download their saved files from My job submissions or the editor. Only the poster and admins can download them until approval. Editing returns the listing and its files to review. The separate preview draft editor does not submit jobs.

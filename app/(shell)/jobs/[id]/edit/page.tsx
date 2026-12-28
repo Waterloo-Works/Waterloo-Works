@@ -27,8 +27,8 @@ export default async function EditJobPage({
     return (
         <JobForm
             mode="edit"
-            jobId={job.id}
             initialData={{
+                id: job.id,
                 company: job.company,
                 companyUrl: job.companyUrl || undefined,
                 position: job.position,
@@ -39,6 +39,8 @@ export default async function EditJobPage({
                 salaryMin: job.salaryMin || undefined,
                 salaryMax: job.salaryMax || undefined,
                 notes: job.notes || undefined,
+                revision: job.updatedAt.toISOString(),
+                attachments: job.attachments,
             }}
         />
     );

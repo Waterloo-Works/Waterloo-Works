@@ -22,6 +22,7 @@ export const publicJobs = cache(async () => {
       position: true, contact: true, contactUrl: true, location: true,
       employmentType: true, salaryMin: true, salaryMax: true, notes: true,
       voiceNoteUrl: true, tags: true, createdAt: true,
+      attachments: { select: { id: true, name: true }, orderBy: { name: "asc" } },
     },
   })]);
   return jobs.map(job => ({ ...job, companyImageUrl: getFaviconUrl(websites.get(job.company) ?? job.companyUrl) }));

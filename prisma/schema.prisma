@@ -58,6 +58,7 @@ model Job {
   reviewer        User?          @relation("ReviewedJobs", fields: [reviewedBy], references: [id])
   rejectionReason String?        @db.Text // Reason for rejection (if status is REJECTED)
   applications    Application[]
+  attachments     JobAttachment[]
   createdAt       DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
 
@@ -66,6 +67,15 @@ model Job {
   @@index([postedBy])
   @@index([reviewedBy])
   @@index([tags])
+}
+
+model JobAttachment {
+  id    String @id @db.Uuid
+  jobId String
+  job   Job    @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  name  String
+
+  @@index([jobId])
 }
 
 model User {

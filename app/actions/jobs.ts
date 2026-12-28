@@ -6,73 +6,86 @@ import { revalidatePath } from "next/cache";
 import { publicJobs } from "@/lib/publicListings";
 import { getFaviconUrl } from "@/lib/favicon";
 import { prisma as prismaClient } from "@/utils/prisma";
+import { provisionOAuthUser } from "@/lib/auth/provision-user";
+import { readJobSubmission, staleJob } from "@/lib/postings/jobSubmission";
+import { cleanUpAttachments, uploadAttachments } from "@/lib/postings/jobStorage";
 
 export async function getJobs() {
   return publicJobs();
 }
 
-export async function postJob(data: {
-	company: string;
-	companyUrl?: string;
-	position: string;
-	contact: string;
-	contactUrl?: string;
-	location: string;
-    employmentType: "FULL_TIME" | "PART_TIME" | "CONTRACT" | "INTERNSHIP" | "OTHER";
-	salaryMin?: string;
-	salaryMax?: string;
-	notes?: string;
-	voiceNoteUrl?: string;
-}) {
+export async function postJob(form: FormData) {
   if (process.env.NEXT_PUBLIC_IS_PREVIEW === "1") {
-    return { success: false, error: "Job changes are disabled on preview. Use the draft editor." };
+    return { status: 403, error: "Job changes are disabled on preview. Use the draft editor." };
   }
-	try {
-		const supabase = await createClient();
-		const {
-			data: { user },
-		} = await supabase.auth.getUser();
+  return saveJob(form);
+}
 
-		if (!user) {
-			return { success: false, error: "You must be logged in to post a job" };
-		}
+export async function updateJob(jobId: string, form: FormData) {
+  if (process.env.NEXT_PUBLIC_IS_PREVIEW === "1") {
+    return { status: 403, error: "Job changes are disabled on preview. Use the draft editor." };
+  }
+  if (typeof jobId !== "string" || !jobId || jobId.length > 255) return { status: 400, error: "Invalid job." };
+  return saveJob(form, jobId);
+}
 
-		// Ensure user record exists in our database
-		await prisma.user.upsert({
-			where: { id: user.id },
-			create: {
-				id: user.id,
-				email: user.email || "",
-				fullName: user.user_metadata?.full_name || user.user_metadata?.name,
-				source: user.user_metadata?.source,
-			},
-			update: {}, // Don't update if already exists
-		});
+async function saveJob(form: FormData, jobId?: string) {
+  const supabase = await createClient();
+  const { data: { user }, error } = await supabase.auth.getUser();
+  if (error || !user || user.is_anonymous) return { status: 401, error: "Sign in to save a job." };
+  if (!(form instanceof FormData)) return { status: 400, error: "Invalid submission." };
 
-		// Create job with PENDING status by default
-		await prisma.job.create({
-			data: {
-				company: data.company,
-				companyUrl: data.companyUrl || null,
-				position: data.position,
-				contact: data.contact,
-				contactUrl: data.contactUrl || null,
-				location: data.location,
-				employmentType: data.employmentType,
-				salaryMin: data.salaryMin || null,
-				salaryMax: data.salaryMax || null,
-				notes: data.notes || null,
-				voiceNoteUrl: data.voiceNoteUrl || null,
-				postedBy: user.id,
-				status: "PENDING",
-			},
-		});
+  const previous = jobId ? await prisma.job.findUnique({
+    where: { id: jobId, postedBy: user.id },
+    select: { id: true, updatedAt: true, status: true, attachments: true },
+  }) : null;
+  if (jobId && !previous) return { status: 404, error: "Job not found." };
+  const submission = await readJobSubmission(form, previous);
+  if ("error" in submission) return submission;
+  const { fields, files, remove } = submission;
+  if (!previous) {
+    await provisionOAuthUser(user, async account => {
+      await prisma.user.upsert({ where: { id: user.id }, create: account, update: {} });
+    });
+  }
 
-		return { success: true };
-	} catch (error) {
-		console.error("Error posting job:", error);
-		return { success: false, error: "Failed to post job" };
-	}
+  let uploaded;
+  try {
+    uploaded = await uploadAttachments(files);
+  } catch {
+    return { status: 502, error: "Could not upload the attachments. Try again." };
+  }
+  try {
+    // Change file references and return the job to review in the same write.
+    if (previous) {
+      await prisma.job.update({
+        where: { id: previous.id, postedBy: user.id, updatedAt: previous.updatedAt },
+        data: {
+          ...fields, status: "PENDING", rejectionReason: null, reviewedBy: null,
+          attachments: { create: uploaded, deleteMany: { id: { in: remove } } },
+        },
+      });
+    } else {
+      await prisma.job.create({
+        data: { ...fields, postedBy: user.id, status: "PENDING", attachments: { create: uploaded } },
+      });
+    }
+  } catch (error) {
+    await cleanUpAttachments(uploaded.map(file => file.id));
+    if (error && typeof error === "object" && "code" in error && error.code === "P2025") return staleJob;
+    return { status: 500, error: "Could not confirm the save. Check My Jobs before retrying." };
+  }
+
+  await cleanUpAttachments(remove);
+  revalidatePath("/my-jobs");
+  revalidatePath("/admin");
+  if (previous?.status === "APPROVED") {
+    revalidatePath("/jobs");
+    revalidatePath("/explore");
+    revalidatePath("/job-search");
+    revalidatePath("/companies", "layout");
+  }
+  return { status: 200, success: true };
 }
 
 export async function approveJob(jobId: string, revision: string) {
@@ -199,40 +212,19 @@ export async function rejectJob(jobId: string, reason: string, revision: string)
 }
 
 export async function getMyJobs() {
-	try {
-		const supabase = await createClient();
-		const {
-			data: { user },
-		} = await supabase.auth.getUser();
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return null;
 
-		if (!user) {
-			return [];
-		}
-
-		// Get all jobs posted by the current user
-		const jobs = await prisma.job.findMany({
-			where: {
-				postedBy: user.id,
-			},
-			include: {
-				reviewer: {
-					select: {
-						id: true,
-						fullName: true,
-						email: true,
-					},
-				},
-			},
-			orderBy: {
-				createdAt: "desc",
-			},
-		});
-
-		return jobs.map(job => ({ ...job, companyImageUrl: getFaviconUrl(job.companyUrl) }));
-	} catch (error) {
-		console.error("Error fetching my jobs:", error);
-		return [];
-	}
+  const jobs = await prisma.job.findMany({
+    where: { postedBy: user.id },
+    include: {
+      attachments: { select: { id: true, name: true }, orderBy: { name: "asc" } },
+      reviewer: { select: { fullName: true, email: true } },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+  return jobs.map(job => ({ ...job, companyImageUrl: getFaviconUrl(job.companyUrl) }));
 }
 
 export async function getJobById(jobId: string) {
@@ -248,6 +240,7 @@ export async function getJobById(jobId: string) {
 
 		const job = await prisma.job.findUnique({
 			where: { id: jobId },
+      include: { attachments: { select: { id: true, name: true }, orderBy: { name: "asc" } } },
 		});
 
 		// Verify the user owns this job
@@ -259,88 +252,5 @@ export async function getJobById(jobId: string) {
 	} catch (error) {
 		console.error("Error fetching job:", error);
 		return null;
-	}
-}
-
-export async function updateJob(
-	jobId: string,
-	data: {
-		company: string;
-		companyUrl?: string;
-		position: string;
-		contact: string;
-		contactUrl?: string;
-		location: string;
-    employmentType: "FULL_TIME" | "PART_TIME" | "CONTRACT" | "INTERNSHIP" | "OTHER";
-		salaryMin?: string;
-		salaryMax?: string;
-		notes?: string;
-		voiceNoteUrl?: string;
-	}
-) {
-  if (process.env.NEXT_PUBLIC_IS_PREVIEW === "1") {
-    return { success: false, error: "Job changes are disabled on preview. Use the draft editor." };
-  }
-	try {
-		const supabase = await createClient();
-		const {
-			data: { user },
-		} = await supabase.auth.getUser();
-
-		if (!user) {
-			return { success: false, error: "You must be logged in to update a job" };
-		}
-
-		// Get the existing job
-		const existingJob = await prisma.job.findUnique({
-			where: { id: jobId },
-		});
-
-		if (!existingJob) {
-			return { success: false, error: "Job not found" };
-		}
-
-		// Verify the user owns this job
-		if (existingJob.postedBy !== user.id) {
-			return {
-				success: false,
-				error: "You don't have permission to edit this job",
-			};
-		}
-
-		// Require review whenever a poster edits a listing.
-		await prisma.job.update({
-			where: { id: jobId, postedBy: user.id, updatedAt: existingJob.updatedAt },
-			data: {
-				company: data.company,
-				companyUrl: data.companyUrl || null,
-				position: data.position,
-				contact: data.contact,
-				contactUrl: data.contactUrl || null,
-				location: data.location,
-				employmentType: data.employmentType,
-				salaryMin: data.salaryMin || null,
-				salaryMax: data.salaryMax || null,
-				notes: data.notes || null,
-				voiceNoteUrl: data.voiceNoteUrl || null,
-				status: "PENDING",
-				rejectionReason: null,
-				reviewedBy: null,
-			},
-		});
-
-		revalidatePath("/my-jobs");
-		revalidatePath("/admin");
-		if (existingJob.status === "APPROVED") {
-			revalidatePath("/jobs");
-			revalidatePath("/explore");
-			revalidatePath("/job-search");
-			revalidatePath("/companies", "layout");
-		}
-
-		return { success: true };
-	} catch (error) {
-		console.error("Error updating job:", error);
-		return { success: false, error: "Failed to update job" };
 	}
 }

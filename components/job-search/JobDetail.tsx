@@ -10,6 +10,7 @@ import posthog from "posthog-js";
 import BookmarkButton from "../BookmarkButton";
 import ShareButton from "../ShareButton";
 import { BackToResults } from "./BackToResults";
+import { JobAttachmentLinks } from "../JobAttachmentLinks";
 import { VoiceNotePlayer } from "../VoiceNotePlayer";
 import { timeAgo } from "@/lib/timeAgo";
 import { formatEmploymentType } from "@/lib/formatEmploymentType";
@@ -66,6 +67,7 @@ export function JobDetail({ job, team, related, initialSaved, onSelect }: {
     {job.notes && <section className="prose prose-base mt-6 max-w-none dark:prose-invert prose-headings:[font-family:'205_Tf_Exposure_0',Georgia,serif] prose-headings:text-2xl prose-headings:font-normal prose-headings:tracking-tight-02 prose-li:marker:text-foreground prose-headings:text-foreground prose-p:leading-relaxed prose-p:text-foreground">
       <Markdown components={{ a: ({ href, children }) => <a href={href ? referred(href) : undefined} rel="noopener noreferrer">{children}</a> }}>{job.notes}</Markdown>
     </section>}
+    <JobAttachmentLinks files={job.attachments} />
     {job.voiceNoteUrl && <div className="mt-7">
       <h3 className="mb-4 font-header text-2xl">From the hiring team</h3>
       <VoiceNotePlayer url={job.voiceNoteUrl} authorName={job.company} context="employer_intro" jobId={job.id}/>
