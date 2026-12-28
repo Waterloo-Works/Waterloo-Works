@@ -1,11 +1,11 @@
 import { ArrowUpRight, ChevronDown, Plus } from "lucide-react";
-import { claudeDirectoryURL, cursorInstallURL } from "@/lib/mcp/config";
+import { agentLinks, claudeDirectoryURL, cursorInstallURL } from "@/lib/mcp/config";
 import { ProviderIcon, type Provider } from "./ProviderIcon";
 
 // Only use published directory links here. Private review and personal install URLs stay out.
-const directory: Partial<Record<Provider, string>> = { Claude: claudeDirectoryURL };
+const otherApps = "https://mcp.waterloo.app/?ref=waterloo.app";
 const row = "flex min-h-12 w-full items-center justify-between gap-4 px-4 py-2 transition-colors hover:bg-accent/40";
-const action = "inline-flex min-h-8 items-center gap-1.5 rounded-full border bg-background px-3 text-sm font-medium";
+const mark = "shrink-0 text-muted-foreground";
 
 function Open({ href, text }: { href: string; text: string }) {
   return <a className="underline underline-offset-4" href={href} target="_blank" rel="noreferrer">{text}</a>;
@@ -19,35 +19,45 @@ const steps = {
   Cursor: <>Open the <Open href={cursorInstallURL} text="Cursor installer" /> and confirm the Waterloo URL. To add it manually, use the URL above in your MCP settings.</>,
 };
 
-function ProviderRow({ name }: { name: keyof typeof steps | "Claude" }) {
-  const href = directory[name];
-  const label = <span className="inline-flex items-center gap-3 font-medium"><ProviderIcon name={name} />{name}</span>;
-  if (href) return (
-    <a className={row} href={href} target="_blank" rel="noreferrer" aria-label={"Connect Waterloo to " + name}>
-      {label}
-      <span className={action}>Connect <ArrowUpRight size={15} aria-hidden /></span>
-    </a>
-  );
+function Label({ icon, name }: { icon: Provider; name: string }) {
+  return <span className="inline-flex items-center gap-3 font-medium"><ProviderIcon name={icon} />{name}</span>;
+}
+
+// Web links open in a new tab so the page stays put; app links hand off to the installed app.
+function external(href: string) {
+  return href.startsWith("https:") ? { target: "_blank" as const, rel: "noreferrer" } : {};
+}
+
+function LinkRow({ icon, name, href, label }: { icon: Provider; name: string; href: string; label: string }) {
+  return <a className={row} href={href} {...external(href)} aria-label={label}>
+    <Label icon={icon} name={name} />
+    <ArrowUpRight size={18} aria-hidden className={mark} />
+  </a>;
+}
+
+function StepRow({ name }: { name: keyof typeof steps }) {
   return <details name="provider" className="group">
     <summary className={row + " cursor-pointer list-none"}>
-      {label}
-      <span className={action}>Set up <ChevronDown size={15} className="transition-transform group-open:rotate-180" aria-hidden /></span>
+      <Label icon={name} name={name} />
+      <ChevronDown size={18} aria-hidden className={mark + " transition-transform group-open:rotate-180"} />
     </summary>
-    <p className="mb-4 ml-12 mr-5 text-sm leading-relaxed">{name !== "Claude" && steps[name]}</p>
+    <p className="mb-4 ml-12 mr-5 text-sm leading-relaxed">{steps[name]}</p>
   </details>;
 }
 
 export function Providers() {
-  return <div className="divide-y overflow-hidden rounded-2xl border bg-card">
-    <ProviderRow name="ChatGPT" />
-    <ProviderRow name="Claude" />
-    <ProviderRow name="Gemini" />
-    <ProviderRow name="Grok" />
-    <ProviderRow name="Perplexity" />
-    <ProviderRow name="Cursor" />
-    <a className={row} href="https://mcp.waterloo.app/?ref=waterloo.app" target="_blank" rel="noreferrer" aria-label="Set up Waterloo in other apps">
+  return <div className="overflow-hidden rounded-2xl border bg-card">
+    <StepRow name="ChatGPT" />
+    <LinkRow icon="Claude" name="Claude" href={claudeDirectoryURL} label="Connect Waterloo to Claude" />
+    <StepRow name="Gemini" />
+    <StepRow name="Grok" />
+    <StepRow name="Perplexity" />
+    <LinkRow icon="Claude" name="Claude Code" href={agentLinks.claudeCode} label="Connect Waterloo to Claude Code" />
+    <LinkRow icon="Codex" name="Codex" href={agentLinks.codex} label="Connect Waterloo to Codex" />
+    <StepRow name="Cursor" />
+    <a className={row} href={otherApps} target="_blank" rel="noreferrer" aria-label="Set up Waterloo in other apps">
       <span className="inline-flex items-center gap-3 font-medium"><Plus size={24} strokeWidth={1.5} aria-hidden />Other apps</span>
-      <span className={action}>Set up <ArrowUpRight size={15} aria-hidden /></span>
+      <ArrowUpRight size={18} aria-hidden className={mark} />
     </a>
   </div>;
 }
