@@ -612,6 +612,13 @@
   --lg-ring: hsl(var(--foreground));
 }
 
+/* A card-colored thumb disappears into dark panels. Keep the selected half lighter than
+   the glass without letting its backdrop push the label below 4.5:1 contrast. */
+:root.dark {
+  --lg-segment-track: hsl(var(--background) / 0.95);
+  --lg-segment-thumb: color-mix(in srgb, var(--lg-foreground) 37%, hsl(var(--background)));
+}
+
 /* Glisse paints filled labels #fff, about 2.5:1 on the dark theme's light terracotta fill.
    Its hover and pressed rules change only the fill, so this label holds in every state.
    Tinted and destructive buttons fill with their own colour, not --lg-fill. */
