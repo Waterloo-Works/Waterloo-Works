@@ -62,14 +62,13 @@ export function ResumeUploader({ current, pending, disabled, onReview, onStage }
         return;
       }
       if (/\.doc$/i.test(file.name)) {
-        fail("To import fields, convert this DOC to PDF or DOCX. You can also attach the original.");
+        fail("DOC files can't be read. Use a PDF or DOCX, or attach this one as is.");
         return;
       }
       const reader = new Worker(new URL("../../lib/resume/review/worker.ts", import.meta.url));
       worker.current = reader;
       timer.current = setTimeout(() => fail("Reading took too long. Try a smaller file."), 25000);
-      reader.onerror = () =>
-        fail("Could not read the document. Try another file or attach it without importing.");
+      reader.onerror = () => fail("Couldn't read this file. Try another, or attach it as is.");
       reader.onmessage = ({ data }: MessageEvent<(Preview | { error: string }) & { type: string }>) => {
         // PDF.js also posts internal startup messages on the worker port.
         if (id !== sequence.current || data?.type !== "resume") return;
@@ -82,7 +81,7 @@ export function ResumeUploader({ current, pending, disabled, onReview, onStage }
       };
       reader.postMessage(file);
     } catch {
-      fail("Could not start the reader. Try another file or attach it without importing.");
+      fail("Couldn't read this file. Try another, or attach it as is.");
     }
   }
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
@@ -118,7 +117,7 @@ export function ResumeUploader({ current, pending, disabled, onReview, onStage }
               ) : (
                 <p role="status" className="flex items-center gap-2 text-sm">
                   <LoaderCircle className="h-4 w-4 animate-spin" />
-                  Reading on this device…
+                  Reading…
                 </p>
               )}
               <div className="flex gap-4">
@@ -138,16 +137,14 @@ export function ResumeUploader({ current, pending, disabled, onReview, onStage }
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-amber-50 p-4 text-amber-950 dark:bg-amber-950/40 dark:text-amber-100">
           <div role="status" className="min-w-0 text-sm">
             <p className="break-all font-medium">
-              {pending.action === "remove" ? "Resume marked for removal" : pending.file.name}
+              {pending.action === "remove" ? current.resumeFileName || "Resume" : pending.file.name}
             </p>
             <p className="mt-1">
-              Choose Save Profile below to{" "}
               {pending.action === "remove"
-                ? "remove the file"
+                ? "Removed when you save."
                 : current.resumeUrl
-                  ? "replace the saved file"
-                  : "upload this file"}
-              .
+                  ? "Replaces your current resume when you save."
+                  : "Uploads when you save."}
             </p>
           </div>
           <button type="button" className={link} disabled={disabled} onClick={() => onStage(null, {})}>
@@ -186,15 +183,11 @@ export function ResumeUploader({ current, pending, disabled, onReview, onStage }
               {isDragActive
                 ? "Drop your resume here"
                 : current.resumeUrl
-                  ? "Choose a replacement resume"
-                  : "Choose a resume or drop it here"}
+                  ? "Replace resume"
+                  : "Choose or drop a resume"}
             </p>
-            <p className="mt-1 text-xs text-muted-foreground">PDF or DOCX up to 5 MB · DOC attachment only</p>
+            <p className="mt-1 text-xs text-muted-foreground">PDF, DOCX or DOC, up to 5 MB</p>
           </div>
-          <p className="text-xs text-muted-foreground">
-            Review suggestions on this device before saving. Your file uploads only when you choose Save
-            Profile.
-          </p>
         </>
       )}
       {problem && (

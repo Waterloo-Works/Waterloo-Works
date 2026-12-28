@@ -34,13 +34,7 @@ export function ResumeReview({ preview, current, accept, discard }: Props) {
 
   return (
     <div className="space-y-5 break-words">
-      <div>
-        <h3 className="text-xl font-semibold tracking-tight">Review resume details</h3>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Choose what to add to your draft. Existing values stay unless you select a replacement. Your
-          account and directory card won’t change.
-        </p>
-      </div>
+      <h3 className="text-xl font-semibold tracking-tight">Review resume details</h3>
       {review.warnings.length > 0 && (
         <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:bg-amber-950/40 dark:text-amber-100" role="status">
           {review.warnings.join(" ")}
@@ -81,7 +75,7 @@ export function ResumeReview({ preview, current, accept, discard }: Props) {
                   </label>
                   {current[key] && (
                     <p className="whitespace-pre-wrap text-xs text-muted-foreground">
-                      Current value · {current[key]}
+                      Current: {current[key]}
                     </p>
                   )}
                   {key === "experienceSummary" ? (
@@ -98,7 +92,7 @@ export function ResumeReview({ preview, current, accept, discard }: Props) {
                     />
                   )}
                   <details className="text-xs leading-relaxed text-muted-foreground">
-                    <summary className="cursor-pointer hover:underline">View source</summary>
+                    <summary className="cursor-pointer hover:underline">Show in resume</summary>
                     {evidence.map((id) => (
                       <p className="mt-1" key={id}>
                         {review.lines[id].text}
@@ -113,10 +107,7 @@ export function ResumeReview({ preview, current, accept, discard }: Props) {
         {!!skills.length && (
           <fieldset>
             <legend className="text-sm font-medium">Add skills</legend>
-            <p className="my-2 text-xs text-muted-foreground">
-              Select the skills you want to add. Your existing skills will be kept.
-            </p>
-            <div className="flex flex-wrap gap-2">
+            <div className="mt-2 flex flex-wrap gap-2">
               {skills.map((skill) => (
                 <button
                   key={skill}
@@ -131,7 +122,7 @@ export function ResumeReview({ preview, current, accept, discard }: Props) {
               ))}
             </div>
             <details className="mt-2 text-xs leading-relaxed text-muted-foreground">
-              <summary className="cursor-pointer hover:underline">View skill sources</summary>
+              <summary className="cursor-pointer hover:underline">Show in resume</summary>
               {review.evidence.skills.map((id) => (
                 <p className="mt-1" key={id}>
                   {review.lines[id].text}
@@ -141,7 +132,7 @@ export function ResumeReview({ preview, current, accept, discard }: Props) {
           </fieldset>
         )}
         {!choices.length && !skills.length && (
-          <p>No new profile fields to suggest. You can still attach the file.</p>
+          <p>Nothing new to add from this resume.</p>
         )}
         <div className="flex flex-wrap items-center gap-3">
           {(!!choices.length || !!skills.length) && (
@@ -150,7 +141,7 @@ export function ResumeReview({ preview, current, accept, discard }: Props) {
               disabled={!count}
               className="rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground disabled:opacity-40"
             >
-              Use selected fields
+              Use selected
             </button>
           )}
           <button
@@ -165,10 +156,6 @@ export function ResumeReview({ preview, current, accept, discard }: Props) {
           </button>
         </div>
       </form>
-      <p className="text-xs text-muted-foreground">
-        Save Profile uploads the file and saves your edits. The search index and review notes below stay on
-        this device.
-      </p>
       <ResumeEvidence {...preview} />
     </div>
   );

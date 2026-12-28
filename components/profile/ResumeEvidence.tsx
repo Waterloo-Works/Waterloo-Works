@@ -65,7 +65,7 @@ export function ResumeEvidence({ review, links }: Preview) {
             Work history ({review.workHistory.length})
           </summary>
           <p className="mt-3 text-xs text-muted-foreground">
-            Website lookups send only the employer name to Epochal. Results stay in this review.
+            Lookups send only the employer name to Epochal.
           </p>
           {review.workHistory.map((job, i) => (
             <div className="mt-3 border-t pt-3" key={i}>
@@ -105,15 +105,13 @@ export function ResumeEvidence({ review, links }: Preview) {
           aria-label="Search resume text"
           onChange={(e) => setQuery(e.target.value)}
           className="mt-3 w-full rounded-md border border-input bg-background p-2 text-foreground placeholder:text-muted-foreground"
-          placeholder="Search skills, companies or keywords"
+          placeholder="Search"
         />
         <div className="mt-2 max-h-60 divide-y overflow-auto">
-          {!ids.length && <p className="py-3 text-muted-foreground">No matching lines.</p>}
+          {!ids.length && <p className="py-3 text-muted-foreground">No matches.</p>}
           {ids.slice(0, 200).map((id) => (
             <div className="py-2" key={id}>
-              <div className="text-xs text-muted-foreground">
-                {review.lines[id].section} · Line {id + 1}
-              </div>
+              <div className="text-xs text-muted-foreground">{review.lines[id].section}</div>
               {review.lines[id].text}
             </div>
           ))}

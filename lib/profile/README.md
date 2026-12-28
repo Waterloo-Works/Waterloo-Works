@@ -4,7 +4,7 @@ The current upload flow lives in `/profile/edit`. Selecting a file starts a brow
 
 Review and undo operate on the current draft. Choosing an employer lookup sends just that company name to the authenticated Epochal route. It uses a server-side `EPOCHAL_API_KEY` when configured and otherwise the public, rate-limited tier. Lookups are optional and their results stay in the review.
 
-Save Profile submits the editable fields and revision. A pending attachment change uses multipart POST at `/api/profile/resume`. Saving an ordinary edit uses JSON at `/api/profile`. The server checks authentication and ownership, commits the new reference with the profile and only then removes any previous object. Downloads require an authenticated GET and use a short-lived signed link. The raw text and search index are never submitted.
+Save on Edit profile submits the editable fields and revision. A pending attachment change uses multipart POST at `/api/profile/resume`. Saving an ordinary edit uses JSON at `/api/profile`. The server checks authentication and ownership, commits the new reference with the profile and only then removes any previous object. Downloads require an authenticated GET and use a short-lived signed link. The raw text and search index are never submitted.
 
 Run `pnpm test`, `pnpm typecheck` and the production build. Check the browser worker with both document types, a scan, a profile with conflicting fields and an unsaved change.
 

@@ -1,12 +1,11 @@
 "use client";
 
-import { useState, KeyboardEvent } from "react";
+import { useId, useState, KeyboardEvent } from "react";
 
 interface SkillsInputProps {
 	skills: string[];
 	onChange: (skills: string[]) => void;
 	label?: string;
-	placeholder?: string;
 	maxSkills?: number;
 }
 
@@ -14,10 +13,10 @@ export function SkillsInput({
 	skills,
 	onChange,
 	label = "Skills",
-	placeholder = "Type a skill and press Enter",
 	maxSkills,
 }: SkillsInputProps) {
 	const [inputValue, setInputValue] = useState("");
+	const inputId = useId();
 
 	const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
 		if (e.key === "Enter") {
@@ -54,11 +53,11 @@ export function SkillsInput({
 	return (
 		<div className="space-y-2">
 			{label && (
-				<label className="block text-sm font-medium text-foreground">
+				<label htmlFor={inputId} className="block text-sm font-medium text-foreground">
 					{label}
 					{maxSkills && (
 						<span className="ml-2 text-xs text-muted-foreground">
-							({skills.length}/{maxSkills})
+							{skills.length}/{maxSkills}
 						</span>
 					)}
 				</label>
@@ -101,11 +100,11 @@ export function SkillsInput({
 			{/* Input Field */}
 			<div className="flex gap-2">
 				<input
+					id={inputId}
 					type="text"
 					value={inputValue}
 					onChange={(e) => setInputValue(e.target.value)}
 					onKeyDown={handleKeyDown}
-					placeholder={placeholder}
 					disabled={maxSkills ? skills.length >= maxSkills : false}
 					className="flex-1 rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring disabled:bg-muted disabled:cursor-not-allowed"
 				/>
@@ -120,10 +119,6 @@ export function SkillsInput({
 					Add
 				</button>
 			</div>
-
-			<p className="text-xs text-muted-foreground">
-				Press Enter or click Add to add a skill
-			</p>
 		</div>
 	);
 }

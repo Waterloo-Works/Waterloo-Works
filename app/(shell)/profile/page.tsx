@@ -3,6 +3,13 @@ import Link from "next/link";
 import { createClient } from "@/utils/supabase/server";
 import { prisma } from "@/utils/prisma";
 import { getResumePath, resumeDownloadUrl } from "@/lib/profile/resume-upload-server";
+import { formatEmploymentType } from "@/lib/formatEmploymentType";
+
+function formatSalary(min: number | null, max: number | null) {
+	const dollars = (n: number) => `$${n.toLocaleString("en-US")}`;
+	if (min && max) return `${dollars(min)}–${dollars(max)}`;
+	return min ? `From ${dollars(min)}` : `Up to ${dollars(max ?? 0)}`;
+}
 
 export default async function ProfilePage() {
 	const supabase = await createClient();
@@ -31,44 +38,29 @@ export default async function ProfilePage() {
 		<div className="mx-auto max-w-4xl px-6 py-8">
 			{/* Header */}
 			<div className="mb-8 flex items-start justify-between gap-4">
-				<div>
-					<h1 className="text-3xl font-bold text-foreground">Profile</h1>
-					<p className="mt-1 text-sm text-muted-foreground">
-						Your professional profile and job preferences
-					</p>
-				</div>
+				<h1 className="text-3xl font-bold text-foreground">Profile</h1>
 				<Link
 					href="/profile/edit"
 					className="shrink-0 whitespace-nowrap rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
 				>
-					Edit Profile
+					Edit
 				</Link>
 			</div>
 
 			<Link className="mb-8 block rounded-xl border bg-card p-4 font-medium hover:underline" href="/directory">
-        Verify your emails and manage your directory card →
+        Your directory card →
       </Link>
       {/* Profile Completeness */}
 			<div className="mb-8 rounded-lg border border-border bg-card p-6">
-				<div className="mb-2 flex items-center justify-between">
-					<span className="text-sm font-medium text-foreground">
-						Profile Completeness
-					</span>
-					<span className="text-sm font-semibold text-foreground">
-						{profile.completionScore}%
-					</span>
-				</div>
+				<p className="mb-2 text-sm font-medium text-foreground">
+					{profile.completionScore}% complete
+				</p>
 				<div className="h-2 overflow-hidden rounded-full bg-muted">
 					<div
 						className="h-full bg-primary transition-all"
 						style={{ width: `${profile.completionScore}%` }}
 					/>
 				</div>
-				{!profile.isComplete && (
-					<p className="mt-2 text-xs text-muted-foreground">
-						Complete your profile to increase visibility to employers
-					</p>
-				)}
 			</div>
 
 			{/* Resume */}
@@ -115,7 +107,7 @@ export default async function ProfilePage() {
 
 			{/* Basic Info */}
 			<section className="mb-8 rounded-lg border border-border bg-card p-6">
-				<h2 className="mb-4 text-lg font-semibold text-foreground">Basic Info</h2>
+				<h2 className="mb-4 text-lg font-semibold text-foreground">Basic info</h2>
 				<dl className="space-y-3">
 					{profile.headline && (
 						<div>
@@ -129,21 +121,23 @@ export default async function ProfilePage() {
 							<dd className="mt-1 text-sm text-foreground">{profile.location}</dd>
 						</div>
 					)}
-					<div>
-						<dt className="text-sm font-medium text-muted-foreground">Work Preferences</dt>
-						<dd className="mt-1 flex gap-2">
-							{profile.openToRemote && (
-								<span className="inline-flex items-center rounded-full border border-border bg-muted px-3 py-1 text-xs font-medium text-foreground">
-									Open to Remote
-								</span>
-							)}
-							{profile.openToRelocation && (
-								<span className="inline-flex items-center rounded-full border border-border bg-muted px-3 py-1 text-xs font-medium text-foreground">
-									Open to Relocation
-								</span>
-							)}
-						</dd>
-					</div>
+					{(profile.openToRemote || profile.openToRelocation) && (
+						<div>
+							<dt className="sr-only">Work preferences</dt>
+							<dd className="flex flex-wrap gap-2">
+								{profile.openToRemote && (
+									<span className="inline-flex items-center rounded-full border border-border bg-muted px-3 py-1 text-xs font-medium text-foreground">
+										Open to remote work
+									</span>
+								)}
+								{profile.openToRelocation && (
+									<span className="inline-flex items-center rounded-full border border-border bg-muted px-3 py-1 text-xs font-medium text-foreground">
+										Open to relocation
+									</span>
+								)}
+							</dd>
+						</div>
+					)}
 				</dl>
 			</section>
 
@@ -154,18 +148,16 @@ export default async function ProfilePage() {
 					<dl className="space-y-3">
 						{profile.currentRole && (
 							<div>
-								<dt className="text-sm font-medium text-muted-foreground">Current Role</dt>
+								<dt className="text-sm font-medium text-muted-foreground">Current role</dt>
 								<dd className="mt-1 text-sm text-foreground">{profile.currentRole}</dd>
 							</div>
 						)}
 						{profile.yearsOfExperience && (
 							<div>
 								<dt className="text-sm font-medium text-muted-foreground">
-									Years of Experience
+									Years of experience
 								</dt>
-								<dd className="mt-1 text-sm text-foreground">
-									{profile.yearsOfExperience} years
-								</dd>
+								<dd className="mt-1 text-sm text-foreground">{profile.yearsOfExperience}</dd>
 							</div>
 						)}
 						{profile.experienceSummary && (
@@ -217,7 +209,7 @@ export default async function ProfilePage() {
 						{profile.graduationYear && (
 							<div>
 								<dt className="text-sm font-medium text-muted-foreground">
-									Graduation Year
+									Graduation year
 								</dt>
 								<dd className="mt-1 text-sm text-foreground">
 									{profile.graduationYear}
@@ -234,13 +226,13 @@ export default async function ProfilePage() {
 				profile.employmentTypes.length > 0) && (
 				<section className="mb-8 rounded-lg border border-border bg-card p-6">
 					<h2 className="mb-4 text-lg font-semibold text-foreground">
-						Job Preferences
+						Job preferences
 					</h2>
 					<dl className="space-y-4">
 						{profile.desiredRoles.length > 0 && (
 							<div>
 								<dt className="text-sm font-medium text-muted-foreground">
-									Desired Roles
+									Roles
 								</dt>
 								<dd className="mt-1 flex flex-wrap gap-2">
 									{profile.desiredRoles.map((role) => (
@@ -257,7 +249,7 @@ export default async function ProfilePage() {
 						{profile.desiredLocations.length > 0 && (
 							<div>
 								<dt className="text-sm font-medium text-muted-foreground">
-									Preferred Locations
+									Locations
 								</dt>
 								<dd className="mt-1 flex flex-wrap gap-2">
 									{profile.desiredLocations.map((location) => (
@@ -274,7 +266,7 @@ export default async function ProfilePage() {
 						{profile.employmentTypes.length > 0 && (
 							<div>
 								<dt className="text-sm font-medium text-muted-foreground">
-									Employment Types
+									Employment types
 								</dt>
 								<dd className="mt-1 flex flex-wrap gap-2">
 									{profile.employmentTypes.map((type) => (
@@ -282,7 +274,7 @@ export default async function ProfilePage() {
 											key={type}
 											className="inline-flex items-center rounded-full border border-border bg-muted px-3 py-1 text-xs font-medium text-foreground"
 										>
-											{type.replace("_", " ")}
+											{formatEmploymentType(type)}
 										</span>
 									))}
 								</dd>
@@ -290,15 +282,9 @@ export default async function ProfilePage() {
 						)}
 						{(profile.minSalary || profile.maxSalary) && (
 							<div>
-								<dt className="text-sm font-medium text-muted-foreground">Salary Range</dt>
+								<dt className="text-sm font-medium text-muted-foreground">Salary</dt>
 								<dd className="mt-1 text-sm text-foreground">
-									{profile.minSalary
-										? `$${profile.minSalary.toLocaleString()}`
-										: "No min"}{" "}
-									-{" "}
-									{profile.maxSalary
-										? `$${profile.maxSalary.toLocaleString()}`
-										: "No max"}
+									{formatSalary(profile.minSalary, profile.maxSalary)}
 								</dd>
 							</div>
 						)}
