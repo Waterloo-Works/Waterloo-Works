@@ -17,11 +17,14 @@ export const examplePosting = {
   notes: `${responsibility}\n\n${requirement}`,
 };
 
-// A real role can share the example city, pay or title. These values would publish the template itself.
+// A real role can share the example city or title. These values would publish the template itself.
 const exampleFields = {
   company: "company",
   companyUrl: "website",
+  contact: "hiring contact",
   contactUrl: "application link",
+  salaryMin: "minimum salary",
+  salaryMax: "maximum salary",
   notes: "description",
 } as const;
 

@@ -40,16 +40,25 @@ test("the posting example uses the job draft fields and passes their rules", () 
   assert.deepEqual(checkDraft(draft, employer), { draft });
 });
 
-test("a new posting still holding the example company, links or description is refused", () => {
+test("a new posting still holding the example company, links, pay, contact or description is refused", () => {
   assert.deepEqual(exampleRefusal(examplePosting), {
     field: "company",
-    message: "Replace the example company, website, application link and description.",
+    message: "Replace the example company, website, hiring contact, application link, minimum salary, maximum salary and description.",
   });
   assert.deepEqual(exampleRefusal({ ...replaced, notes: examplePosting.notes }), {
     field: "notes",
     message: "Replace the example description.",
   });
-  assert.equal(exampleRefusal({ ...replaced, location: examplePosting.location, salaryMin: examplePosting.salaryMin }), null);
+  assert.deepEqual(exampleRefusal({ ...replaced, salaryMin: "$80k", salaryMax: "$96k" }), {
+    field: "salaryMin",
+    message: "Replace the example minimum salary and maximum salary.",
+  });
+  assert.deepEqual(exampleRefusal({ ...replaced, contact: "Hardware hiring team" }), {
+    field: "contact",
+    message: "Replace the example hiring contact.",
+  });
+  assert.equal(exampleRefusal({ ...replaced, location: examplePosting.location, position: examplePosting.position }), null);
+  assert.equal(exampleRefusal({ ...replaced, salaryMin: "$80,000" }), null);
 });
 
 test("replacing or clearing the example is accepted, and an edit is not treated as the example", async () => {
@@ -70,6 +79,6 @@ test("a new submission of the example is rejected before it is stored", async ()
   const form = await new Request("http://localhost/api/jobs/submit", { method: "POST", body }).formData();
   assert.deepEqual(await readJobSubmission(form, null), {
     status: 400,
-    error: "Replace the example company, website, application link and description.",
+    error: "Replace the example company, website, hiring contact, application link, minimum salary, maximum salary and description.",
   });
 });
