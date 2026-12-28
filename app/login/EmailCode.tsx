@@ -92,8 +92,9 @@ export function EmailCode({ alternatives }: { alternatives?: ReactNode }) {
       </> : <input ref={emailField} required autoFocus type="email" autoComplete="email" aria-label="Email address" placeholder="Email"
         value={email} onChange={e => setEmail(e.target.value)} disabled={pending}
         className="w-full px-4 py-3 rounded-xl border bg-background" />}
-      {/* Dark mode's --destructive is a fill red that reads about 1.4:1 as text on the card. */}
-      {error && <p role="alert" className="text-sm text-destructive dark:text-red-300">
+      {/* Dark mode's --destructive is a fill red that reads about 1.4:1 as text on the card. React applies submit's
+          setError("") only when its transition ends, so hiding the message while pending keeps its Try again from resubmitting. */}
+      {error && !pending && <p role="alert" className="text-sm text-destructive dark:text-red-300">
         {retry ? <>{error.slice(0, -" Try again.".length)} <button type="submit" className="underline">Try again</button>.</> : error}
       </p>}
       {(!sent || expired) && <button ref={submitButton} type="submit" disabled={pending} className="w-full rounded-xl bg-primary text-primary-foreground py-3.5 font-medium disabled:opacity-60">
