@@ -1,4 +1,4 @@
-import { saveAccount } from '@/lib/auth/account'
+import { saveOrSignOut } from '@/lib/auth/account'
 import { createClient } from '@/utils/supabase/server'
 import { afterLogin } from '@/lib/auth/provision-user'
 import { PUBLIC_APP_URL } from '@/lib/config'
@@ -20,14 +20,8 @@ export async function GET(request: NextRequest) {
       token_hash,
     })
     if (!error) {
-      if (data.user && data.session) {
-        try {
-          await saveAccount(data.user)
-        } catch (err) {
-          console.error('Email confirmation provisioning failed', err instanceof Error ? err.name : 'database')
-          await supabase.auth.signOut({ scope: 'local' })
-          redirect('/auth/error?error=Account%20setup%20failed')
-        }
+      if (data.user && data.session && !(await saveOrSignOut(supabase, data.user, 'Email confirmation'))) {
+        redirect('/auth/error?error=Account%20setup%20failed')
       }
       redirect(next.href)
     } else {

@@ -12,3 +12,8 @@ export function authCookieOptions(url: string) {
     ? { name: "sb-ticqpegxanrszrgpgend-auth-token" }
     : undefined;
 }
+
+// supabase-js names the session cookie sb-<first host label>-auth-token unless cookieOptions.name overrides it.
+export function authCookieName(url: string) {
+  return authCookieOptions(url)?.name ?? `sb-${new URL(url).hostname.split(".")[0]}-auth-token`;
+}
