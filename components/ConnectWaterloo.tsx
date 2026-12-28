@@ -79,7 +79,7 @@ export function ConnectWaterloo() {
         {(["Claude", "ChatGPT", "Cursor"] as const).map(icon =>
           <Badge key={icon} icon={icon} className="-ml-2 size-7 ring-2 ring-background first:ml-0 dark:ring-2 dark:ring-background [&_svg]:size-4" />)}
       </span>
-      <span className="whitespace-nowrap">Connect Waterloo</span>
+      <span className="whitespace-nowrap">Connect</span>
       <ChevronDown size={16} aria-hidden className="opacity-70 transition-transform group-data-[state=open]:rotate-180" />
     </PopoverTrigger>
     <PopoverContent align="start" sideOffset={8} collisionPadding={16} aria-label="Connect Waterloo to your AI app"
