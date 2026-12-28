@@ -31,6 +31,14 @@ export function SidebarProfileMenu({ user, isAdmin }: SidebarProfileMenuProps) {
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") setIsOpen(false);
+      // Tab from the page's last stop moves focus into the browser itself, which sends the document
+      // no focusin, so look where focus went once the native move is done. With Ctrl, Alt or Cmd,
+      // Tab switches browser tabs or windows instead of moving through the page.
+      if (event.key === "Tab" && !event.ctrlKey && !event.altKey && !event.metaKey) {
+        setTimeout(() => {
+          if (!document.hasFocus() || !menuRef.current?.contains(document.activeElement)) setIsOpen(false);
+        });
+      }
     };
     document.addEventListener("pointerdown", closeIfOutside);
     document.addEventListener("focusin", closeIfOutside);
