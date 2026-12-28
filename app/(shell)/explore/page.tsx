@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { getJobs } from "@/app/actions/jobs";
 import ExploreHeader from "@/components/ExploreHeader";
+import ExploreQuickSearches from "@/components/ExploreQuickSearches";
 import FaviconImage from "@/components/FaviconImage";
 import BookmarkButton from "@/components/BookmarkButton";
 import { getBookmarkedJobIds } from "@/app/actions/bookmarks";
@@ -10,7 +11,7 @@ export const dynamic = "force-dynamic";
 import { timeAgo } from "@/lib/timeAgo";
 import { atLocation, filtersFrom, resultsFor } from "@/lib/search/directory";
 import { collectionCard, listingMetadata } from "@/lib/listingBrand";
-import { allJobsQuery, quickSearches } from "@/lib/exploreQuickSearches";
+import { allJobsQuery } from "@/lib/exploreQuickSearches";
 
 export const metadata = listingMetadata(collectionCard("explore")!, "/explore");
 
@@ -27,14 +28,7 @@ export default async function ExplorePage() {
     <div className="mx-auto w-full max-w-[1640px] px-4 pb-10 pt-3 md:px-7 md:pt-5 xl:px-10">
       <script dangerouslySetInnerHTML={{ __html: captureSnippet }} />
       <ExploreHeader />
-      <nav aria-label="Quick searches" className="mt-5 flex flex-wrap gap-2">
-        {quickSearches.map(s => (
-          <Link key={s.label} href={{ pathname: "/job-search", query: s.query }}
-            className="inline-flex min-h-11 items-center rounded-full border border-border bg-card px-4 text-sm hover:bg-muted">
-            {s.label}
-          </Link>
-        ))}
-      </nav>
+      <ExploreQuickSearches />
 
       <div className="mt-8 space-y-8 md:space-y-10">
         {sections.map(({ title, href, jobs: matches, cards }) => (

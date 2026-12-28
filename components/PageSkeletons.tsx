@@ -3,7 +3,7 @@
 import { usePathname } from "next/navigation";
 import { Skeleton, SkeletonLine as Line } from "@/components/ui/skeleton";
 import ExploreHeader from "@/components/ExploreHeader";
-import { quickSearches } from "@/lib/exploreQuickSearches";
+import ExploreQuickSearches from "@/components/ExploreQuickSearches";
 import SavedSignedOut from "@/components/SavedSignedOut";
 import { JobSearchSkeleton } from "@/components/job-search/JobSearchSkeleton";
 import { useSignedIn } from "@/components/SignedIn";
@@ -47,26 +47,18 @@ function ExploreSkeleton() {
   return (
     <div data-skeleton className="mx-auto w-full max-w-[1640px] px-4 pb-10 pt-3 md:px-7 md:pt-5 xl:px-10">
       <ExploreHeader />
-      <div role="status">
+      <ExploreQuickSearches />
+      <div role="status" className="mt-8">
         <Loading label="Loading jobs…" />
-        <div aria-hidden>
-          <div className="mt-5 flex flex-wrap gap-2">
-            {quickSearches.map(s => (
-              <span key={s.label} className="inline-flex min-h-11 items-center rounded-full border border-border bg-card px-4 text-sm">
-                {s.label}
-              </span>
-            ))}
-          </div>
-          <div className="mt-8 space-y-8 md:space-y-10">
-            {["w-64", "w-56"].map(width => (
-              <section key={width} className="space-y-3 md:space-y-4">
-                <Line box="h-8 md:h-9" bar={"h-6 md:h-7 " + width} />
-                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 xl:gap-4">
-                  {titles.slice(0, 3).map((lines, card) => <ExploreCard key={lines[0]} card={card} />)}
-                </div>
-              </section>
-            ))}
-          </div>
+        <div aria-hidden className="space-y-8 md:space-y-10">
+          {["w-64", "w-56"].map(width => (
+            <section key={width} className="space-y-3 md:space-y-4">
+              <Line box="h-8 md:h-9" bar={"h-6 md:h-7 " + width} />
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 xl:gap-4">
+                {titles.slice(0, 3).map((lines, card) => <ExploreCard key={lines[0]} card={card} />)}
+              </div>
+            </section>
+          ))}
         </div>
       </div>
     </div>

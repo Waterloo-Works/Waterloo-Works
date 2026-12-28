@@ -162,23 +162,33 @@ export function removals<T extends Listing>(jobs: T[], f: Filters) {
   return out;
 }
 
-// Edit distance, computed only inside the band of cells that can still reach `limit`. Any distance
+// Edit distance, computed only inside the band of cells that can still reach `limit`. Two rows are
+// reused for the whole pair, and each row writes only its band plus the cell either side that the next
+// row reads, so the cells scored follow the band rather than the product of the lengths. Any distance
 // above `limit` is returned as limit + 1, so the caller's tolerance test gives the same answers.
 const distance = (a: string, b: string, limit: number) => {
   if (Math.abs(a.length - b.length) > limit) return limit + 1;
-  let row = Array.from({ length: b.length + 1 }, (_, i) => (i <= limit ? i : limit + 1));
+  const cap = limit + 1;
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => (j <= limit ? j : cap));
+  let cur = new Array<number>(b.length + 1).fill(cap);
+  let lastLo = 0, lastHi = Math.min(b.length, limit);
   for (let i = 1; i <= a.length; i++) {
-    const next = Array.from({ length: b.length + 1 }, () => limit + 1);
-    next[0] = i <= limit ? i : limit + 1;
-    let rowMin = next[0];
-    for (let j = Math.max(1, i - limit); j <= Math.min(b.length, i + limit); j++) {
-      next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-      rowMin = Math.min(rowMin, next[j]);
+    const lo = Math.max(1, i - limit), hi = Math.min(b.length, i + limit);
+    cur[0] = i <= limit ? i : cap;
+    if (lo > 1) cur[lo - 1] = cap;
+    if (hi + 1 <= b.length) cur[hi + 1] = cap;
+    let rowMin = cur[0];
+    for (let j = lo; j <= hi; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      rowMin = Math.min(rowMin, cur[j]);
     }
-    if (rowMin > limit) return limit + 1;
-    row = next;
+    if (rowMin > limit) return cap;
+    [prev, cur] = [cur, prev];
+    lastLo = lo; lastHi = hi;
   }
-  return Math.min(row[b.length], limit + 1);
+  // Column 0 is written on every row, so an empty b always reads a value; other columns count only inside the last band.
+  const inBand = b.length === 0 || (b.length >= lastLo && b.length <= lastHi);
+  return inBand ? Math.min(prev[b.length], cap) : cap;
 };
 
 // Offer a corrected search only for a word no listing contains, using words that listings do contain.
