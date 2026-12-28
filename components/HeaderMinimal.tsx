@@ -3,7 +3,6 @@ import { createClient } from "@/utils/supabase/server";
 import { prisma } from "@/utils/prisma";
 import { redirect } from "next/navigation";
 import MobileNav from "@/components/MobileNav";
-import { isWaterlooEmail } from "@/lib/auth/waterloo";
 
 export default async function HeaderMinimal() {
   const supabase = await createClient();
@@ -66,12 +65,7 @@ export default async function HeaderMinimal() {
                   <p className="text-sm font-medium text-foreground truncate">
                     {user.user_metadata?.full_name || user.email}
                   </p>
-                  <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground">
-                    <span className="max-w-full truncate">{user.email}</span>
-                    {isWaterlooEmail(user.email) && (
-                      <span className="rounded-full border border-border px-1.5 text-foreground/80">Waterloo</span>
-                    )}
-                  </p>
+                  <p className="text-xs text-muted-foreground truncate mt-0.5">{user.email}</p>
                 </div>
                 <div className="py-2">
                   <Link

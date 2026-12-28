@@ -74,6 +74,9 @@ model User {
   fullName      String?
   source        String? // How they found us
   isAdmin       Boolean        @default(false)
+  // The table also has isWaterloo, which Postgres derives from email
+  // (prisma/migrations/manual_user_waterloo.sql). It stays out of this model so the client never
+  // selects it on a database the SQL has not reached, and db push on a new database still works.
   postedJobs    Job[]          @relation("PostedJobs")
   reviewedJobs  Job[]          @relation("ReviewedJobs")
   bookmarks     Bookmark[]
