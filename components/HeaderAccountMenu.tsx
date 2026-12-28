@@ -11,7 +11,7 @@ export default function HeaderAccountMenu({ initials, children }: { initials: st
   return (
     <Popover>
       <PopoverTrigger
-        className="w-9 h-9 bg-primary text-primary-foreground rounded-full flex items-center justify-center text-sm font-medium hover:bg-primary/90 transition-colors"
+        className="w-11 h-11 bg-primary text-primary-foreground rounded-full flex items-center justify-center text-sm font-medium hover:bg-primary/90 transition-colors"
         aria-label="User menu"
       >
         {initials}
