@@ -46,17 +46,24 @@ function ExploreSkeleton() {
   return (
     <div data-skeleton className="mx-auto w-full max-w-[1640px] px-4 pb-10 pt-3 md:px-7 md:pt-5 xl:px-10">
       <ExploreHeader />
-      <div role="status" className="mt-6 md:mt-7">
+      <div role="status" className="mt-5">
         <Loading label="Loading jobs…" />
-        <div aria-hidden className="space-y-8 md:space-y-10">
-          {["w-64", "w-56"].map(width => (
-            <section key={width} className="space-y-3 md:space-y-4">
-              <Line box="h-8 md:h-9" bar={"h-6 md:h-7 " + width} />
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 xl:gap-4">
-                {titles.map((lines, card) => <ExploreCard key={lines[0]} card={card} />)}
-              </div>
-            </section>
-          ))}
+        <div aria-hidden>
+          <div className="flex flex-wrap gap-2">
+            {["w-24", "w-28", "w-24"].map((width, pill) => (
+              <span key={pill} className={"inline-flex min-h-11 rounded-full border border-border bg-card " + width} />
+            ))}
+          </div>
+          <div className="mt-8 space-y-8 md:space-y-10">
+            {["w-64", "w-56"].map(width => (
+              <section key={width} className="space-y-3 md:space-y-4">
+                <Line box="h-8 md:h-9" bar={"h-6 md:h-7 " + width} />
+                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 xl:gap-4">
+                  {titles.slice(0, 3).map((lines, card) => <ExploreCard key={lines[0]} card={card} />)}
+                </div>
+              </section>
+            ))}
+          </div>
         </div>
       </div>
     </div>

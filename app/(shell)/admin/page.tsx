@@ -113,7 +113,7 @@ export default async function AdminPage() {
                   </div>
 
                     {job.notes && <p className="whitespace-pre-wrap text-sm">{job.notes}</p>}
-                    <JobAttachmentLinks files={job.attachments} className="text-zinc-900" />
+                    <JobAttachmentLinks files={job.attachments} />
                     {job.voiceNoteUrl && (
                       <p className="break-all text-sm">Recording URL: {job.voiceNoteUrl}</p>
                     )}

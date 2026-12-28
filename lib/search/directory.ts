@@ -118,8 +118,9 @@ export function resultsFor<T extends Listing>(jobs: T[], f: Filters) {
   return filterByRole(filterDirectory(jobs, f), f.focus).results;
 }
 
-// The fixed cities, then any other city that listings use, most common first.
-export function locationOptions(jobs: Pick<Listing, "location" | "tags">[]) {
+// The fixed cities, then any other city that listings use, most common first. A selected city stays
+// in the list even when every listing that names it also matches a fixed city, so it can be removed.
+export function locationOptions(jobs: Pick<Listing, "location" | "tags">[], selected: Iterable<string> = []) {
   const extra = new Map<string, { label: string; n: number }>();
   for (const job of jobs) {
     if (fixedLocations.some(l => atLocation(job, l.value))) continue;
@@ -128,14 +129,18 @@ export function locationOptions(jobs: Pick<Listing, "location" | "tags">[]) {
     if (!value) continue;
     extra.set(value, { label, n: (extra.get(value)?.n ?? 0) + 1 });
   }
-  return [...fixedLocations, ...[...extra].sort((a, b) => b[1].n - a[1].n).map(([value, { label }]) => ({ value, label }))];
+  const options = [...fixedLocations, ...[...extra].sort((a, b) => b[1].n - a[1].n).map(([value, { label }]) => ({ value, label }))];
+  const listed = new Set(options.map(o => o.value));
+  const picked = [...selected].filter(value => !listed.has(value))
+    .map(value => ({ value, label: value.replace(/\b\w/g, c => c.toUpperCase()) }));
+  return [...options, ...picked];
 }
 
 // How many roles each option would give if picked on its own, other filters kept. Zero-count options
 // are left out by the caller, so the menus only offer choices that find something.
 export function optionCounts<T extends Listing>(jobs: T[], f: Filters) {
   const inLoc = resultsFor(jobs, { ...f, loc: new Set() });
-  const locations = locationOptions(jobs);
+  const locations = locationOptions(jobs, f.loc);
   const inType = resultsFor(jobs, { ...f, type: new Set() });
   return {
     loc: Object.fromEntries(locations.map(l => [l.value, inLoc.filter(job => atLocation(job, l.value)).length])),
@@ -178,9 +183,12 @@ export function didYouMean(jobs: Listing[], q: string) {
   const fixed = terms.map(term => {
     if (term.length < 4 || Object.hasOwn(aliases, term) || texts.some(text => startsWord(text, term))) return term;
     let best: string | undefined, bestScore = Infinity;
+    const maxEdits = term.length > 6 ? 2 : 1;
     for (const [word, n] of vocabulary) {
+      // Edit distance is at least the length difference, so such words cannot qualify and are skipped unscored.
+      if (Math.abs(word.length - term.length) > maxEdits) continue;
       const d = distance(term, word);
-      if (d <= (term.length > 6 ? 2 : 1) && d - n / 1000 < bestScore) { best = word; bestScore = d - n / 1000; }
+      if (d <= maxEdits && d - n / 1000 < bestScore) { best = word; bestScore = d - n / 1000; }
     }
     if (best) changed = true;
     return best ?? term;

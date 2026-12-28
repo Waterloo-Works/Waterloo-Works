@@ -110,7 +110,7 @@ export default function JobSearchClient({ jobs, teams }: { teams: Team[]; jobs: 
   }
 
   const options = useMemo(() => ({
-    counts: optionCounts(base, { ...filters, q: query }), locations: locationOptions(base),
+    counts: optionCounts(base, { ...filters, q: query }), locations: locationOptions(base, filters.loc),
   }), [base, filters, query]);
   const empty = useMemo(() => results.length ? null : {
     removals: removals(base, { ...filters, q: query }),
