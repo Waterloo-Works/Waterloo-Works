@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { CopyButton } from "@/components/CopyButton";
 import { createListingToken, revokeListingToken } from "@/app/actions/agent-token";
 
 export function TokenControl({ active }: { active: boolean }) {
@@ -13,7 +14,7 @@ export function TokenControl({ active }: { active: boolean }) {
     try {
       if (create) {
         setKey(await createListingToken());
-        setStatus("Copy your token now. You will only see it once.");
+        setStatus("Store this token privately. You’ll only see it once.");
       } else {
         await revokeListingToken();
         setKey("");
@@ -28,12 +29,9 @@ export function TokenControl({ active }: { active: boolean }) {
       {exists ? "Revoke submission token" : "Create submission token"}
     </button>
     {status && <p role="status">{status}</p>}
-    {key && <div className="flex gap-3">
+    {key && <div className="flex flex-wrap gap-2">
       <input type="password" readOnly value={key} aria-label="Submission token" className="w-36 min-w-0 flex-1 rounded border bg-background px-3" />
-      <button onClick={async () => {
-        try { await navigator.clipboard.writeText(key); setStatus("Copied. Store this token privately."); }
-        catch { setStatus("Copy from the token field manually."); }
-      }} className="rounded-lg border px-4 py-2">Copy</button>
+      <CopyButton value={key} label="Copy submission token" className="border" />
     </div>}
   </div>;
 }

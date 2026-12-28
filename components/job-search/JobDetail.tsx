@@ -31,10 +31,8 @@ export function JobDetail({ job, team, related, initialSaved, onSelect }: {
         {team ? <Link href={`/companies/${team.slug}`} className="inline-flex items-center gap-1 font-medium hover:underline">{job.company}<ArrowUpRight size={14}/></Link> : job.company}
         <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><Clock3 size={12}/> Posted {timeAgo(job.createdAt)}</p>
       </div>
-      <div className="flex items-center gap-1">
-        <BookmarkButton jobId={job.id} initial={initialSaved}/>
-        <ShareButton jobId={job.id} jobTitle={job.position} path={onSelect ? undefined : jobPath(job.id, team?.slug)}/>
-      </div>
+      <BookmarkButton jobId={job.id} initial={initialSaved}/>
+      <ShareButton jobId={job.id} jobTitle={job.position} path={onSelect ? undefined : jobPath(job.id, team?.slug)}/>
     </header>
     <Heading className="mt-6 font-header text-3xl tracking-tight-04 lg:text-h3">{job.position}</Heading>
     {job.core && <p className="mt-3 text-base leading-relaxed">{job.core.reason}</p>}
