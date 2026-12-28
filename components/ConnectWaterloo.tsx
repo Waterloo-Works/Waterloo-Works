@@ -74,8 +74,9 @@ export function ConnectWaterloo() {
     {/* The tint is painted over an opaque page-colour fill: on desktop the pill sits over the hero
         drawing, and a see-through fill let it pull the label below 4.5:1 contrast. */}
     <PopoverTrigger className="group inline-flex min-h-12 items-center gap-2.5 rounded-full border border-[#8a4525]/30 bg-background bg-[linear-gradient(var(--tint),var(--tint))] py-1.5 pl-2 pr-4 font-medium text-[#8a4525] ring-offset-background [--tint:rgb(138_69_37/0.06)] hover:[--tint:rgb(138_69_37/0.1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:border-[#ffd49b]/30 dark:text-[#ffd49b] dark:[--tint:rgb(255_212_155/0.07)] dark:hover:[--tint:rgb(255_212_155/0.12)]">
+      {/* The badges are the AI Chat apps, the tab the panel opens on. */}
       <span className="flex">
-        {(["Claude", "Codex", "Cursor"] as const).map(icon =>
+        {(["Claude", "ChatGPT", "Cursor"] as const).map(icon =>
           <Badge key={icon} icon={icon} className="-ml-2 size-7 ring-2 ring-background first:ml-0 dark:ring-2 dark:ring-background [&_svg]:size-4" />)}
       </span>
       <span className="whitespace-nowrap">Connect Waterloo</span>
