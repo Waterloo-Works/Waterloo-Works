@@ -162,15 +162,23 @@ export function removals<T extends Listing>(jobs: T[], f: Filters) {
   return out;
 }
 
-const distance = (a: string, b: string) => {
-  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+// Edit distance, computed only inside the band of cells that can still reach `limit`. Any distance
+// above `limit` is returned as limit + 1, so the caller's tolerance test gives the same answers.
+const distance = (a: string, b: string, limit: number) => {
+  if (Math.abs(a.length - b.length) > limit) return limit + 1;
+  let row = Array.from({ length: b.length + 1 }, (_, i) => (i <= limit ? i : limit + 1));
   for (let i = 1; i <= a.length; i++) {
-    const next = [i];
-    for (let j = 1; j <= b.length; j++)
+    const next = Array.from({ length: b.length + 1 }, () => limit + 1);
+    next[0] = i <= limit ? i : limit + 1;
+    let rowMin = next[0];
+    for (let j = Math.max(1, i - limit); j <= Math.min(b.length, i + limit); j++) {
       next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      rowMin = Math.min(rowMin, next[j]);
+    }
+    if (rowMin > limit) return limit + 1;
     row = next;
   }
-  return row[b.length];
+  return Math.min(row[b.length], limit + 1);
 };
 
 // Offer a corrected search only for a word no listing contains, using words that listings do contain.
@@ -187,7 +195,7 @@ export function didYouMean(jobs: Listing[], q: string) {
     for (const [word, n] of vocabulary) {
       // Edit distance is at least the length difference, so such words cannot qualify and are skipped unscored.
       if (Math.abs(word.length - term.length) > maxEdits) continue;
-      const d = distance(term, word);
+      const d = distance(term, word, maxEdits);
       if (d <= maxEdits && d - n / 1000 < bestScore) { best = word; bestScore = d - n / 1000; }
     }
     if (best) changed = true;

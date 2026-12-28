@@ -10,6 +10,7 @@ export const dynamic = "force-dynamic";
 import { timeAgo } from "@/lib/timeAgo";
 import { atLocation, filtersFrom, resultsFor } from "@/lib/search/directory";
 import { collectionCard, listingMetadata } from "@/lib/listingBrand";
+import { allJobsQuery, quickSearches } from "@/lib/exploreQuickSearches";
 
 export const metadata = listingMetadata(collectionCard("explore")!, "/explore");
 
@@ -63,12 +64,6 @@ export default async function ExplorePage() {
   );
 }
 
-const allJobsQuery = { focus: "all" };
-const quickSearches = [
-  { label: "All jobs", query: allJobsQuery },
-  { label: "Internships", query: { type: "INTERNSHIP" } },
-  { label: "Full-time", query: { type: "FULL_TIME" } },
-];
 
 type Jobs = Awaited<ReturnType<typeof getJobs>>;
 type Job = Jobs[number];

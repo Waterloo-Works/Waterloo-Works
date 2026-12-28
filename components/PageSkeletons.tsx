@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { Skeleton, SkeletonLine as Line } from "@/components/ui/skeleton";
 import ExploreHeader from "@/components/ExploreHeader";
+import { quickSearches } from "@/lib/exploreQuickSearches";
 import SavedSignedOut from "@/components/SavedSignedOut";
 import { JobSearchSkeleton } from "@/components/job-search/JobSearchSkeleton";
 import { useSignedIn } from "@/components/SignedIn";
@@ -46,12 +47,14 @@ function ExploreSkeleton() {
   return (
     <div data-skeleton className="mx-auto w-full max-w-[1640px] px-4 pb-10 pt-3 md:px-7 md:pt-5 xl:px-10">
       <ExploreHeader />
-      <div role="status" className="mt-5">
+      <div role="status">
         <Loading label="Loading jobs…" />
         <div aria-hidden>
-          <div className="flex flex-wrap gap-2">
-            {["w-24", "w-28", "w-24"].map((width, pill) => (
-              <span key={pill} className={"inline-flex min-h-11 rounded-full border border-border bg-card " + width} />
+          <div className="mt-5 flex flex-wrap gap-2">
+            {quickSearches.map(s => (
+              <span key={s.label} className="inline-flex min-h-11 items-center rounded-full border border-border bg-card px-4 text-sm">
+                {s.label}
+              </span>
             ))}
           </div>
           <div className="mt-8 space-y-8 md:space-y-10">
