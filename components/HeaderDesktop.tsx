@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { createClient } from "@/utils/supabase/server";
 import { prisma } from "@/utils/prisma";
-import { redirect } from "next/navigation";
 
 export default async function HeaderDesktop() {
   const supabase = await createClient();
@@ -13,13 +12,6 @@ export default async function HeaderDesktop() {
   if (user) {
     const record = await prisma.user.findUnique({ where: { id: user.id } });
     isAdmin = !!record?.isAdmin;
-  }
-
-  async function handleSignOut() {
-    "use server";
-    const s = await createClient();
-    await s.auth.signOut();
-    redirect("/");
   }
 
   return (
