@@ -37,8 +37,8 @@ export function EmailCode({ alternatives }: { alternatives?: ReactNode }) {
     return () => clearTimeout(timer);
   }, [expiresAt]);
 
-  // Disabling the focused control (the code field at expiry, a field or button while a request runs) drops focus to the
-  // page, stranding keyboard and screen-reader users; once the step settles, focus moves to what it now asks for.
+  // Disabling or removing the focused control (the code field at expiry, a field or button while a request runs) drops
+  // focus to the page, stranding keyboard and screen-reader users; once the step settles, focus moves to what it now asks for.
   useEffect(() => {
     const focused = document.activeElement as HTMLElement & { disabled?: boolean } | null;
     if (pending || (focused && focused !== document.body && !focused.disabled)) return;
@@ -73,12 +73,16 @@ export function EmailCode({ alternatives }: { alternatives?: ReactNode }) {
   };
 
   return <>
+    {/* With no submit button on the code step, Enter in its one field still submits the form (implicit submission). */}
     <form className="space-y-3" onSubmit={e => { e.preventDefault(); submit(); }}>
       {sent ? <>
-        <p className="text-sm break-words">Code sent to {email}</p>
-        <input ref={codeField} required autoFocus aria-label="Sign-in code" className="w-full px-4 py-3 rounded-xl border bg-background disabled:opacity-60"
-          autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{8}" value={code} disabled={expired}
-          placeholder="Code" onChange={e => enterCode(e.target.value)} />
+        <p className="text-sm break-words">
+          Code sent to {email}{" "}
+          <button type="button" className="underline" onClick={() => { setExpiresAt(0); setCode(""); setError(""); }}>Change</button>
+        </p>
+        {!expired && <input ref={codeField} required autoFocus aria-label="Sign-in code" className="w-full px-4 py-3 rounded-xl border bg-background disabled:opacity-60"
+          autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{8}" value={code} disabled={pending}
+          placeholder="Code" onChange={e => enterCode(e.target.value)} />}
         <p role="timer" className="text-sm text-muted-foreground tabular-nums">
           {expired ? "Code expired" : `Expires in ${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, "0")}`}
         </p>
@@ -87,10 +91,9 @@ export function EmailCode({ alternatives }: { alternatives?: ReactNode }) {
         className="w-full px-4 py-3 rounded-xl border bg-background" />}
       {/* Dark mode's --destructive is a fill red that reads about 1.4:1 as text on the card. */}
       {error && <p role="alert" className="text-sm text-destructive dark:text-red-300">{error}</p>}
-      <button ref={submitButton} type="submit" disabled={pending} className="w-full rounded-xl bg-primary text-primary-foreground py-3.5 font-medium disabled:opacity-60">
-        {pending ? "Please wait…" : !sent ? "Continue" : expired ? "Send again" : "Sign in"}
-      </button>
-      {sent && <button type="button" className="text-sm underline" onClick={() => { setExpiresAt(0); setCode(""); setError(""); }}>Change email</button>}
+      {(!sent || expired) && <button ref={submitButton} type="submit" disabled={pending} className="w-full rounded-xl bg-primary text-primary-foreground py-3.5 font-medium disabled:opacity-60">
+        {pending ? "Please wait…" : sent ? "Send again" : "Continue"}
+      </button>}
     </form>
     {!sent && alternatives}
   </>;
