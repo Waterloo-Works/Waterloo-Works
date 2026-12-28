@@ -18,7 +18,7 @@ export default async function ExplorePage() {
   if (!jobs) return <p role="alert" className="p-8">Jobs are temporarily unavailable. Please refresh in a moment.</p>;
   const captureSnippet = `try{window.posthog&&window.posthog.capture('explore_loaded')}catch{}`;
 
-  const regions = groupJobsByRegion(jobs);
+  const sections = jobSections(jobs);
 
   const bookmarked = await getBookmarkedJobIds();
 
@@ -35,38 +35,37 @@ export default async function ExplorePage() {
         ))}
       </nav>
 
-      {regions.length === 0 ? <EmptyState /> : (
-        <div className="mt-8 space-y-8 md:space-y-10">
-          {regions.map(({ region, href, jobs: regionJobs, cards }) => (
-            <section key={region} className="space-y-3 md:space-y-4">
-              <div className="flex items-baseline justify-between gap-3">
-                <h2 className="font-header text-2xl tracking-tight-02 text-foreground md:text-3xl">
-                  <Link href={href} className="hover:underline underline-offset-4">
-                    {region === "Remote" ? "Remote jobs" : `Job picks in ${region}`}
-                  </Link>
-                </h2>
-                <Link href={href} className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-sm text-muted-foreground hover:text-foreground">
-                  See all {regionJobs.length} <ChevronRight className="h-4 w-4" aria-hidden />
+      <div className="mt-8 space-y-8 md:space-y-10">
+        {sections.map(({ title, href, jobs: matches, cards }) => (
+          <section key={title} className="space-y-3 md:space-y-4">
+            <div className="flex items-baseline justify-between gap-3">
+              <h2 className="font-header text-2xl tracking-tight-02 text-foreground md:text-3xl">
+                <Link href={href} className="hover:underline underline-offset-4">
+                  {title}
                 </Link>
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 xl:gap-4">
-                {cards.map((job) => (
-                  <JobPreviewCard key={job.id} job={job} initialBookmarked={bookmarked.has(job.id)} />)
-                )}
-              </div>
-            </section>
-          ))}
-          <p className="text-sm text-muted-foreground">
-            Not what you&apos;re looking for? <Link href="/feedback" className="underline">Let us know!</Link>
-          </p>
-        </div>
-      )}
+              </h2>
+              <Link href={href} className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-sm text-muted-foreground hover:text-foreground">
+                See all {matches.length} <ChevronRight className="h-4 w-4" aria-hidden />
+              </Link>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 xl:gap-4">
+              {cards.map((job) => (
+                <JobPreviewCard key={job.id} job={job} initialBookmarked={bookmarked.has(job.id)} />
+              ))}
+            </div>
+          </section>
+        ))}
+        <p className="text-sm text-muted-foreground">
+          Not what you&apos;re looking for? <Link href="/feedback" className="underline">Let us know!</Link>
+        </p>
+      </div>
     </div>
   );
 }
 
+const allJobsQuery = { focus: "all" };
 const quickSearches = [
-  { label: "All jobs", query: { focus: "all" } },
+  { label: "All jobs", query: allJobsQuery },
   { label: "Internships", query: { type: "INTERNSHIP" } },
   { label: "Full-time", query: { type: "FULL_TIME" } },
 ];
@@ -74,19 +73,20 @@ const quickSearches = [
 type Jobs = Awaited<ReturnType<typeof getJobs>>;
 type Job = Jobs[number];
 
-// Each section is the search its link opens: the cities a section covers, with the Engineering
-// default, run through the same filters as the Jobs page, so "See all N" is the number that page shows.
-const sections = [
+// Regional counts use the same city filters and Engineering default as the linked Jobs search.
+const regions = [
   { region: "San Francisco", cities: ["san francisco", "palo alto", "san mateo", "san jose", "oakland", "berkeley", "mountain view", "menlo park", "redwood city", "cupertino", "sunnyvale", "santa clara", "fremont"] },
   { region: "New York", cities: ["new york", "brooklyn", "manhattan", "queens", "bronx", "staten island"] },
   { region: "Toronto", cities: ["toronto", "mississauga", "scarborough", "north york", "etobicoke", "markham", "vaughan", "richmond hill", "brampton"] },
   { region: "Remote", cities: ["remote"] },
 ];
-function groupJobsByRegion(jobs: Jobs) {
+const cardsPerSection = 3;
+
+function jobSections(jobs: Jobs) {
   // A role in two cities counts in both, but its card is shown once: later sections pick roles not
   // shown above, and repeat only when they have nothing new.
   const shown = new Set<string>();
-  return sections.flatMap(({ region, cities }) => {
+  const sections = regions.flatMap(({ region, cities }) => {
     // Only cities that listings actually name go in the link, so the Jobs page's filters stay readable.
     const named = cities.filter(city => jobs.some(job => atLocation(job, city)));
     const query: Record<string, string> = region === "Remote" ? { remote: "true" } : { loc: named.join(",") };
@@ -95,10 +95,19 @@ function groupJobsByRegion(jobs: Jobs) {
     if (!found.length) return [];
     const ranked = rankJobs(found);
     const fresh = ranked.filter(job => !shown.has(job.id));
-    const cards = (fresh.length ? fresh : ranked).slice(0, 3);
+    const cards = (fresh.length ? fresh : ranked).slice(0, cardsPerSection);
     for (const job of cards) shown.add(job.id);
-    return [{ region, href: { pathname: "/job-search", query }, jobs: found, cards }];
+    const title = region === "Remote" ? "Remote jobs" : `Job picks in ${region}`;
+    return [{ title, href: { pathname: "/job-search", query }, jobs: found, cards }];
   });
+
+  if (sections.length || !jobs.length) return sections;
+  return [{
+    title: "Job picks",
+    href: { pathname: "/job-search", query: allJobsQuery },
+    jobs,
+    cards: rankJobs(jobs).slice(0, cardsPerSection),
+  }];
 }
 
 // Lightweight ranking to prioritize relevant engineering roles.
@@ -175,14 +184,5 @@ function JobPreviewCard({
         </p>
       </div>
     </article>
-  );
-}
-
-function EmptyState() {
-  return (
-    <div className="text-center py-20">
-      <h3 className="font-header text-xl text-foreground mb-2">No listings yet</h3>
-      <p className="font-body text-muted-foreground">Check back soon for fresh roles.</p>
-    </div>
   );
 }
