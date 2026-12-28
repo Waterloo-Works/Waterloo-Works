@@ -44,6 +44,7 @@ export function useTurnstile() {
   theme.current = resolvedTheme;
   const [box, setBox] = useState<HTMLDivElement | null>(null);
   const [shown, setShown] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const widget = useRef<{ turnstile: Turnstile; id: string }>(undefined);
   const ready = useRef("");
   const failed = useRef(false);
@@ -77,7 +78,7 @@ export function useTurnstile() {
       widget.current = undefined;
       ready.current = "";
     };
-  }, [box]);
+  }, [box, attempt]);
 
   // The hidden check still holds an empty element, so the page reads its height to keep spacing for a visible one only.
   useEffect(() => {
@@ -88,7 +89,13 @@ export function useTurnstile() {
   }, [box]);
 
   const token = useCallback(async (): Promise<string | undefined> => {
-    if (!siteKey || failed.current) return undefined;
+    if (!siteKey) return undefined;
+    // A press without a token still charges the person's code limits, so a failed
+    // load is tried again here rather than left failed until the page reloads.
+    if (failed.current) {
+      failed.current = false;
+      setAttempt(n => n + 1);
+    }
     let value = ready.current;
     if (!value) {
       value = await new Promise<string>(resolve => {
