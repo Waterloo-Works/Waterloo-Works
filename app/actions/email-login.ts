@@ -9,9 +9,9 @@ import { requesterOf } from "@/lib/auth/requester";
 import { prisma } from "@/utils/prisma";
 import { createClient } from "@/utils/supabase/server";
 
-export async function requestLoginCode(address: string): Promise<"sent" | "limited" | "failed"> {
+export async function requestLoginCode(address: string, captchaToken?: string): Promise<"sent" | "limited" | "failed"> {
   const parsed = z.string().trim().email().max(254).safeParse(address);
-  if (!parsed.success) return "failed";
+  if (!parsed.success || !z.string().min(1).max(2048).optional().safeParse(captchaToken).success) return "failed";
   const requester = requesterOf((await headers()).get("cf-connecting-ip"));
   try {
     await prisma.$transaction(tx => chargeCodeRequest(tx, requester, parsed.data));
@@ -19,7 +19,7 @@ export async function requestLoginCode(address: string): Promise<"sent" | "limit
     return "limited";
   }
   const client = await createClient();
-  const { error } = await client.auth.signInWithOtp({ email: parsed.data });
+  const { error } = await client.auth.signInWithOtp({ email: parsed.data, options: { captchaToken } });
   if (!error) return "sent";
   // Supabase Auth answers 429 for its own email limits and for the mail hook's limit.
   return error.status === 429 ? "limited" : "failed";

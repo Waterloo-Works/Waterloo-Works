@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { requestLoginCode, confirmLoginCode } from "@/app/actions/email-login";
 import { afterLogin } from "@/lib/auth/provision-user";
+import { useTurnstile } from "@/hooks/use-turnstile";
 
 // Matches Supabase Auth's email OTP expiry (600 seconds) and the code email's "It expires in 10 minutes."
 const CODE_LIFETIME_MS = 10 * 60 * 1000;
@@ -20,6 +21,7 @@ export function EmailCode({ alternatives }: { alternatives?: ReactNode }) {
   const emailField = useRef<HTMLInputElement>(null);
   const codeField = useRef<HTMLInputElement>(null);
   const submitButton = useRef<HTMLButtonElement>(null);
+  const turnstile = useTurnstile();
   const sent = expiresAt > 0;
   const secondsLeft = Math.max(0, Math.ceil((expiresAt - now) / 1000));
   const expired = sent && secondsLeft === 0;
@@ -58,7 +60,7 @@ export function EmailCode({ alternatives }: { alternatives?: ReactNode }) {
     // Supabase starts the code's lifetime while handling this request, so counting from before it never overstates the time left.
     const requestedAt = Date.now();
     try {
-      const result = await requestLoginCode(email);
+      const result = await requestLoginCode(email, await turnstile.token());
       if (result === "sent") {
         setNow(Date.now());
         setExpiresAt(requestedAt + CODE_LIFETIME_MS);
@@ -107,6 +109,8 @@ export function EmailCode({ alternatives }: { alternatives?: ReactNode }) {
       </> : <input ref={emailField} required autoFocus type="email" autoComplete="email" aria-label="Email address" placeholder="Email"
         value={email} onChange={e => setEmail(e.target.value)} disabled={pending}
         className="w-full px-4 py-3 rounded-xl border bg-background" />}
+      {/* Stays mounted on the code step so Send again can take a fresh token. Hidden unless Cloudflare asks for a click. */}
+      {turnstile.box && <div ref={turnstile.box} className={turnstile.shown ? undefined : "!mt-0"} />}
       {/* Dark mode's --destructive is a fill red that reads about 1.4:1 as text on the card. React clears the message
           only when its request ends, so hiding it while pending keeps its Try again from running a second time. */}
       {error && !pending && <p role="alert" className="text-sm text-destructive dark:text-red-300">
