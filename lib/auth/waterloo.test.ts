@@ -2,9 +2,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { isWaterlooEmail } from "./waterloo.ts";
 
-// Intent: the sign-in email check tags a Waterloo address and does not decide who may sign in.
-// Source: check the address directly (ends in @uwaterloo.ca, case-insensitive, subdomains included).
-
 test("tags uwaterloo.ca and its subdomains, whatever the case or spacing", () => {
   for (const address of [
     "j4smith@uwaterloo.ca", "first.last@uwaterloo.ca", "alex.lee@alumni.uwaterloo.ca",
