@@ -9,9 +9,10 @@ import { ProviderIcon, type Provider } from "@/app/(shell)/agents/ProviderIcon";
 import { agentLinks, chatgptPluginsURL, claudeDirectoryURL, cursorInstallURL, endpoint, setupPrompts } from "@/lib/mcp/config";
 import { cn } from "@/lib/utils";
 
-// Two segments across the panel's inner width (its width less 12px padding and 2px border).
-// Glisse sizes every segment from --lg-tab-width, so a percentage would resolve per element.
-const fill = { "--lg-tab-width": "calc((min(23.25rem, 100vw - 2rem) - 14px) / 2)" } as CSSProperties;
+// Two segments across the tab wrapper's content width: the panel's, less its padding and any scrollbar.
+// Glisse sizes every segment from --lg-tab-width, so a percentage would resolve per element; 50cqw
+// resolves against the wrapper, the nearest inline-size container.
+const fill = { "--lg-tab-width": "50cqw" } as CSSProperties;
 const tab = (icon: ReactNode, text: string) => <span className="inline-flex items-center gap-1.5 whitespace-nowrap">{icon}{text}</span>;
 const tabs = [
   { value: "chat", label: tab(<MessageCircle size={15} aria-hidden />, "AI Chat") },
@@ -88,8 +89,9 @@ export function ConnectWaterloo() {
           this scroll container 10px of sideways range: a sideways scroll or an arrow key slid the tabs and
           focus rings off its left edge. The wrapper clips them sideways at the panel's padding edge (its
           -mx matches p-1.5), where the panel already clipped, so nothing looks different. Clip, not
-          hidden: a hidden box is still a scroll container that focus and scripts can scroll. */}
-      <div className="-mx-1.5 flex shrink-0 flex-col overflow-x-clip px-1.5">
+          hidden: a hidden box is still a scroll container that focus and scripts can scroll. As fill's
+          container it also narrows the tabs when a scrollbar narrows the panel, so neither is clipped. */}
+      <div className="-mx-1.5 flex shrink-0 flex-col overflow-x-clip px-1.5 [container-type:inline-size]">
         <SegmentedControl aria-label="App type" size="md" items={tabs} value={view} onValueChange={setView} style={fill} />
       </div>
       {view === "chat" ? <>
