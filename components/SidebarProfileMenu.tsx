@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { signOut } from "@/app/actions/auth";
+import { isWaterlooEmail } from "@/lib/auth/waterloo";
+import { AccountEmail } from "@/components/AccountEmail";
 
 interface SidebarProfileMenuProps {
   user: {
@@ -16,6 +18,8 @@ interface SidebarProfileMenuProps {
 
 export function SidebarProfileMenu({ user, isAdmin }: SidebarProfileMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const addressRowId = useId();
+  const waterloo = isWaterlooEmail(user?.email);
 
   const initials = (() => {
     if (user?.user_metadata?.full_name) {
@@ -49,6 +53,8 @@ export function SidebarProfileMenu({ user, isAdmin }: SidebarProfileMenuProps) {
         onClick={() => setIsOpen(!isOpen)}
         className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-sm transition-colors hover:bg-sidebar-accent"
         aria-label="User menu"
+        // The fixed label hides the button text, so the tagged row is what a screen reader hears.
+        aria-describedby={waterloo ? addressRowId : undefined}
       >
         <div className="flex h-8 w-8 items-center justify-center rounded-full bg-sidebar-primary text-sidebar-primary-foreground text-xs font-medium shadow-sm">
           {initials}
@@ -57,7 +63,7 @@ export function SidebarProfileMenu({ user, isAdmin }: SidebarProfileMenuProps) {
           <p className="truncate text-sm font-medium text-sidebar-foreground">
             {user.user_metadata?.full_name || user.email}
           </p>
-          <p className="truncate text-xs text-sidebar-foreground/60">{user.email}</p>
+          <AccountEmail id={addressRowId} email={user.email} tone="sidebar" />
         </div>
       </button>
 

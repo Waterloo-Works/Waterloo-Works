@@ -3,6 +3,7 @@ import { createClient } from "@/utils/supabase/server";
 import { prisma } from "@/utils/prisma";
 import { redirect } from "next/navigation";
 import MobileNav from "@/components/MobileNav";
+import { AccountEmail } from "@/components/AccountEmail";
 
 export default async function HeaderMinimal() {
   const supabase = await createClient();
@@ -65,7 +66,7 @@ export default async function HeaderMinimal() {
                   <p className="text-sm font-medium text-foreground truncate">
                     {user.user_metadata?.full_name || user.email}
                   </p>
-                  <p className="text-xs text-muted-foreground truncate mt-0.5">{user.email}</p>
+                  <AccountEmail email={user.email} tone="header" />
                 </div>
                 <div className="py-2">
                   <Link
