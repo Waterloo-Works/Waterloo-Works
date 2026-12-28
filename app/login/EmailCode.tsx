@@ -20,6 +20,9 @@ export function EmailCode({ alternatives }: { alternatives?: ReactNode }) {
   const sent = expiresAt > 0;
   const secondsLeft = Math.max(0, Math.ceil((expiresAt - now) / 1000));
   const expired = sent && secondsLeft === 0;
+  // The code step has no submit button and a phone's numeric keypad has no Enter key, so after a failed request
+  // the message's own "Try again" resubmits the unchanged code.
+  const retry = sent && !expired && error.endsWith(" Try again.");
 
   // Each tick lands when the shown second changes, so the step turns to expired at expiresAt itself; a fixed interval
   // could show 0:01 for up to one interval longer, after Supabase has already expired the code.
@@ -90,7 +93,9 @@ export function EmailCode({ alternatives }: { alternatives?: ReactNode }) {
         value={email} onChange={e => setEmail(e.target.value)} disabled={pending}
         className="w-full px-4 py-3 rounded-xl border bg-background" />}
       {/* Dark mode's --destructive is a fill red that reads about 1.4:1 as text on the card. */}
-      {error && <p role="alert" className="text-sm text-destructive dark:text-red-300">{error}</p>}
+      {error && <p role="alert" className="text-sm text-destructive dark:text-red-300">
+        {retry ? <>{error.slice(0, -" Try again.".length)} <button type="submit" className="underline">Try again</button>.</> : error}
+      </p>}
       {(!sent || expired) && <button ref={submitButton} type="submit" disabled={pending} className="w-full rounded-xl bg-primary text-primary-foreground py-3.5 font-medium disabled:opacity-60">
         {pending ? "Please wait…" : sent ? "Send again" : "Continue"}
       </button>}
