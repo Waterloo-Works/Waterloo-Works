@@ -14,7 +14,7 @@ export default async function MyJobsPage() {
   return (
     <main className="mx-auto max-w-3xl space-y-5 px-5 py-8 sm:px-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="font-header text-h3 tracking-tight-02">My job submissions</h1>
+        <h1 className="font-header text-h2 tracking-tight-04">My job submissions</h1>
         <Link href="/post-job" className="rounded-full bg-primary px-5 py-3 text-sm font-medium text-primary-foreground hover:bg-primary/90">
           Post a job
         </Link>
