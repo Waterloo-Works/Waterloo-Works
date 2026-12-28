@@ -9,9 +9,10 @@ import { ProviderIcon, type Provider } from "@/app/(shell)/agents/ProviderIcon";
 import { agentLinks, chatgptPluginsURL, claudeDirectoryURL, cursorInstallURL, endpoint, setupPrompts } from "@/lib/mcp/config";
 import { cn } from "@/lib/utils";
 
-// Two segments across the panel's inner width (its width less 12px padding and 2px border).
-// Glisse sizes every segment from --lg-tab-width, so a percentage would resolve per element.
-const fill = { "--lg-tab-width": "calc((min(23.25rem, 100vw - 2rem) - 14px) / 2)" } as CSSProperties;
+// Two segments across the tab wrapper's content width: the panel's, less its padding and any scrollbar.
+// Glisse sizes every segment from --lg-tab-width, so a percentage would resolve per element; 50cqw
+// resolves against the wrapper, the nearest inline-size container.
+const fill = { "--lg-tab-width": "50cqw" } as CSSProperties;
 const tab = (icon: ReactNode, text: string) => <span className="inline-flex items-center gap-1.5 whitespace-nowrap">{icon}{text}</span>;
 const tabs = [
   { value: "chat", label: tab(<MessageCircle size={15} aria-hidden />, "AI Chat") },
@@ -82,9 +83,19 @@ export function ConnectWaterloo() {
       <span className="whitespace-nowrap">Connect</span>
       <ChevronDown size={16} aria-hidden className="opacity-70 transition-transform group-data-[state=open]:rotate-180" />
     </PopoverTrigger>
+    {/* Chromium scrolls a focused control only until its border box meets the panel's edge, which hid
+        the bottom of the prompt's 2px focus ring in a short window; scroll-py-1.5 keeps p-1.5's room. */}
     <PopoverContent align="start" sideOffset={8} collisionPadding={16} aria-label="Connect Waterloo to your AI app"
-      className="flex max-h-[var(--radix-popover-content-available-height)] w-[min(23.25rem,100vw-2rem)] flex-col gap-1 overflow-y-auto rounded-2xl p-1.5 text-left text-foreground">
-      <SegmentedControl aria-label="App type" size="md" items={tabs} value={view} onValueChange={setView} style={fill} />
+      className="flex max-h-[var(--radix-popover-content-available-height)] w-[min(23.25rem,100vw-2rem)] scroll-py-1.5 flex-col gap-1 overflow-y-auto rounded-2xl p-1.5 text-left text-foreground">
+      {/* Glisse hangs the tab labels 16px past each end of the bar, room for the lifted lens, which gave
+          this scroll container 10px of sideways range: a sideways scroll or an arrow key slid the tabs and
+          focus rings off its left edge. The wrapper clips them sideways at the panel's padding edge (its
+          -mx matches p-1.5), where the panel already clipped, so nothing looks different. Clip, not
+          hidden: a hidden box is still a scroll container that focus and scripts can scroll. As fill's
+          container it also narrows the tabs when a scrollbar narrows the panel, so neither is clipped. */}
+      <div className="-mx-1.5 flex shrink-0 flex-col overflow-x-clip px-1.5 [container-type:inline-size]">
+        <SegmentedControl aria-label="App type" size="md" items={tabs} value={view} onValueChange={setView} style={fill} />
+      </div>
       {view === "chat" ? <>
         {chat.map(app => app.icon === "ChatGPT"
           ? <div key={app.name} className={row}>
