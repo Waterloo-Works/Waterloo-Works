@@ -12,11 +12,19 @@ import { cn } from "@/lib/utils";
 // Two segments across the tab wrapper's content width: the panel's, less its padding and any scrollbar.
 // Glisse sizes every segment from --lg-tab-width, so a percentage would resolve per element; 50cqw
 // resolves against the wrapper, the nearest inline-size container.
-const fill = { "--lg-tab-width": "50cqw" } as CSSProperties;
-const tab = (icon: ReactNode, text: string) => <span className="inline-flex items-center gap-1.5 whitespace-nowrap">{icon}{text}</span>;
+const fill = {
+  "--lg-tab-width": "50cqw",
+  "--lg-tab-height": "max(2rem, 24px)",
+  // Glisse reads the lift in pixels. The default 24px stretch crosses the panel edge on press.
+  "--lg-lens-grow-x": "8px",
+  "--lg-lens-grow-y": "8px",
+  "--lg-ring": "hsl(var(--sidebar-primary))",
+} as CSSProperties;
+// An inline flex box picks up Glisse's text-only baseline trim, lifting both icon and label.
+const tab = (icon: ReactNode, text: string) => <span className="flex items-center gap-1.5 px-1 text-sm leading-none">{icon}{text}</span>;
 const tabs = [
-  { value: "chat", label: tab(<MessageCircle size={15} aria-hidden />, "AI Chat") },
-  { value: "code", label: tab(<Terminal size={15} aria-hidden />, "Coding agents") },
+  { value: "chat", label: tab(<MessageCircle className="size-4 shrink-0" aria-hidden />, "AI Chat") },
+  { value: "code", label: tab(<Terminal className="size-4 shrink-0" aria-hidden />, "Coding agents") },
 ];
 
 type App = { icon: Provider; name: string; detail: string; href: string };
@@ -31,7 +39,6 @@ const chat: App[] = [
   { icon: "Cursor", name: "Cursor", detail: "One-click install from Cursor", href: cursorInstallURL },
 ];
 
-const row = "flex h-[3.25rem] items-center gap-3 rounded-[0.625rem] pl-2.5 pr-3";
 const pressable = "hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 // Not hover:bg-accent: the theme's light --accent is near-black, which hides the dark label.
 const footer = "w-full rounded-[0.625rem] bg-muted font-medium hover:bg-foreground/15";
@@ -47,9 +54,9 @@ function Badge({ icon, className }: { icon: Provider; className?: string }) {
 function Name({ app }: { app: App }) {
   return <>
     <Badge icon={app.icon} />
-    <span className="min-w-0 flex-1 leading-tight">
+    <span className="min-h-11 min-w-0 flex-1 content-center leading-tight">
       <span className="block truncate font-medium">{app.name}</span>
-      <span className="block truncate text-xs text-muted-foreground">{app.detail}</span>
+      <span className="block text-pretty text-xs text-muted-foreground">{app.detail}</span>
     </span>
   </>;
 }
@@ -65,6 +72,10 @@ function external(href: string) {
 
 export function ConnectWaterloo() {
   const [view, setView] = useState("chat");
+  // Share the prompt's 2.75rem and its 0.25rem gap across the three chat rows so switching
+  // tabs doesn't move the control under the pointer when the menu opens above its trigger.
+  const row = cn("flex items-center gap-3 rounded-[0.625rem] px-2.5",
+    view === "chat" ? "basis-[4.25rem]" : "basis-[3.25rem]");
   // Text the clipboard refused, shown selected for copying by hand; n re-selects on each refusal.
   const [manual, setManual] = useState<{ text: string; n: number }>();
   const manualField = useRef<HTMLTextAreaElement>(null);
@@ -87,14 +98,11 @@ export function ConnectWaterloo() {
         the bottom of the prompt's 2px focus ring in a short window; scroll-py-1.5 keeps p-1.5's room. */}
     <PopoverContent align="start" sideOffset={8} collisionPadding={16} aria-label="Connect Waterloo to your AI app"
       className="flex max-h-[var(--radix-popover-content-available-height)] w-[min(23.25rem,100vw-2rem)] scroll-py-1.5 flex-col gap-1 overflow-y-auto rounded-2xl p-1.5 text-left text-foreground">
-      {/* Glisse hangs the tab labels 16px past each end of the bar, room for the lifted lens, which gave
-          this scroll container 10px of sideways range: a sideways scroll or an arrow key slid the tabs and
-          focus rings off its left edge. The wrapper clips them sideways at the panel's padding edge (its
-          -mx matches p-1.5), where the panel already clipped, so nothing looks different. Clip, not
-          hidden: a hidden box is still a scroll container that focus and scripts can scroll. As fill's
-          container it also narrows the tabs when a scrollbar narrows the panel, so neither is clipped. */}
+      {/* Glisse reserves space beyond the track for refraction. Clip it at the panel's padding edge
+          (-mx matches p-1.5): unlike hidden, clip can't scroll sideways on focus or a swipe. */}
       <div className="-mx-1.5 flex shrink-0 flex-col overflow-x-clip px-1.5 [container-type:inline-size]">
-        <SegmentedControl aria-label="App type" size="md" items={tabs} value={view} onValueChange={setView} style={fill} />
+        <SegmentedControl aria-label="App type" size="md" items={tabs} value={view} onValueChange={setView}
+          className="[&_.lg-tab:focus-visible]:outline-offset-0" style={fill} />
       </div>
       {view === "chat" ? <>
         {chat.map(app => app.icon === "ChatGPT"
