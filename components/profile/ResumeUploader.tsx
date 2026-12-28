@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { FileText, LoaderCircle, Upload } from "lucide-react";
 import { useDropzone } from "react-dropzone";
 import { validateFile } from "@/lib/resume/review/file";
@@ -22,6 +22,7 @@ export function ResumeUploader({ current, pending, disabled, onReview, onStage }
   const sequence = useRef(0);
   const worker = useRef<Worker | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const captionId = useId();
 
   function stop() {
     sequence.current++;
@@ -62,14 +63,13 @@ export function ResumeUploader({ current, pending, disabled, onReview, onStage }
         return;
       }
       if (/\.doc$/i.test(file.name)) {
-        fail("To import fields, convert this DOC to PDF or DOCX. You can also attach the original.");
+        fail("DOC files can't be read. Use a PDF or DOCX, or attach this one as is.");
         return;
       }
       const reader = new Worker(new URL("../../lib/resume/review/worker.ts", import.meta.url));
       worker.current = reader;
       timer.current = setTimeout(() => fail("Reading took too long. Try a smaller file."), 25000);
-      reader.onerror = () =>
-        fail("Could not read the document. Try another file or attach it without importing.");
+      reader.onerror = () => fail("Couldn't read this file. Try another, or attach it as is.");
       reader.onmessage = ({ data }: MessageEvent<(Preview | { error: string }) & { type: string }>) => {
         // PDF.js also posts internal startup messages on the worker port.
         if (id !== sequence.current || data?.type !== "resume") return;
@@ -82,7 +82,7 @@ export function ResumeUploader({ current, pending, disabled, onReview, onStage }
       };
       reader.postMessage(file);
     } catch {
-      fail("Could not start the reader. Try another file or attach it without importing.");
+      fail("Couldn't read this file. Try another, or attach it as is.");
     }
   }
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
@@ -98,12 +98,12 @@ export function ResumeUploader({ current, pending, disabled, onReview, onStage }
       else void choose(files[0]);
     },
   });
-  const link = "text-sm font-medium text-zinc-700 underline underline-offset-2 disabled:opacity-50";
+  const link = "text-sm font-medium text-foreground underline underline-offset-2 disabled:opacity-50";
   return (
-    <div className="ph-no-capture ph-mask space-y-4 text-zinc-900" data-private>
+    <div className="ph-no-capture ph-mask space-y-4" data-private>
       {read ? (
         <>
-          <div className="flex items-center gap-2 rounded-lg bg-zinc-50 px-3 py-2 text-sm">
+          <div className="flex items-center gap-2 rounded-lg bg-background px-3 py-2 text-sm">
             <FileText className="h-4 w-4 shrink-0" />
             <span className="truncate">{read.file.name}</span>
           </div>
@@ -112,13 +112,13 @@ export function ResumeUploader({ current, pending, disabled, onReview, onStage }
           ) : (
             <div className="space-y-3">
               {read.error ? (
-                <p role="alert" className="text-sm text-amber-900">
+                <p role="alert" className="text-sm text-amber-900 dark:text-amber-200">
                   {read.error}
                 </p>
               ) : (
                 <p role="status" className="flex items-center gap-2 text-sm">
                   <LoaderCircle className="h-4 w-4 animate-spin" />
-                  Reading on this device…
+                  Reading…
                 </p>
               )}
               <div className="flex gap-4">
@@ -135,19 +135,17 @@ export function ResumeUploader({ current, pending, disabled, onReview, onStage }
           )}
         </>
       ) : pending ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-amber-50 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-amber-50 p-4 text-amber-950 dark:bg-amber-950/40 dark:text-amber-100">
           <div role="status" className="min-w-0 text-sm">
             <p className="break-all font-medium">
-              {pending.action === "remove" ? "Resume marked for removal" : pending.file.name}
+              {pending.action === "remove" ? current.resumeFileName || "Resume" : pending.file.name}
             </p>
             <p className="mt-1">
-              Choose Save Profile below to{" "}
               {pending.action === "remove"
-                ? "remove the file"
+                ? "Removed when you save."
                 : current.resumeUrl
-                  ? "replace the saved file"
-                  : "upload this file"}
-              .
+                  ? "Replaces your current resume when you save."
+                  : "Uploads when you save."}
             </p>
           </div>
           <button type="button" className={link} disabled={disabled} onClick={() => onStage(null, {})}>
@@ -157,7 +155,7 @@ export function ResumeUploader({ current, pending, disabled, onReview, onStage }
       ) : (
         <>
           {current.resumeUrl && (
-            <div className="flex items-center justify-between gap-3 rounded-lg bg-zinc-50 p-3">
+            <div className="flex items-center justify-between gap-3 rounded-lg bg-background p-3">
               <a
                 className="truncate text-sm underline"
                 href="/api/profile/resume"
@@ -178,27 +176,23 @@ export function ResumeUploader({ current, pending, disabled, onReview, onStage }
           )}
           <div
             {...getRootProps()}
-            className={`cursor-pointer rounded-xl border border-dashed p-6 text-center focus-visible:ring-2 ${isDragActive ? "border-zinc-800 bg-zinc-100" : "border-zinc-300 hover:bg-zinc-50"}`}
+            className={`cursor-pointer rounded-xl border border-dashed p-6 text-center focus-visible:ring-2 ${isDragActive ? "border-ring bg-muted" : "border-input hover:bg-background"}`}
           >
-            <input {...getInputProps()} aria-label="Choose resume" />
-            <Upload className="mx-auto mb-3 h-6 w-6 text-zinc-600" />
-            <p className="text-sm font-semibold">
+            <input {...getInputProps()} aria-labelledby={captionId} />
+            <Upload className="mx-auto mb-3 h-6 w-6 text-muted-foreground" />
+            <p id={captionId} className="text-sm font-semibold">
               {isDragActive
                 ? "Drop your resume here"
                 : current.resumeUrl
-                  ? "Choose a replacement resume"
-                  : "Choose a resume or drop it here"}
+                  ? "Replace resume"
+                  : "Choose or drop a resume"}
             </p>
-            <p className="mt-1 text-xs text-zinc-600">PDF or DOCX up to 5 MB · DOC attachment only</p>
+            <p className="mt-1 text-xs text-muted-foreground">PDF, DOCX or DOC, up to 5 MB</p>
           </div>
-          <p className="text-xs text-zinc-600">
-            Review suggestions on this device before saving. Your file uploads only when you choose Save
-            Profile.
-          </p>
         </>
       )}
       {problem && (
-        <p role="alert" className="text-sm text-red-700">
+        <p role="alert" className="text-sm text-red-700 dark:text-red-300">
           {problem}
         </p>
       )}

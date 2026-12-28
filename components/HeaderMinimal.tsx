@@ -4,6 +4,7 @@ import { createClient } from "@/utils/supabase/server";
 import { prisma } from "@/utils/prisma";
 import { redirect } from "next/navigation";
 import MobileNav from "@/components/MobileNav";
+import HeaderAccountMenu from "@/components/HeaderAccountMenu";
 
 export default async function HeaderMinimal() {
   const supabase = await createClient();
@@ -52,48 +53,40 @@ export default async function HeaderMinimal() {
       {/* Right: Auth/avatar (always aligned far right) */}
       <div className="ml-auto flex items-center gap-3">
         {user ? (
-          <div className="relative group">
-            <button
-              className="w-9 h-9 bg-primary text-primary-foreground rounded-full flex items-center justify-center text-sm font-medium hover:bg-primary/90 transition-colors"
-              aria-label="User menu"
-            >
-              {initials}
-            </button>
-            <div className="absolute right-0 mt-3 w-56 rounded-2xl border border-border bg-card shadow-sm opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-50">
-              <div className="py-3">
-                <div className="px-5 py-3 border-b border-border">
-                  <p className="text-sm font-medium text-foreground truncate">
-                    {user.user_metadata?.full_name || user.email}
-                  </p>
-                  <p className="text-xs text-muted-foreground truncate mt-0.5">{user.email}</p>
-                </div>
-                <div className="py-2">
+          <HeaderAccountMenu initials={initials}>
+            <div className="py-3">
+              <div className="px-5 py-3 border-b border-border">
+                <p className="text-sm font-medium text-foreground truncate">
+                  {user.user_metadata?.full_name || user.email}
+                </p>
+                <p className="text-xs text-muted-foreground truncate mt-0.5">{user.email}</p>
+              </div>
+              <div className="py-2">
+                <Link
+                  href="/my-jobs"
+                  className="flex items-center gap-3 px-5 py-2.5 text-sm text-foreground hover:bg-muted transition-colors"
+                >
+                  <span>My Job Submissions</span>
+                </Link>
+                {isAdmin && (
                   <Link
-                    href="/my-jobs"
+                    href="/admin"
                     className="flex items-center gap-3 px-5 py-2.5 text-sm text-foreground hover:bg-muted transition-colors"
                   >
-                    <span>My Job Submissions</span>
+                    <span>Admin</span>
                   </Link>
-                  {isAdmin && (
-                    <Link
-                      href="/admin"
-                      className="flex items-center gap-3 px-5 py-2.5 text-sm text-foreground hover:bg-muted transition-colors"
-                    >
-                      <span>Admin</span>
-                    </Link>
-                  )}
-                </div>
-                <form action={handleSignOut} className="pt-2 border-t border-border">
-                  <button
-                    type="submit"
-                    className="w-full flex items-center gap-3 text-left px-5 py-2.5 text-sm text-foreground hover:bg-muted transition-colors"
-                  >
-                    <span>Log out</span>
-                  </button>
-                </form>
+                )}
               </div>
+              <form action={handleSignOut} className="pt-2 border-t border-border">
+                <button
+                  type="submit"
+                  className="w-full flex items-center gap-3 text-left px-5 py-2.5 text-sm text-foreground hover:bg-muted transition-colors"
+                >
+                  <span>Log out</span>
+                </button>
+              </form>
             </div>
-          </div>
+          </HeaderAccountMenu>
         ) : (
           <Link
             href="/login"
