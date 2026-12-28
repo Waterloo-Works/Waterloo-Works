@@ -1,6 +1,7 @@
 // Names who asked for a sign-in code, from Cloudflare's CF-Connecting-IP.
-// One IPv6 subscriber usually holds a whole /64, so IPv6 counts by its first four groups;
-// an IPv4 address written inside IPv6 counts as that IPv4 address.
+// IPv6 counts by its /64 (first four groups). A phone usually holds one /64, but a home connection
+// is usually given a /60 to /48, so one home can count as many requesters (256 for a /56).
+// An IPv4 address written inside IPv6 counts as that IPv4 address.
 export function requesterOf(ip: string | null): string {
   if (!ip) return "unknown";
   const v4 = ip.match(/(\d{1,3}(?:\.\d{1,3}){3})$/);
