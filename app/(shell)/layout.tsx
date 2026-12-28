@@ -7,6 +7,7 @@ import { SidebarProfileMenu } from "@/components/SidebarProfileMenu";
 import { SignedInProvider } from "@/components/SignedIn";
 import { createClient } from "@/utils/supabase/server";
 import { prisma } from "@/utils/prisma";
+import { isWaterlooEmail } from "@/lib/auth/waterloo";
 
 export default async function ShellLayout({ children }: { children: ReactNode }) {
   const supabase = await createClient();
@@ -22,7 +23,7 @@ export default async function ShellLayout({ children }: { children: ReactNode })
       <AppSidebar>
         <SidebarProfileMenu user={user ? {
           email: user.email, user_metadata: { full_name: user.user_metadata?.full_name },
-        } : null} isAdmin={isAdmin} />
+        } : null} isAdmin={isAdmin} waterloo={isWaterlooEmail(user?.email)} />
       </AppSidebar>
       <SidebarInset>
         <div className="pt-14 lg:pt-0">

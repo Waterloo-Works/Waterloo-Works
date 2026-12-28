@@ -12,9 +12,10 @@ interface SidebarProfileMenuProps {
     };
   } | null;
   isAdmin: boolean;
+  waterloo: boolean;
 }
 
-export function SidebarProfileMenu({ user, isAdmin }: SidebarProfileMenuProps) {
+export function SidebarProfileMenu({ user, isAdmin, waterloo }: SidebarProfileMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [loggingOut, startLogOut] = useTransition();
   const menuRef = useRef<HTMLDivElement>(null);
@@ -82,7 +83,13 @@ export function SidebarProfileMenu({ user, isAdmin }: SidebarProfileMenuProps) {
           <p className="truncate text-sm font-medium text-sidebar-foreground">
             {user.user_metadata?.full_name || user.email}
           </p>
-          <p className="truncate text-xs text-sidebar-foreground/60">{user.email}</p>
+          {/* The tag comes first so a long address truncates instead of pushing it out of the narrow sidebar. */}
+          <p className="flex items-center gap-1.5 text-xs text-sidebar-foreground/60">
+            {waterloo && (
+              <span className="shrink-0 rounded-full border border-sidebar-border px-1.5 text-sidebar-foreground/80">Waterloo</span>
+            )}
+            <span className="truncate">{user.email}</span>
+          </p>
         </div>
       </button>
 
