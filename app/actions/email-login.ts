@@ -8,7 +8,7 @@ import { requesterOf } from "@/lib/auth/requester";
 import { prisma } from "@/utils/prisma";
 import { createClient } from "@/utils/supabase/server";
 
-export async function requestLoginCode(address: string, captchaToken?: string) {
+export async function requestLoginCode(address: string, captchaToken: string | undefined) {
   const parsed = z.string().trim().email().max(254).safeParse(address);
   if (!parsed.success || !z.string().min(1).max(2048).optional().safeParse(captchaToken).success) return false;
   const requester = requesterOf((await headers()).get("cf-connecting-ip"));
