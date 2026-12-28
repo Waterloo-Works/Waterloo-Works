@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { kinds } from "../listings.ts";
 import { checkAttachments, maxAttachments, type JobAttachment } from "./attachments.ts";
-import { preparePosting } from "./examplePosting.ts";
+import { exampleRefusal } from "./examplePosting.ts";
 
 const text = z.string().trim().max(300);
 const link = z.string().trim().max(2048).transform(value => value || null);
@@ -31,8 +31,8 @@ export async function readJobSubmission(form: FormData, previous: Previous | nul
     raw = null;
   }
   if (!previous && raw && typeof raw === "object") {
-    const example = preparePosting(raw as Record<string, unknown>, "create");
-    if ("error" in example) return { status: 400, error: example.error };
+    const example = exampleRefusal(raw as Record<string, unknown>);
+    if (example) return { status: 400, error: example.message };
   }
   const fields = jobFields.safeParse(raw);
   if (!fields.success) return { status: 400, error: "Check the job details and links." };

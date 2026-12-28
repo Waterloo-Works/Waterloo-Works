@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { authorize, checkDraft } from "../drafts/policy.ts";
 import { jobSubmission } from "./attachments.ts";
-import { examplePosting, preparePosting } from "./examplePosting.ts";
+import { examplePosting, exampleRefusal } from "./examplePosting.ts";
 import { readJobSubmission } from "./jobSubmission.ts";
 
 // Posting form requirement: an editable example that follows the job draft fields.
@@ -41,28 +41,35 @@ test("the posting example uses the job draft fields and passes their rules", () 
 });
 
 test("a new posting still holding the example company, links or description is refused", () => {
-  assert.deepEqual(preparePosting(examplePosting, "create"), { error: "Replace the example with your role." });
-  for (const key of ["company", "companyUrl", "contactUrl", "notes"] as const) {
-    assert.deepEqual(preparePosting({ ...replaced, [key]: examplePosting[key] }, "create"), {
-      error: "Replace the example with your role.",
-    });
-  }
-  assert.deepEqual(preparePosting({ ...replaced, location: examplePosting.location, salaryMin: examplePosting.salaryMin }, "create"), {
-    fields: { ...replaced, location: examplePosting.location, salaryMin: examplePosting.salaryMin },
+  assert.deepEqual(exampleRefusal(examplePosting), {
+    field: "company",
+    message: "Replace the example company, website, application link and description.",
   });
+  assert.deepEqual(exampleRefusal({ ...replaced, notes: examplePosting.notes }), {
+    field: "notes",
+    message: "Replace the example description.",
+  });
+  assert.equal(exampleRefusal({ ...replaced, location: examplePosting.location, salaryMin: examplePosting.salaryMin }), null);
 });
 
-test("replacing the example keeps the entered role, and an edit is not treated as the example", () => {
-  assert.deepEqual(preparePosting(replaced, "create"), { fields: replaced });
+test("replacing or clearing the example is accepted, and an edit is not treated as the example", async () => {
+  assert.equal(exampleRefusal(replaced), null);
   const cleared = {
     ...replaced, companyUrl: "", contactUrl: "", salaryMin: "", salaryMax: "", notes: "",
   };
-  assert.deepEqual(preparePosting(cleared, "create"), { fields: cleared });
-  assert.deepEqual(preparePosting(examplePosting, "edit"), { fields: examplePosting });
+  assert.equal(exampleRefusal(cleared), null);
+  const saved = { id: "product-designer", revision: "2026-10-14T17:00:00.000Z", attachments: [] };
+  const body = jobSubmission(examplePosting, [], saved);
+  const form = await new Request("http://localhost/api/jobs/submit", { method: "POST", body }).formData();
+  const edit = await readJobSubmission(form, { updatedAt: new Date(saved.revision), attachments: [] });
+  assert.equal("fields" in edit && edit.fields.company, examplePosting.company);
 });
 
 test("a new submission of the example is rejected before it is stored", async () => {
   const body = jobSubmission(examplePosting, []);
   const form = await new Request("http://localhost/api/jobs/submit", { method: "POST", body }).formData();
-  assert.deepEqual(await readJobSubmission(form, null), { status: 400, error: "Replace the example with your role." });
+  assert.deepEqual(await readJobSubmission(form, null), {
+    status: 400,
+    error: "Replace the example company, website, application link and description.",
+  });
 });

@@ -7,7 +7,7 @@ import { useState } from "react";
 import { formatEmploymentType } from "@/lib/formatEmploymentType";
 import { kinds } from "@/lib/listings";
 import { jobSubmission, type JobAttachment, type SavedJob } from "@/lib/postings/attachments";
-import { examplePosting, preparePosting } from "@/lib/postings/examplePosting";
+import { examplePosting, exampleRefusal } from "@/lib/postings/examplePosting";
 import { JobAttachments } from "./JobAttachments";
 
 type JobFormProps = {
@@ -45,7 +45,6 @@ export default function JobForm({ mode, initialData }: JobFormProps) {
     if (mode === "edit") return { defaultValue: saved ?? "" };
     return {
       defaultValue: examplePosting[name],
-      "data-example": examplePosting[name],
       onFocus: (event: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
         const input = event.currentTarget;
         if (input.dataset.exampleSeen === "1" || input.value !== examplePosting[name]) return;
@@ -65,13 +64,15 @@ export default function JobForm({ mode, initialData }: JobFormProps) {
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (checking || submitting) return;
-    const raw = Object.fromEntries(new FormData(event.currentTarget));
-    const prepared = preparePosting(raw, mode);
-    if ("error" in prepared) {
-      setError(prepared.error);
+    const form = event.currentTarget;
+    const raw = Object.fromEntries(new FormData(form));
+    const refusal = mode === "create" ? exampleRefusal(raw) : null;
+    if (refusal) {
+      setError(refusal.message);
+      const field = form.elements.namedItem(refusal.field);
+      if (field instanceof HTMLElement) field.focus();
       return;
     }
-    const fields = prepared.fields;
     setSubmitting(true);
     setError(null);
 
@@ -79,7 +80,7 @@ export default function JobForm({ mode, initialData }: JobFormProps) {
       const response = await fetch("/api/jobs/submit", {
         method: "POST",
         headers: { "X-Waterloo-Job": "save" },
-        body: jobSubmission(fields, files, initialData),
+        body: jobSubmission(raw, files, initialData),
       });
       if (response.status === 401) {
         router.push("/login?next=/post-job");
@@ -93,9 +94,9 @@ export default function JobForm({ mode, initialData }: JobFormProps) {
         return;
       }
       posthog.capture("job_form_submitted", {
-        mode, jobId, company: fields.company, position: fields.position,
-        employmentType: fields.employmentType,
-        has_salary_range: !!(fields.salaryMin || fields.salaryMax),
+        mode, jobId, company: raw.company, position: raw.position,
+        employmentType: raw.employmentType,
+        has_salary_range: !!(raw.salaryMin || raw.salaryMax),
       });
       router.replace("/my-jobs");
       router.refresh();

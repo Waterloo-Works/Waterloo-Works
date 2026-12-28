@@ -18,33 +18,23 @@ export const examplePosting = {
 };
 
 // A real role can share the example city, pay or title. These values would publish the template itself.
-const exampleText = ["company", "companyUrl", "contactUrl", "notes"] as const;
+const exampleFields = {
+  company: "company",
+  companyUrl: "website",
+  contactUrl: "application link",
+  notes: "description",
+} as const;
 
-function text(value: unknown) {
-  return typeof value === "string" ? value.trim() : "";
-}
+export type ExampleField = keyof typeof exampleFields;
 
-// Compare trimmed text. A trailing space must not survive the server trim and save the example.
-type PreparedPosting = { error: string } | { fields: {
-  company: string; companyUrl: string; position: string; location: string; employmentType: string;
-  contact: string; contactUrl: string; salaryMin: string; salaryMax: string; notes: string;
-} };
-
-export function preparePosting(raw: Record<string, unknown>, mode: "create" | "edit"): PreparedPosting {
-  const fields = {
-    company: text(raw.company),
-    companyUrl: text(raw.companyUrl),
-    position: text(raw.position),
-    location: text(raw.location),
-    employmentType: text(raw.employmentType),
-    contact: text(raw.contact),
-    contactUrl: text(raw.contactUrl),
-    salaryMin: text(raw.salaryMin),
-    salaryMax: text(raw.salaryMax),
-    notes: text(raw.notes),
-  };
-  if (mode === "create" && exampleText.some(key => fields[key] !== "" && fields[key] === examplePosting[key])) {
-    return { error: "Replace the example with your role." };
-  }
-  return { fields };
+export function exampleRefusal(raw: Record<string, unknown>): { field: ExampleField; message: string } | null {
+  const left = (Object.keys(exampleFields) as ExampleField[]).filter(key => {
+    // Compare trimmed text so a trailing space cannot survive the server trim and save the example.
+    const value = typeof raw[key] === "string" ? raw[key].trim() : "";
+    return value !== "" && value === examplePosting[key];
+  });
+  if (!left.length) return null;
+  const names = left.map(key => exampleFields[key]);
+  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+  return { field: left[0], message: `Replace the example ${list}.` };
 }
