@@ -53,4 +53,4 @@ Before deploying, apply `prisma/migrations/manual_job_attachments.sql` once to t
 
 Set `SUPABASE_SECRET_KEY` as a server-only runtime secret for the same project as `NEXT_PUBLIC_SUPABASE_URL`. Never expose it through a public variable. The server uses it only for this bucket. Uploads and downloads need this secret, not ordinary job submissions.
 
-Posters can attach up to three PDFs, Word documents, JPEGs or PNGs (5 MB each). Files upload on submit, not selection. Only the poster and admins can download them until approval. Editing returns the listing and its files to review. The separate preview draft editor does not submit jobs.
+Posters can attach up to three PDFs, Word documents, JPEGs or PNGs (5 MB each). Files upload to Supabase Storage on submit, not selection. Posters can download their saved files from My job submissions or the editor. Only the poster and admins can download them until approval. Editing returns the listing and its files to review. The separate preview draft editor does not submit jobs.

@@ -43,26 +43,27 @@ export function JobAttachments({ files, disabled, onChange, onChecking }: Props)
           {...getRootProps({ role: "button" })}
           type="button"
           disabled={disabled || full}
-          className={`inline-flex items-center gap-2 rounded-lg border border-dashed px-4 py-2.5 font-medium hover:bg-muted disabled:opacity-50 ${isDragActive ? "border-primary bg-muted" : "border-border"}`}
+          aria-describedby="file-limits"
+          className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3 font-medium hover:bg-muted disabled:opacity-50 ${isDragActive ? "border-primary bg-muted" : "border-border"}`}
         >
           <Paperclip size={16} aria-hidden />
           {isDragActive ? "Drop files" : "Add attachments"}
         </button>
         <input {...getInputProps()} aria-label="Choose attachments" />
-        <span className="text-xs text-muted-foreground">PDF, Word, JPG, PNG · {maxAttachments} files, 5 MB each</span>
+        <span id="file-limits" className="text-xs text-muted-foreground">Up to {maxAttachments} files, 5 MB each</span>
       </div>
       {files.length > 0 && (
-        <ul aria-label="Attachments" className="divide-y rounded-lg border bg-card px-3">
+        <ul aria-label="Attachments" className="divide-y">
           {files.map((file, index) => (
-            <li key={"id" in file ? file.id : index} className="flex items-center justify-between gap-2 py-1">
+            <li key={"id" in file ? file.id : index} className="flex items-center justify-between gap-2">
               {"id" in file ? (
-                <a href={attachmentUrl(file.id)} className="break-all underline underline-offset-2">{file.name}</a>
+                <a href={attachmentUrl(file.id)} download className="break-all underline underline-offset-2">{file.name}</a>
               ) : <span className="break-all">{file.name}</span>}
               <button
                 type="button"
                 aria-label={`Remove ${file.name}`}
                 disabled={disabled}
-                className="shrink-0 rounded-lg p-2 text-muted-foreground hover:bg-muted hover:text-foreground"
+                className="shrink-0 rounded-lg p-3 text-muted-foreground hover:bg-muted hover:text-foreground"
                 onClick={() => {
                   setProblem("");
                   onChange(files.filter((_, i) => i !== index));
@@ -74,7 +75,7 @@ export function JobAttachments({ files, disabled, onChange, onChecking }: Props)
           ))}
         </ul>
       )}
-      {files.length > 0 && <p className="text-xs text-muted-foreground">Public after approval</p>}
+      {files.length > 0 && <p className="text-xs text-muted-foreground">Files become public after approval.</p>}
       {problem && <p role="alert" className="text-destructive">{problem}</p>}
     </div>
   );

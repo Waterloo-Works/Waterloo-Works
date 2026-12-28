@@ -212,40 +212,19 @@ export async function rejectJob(jobId: string, reason: string, revision: string)
 }
 
 export async function getMyJobs() {
-	try {
-		const supabase = await createClient();
-		const {
-			data: { user },
-		} = await supabase.auth.getUser();
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return null;
 
-		if (!user) {
-			return [];
-		}
-
-		// Get all jobs posted by the current user
-		const jobs = await prisma.job.findMany({
-			where: {
-				postedBy: user.id,
-			},
-			include: {
-				reviewer: {
-					select: {
-						id: true,
-						fullName: true,
-						email: true,
-					},
-				},
-			},
-			orderBy: {
-				createdAt: "desc",
-			},
-		});
-
-		return jobs.map(job => ({ ...job, companyImageUrl: getFaviconUrl(job.companyUrl) }));
-	} catch (error) {
-		console.error("Error fetching my jobs:", error);
-		return [];
-	}
+  const jobs = await prisma.job.findMany({
+    where: { postedBy: user.id },
+    include: {
+      attachments: { select: { id: true, name: true }, orderBy: { name: "asc" } },
+      reviewer: { select: { fullName: true, email: true } },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+  return jobs.map(job => ({ ...job, companyImageUrl: getFaviconUrl(job.companyUrl) }));
 }
 
 export async function getJobById(jobId: string) {
