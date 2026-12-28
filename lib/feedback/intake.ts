@@ -7,4 +7,5 @@ export const feedbackMessage = z.string().trim().min(1).max(maxFeedbackLength);
 
 export type FeedbackSource = "web" | "mcp";
 
-export type SaveFeedback = (note: { message: string; source: FeedbackSource }) => Promise<void>;
+// userId is the sender's Supabase user id when they were signed in, otherwise null.
+export type SaveFeedback = (note: { message: string; source: FeedbackSource; userId: string | null }) => Promise<void>;
