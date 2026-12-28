@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
 import { undoImport, type Attachment, type Editable } from "@/lib/resume/review/choices";
+import { EditProfileSkeleton } from "@/components/profile/EditProfileSkeleton";
 import { ResumeUploader } from "@/components/profile/ResumeUploader";
 import { SkillsInput } from "@/components/profile/SkillsInput";
 import { EmploymentType } from "@prisma/client";
@@ -189,15 +190,7 @@ export default function EditProfilePage() {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
-        <div className="text-center">
-          <p className="text-muted-foreground">Loading profile...</p>
-        </div>
-      </div>
-    );
-  }
+  if (loading) return <EditProfileSkeleton />;
 
   if (!revision)
     return (
