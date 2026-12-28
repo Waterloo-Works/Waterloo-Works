@@ -203,7 +203,14 @@ function AgentsSkeleton() {
           <Line box="h-9 min-w-0 flex-1" bar="h-3.5 w-48" />
           <Skeleton className="size-11 shrink-0 rounded-full" />
         </div>
-        <div className="mt-3 h-[27rem] rounded-2xl border bg-card" />
+        <div className="mt-3 overflow-hidden rounded-2xl border bg-card">
+          {["w-24", "w-16", "w-20", "w-14", "w-24", "w-28", "w-16", "w-16", "w-28"].map((width, row) => (
+            <div key={row} className="flex h-12 items-center gap-3 px-4">
+              <Skeleton className="size-6 shrink-0" />
+              <Line box="h-5 min-w-0 flex-1" bar={"h-3.5 " + width} />
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );
