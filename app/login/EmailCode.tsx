@@ -16,15 +16,17 @@ export function EmailCode({ alternatives }: { alternatives?: ReactNode }) {
   const [now, setNow] = useState(0);
   const [code, setCode] = useState("");
   const [pending, start] = useTransition();
-  // The code step has no submit button and a phone's numeric keypad has no Enter key, so a code check that failed
-  // to run carries its own retry, shown as the message's "Try again".
-  const [error, setError] = useState<{ text: string; retry?: () => void }>();
+  const [error, setError] = useState("");
   const emailField = useRef<HTMLInputElement>(null);
   const codeField = useRef<HTMLInputElement>(null);
   const submitButton = useRef<HTMLButtonElement>(null);
   const sent = expiresAt > 0;
   const secondsLeft = Math.max(0, Math.ceil((expiresAt - now) / 1000));
   const expired = sent && secondsLeft === 0;
+  // A complete code left in a usable field is one whose check never ran: the 8th digit starts the check, a wrong code
+  // and Send again empty the field. The code step has no submit button and a phone's numeric keypad has no Enter key,
+  // so the message's "Try again" then submits the code as shown.
+  const retry = sent && !expired && code.length === 8;
 
   // Each tick lands when the shown second changes, so the step turns to expired at expiresAt itself; a fixed interval
   // could show 0:01 for up to one interval longer, after Supabase has already expired the code.
@@ -51,31 +53,32 @@ export function EmailCode({ alternatives }: { alternatives?: ReactNode }) {
   }, [pending, expired, sent]);
 
   const send = () => start(async () => {
-    setError(undefined);
+    setError("");
+    setCode("");
     // Supabase starts the code's lifetime while handling this request, so counting from before it never overstates the time left.
     const requestedAt = Date.now();
     try {
       const result = await requestLoginCode(email);
       if (result === "sent") {
-        setCode("");
         setNow(Date.now());
         setExpiresAt(requestedAt + CODE_LIFETIME_MS);
         // The answer arrives after Supabase records the send, so counting from it never offers Send again too early.
         setResendAt(Date.now() + RESEND_AFTER_MS);
-      } else setError({ text: result === "limited" ? "Too many codes. Try again later." : "Couldn't send a code. Try again." });
-    } catch { setError({ text: "Something went wrong. Try again." }); }
+      } else setError(result === "limited" ? "Too many codes. Try again later." : "Couldn't send a code. Try again.");
+    } catch { setError("Something went wrong. Try again."); }
   });
   const check = (entered: string) => start(async () => {
-    setError(undefined);
+    setError("");
     try {
-      if (await confirmLoginCode(email, entered)) {
+      const result = await confirmLoginCode(email, entered);
+      if (result === "signed-in") {
         const next = new URLSearchParams(window.location.search).get("next");
         window.location.assign(afterLogin(window.location.origin, next).href);
-      } else {
+      } else if (result === "wrong") {
         setCode("");
-        setError({ text: "That code didn't work." });
-      }
-    } catch { setError({ text: "Something went wrong.", retry: () => check(entered) }); }
+        setError("That code didn't work.");
+      } else setError("Couldn't check the code.");
+    } catch { setError("Couldn't check the code."); }
   });
   // Pasted codes often carry a space or dash, so keep the digits rather than let maxLength cut the paste short.
   const enterCode = (value: string) => {
@@ -90,7 +93,7 @@ export function EmailCode({ alternatives }: { alternatives?: ReactNode }) {
       {sent ? <>
         <p className="text-sm break-words">
           Code sent to {email}{" "}
-          <button type="button" className="underline" onClick={() => { setExpiresAt(0); setCode(""); setError(undefined); }}>Change</button>
+          <button type="button" className="underline" disabled={pending} onClick={() => { setExpiresAt(0); setCode(""); setError(""); }}>Change</button>
         </p>
         {!expired && <input ref={codeField} required autoFocus aria-label="Sign-in code" className="w-full px-4 py-3 rounded-xl border bg-background disabled:opacity-60"
           autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{8}" value={code} disabled={pending}
@@ -107,7 +110,7 @@ export function EmailCode({ alternatives }: { alternatives?: ReactNode }) {
       {/* Dark mode's --destructive is a fill red that reads about 1.4:1 as text on the card. React clears the message
           only when its request ends, so hiding it while pending keeps its Try again from running a second time. */}
       {error && !pending && <p role="alert" className="text-sm text-destructive dark:text-red-300">
-        {error.text}{error.retry && !expired && <> <button type="button" className="underline" onClick={error.retry}>Try again</button>.</>}
+        {error}{retry && <> <button type="submit" className="underline">Try again</button>.</>}
       </p>}
       {(!sent || expired) && <button ref={submitButton} type="submit" disabled={pending} className="w-full rounded-xl bg-primary text-primary-foreground py-3.5 font-medium disabled:opacity-60">
         {pending ? "Please wait…" : sent ? "Send again" : "Continue"}
