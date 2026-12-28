@@ -84,7 +84,14 @@ export function ConnectWaterloo() {
     </PopoverTrigger>
     <PopoverContent align="start" sideOffset={8} collisionPadding={16} aria-label="Connect Waterloo to your AI app"
       className="flex max-h-[var(--radix-popover-content-available-height)] w-[min(23.25rem,100vw-2rem)] flex-col gap-1 overflow-y-auto rounded-2xl p-1.5 text-left text-foreground">
-      <SegmentedControl aria-label="App type" size="md" items={tabs} value={view} onValueChange={setView} style={fill} />
+      {/* Glisse hangs the tab labels 16px past each end of the bar, room for the lifted lens, which gave
+          this scroll container 10px of sideways range: a sideways scroll or an arrow key slid the tabs and
+          focus rings off its left edge. The wrapper clips them sideways at the panel's padding edge (its
+          -mx matches p-1.5), where the panel already clipped, so nothing looks different. Clip, not
+          hidden: a hidden box is still a scroll container that focus and scripts can scroll. */}
+      <div className="-mx-1.5 flex shrink-0 flex-col overflow-x-clip px-1.5">
+        <SegmentedControl aria-label="App type" size="md" items={tabs} value={view} onValueChange={setView} style={fill} />
+      </div>
       {view === "chat" ? <>
         {chat.map(app => app.icon === "ChatGPT"
           ? <div key={app.name} className={row}>
