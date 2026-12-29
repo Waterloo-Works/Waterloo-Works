@@ -142,7 +142,7 @@ async function RecentlyReviewed() {
 
   return (
     <section>
-      <h2 id="recently-reviewed" className="mb-4 font-header text-xl font-semibold">Recently reviewed</h2>
+      <h2 id="recently-reviewed" className="mb-4 font-header text-xl font-semibold">Recently updated</h2>
       <ol aria-labelledby="recently-reviewed">
         {jobs.map((job) => {
           const reviewer = job.reviewer?.fullName?.trim() || job.reviewer?.email.split("@")[0];
