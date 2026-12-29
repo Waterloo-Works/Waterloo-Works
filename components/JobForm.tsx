@@ -51,6 +51,14 @@ function initialPay(saved?: { cash: Cash | null; equity: Equity | null }): JobVa
 
 const payNames = ["currency", "period", "salaryMin", "salaryMax", "minPct", "maxPct"];
 
+// What scrolls to the top for a focused error. The first row and the amounts would otherwise leave
+// the page heading or the currency selects half under the fixed phone header.
+function errorAnchor(form: HTMLFormElement, invalid: HTMLInputElement | null) {
+  if (invalid?.name === "company" || invalid?.name === "companyUrl") return form.previousElementSibling;
+  if (invalid?.name === "salaryMin" || invalid?.name === "salaryMax") return invalid.closest("[data-pay]");
+  return invalid?.closest("[data-field]");
+}
+
 function readValues(form: HTMLFormElement) {
   return Object.fromEntries(new FormData(form)) as Record<string, string>;
 }
@@ -125,9 +133,9 @@ export default function JobForm({ mode, initialData, attachmentsOffered }: JobFo
         setTried(true);
         setError(null);
       });
-      const invalid = form.querySelector<HTMLElement>('[aria-invalid="true"]');
+      const invalid = form.querySelector<HTMLInputElement>('[aria-invalid="true"]');
       invalid?.focus({ preventScroll: true });
-      invalid?.closest("[data-field]")?.scrollIntoView({ block: "start" });
+      errorAnchor(form, invalid)?.scrollIntoView({ block: "start" });
       return;
     }
     const { currency: _currency, period: _period, minPct: _minPct, maxPct: _maxPct, ...details } = raw;
@@ -167,7 +175,7 @@ export default function JobForm({ mode, initialData, attachmentsOffered }: JobFo
 
   return (
     <main className="mx-auto max-w-3xl px-5 py-8 sm:px-6">
-      <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
+      <header className="mb-6 flex scroll-mt-20 flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-header text-h3 tracking-tight-02">{mode === "edit" ? "Edit job" : "Post a job"}</h1>
           {mode === "create" && <p className="mt-1 text-sm text-muted-foreground">Replace the example with your role.</p>}
@@ -241,7 +249,7 @@ export default function JobForm({ mode, initialData, attachmentsOffered }: JobFo
             }}
             example={name => mode === "create" ? exampleField(name) : { defaultValue: savedPay[name] }}
           />
-          <Field name="notes" label="Job description" className="sm:col-span-2">
+          <Field name="notes" label="Job description" error={errors.notes} className="sm:col-span-2">
             {props => <GrowingTextarea {...props} rows={5} maxLength={100_000} className={`${field} resize-none overflow-hidden break-words`} {...exampleField("notes", initialData?.notes)} />}
           </Field>
         </fieldset>

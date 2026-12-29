@@ -48,9 +48,10 @@ async function SavedList() {
 }
 
 // Same surface, border, grid and type scale as Explore's JobPreviewCard, so a saved job looks as it
-// did where it was saved. The employment type is a chip. Long details wrap so pay is never cut off.
+// did where it was saved. The employment type is a chip. Pay wraps in full; the rest stays on one line.
 function SavedJobCard({ job }: { job: Awaited<ReturnType<typeof getJobs>>[number] }) {
-  const details = [job.location, payText(job), timeAgo(job.createdAt)].filter(Boolean).join(" · ");
+  const pay = payText(job);
+  const details = [job.location, timeAgo(job.createdAt)].filter(Boolean).join(" · ");
   return (
     <article className="relative flex h-full flex-col gap-2 rounded-2xl border bg-card px-4 pb-4 pt-3 transition-colors hover:border-sidebar-primary/60">
       <div className="flex items-center gap-2.5">
@@ -67,7 +68,10 @@ function SavedJobCard({ job }: { job: Awaited<ReturnType<typeof getJobs>>[number
           {job.position}
         </Link>
       </h3>
-      <p title={details} className="mt-auto line-clamp-2 break-words pt-1 text-[13px] leading-5 text-muted-foreground">{details}</p>
+      <div className="mt-auto pt-1 text-[13px] leading-5 text-muted-foreground">
+        {pay && <p className="break-words">{pay}</p>}
+        <p title={details} className="truncate">{details}</p>
+      </div>
     </article>
   );
 }

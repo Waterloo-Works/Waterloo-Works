@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { Plus } from "lucide-react";
 import type { JobErrors, JobValues } from "@/lib/postings/jobForm";
 import { currencies, periods } from "@/lib/postings/pay";
@@ -26,18 +26,24 @@ export function PayFields({ initial, errors, savedText, summary, canClear, onCle
   const section = useRef<HTMLDivElement>(null);
   const focus = (selector: string) => section.current?.querySelector<HTMLElement>(selector)?.focus();
 
+  // Removing equity discards its bounds, so adding it again must not bring the saved ones back.
+  const [removed, setRemoved] = useState(false);
+  const bounds = removed ? {} : initial;
+
   function toggleEquity(offered: boolean) {
+    if (!offered) setRemoved(true);
     onEquity(offered);
     focus(offered ? '[name="minPct"]' : "[data-add-equity]");
   }
 
   return (
-    <div ref={section} className="min-w-0 space-y-3 border-t pt-3 sm:col-span-2">
+    // The whole section stays out of replay: errors repeat the unpublished amounts, not just the inputs.
+    <div ref={section} data-pay className="ph-mask min-w-0 scroll-mt-20 space-y-3 border-t pt-3 sm:col-span-2">
       <div className="flex min-h-11 items-center justify-between gap-3">
         <span className="text-foreground">Base pay</span>
         {canClear && <button type="button" className={textButton} onClick={onClear}>Clear pay</button>}
       </div>
-      {savedText && <p className="ph-mask break-words font-normal">Saved pay: {savedText}</p>}
+      {savedText && <p className="break-words font-normal">Saved pay: {savedText}</p>}
       <div className="grid grid-cols-2 items-start gap-3">
         <Field name="currency" label="Currency">
           {props => (
@@ -68,10 +74,10 @@ export function PayFields({ initial, errors, savedText, summary, canClear, onCle
           </div>
           <div className="grid grid-cols-2 items-start gap-3">
             <Field name="minPct" label="Minimum %" error={errors.minPct}>
-              {props => <input {...props} defaultValue={initial.minPct} inputMode="decimal" maxLength={10} className={field} />}
+              {props => <input {...props} defaultValue={bounds.minPct} inputMode="decimal" maxLength={10} className={field} />}
             </Field>
             <Field name="maxPct" label="Maximum %" error={errors.maxPct}>
-              {props => <input {...props} defaultValue={initial.maxPct} inputMode="decimal" maxLength={10} className={field} />}
+              {props => <input {...props} defaultValue={bounds.maxPct} inputMode="decimal" maxLength={10} className={field} />}
             </Field>
           </div>
         </>
@@ -81,7 +87,7 @@ export function PayFields({ initial, errors, savedText, summary, canClear, onCle
           Add equity
         </button>
       )}
-      <p role="status" className="ph-mask break-words text-foreground empty:hidden">{summary}</p>
+      <p role="status" className="break-words text-foreground empty:hidden">{summary}</p>
     </div>
   );
 }

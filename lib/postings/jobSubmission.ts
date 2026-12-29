@@ -14,7 +14,7 @@ const jobFields = z.object({
   contactUrl: applyLink,
   location: text.min(1),
   employmentType: z.enum(kinds),
-  // The typed pay, read only by the example check above. Stored pay comes from cash.
+  // The typed pay, read only by the example check. Stored pay comes from cash.
   salaryMin: text.optional(),
   salaryMax: text.optional(),
   cash: z.union([z.literal("keep"), cashSchema.nullable()]),

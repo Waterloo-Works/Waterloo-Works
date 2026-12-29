@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef } from "react";
 
-export const control = "mt-2 min-h-11 w-full min-w-0 rounded-lg bg-card px-3 py-2.5 font-normal text-base text-foreground ring-1 ring-border focus:outline-none focus:ring-2 focus:ring-ring aria-[invalid=true]:ring-destructive dark:aria-[invalid=true]:ring-red-400";
+export const control = "mt-2 min-h-11 w-full min-w-0 rounded-lg bg-card px-3 py-2.5 font-normal text-base text-foreground ring-1 ring-border focus:outline-none focus:ring-2 focus:ring-ring aria-[invalid=true]:ring-red-700 dark:aria-[invalid=true]:ring-red-300";
 // Keep the native select layout: block puts its arrow on a separate line in Chromium.
 export const field = `block ${control}`;
 
@@ -17,7 +17,7 @@ export function Field({ name, label, error, className = "", children }: {
         {label}
         {children({ name, "aria-invalid": !!error, "aria-describedby": error ? `${name}-error` : undefined })}
       </label>
-      {error && <p id={`${name}-error`} className="mt-1.5 break-words font-normal text-destructive dark:text-red-400">{error}</p>}
+      {error && <p id={`${name}-error`} className="mt-1.5 break-words font-normal text-red-700 dark:text-red-300">{error}</p>}
     </div>
   );
 }

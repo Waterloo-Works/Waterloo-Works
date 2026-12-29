@@ -63,6 +63,26 @@ Posters can attach up to three PDFs, Word documents, JPEGs or PNGs (5 MB each). 
 
 Before deploying, apply `prisma/migrations/manual_job_pay.sql` once to the Supabase database used by the app, then regenerate the Prisma client. Apply it before the new code serves traffic: listing pages read the new columns. It only adds columns and checks, so the previous code keeps working against the migrated table. Existing rows are not backfilled and keep showing their `salaryMin` and `salaryMax` text.
 
-To roll back, redeploy the previous code and leave the columns in place. Replaced pay stays readable as text in `salaryMin` and `salaryMax`. A pay edit made by the previous code does not update the new columns, so before deploying this code again, clear them on rows edited since the rollback. Dropping the columns loses the currency, period and equity of those jobs.
+To roll back, redeploy the previous code and leave the columns in place. Replaced pay stays readable as text in `salaryMin` and `salaryMax`, but equity is not shown until the new code is back. A pay edit made by the previous code changes only the text, so record the text just before rolling back:
+
+```sql
+CREATE TABLE public."JobPayBaseline" AS SELECT id, "salaryMin", "salaryMax" FROM public."Job";
+ALTER TABLE public."JobPayBaseline" ENABLE ROW LEVEL SECURITY;
+```
+
+Before deploying the new code again, clear the structured cash only where that text changed, then drop the record. Equity and unchanged jobs stay as they are:
+
+```sql
+BEGIN;
+UPDATE public."Job" AS j
+SET "cashMin" = NULL, "cashMax" = NULL, "cashCurrency" = NULL, "cashPeriod" = NULL
+FROM public."JobPayBaseline" AS b
+WHERE j.id = b.id
+  AND (j."salaryMin" IS DISTINCT FROM b."salaryMin" OR j."salaryMax" IS DISTINCT FROM b."salaryMax");
+DROP TABLE public."JobPayBaseline";
+COMMIT;
+```
+
+Dropping the pay columns loses the currency, period and equity of those jobs.
 
 Base pay is optional on the posting form. Admin review flags a job with no base pay or only one end of a range, so a reviewer can check local disclosure rules. `lib/postings/pay.ts` holds the accepted values and the display format.

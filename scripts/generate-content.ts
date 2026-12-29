@@ -1,6 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import fs from "fs/promises";
 import path from "path";
+import { payText, publicPay, type PayColumns } from "../lib/postings/pay.ts";
 
 const prisma = new PrismaClient();
 
@@ -18,6 +19,12 @@ function formatSalary(min?: string | null, max?: string | null): string {
 	if (min) return `From $${min}`;
 	if (max) return `Up to $${max}`;
 	return "Not specified";
+}
+
+// Structured pay reads as it does on the site; jobs with only text keep this file's older format.
+function formatPay(row: PayColumns & { salaryMin: string | null; salaryMax: string | null }) {
+	const job = publicPay(row);
+	return (job.cash || job.equity ? payText(job) : null) ?? formatSalary(job.salaryMin, job.salaryMax);
 }
 
 function formatEmploymentType(type: string): string {
@@ -76,7 +83,7 @@ updatedAt: "${job.updatedAt.toISOString()}"
 
 **Location:** ${job.location}
 **Employment Type:** ${formatEmploymentType(job.employmentType)}
-**Salary:** ${job.cashCurrency ? [job.salaryMin, job.salaryMax].filter(Boolean).join(" - ") : formatSalary(job.salaryMin, job.salaryMax)}
+**Salary:** ${formatPay(job)}
 
 ## About the Role
 

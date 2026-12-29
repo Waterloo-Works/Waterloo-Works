@@ -6,7 +6,7 @@ import { checkJobForm, keepsPay } from "./jobForm.ts";
 import { readJobSubmission } from "./jobSubmission.ts";
 import { payReview, payText, publicPay, readAmount, readPercent } from "./pay.ts";
 
-// Posting form requirement: validate minimum and maximum pay, and startup equity.
+// Requested of the posting form: validation for minimum and maximum pay, and equity for startups.
 const job = {
   company: "Maple Studio", companyUrl: "https://studio.example", position: "Product Designer",
   contact: "Design team", contactUrl: "https://studio.example/jobs/designer", location: "Toronto, ON",
@@ -27,11 +27,11 @@ async function submit(pay: object, edit = false) {
 test("typed pay accepts grouping, a dollar sign and k, and refuses anything unclear", () => {
   assert.deepEqual(["$80k", "80,000", "$ 32.50", "1.25K", "9999999.99"].map(readAmount),
     ["80000", "80000", "32.5", "1250", "9999999.99"]);
-  for (const text of ["0", "-5", "1,00", "80 000", "12.345", "10000000", "DOE", "80k-90k", "1e5", "."]) {
+  for (const text of ["0", "-5", "1,00", "80 000", "12.345", "10000000", "DOE", "80k-90k", "1e5", ".", "1.234k", "12.340"]) {
     assert.equal(readAmount(text), null, text);
   }
   assert.deepEqual([".5%", "0.1", "100"].map(readPercent), ["0.5", "0.1", "100"]);
-  for (const text of ["0", "100.1", "0.00001", "-1", "1,5"]) assert.equal(readPercent(text), null, text);
+  for (const text of ["0", "100.1", "0.00001", "0.10000%", "-1", "1,5"]) assert.equal(readPercent(text), null, text);
 });
 
 test("a reversed range is reported on the maximum, and a single bound is kept as one", () => {

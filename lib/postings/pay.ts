@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// The one definition of structured pay, shared by the browser, the server and job drafts.
+// The one definition of structured pay, shared by the browser and the server.
 export const currencies = ["CAD", "USD"] as const;
 export const periods = ["YEAR", "HOUR"] as const;
 
@@ -28,19 +28,19 @@ function canonical(whole: string, fraction: string) {
 
 // Typed text only. Stored and submitted values are already canonical.
 export function readAmount(text: string) {
-  const match = /^(?:\$\s?)?(\d{1,3}(?:,\d{3})+|\d*)(?:\.(\d+))?\s?(k)?$/i.exec(text.trim());
+  const match = /^(?:\$\s?)?(\d{1,3}(?:,\d{3})+|\d*)(?:\.(\d{1,2}))?\s?(k)?$/i.exec(text.trim());
   if (!match || !(match[1] || match[2])) return null;
   let whole = match[1].replaceAll(",", ""), fraction = match[2] ?? "";
   if (match[3]) {
-    whole += fraction.slice(0, 3).padEnd(3, "0");
-    fraction = fraction.slice(3);
+    whole += fraction.padEnd(3, "0");
+    fraction = "";
   }
   const parsed = amount.safeParse(canonical(whole, fraction));
   return parsed.success ? parsed.data : null;
 }
 
 export function readPercent(text: string) {
-  const match = /^(\d*)(?:\.(\d+))?\s?%?$/.exec(text.trim());
+  const match = /^(\d*)(?:\.(\d{1,4}))?\s?%?$/.exec(text.trim());
   if (!match || !(match[1] || match[2])) return null;
   const parsed = percent.safeParse(canonical(match[1], match[2] ?? ""));
   return parsed.success ? parsed.data : null;
