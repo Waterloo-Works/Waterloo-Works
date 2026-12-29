@@ -33,11 +33,14 @@ export default async function AdminPage() {
     },
   });
 
+  // Resolve the replacement list before returning the page so the last decision swaps out the whole queue.
+  const recentJobs = pendingJobs.length === 0 ? await getRecentlyUpdatedJobs() : null;
+
   return (
     <main className="mx-auto max-w-6xl px-6 py-12">
       <h1 className="font-header text-3xl md:text-4xl font-semibold tracking-tight text-foreground mb-8">Admin Dashboard</h1>
 
-      {pendingJobs.length === 0 ? <RecentlyReviewed /> : (
+      {recentJobs !== null ? <RecentlyUpdated jobs={recentJobs} /> : (
         <div>
           <h2 className="text-xl font-header font-semibold text-foreground mb-4">Pending Submissions ({pendingJobs.length})</h2>
           <div className="space-y-4">
@@ -128,8 +131,8 @@ export default async function AdminPage() {
   );
 }
 
-async function RecentlyReviewed() {
-  const jobs = await prisma.job.findMany({
+function getRecentlyUpdatedJobs() {
+  return prisma.job.findMany({
     where: { status: { in: ["APPROVED", "REJECTED"] } },
     orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
     take: 10,
@@ -138,12 +141,15 @@ async function RecentlyReviewed() {
       reviewer: { select: { fullName: true, email: true } },
     },
   });
+}
+
+function RecentlyUpdated({ jobs }: { jobs: Awaited<ReturnType<typeof getRecentlyUpdatedJobs>> }) {
   if (!jobs.length) return null;
 
   return (
     <section>
-      <h2 id="recently-reviewed" className="mb-4 font-header text-xl font-semibold">Recently updated</h2>
-      <ol aria-labelledby="recently-reviewed">
+      <h2 id="recently-updated" className="mb-4 font-header text-xl font-semibold">Recently updated</h2>
+      <ol aria-labelledby="recently-updated">
         {jobs.map((job) => {
           const reviewer = job.reviewer?.fullName?.trim() || job.reviewer?.email.split("@")[0];
           return (
