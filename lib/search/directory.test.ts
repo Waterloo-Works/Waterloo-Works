@@ -155,6 +155,12 @@ test("matching words are marked, including a short form's spelled-out words", ()
   assert.deepEqual(markMatches("Plain", ""), [{ text: "Plain", hit: false }]);
 });
 
+test("a selected city stays in the location options when a Remote listing also names it", () => {
+  const jobs = [{ location: "Oakland, CA · Remote", tags: [] }];
+  assert.ok(locationOptions(jobs, ["oakland"]).some(o => o.value === "oakland" && o.label === "Oakland"));
+  assert.equal(locationOptions(jobs).some(o => o.value === "oakland"), false);
+});
+
 // Rows are real Whop listings, with the categories the board shows as tags.
 test("the Engineering default keeps engineering titles and drops people, finance and recruiting roles", () => {
   const row = (position: string, tag: string) => ({ ...job, position, tags: [tag, "On-site"] });

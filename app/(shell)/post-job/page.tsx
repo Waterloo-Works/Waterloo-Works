@@ -2,6 +2,7 @@ import { draftPath } from "@/lib/drafts/config";
 import DraftPage from "./DraftPage";
 import PostJobForm from "./PostJobForm";
 import { Metadata } from "next";
+import { filesOffered } from "@/lib/postings/attachments";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://waterloo.works';
 
@@ -38,6 +39,6 @@ export const metadata: Metadata = preview ? {
   },
 };
 
-export default function PostJobPage() {
-  return preview ? <DraftPage /> : <PostJobForm />;
+export default async function PostJobPage() {
+  return preview ? <DraftPage /> : <PostJobForm attachmentsOffered={filesOffered(process.env.SUPABASE_SECRET_KEY)} />;
 }

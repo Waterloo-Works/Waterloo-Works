@@ -82,6 +82,7 @@ const ALLOWED_MODELS = new Set([
   "user",
   "userProfile",
   "job",
+  "jobAttachment",
   "application",
   "bookmark",
   "jobAlert",

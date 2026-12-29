@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { CampusGoose } from "@/components/CampusGoose";
 import { Skeleton, SkeletonLine as Line } from "@/components/ui/skeleton";
 import ExploreHeader from "@/components/ExploreHeader";
+import ExploreQuickSearches from "@/components/ExploreQuickSearches";
 import SavedSignedOut from "@/components/SavedSignedOut";
 import { JobSearchSkeleton } from "@/components/job-search/JobSearchSkeleton";
 import { useSignedIn } from "@/components/SignedIn";
@@ -47,14 +48,15 @@ function ExploreSkeleton() {
   return (
     <div data-skeleton className="mx-auto w-full max-w-[1640px] px-4 pb-10 pt-3 md:px-7 md:pt-5 xl:px-10">
       <ExploreHeader />
-      <div role="status" className="mt-6 md:mt-7">
+      <ExploreQuickSearches />
+      <div role="status" className="mt-8">
         <Loading label="Loading jobs…" />
         <div aria-hidden className="space-y-8 md:space-y-10">
           {["w-64", "w-56"].map(width => (
             <section key={width} className="space-y-3 md:space-y-4">
               <Line box="h-8 md:h-9" bar={"h-6 md:h-7 " + width} />
               <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 xl:gap-4">
-                {titles.map((lines, card) => <ExploreCard key={lines[0]} card={card} />)}
+                {titles.slice(0, 3).map((lines, card) => <ExploreCard key={lines[0]} card={card} />)}
               </div>
             </section>
           ))}

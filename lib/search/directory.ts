@@ -118,8 +118,9 @@ export function resultsFor<T extends Listing>(jobs: T[], f: Filters) {
   return filterByRole(filterDirectory(jobs, f), f.focus).results;
 }
 
-// The fixed cities, then any other city that listings use, most common first.
-export function locationOptions(jobs: Pick<Listing, "location" | "tags">[]) {
+// The fixed cities, then any other city that listings use, most common first. A selected city stays
+// in the list even when every listing that names it also matches a fixed city, so it can be removed.
+export function locationOptions(jobs: Pick<Listing, "location" | "tags">[], selected: Iterable<string> = []) {
   const extra = new Map<string, { label: string; n: number }>();
   for (const job of jobs) {
     if (fixedLocations.some(l => atLocation(job, l.value))) continue;
@@ -128,14 +129,18 @@ export function locationOptions(jobs: Pick<Listing, "location" | "tags">[]) {
     if (!value) continue;
     extra.set(value, { label, n: (extra.get(value)?.n ?? 0) + 1 });
   }
-  return [...fixedLocations, ...[...extra].sort((a, b) => b[1].n - a[1].n).map(([value, { label }]) => ({ value, label }))];
+  const options = [...fixedLocations, ...[...extra].sort((a, b) => b[1].n - a[1].n).map(([value, { label }]) => ({ value, label }))];
+  const listed = new Set(options.map(o => o.value));
+  const picked = [...selected].filter(value => !listed.has(value))
+    .map(value => ({ value, label: value.replace(/\b\w/g, c => c.toUpperCase()) }));
+  return [...options, ...picked];
 }
 
 // How many roles each option would give if picked on its own, other filters kept. Zero-count options
 // are left out by the caller, so the menus only offer choices that find something.
 export function optionCounts<T extends Listing>(jobs: T[], f: Filters) {
   const inLoc = resultsFor(jobs, { ...f, loc: new Set() });
-  const locations = locationOptions(jobs);
+  const locations = locationOptions(jobs, f.loc);
   const inType = resultsFor(jobs, { ...f, type: new Set() });
   return {
     loc: Object.fromEntries(locations.map(l => [l.value, inLoc.filter(job => atLocation(job, l.value)).length])),
@@ -157,15 +162,33 @@ export function removals<T extends Listing>(jobs: T[], f: Filters) {
   return out;
 }
 
-const distance = (a: string, b: string) => {
-  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+// Edit distance, computed only inside the band of cells that can still reach `limit`. Two rows are
+// reused for the whole pair, and each row writes only its band plus the cell either side that the next
+// row reads, so the cells scored follow the band rather than the product of the lengths. Any distance
+// above `limit` is returned as limit + 1, so the caller's tolerance test gives the same answers.
+const distance = (a: string, b: string, limit: number) => {
+  if (Math.abs(a.length - b.length) > limit) return limit + 1;
+  const cap = limit + 1;
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => (j <= limit ? j : cap));
+  let cur = new Array<number>(b.length + 1).fill(cap);
+  let lastLo = 0, lastHi = Math.min(b.length, limit);
   for (let i = 1; i <= a.length; i++) {
-    const next = [i];
-    for (let j = 1; j <= b.length; j++)
-      next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-    row = next;
+    const lo = Math.max(1, i - limit), hi = Math.min(b.length, i + limit);
+    cur[0] = i <= limit ? i : cap;
+    if (lo > 1) cur[lo - 1] = cap;
+    if (hi + 1 <= b.length) cur[hi + 1] = cap;
+    let rowMin = cur[0];
+    for (let j = lo; j <= hi; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      rowMin = Math.min(rowMin, cur[j]);
+    }
+    if (rowMin > limit) return cap;
+    [prev, cur] = [cur, prev];
+    lastLo = lo; lastHi = hi;
   }
-  return row[b.length];
+  // Column 0 is written on every row, so an empty b always reads a value; other columns count only inside the last band.
+  const inBand = b.length === 0 || (b.length >= lastLo && b.length <= lastHi);
+  return inBand ? Math.min(prev[b.length], cap) : cap;
 };
 
 // Offer a corrected search only for a word no listing contains, using words that listings do contain.
@@ -178,9 +201,12 @@ export function didYouMean(jobs: Listing[], q: string) {
   const fixed = terms.map(term => {
     if (term.length < 4 || Object.hasOwn(aliases, term) || texts.some(text => startsWord(text, term))) return term;
     let best: string | undefined, bestScore = Infinity;
+    const maxEdits = term.length > 6 ? 2 : 1;
     for (const [word, n] of vocabulary) {
-      const d = distance(term, word);
-      if (d <= (term.length > 6 ? 2 : 1) && d - n / 1000 < bestScore) { best = word; bestScore = d - n / 1000; }
+      // Edit distance is at least the length difference, so such words cannot qualify and are skipped unscored.
+      if (Math.abs(word.length - term.length) > maxEdits) continue;
+      const d = distance(term, word, maxEdits);
+      if (d <= maxEdits && d - n / 1000 < bestScore) { best = word; bestScore = d - n / 1000; }
     }
     if (best) changed = true;
     return best ?? term;

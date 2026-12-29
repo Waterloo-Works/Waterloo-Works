@@ -10,6 +10,7 @@ import posthog from "posthog-js";
 import BookmarkButton from "../BookmarkButton";
 import ShareButton from "../ShareButton";
 import { BackToResults } from "./BackToResults";
+import { JobAttachmentLinks } from "../JobAttachmentLinks";
 import { VoiceNotePlayer } from "../VoiceNotePlayer";
 import { timeAgo } from "@/lib/timeAgo";
 import { formatEmploymentType } from "@/lib/formatEmploymentType";
@@ -48,7 +49,7 @@ export function JobDetail({ job, team, related, initialSaved, onSelect }: {
     {job.tags?.length > 0 && <div className="mt-4 flex flex-wrap gap-1.5">
       {job.tags.map(tag => <span key={tag} className="rounded-full border bg-card px-3 py-1 text-xs text-muted-foreground">{tag}</span>)}
     </div>}
-    <div className="mt-5 flex flex-wrap items-center gap-4">
+    {(url || onSelect) && <div className="mt-5 flex flex-wrap items-center gap-4">
       {url && <div data-tour="apply-button">
       <a href={referred(url)} target="_blank" rel="noopener noreferrer"
         onClick={() => posthog.capture("job_apply_clicked",{job_id:job.id, job_position:job.position, job_company:job.company})}
@@ -58,7 +59,7 @@ export function JobDetail({ job, team, related, initialSaved, onSelect }: {
       </div>}
       {onSelect && <Link href={jobPath(job.id, team?.slug) + "?ref=waterloo.app"}
         className="text-sm underline underline-offset-4">Full description</Link>}
-    </div>
+    </div>}
     {team?.summary && !hasAbout && <section className="mt-7 border-t pt-6">
       <h3 className="font-header text-2xl tracking-tight-02">About {job.company}</h3>
       <p className="mt-2 leading-relaxed text-muted-foreground">{team.summary}</p>
@@ -66,6 +67,7 @@ export function JobDetail({ job, team, related, initialSaved, onSelect }: {
     {job.notes && <section className="prose prose-base mt-6 max-w-none dark:prose-invert prose-headings:[font-family:'205_Tf_Exposure_0',Georgia,serif] prose-headings:text-2xl prose-headings:font-normal prose-headings:tracking-tight-02 prose-li:marker:text-foreground prose-headings:text-foreground prose-p:leading-relaxed prose-p:text-foreground">
       <Markdown components={{ a: ({ href, children }) => <a href={href ? referred(href) : undefined} rel="noopener noreferrer">{children}</a> }}>{job.notes}</Markdown>
     </section>}
+    <JobAttachmentLinks files={job.attachments} />
     {job.voiceNoteUrl && <div className="mt-7">
       <h3 className="mb-4 font-header text-2xl">From the hiring team</h3>
       <VoiceNotePlayer url={job.voiceNoteUrl} authorName={job.company} context="employer_intro" jobId={job.id}/>
