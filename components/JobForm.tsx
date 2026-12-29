@@ -32,10 +32,10 @@ const control = "mt-2 w-full rounded-lg bg-card px-3 py-2.5 font-normal text-bas
 // Keep the native select layout: block puts its arrow on a separate line in Chromium.
 const field = `block ${control}`;
 
-export default function JobForm({ mode, initialData }: JobFormProps) {
+export default function JobForm({ mode, initialData, attachmentsOffered }: JobFormProps & { attachmentsOffered: boolean }) {
   const router = useRouter();
   const jobId = initialData?.id;
-  const [files, setFiles] = useState<(JobAttachment | File)[]>(initialData?.attachments ?? []);
+  const [files, setFiles] = useState<(JobAttachment | File)[]>(attachmentsOffered ? initialData?.attachments ?? [] : []);
   const [checking, setChecking] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -128,7 +128,7 @@ export default function JobForm({ mode, initialData }: JobFormProps) {
             <textarea name="notes" defaultValue={initialData?.notes} rows={4} className={field} />
           </label>
         </fieldset>
-        <JobAttachments files={files} disabled={submitting || checking} onChange={setFiles} onChecking={setChecking} />
+        {attachmentsOffered && <JobAttachments files={files} disabled={submitting || checking} onChange={setFiles} onChecking={setChecking} />}
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <button
           type="submit"

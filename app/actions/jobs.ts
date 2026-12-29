@@ -9,6 +9,7 @@ import { prisma as prismaClient } from "@/utils/prisma";
 import { provisionOAuthUser } from "@/lib/auth/provision-user";
 import { readJobSubmission, staleJob } from "@/lib/postings/jobSubmission";
 import { cleanUpAttachments, uploadAttachments } from "@/lib/postings/jobStorage";
+import { filesOffered } from "@/lib/postings/attachments";
 
 export async function getJobs() {
   return publicJobs();
@@ -40,7 +41,7 @@ async function saveJob(form: FormData, jobId?: string) {
     select: { id: true, updatedAt: true, status: true, attachments: true },
   }) : null;
   if (jobId && !previous) return { status: 404, error: "Job not found." };
-  const submission = await readJobSubmission(form, previous);
+  const submission = await readJobSubmission(form, previous, filesOffered(process.env.SUPABASE_SECRET_KEY));
   if ("error" in submission) return submission;
   const { fields, files, remove } = submission;
   if (!previous) {

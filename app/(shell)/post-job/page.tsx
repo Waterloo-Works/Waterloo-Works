@@ -1,6 +1,7 @@
 import DraftPage from "./DraftPage";
 import PostJobForm from "./PostJobForm";
 import { Metadata } from "next";
+import { filesOffered } from "@/lib/postings/attachments";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://waterloo.works';
 
@@ -38,5 +39,5 @@ export const metadata: Metadata = preview ? {
 };
 
 export default async function PostJobPage({ searchParams }: { searchParams: Promise<{company?: string}> }) {
-  return preview ? <DraftPage company={(await searchParams).company} /> : <PostJobForm />;
+  return preview ? <DraftPage company={(await searchParams).company} /> : <PostJobForm attachmentsOffered={filesOffered(process.env.SUPABASE_SECRET_KEY)} />;
 }

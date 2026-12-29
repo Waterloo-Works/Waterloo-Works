@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { jobSubmission, maxAttachments } from "./attachments.ts";
+import { filesOffered, jobSubmission, maxAttachments } from "./attachments.ts";
 import { readJobSubmission } from "./jobSubmission.ts";
 
 // Job form requirement: attach files instead of supplying a recording link.
@@ -27,7 +27,7 @@ async function multipart(body: FormData) {
 
 test("posting with multiple attachments preserves each filename and its bytes", async () => {
   const form = await multipart(jobSubmission(fields, [logo, banner]));
-  const job = await readJobSubmission(form, null);
+  const job = await readJobSubmission(form, null, true);
   assert.ok("files" in job);
   assert.deepEqual(job.files.map(file => file.name), [logo.name, banner.name]);
   assert.deepEqual(await job.files[0].arrayBuffer(), await logo.arrayBuffer());
@@ -35,7 +35,7 @@ test("posting with multiple attachments preserves each filename and its bytes", 
 });
 
 test("a job can still be submitted without attachments", async () => {
-  const job = await readJobSubmission(await multipart(jobSubmission(fields, [])), null);
+  const job = await readJobSubmission(await multipart(jobSubmission(fields, [])), null, true);
   assert.ok("files" in job);
   assert.deepEqual(job.files, []);
 });
@@ -44,7 +44,7 @@ test("an edit keeps one saved file, removes the other and uploads only the new f
   const [keep, remove] = saved.attachments;
   const form = await multipart(jobSubmission(fields, [{ ...keep }, logo], saved));
   assert.equal(form.get("jobId"), saved.id);
-  const edit = await readJobSubmission(form, previous);
+  const edit = await readJobSubmission(form, previous, true);
   assert.ok("files" in edit);
   assert.deepEqual(edit.remove, [remove.id]);
   assert.deepEqual(edit.files.map(file => file.name), [logo.name]);
@@ -58,21 +58,45 @@ function expectRejection(result: Awaited<ReturnType<typeof readJobSubmission>>, 
 test("an attachment edit cannot remove another job's file", async () => {
   const form = jobSubmission(fields, saved.attachments, saved);
   form.append("remove", "093172aa-35e2-4778-83a9-6d9803fa3dad");
-  expectRejection(await readJobSubmission(form, previous), 400);
+  expectRejection(await readJobSubmission(form, previous, true), 400);
 });
 
 test("stale file removals cannot overwrite a newer job edit", async () => {
   const form = jobSubmission(fields, [], { ...saved, revision: "2026-10-13T09:00:00.000Z" });
-  expectRejection(await readJobSubmission(form, previous), 409);
+  expectRejection(await readJobSubmission(form, previous, true), 409);
 });
 
 test("saved attachments count toward the limit", async () => {
   const additions = Array<File>(maxAttachments - saved.attachments.length + 1).fill(logo);
   const overLimit = jobSubmission(fields, [...saved.attachments, ...additions], saved);
-  expectRejection(await readJobSubmission(overLimit, previous), 400);
+  expectRejection(await readJobSubmission(overLimit, previous, true), 400);
 });
 
 test("a renamed image cannot pass as a PDF attachment", async () => {
   const renamed = new File([logo], "Brief.pdf", { type: "application/pdf" });
-  expectRejection(await readJobSubmission(jobSubmission(fields, [renamed]), null), 400);
+  expectRejection(await readJobSubmission(jobSubmission(fields, [renamed]), null, true), 400);
+});
+
+// Storage key requirement: the job form hides files until SUPABASE_SECRET_KEY is set on the running Worker.
+test("files are offered only when the storage key is set", () => {
+  assert.equal(filesOffered(undefined), false);
+  assert.equal(filesOffered(""), false);
+  assert.equal(filesOffered("   "), false);
+  assert.equal(filesOffered("service-key"), true);
+});
+
+test("without the storage key, a save with file fields saves the job without files", async () => {
+  const job = await readJobSubmission(await multipart(jobSubmission(fields, [logo, banner])), null, false);
+  assert.ok("files" in job);
+  assert.deepEqual(job.files, []);
+  assert.deepEqual(job.remove, []);
+});
+
+test("without the storage key, an edit keeps the saved files and removes nothing", async () => {
+  const [keep] = saved.attachments;
+  const form = await multipart(jobSubmission(fields, [{ ...keep }], saved));
+  const edit = await readJobSubmission(form, previous, false);
+  assert.ok("files" in edit);
+  assert.deepEqual(edit.files, []);
+  assert.deepEqual(edit.remove, []);
 });

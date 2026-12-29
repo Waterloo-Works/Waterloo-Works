@@ -21,7 +21,8 @@ const jobFields = z.object({
 type Previous = { updatedAt: Date; attachments: JobAttachment[] };
 export const staleJob = { status: 409, error: "This job changed. Reload before saving." };
 
-export async function readJobSubmission(form: FormData, previous: Previous | null) {
+// While files are not offered, a save ignores file and removal fields, so the job still saves without storage.
+export async function readJobSubmission(form: FormData, previous: Previous | null, offered: boolean) {
   if (form.get("revision") !== (previous?.updatedAt.toISOString() ?? null)) return staleJob;
   let raw: unknown;
   try {
@@ -33,9 +34,9 @@ export async function readJobSubmission(form: FormData, previous: Previous | nul
   if (!fields.success) return { status: 400, error: "Check the job details and links." };
 
   const saved = previous?.attachments ?? [];
-  const removed = form.getAll("remove");
+  const removed = offered ? form.getAll("remove") : [];
   const remove = saved.filter(file => removed.includes(file.id)).map(file => file.id);
-  const files = form.getAll("attachment");
+  const files = offered ? form.getAll("attachment") : [];
   if (remove.length !== removed.length || files.length > maxAttachments || !files.every(file => file instanceof File)) {
     return { status: 400, error: "Check the attachments." };
   }

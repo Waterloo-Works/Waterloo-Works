@@ -35,6 +35,11 @@ export function attachmentUrl(id: string) {
   return `/api/jobs/attachments/${id}`;
 }
 
+// Files are offered only once the server-only storage key is set; callers pass the server's value.
+export function filesOffered(secretKey: string | undefined) {
+  return Boolean(secretKey?.trim());
+}
+
 export function jobSubmission(fields: object, files: (JobAttachment | File)[], saved?: SavedJob) {
   const form = new FormData();
   form.set("fields", JSON.stringify(fields));
