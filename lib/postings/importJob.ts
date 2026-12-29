@@ -51,13 +51,18 @@ async function fromProvider(get: Get, provider: Provider, signal: AbortSignal): 
 // A redirect may tidy an address but not swap the employer or the role it names.
 function sameRole(start: URL, end: URL, provider: Provider | undefined) {
   if (end.searchParams.get("error") === "true") return true;
-  if (provider) {
-    const landed = providerFor(end);
-    if (!landed) return [...end.pathname.split("/"), ...end.searchParams.values()].includes(provider.id);
-    return landed !== "board" && landed.method === provider.method &&
-      landed.tenant === provider.tenant && landed.id === provider.id;
+  // A provider's path names the tenant and role, whatever query follows it.
+  const named = (url: URL) => providerFor(new URL(url.origin + url.pathname));
+  const role = provider ?? named(start);
+  if (role && role !== "board") {
+    const landed = named(end);
+    if (landed) return landed !== "board" && landed.method === role.method &&
+      landed.tenant === role.tenant && landed.id === role.id;
+    return !/(?:^|\.)(?:lever\.co|greenhouse\.io|ashbyhq\.com)$/.test(end.hostname) &&
+      [...end.pathname.split("/"), ...end.searchParams.values()].includes(role.id);
   }
-  const ids = (url: URL): string[] => (url.pathname + url.search).match(/\d{5,}|[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}/gi) ?? [];
+  // A UUID is tried first, or its leading digits would pass for the whole ID.
+  const ids = (url: URL): string[] => (url.pathname + url.search).match(/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}|\d{5,}/gi) ?? [];
   const found = ids(end);
   return ids(start).every(id => found.includes(id));
 }
@@ -74,7 +79,7 @@ async function complete(get: Get, provider: Provider, job: JobFacts, signal: Abo
   if (job.company) return imported;
   try {
     const link = await readLink(get, new URL(provider.page), provider, signal);
-    const page = readPage(link.html, link.url);
+    const page = readPage(link.html, link.url, job.title);
     if (!sameWords(page.job.title, job.title)) throw new ImportError("mismatch");
     if (page.method === "structured-data") {
       for (const field of ["company", "companyUrl"] as const) {
@@ -84,8 +89,8 @@ async function complete(get: Get, provider: Provider, job: JobFacts, signal: Abo
       }
     }
   } catch (error) {
-    // An unread page only leaves the employer blank; one that says closed or names another role does not.
-    if (error instanceof ImportError && (error.reason === "closed" || error.reason === "mismatch")) throw error;
+    // An unread page only leaves the employer blank. One that is blocked, closed or names another role does not.
+    if (error instanceof ImportError && ["denied", "closed", "mismatch"].includes(error.reason)) throw error;
   }
   return imported;
 }

@@ -11,12 +11,30 @@ const unsafe = /(?:\b(?:bearer|password|authorization|api[_ -]?key|access[_ -]?t
 // Markdown can start a new block after each list number. Escape the marker, not the digits.
 const blockMarker = /^((?:\d+[.)] )*)((?:#{1,6}|[-+])(?= |$)|(?:- ?){3,}$|(?:_ ?){3,}$)/;
 
+// Keeps each link's label and drops its whole destination, brackets included. One pass: an expression for
+// the same rescans to the end of the line from every unclosed link.
+function labelsOnly(line: string) {
+  let kept = "", done = 0, open = -1;
+  for (let i = 0; i < line.length; i++) {
+    if (line[i] === "[") open = i;
+    if (line[i] !== "]") continue;
+    if (open >= 0 && line[i + 1] === "(") {
+      const close = line.indexOf(")", i + 2);
+      if (close < 0) break;
+      kept += line.slice(done, open > done && line[open - 1] === "!" ? open - 1 : open) + line.slice(open + 1, i);
+      done = close + 1;
+      i = close;
+    }
+    open = -1;
+  }
+  return kept + line.slice(done);
+}
+
 // Only visible text crosses the boundary. Never reuse HTML attributes or Markdown destinations.
 export function cleanText(value: string) {
   let s = value.normalize("NFKC").replace(/\p{Cf}/gu, "").replace(/[\s\p{Cc}]+/gu, " ").trim();
   if (!s || unsafe.test(s)) return "";
-  // A destination stops at "[", so a run of unclosed links is scanned once.
-  s = s.replace(/!?\[([^\]\[]{0,500})\]\([^)\[]*\)/g, "$1")
+  s = labelsOnly(s)
     .replace(/(?:https?:\/\/|mailto:|tel:|www\.)\S+/gi, "")
     .replace(/\S{1,120}\s*(?:@|\[at\])\s*\S+/gi, "")
     .replace(/(?:\+?\d[\s().-]*){10,15}/g, "")
@@ -218,7 +236,7 @@ export function jobPostings(all: Tree.Element[]) {
       if (++seen > 5_000) return;
       const node = item as Posting;
       if (!Array.isArray(item) && [node["@type"]].flat().includes("JobPosting")) found.push(node);
-      else for (const value of Object.values(node)) if (value && typeof value === "object") queue.push(value);
+      for (const value of Object.values(node)) if (value && typeof value === "object") queue.push(value);
     }
   }
   return found;

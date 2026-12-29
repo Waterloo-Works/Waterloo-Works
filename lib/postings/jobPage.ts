@@ -8,7 +8,7 @@ import { cashFrom, employment, fold, ImportError, notBasePay, plain, type JobFac
 import { checkLink, roleKey } from "./jobLink.ts";
 
 const closed = /this (?:job|position|role|posting|listing|opportunity) (?:is|has been)(?: now)? closed|no longer accepting applications|applications? (?:are|is) (?:now )?closed|(?:position|job|role) (?:has been|is now) (?:filled|closed)|(?:this|the) (?:job|position|role|posting|listing|opportunity) (?:has expired|is no longer (?:available|open|active))/i;
-const social = /(?:^|\.)(?:linkedin|facebook|twitter|x|instagram|youtube|wikipedia|wikidata|glassdoor|crunchbase|wellfound|indeed|lever|ashbyhq|greenhouse)\.(?:com|co|io)$/;
+const social = /(?:^|\.)(?:linkedin|facebook|twitter|x|instagram|youtube|wikipedia|wikidata|glassdoor|crunchbase|wellfound|indeed|lever|ashbyhq|greenhouse)\.(?:com|co|io|org)$/;
 const generic = /^(?:(?:careers?|jobs?|open (?:roles|positions)|current openings)(?: (?:at|with) .{1,80})?|join (?:us|our team)|work with us|sign in|log in)$/i;
 const jobSignals = /responsibilit|requirements?\b|qualifications?\b|what you(?:['’]ll| will)|about (?:the|this) (?:role|job|position|opportunity)|how to apply|apply (?:now|for this)/i;
 const roleLink = /\/(?:jobs?|careers?|positions?|openings?|roles?)\/(?!(?:benefits|culture|life|teams?|how-we-hire[\w-]*|values|faq)\b)[^/?#]|[?&]gh_jid=\d/i;
@@ -18,7 +18,9 @@ const separator = /\s+[|@·–—-]\s+|\s+at\s+/g;
 const record = (value: unknown): Posting => value && typeof value === "object" && !Array.isArray(value) ? value as Posting : {};
 const text = (value: unknown, max?: number) => typeof value === "string" ? plain(decodeEntities(value), max) : undefined;
 
-export function readPage(html: string, url: URL, now = Date.now()): { job: JobFacts; method: Method } {
+// `listed` is the title a provider API already gave. Only then may a page that draws its heading with scripts
+// agree through its job data.
+export function readPage(html: string, url: URL, listed?: string, now = Date.now()): { job: JobFacts; method: Method } {
   const document = parsePage(html);
   if (!document) throw new ImportError("too-large");
   const all = elements(document);
@@ -49,10 +51,19 @@ export function readPage(html: string, url: URL, now = Date.now()): { job: JobFa
     .flatMap(cut => [heading.slice(0, cut.index), heading.slice(cut.index + cut[0].length)])];
   const matches = (headings: string[], title: string) =>
     headings.some(heading => sides(heading).some(side => fold(side) === fold(title)));
-  // The page's own headline outranks its head metadata, which only stands in for a page without one.
-  const headed = (title: string) => {
-    const primary = [shownHeadings("h1"), shownHeadings("h2"), headTitles].find(list => list.length)!;
-    return matches(primary, title);
+  const siteName = all.find(el => el.tagName === "meta" && attribute(el, "property") === "og:site_name");
+  // The visible headline is the role, alone or beside the employer's or site's own name. Other words around
+  // a separator make it a different role.
+  const headed = (title: string, company: string) => {
+    const names = [company, (siteName && attribute(siteName, "content")) || ""].filter(Boolean).map(fold);
+    const decoration = (side: string) => names.some(name =>
+      [name, name + " careers", "careers at " + name, "jobs at " + name].includes(fold(side)));
+    const primary = [shownHeadings("h1"), shownHeadings("h2")].find(list => list.length);
+    if (!primary) return listed !== undefined && fold(listed) === fold(title);
+    return primary.some(heading => fold(heading) === fold(title) || Array.from(heading.matchAll(separator)).some(cut => {
+      const before = heading.slice(0, cut.index), after = heading.slice(cut.index + cut[0].length);
+      return (fold(before) === fold(title) && decoration(after)) || (fold(after) === fold(title) && decoration(before));
+    }));
   };
 
   const postings = jobPostings(all);
@@ -71,7 +82,7 @@ export function readPage(html: string, url: URL, now = Date.now()): { job: JobFa
     // The employer must be named as whole words, somewhere besides the role's own title.
     const words = (value: string) => " " + fold(value).replace(/[^\p{L}\p{N}]+/gu, " ").trim() + " ";
     const employer = words(company);
-    if (!headed(title) || employer === "  " ||
+    if (!headed(title, company) || employer === "  " ||
         !named.some(s => words(s).replaceAll(words(title), " | ").includes(employer))) throw new ImportError("mismatch");
 
     let source = typeof posting.description === "string" ? posting.description : "";
@@ -125,11 +136,15 @@ function expired(value: string, now: number) {
   return end < now;
 }
 
-// The stated website, or a profile link only when its host carries the employer's name.
+// The stated website, or a profile link only when its domain is the employer's name.
 function homepage(company: string, organization: Posting) {
-  const name = fold(company).replace(/[^a-z0-9]/g, "");
-  const related = (host: string) => host.split(".").slice(0, -1)
-    .some(label => label.length > 2 && label !== "www" && name.includes(label.replaceAll("-", "")));
+  const letters = (value: string) => value.replace(/[^a-z0-9]/g, "");
+  const name = letters(fold(company).replace(/[\s,]+(?:inc|llc|ltd|limited|corp|corporation|co|gmbh)\.?$/, ""));
+  // The label an owner registers: before the suffix, or before a two-part suffix such as co.uk.
+  const related = (host: string) => {
+    const labels = host.split("."), at = /^(?:com?|net|org|ac|gov)$/.test(labels.at(-2) ?? "") ? -3 : -2;
+    return name !== "" && letters(labels.at(at) ?? "") === name;
+  };
   for (const [values, trusted] of [[organization.url, true], [organization.sameAs, false]] as const) {
     for (const value of [values].flat()) {
       const url = checkLink(value);

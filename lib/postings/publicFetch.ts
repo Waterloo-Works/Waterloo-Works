@@ -81,6 +81,11 @@ async function send(get: Get, url: string, accept: string, signal: AbortSignal) 
 // Provider APIs have fixed hosts and never redirect.
 export async function getJson(get: Get, url: string, max: number, signal: AbortSignal): Promise<unknown> {
   const res = await send(get, url, "application/json", signal);
+  // A challenge page can answer 200, and is a refusal rather than an API gap.
+  if (res.headers.has("cf-mitigated")) {
+    await res.body?.cancel();
+    throw new ImportError("denied");
+  }
   if (res.status !== 200 || !res.headers.get("content-type")?.toLowerCase().includes("application/json")) {
     await res.body?.cancel();
     throw statusError(res.status);
@@ -105,8 +110,8 @@ async function follow(get: Get, start: URL, accept: string, signal: AbortSignal,
   }
 }
 
-// Unreserved characters compare equal however they are encoded.
-const canonical = (path: string) => path.replace(/%([0-9a-f]{2})/gi, (escape, hex) => {
+// Both sides compare as UTF-8 percent-encoding, with unreserved characters written plainly.
+const canonical = (path: string) => path.replace(/[^\x00-\x7f]+/g, encodeURI).replace(/%([0-9a-f]{2})/gi, (escape, hex) => {
   const char = String.fromCharCode(parseInt(hex, 16));
   return /[\w.~-]/.test(char) ? char : escape.toUpperCase();
 });
@@ -145,9 +150,10 @@ export function robotsAllows(robots: string, path: string) {
   }
   let mine = groups.filter(g => g.agents.includes(botName));
   if (!mine.length) mine = groups.filter(g => g.agents.includes("*"));
+  const wanted = canonical(path);
   let best = { allow: true, length: 0 };
   for (const rule of mine.flatMap(g => g.rules)) {
-    if (!ruleMatches(rule.path, canonical(path))) continue;
+    if (!ruleMatches(rule.path, wanted)) continue;
     if (rule.path.length > best.length || (rule.path.length === best.length && rule.allow))
       best = { allow: rule.allow, length: rule.path.length };
   }

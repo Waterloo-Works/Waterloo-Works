@@ -232,3 +232,66 @@ test("pages built to stall the parser are refused quickly", () => {
   assert.throws(() => page(linked, "https://example.org/jobs/firmware"), { reason: "mismatch" });
   assert.ok(performance.now() - started < 3_000);
 });
+
+test("a link keeps its label and none of its destination, brackets included", () => {
+  const saved = descriptionMarkdown("<p>See [Details](/jobs/[id]?token=private) and ![Logo](/img/[v].png) here.</p>");
+  assert.equal(saved, "See Details and Logo here.");
+});
+
+test("a redirect keeps the tenant and the whole ID whatever query follows", async () => {
+  const bare = (body: string) => body.replace(/<link[^>]*rel="canonical"[^>]*>|<meta[^>]*property="og:url"[^>]*>/g, "");
+  const elsewhere = html(bare(fixture("greenhouse-page.html")));
+  const other = "https://job-boards.greenhouse.io/other/jobs/4461450008?lang=en";
+  for (const start of [greenhouseUrl, greenhouseUrl + "?lang=en"]) {
+    const routes = { [greenhouseApi]: status(500), [start]: status(302, { location: other }), [other]: elsewhere };
+    assert.equal(await reason(start, routes), "mismatch", start);
+  }
+  const from = "https://stripe.com/roles/12345678-aaaa-4bbb-8ccc-abcdefabcde1";
+  const to = "https://stripe.com/roles/12345678-aaaa-4bbb-8ccc-abcdefabcde2";
+  assert.equal(await reason(from, { [from]: status(302, { location: to }), [to]: html(plainPage(roleBody)) }), "mismatch");
+});
+
+test("a blocked role page or a challenged API refuses the role", async () => {
+  const wall = fixture("lever-page.html").replace(/<body[^>]*>/, "$&<input type='password'>");
+  for (const page of [html(wall), status(403)]) {
+    assert.equal(await reason(leverUrl, { [leverApi]: json(lever), [leverUrl]: page }), "denied");
+  }
+  const challenge = () => new Response("<p>", { headers: { "content-type": "text/html", "cf-mitigated": "challenge" } });
+  const routes = { [greenhouseApi]: challenge, [greenhouseUrl]: html(fixture("greenhouse-page.html")) };
+  assert.equal(await reason(greenhouseUrl, routes), "denied");
+});
+
+test("only the employer's or site's name may sit beside the role in its headline", () => {
+  const headline = (text: string) => stripe.replace(/(<h1[^>]*>)AI Engineer/, "$1" + text);
+  assert.equal(page(headline("AI Engineer at Stripe")).title, "AI Engineer");
+  assert.throws(() => page(headline("AI Engineer - Platform")), { reason: "mismatch" });
+  const empty = stripe.replace(/<body[^>]*>[\s\S]*<\/body>/, "<body></body>");
+  assert.throws(() => page(empty), { reason: "mismatch" });
+});
+
+test("a page drawn by scripts may still name the employer of a role the API listed", async () => {
+  const blank = fixture("lever-page.html").replace(/<body[^>]*>[\s\S]*<\/body>/, "<body></body>");
+  const found = await job(leverUrl, { [leverApi]: json(lever), [leverUrl]: html(blank) });
+  assert.equal(found.job.company, "Lever Demo 2");
+});
+
+test("a second posting nested inside the first is counted", () => {
+  const inner = { "@type": "JobPosting", title: "Other role" };
+  assert.throws(() => page(posting({ isSimilarTo: inner })), { reason: "mismatch" });
+});
+
+test("a website's domain is the employer's name, and reference sites are never one", () => {
+  const website = (organization: object) => page(posting({ hiringOrganization: { name: "Stripe", ...organization } })).companyUrl;
+  for (const sameAs of ["https://rip.example.org/", "https://stripe.example.org/", "https://ripe.net/"]) {
+    assert.equal(website({ sameAs }), undefined, sameAs);
+  }
+  for (const url of ["https://en.wikipedia.org/wiki/Stripe", "https://www.wikidata.org/wiki/Q1"]) {
+    assert.equal(website({ url }), undefined, url);
+  }
+  assert.equal(website({ sameAs: "https://stripe.co.uk/" }), "https://stripe.co.uk/");
+});
+
+test("robots rules written in plain letters match encoded addresses", () => {
+  assert.equal(robotsAllows("User-agent: *\nDisallow: /carri\u00e8res/", "/carri%C3%A8res/1"), false);
+  assert.equal(robotsAllows("User-agent: *\nDisallow: /carri%c3%a8res/", "/carri\u00e8res/1"), false);
+});
