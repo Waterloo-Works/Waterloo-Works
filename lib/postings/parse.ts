@@ -1,4 +1,4 @@
-import { parseFragment, type DefaultTreeAdapterTypes as Tree } from "parse5";
+import { defaultTreeAdapter, Parser, parseFragment, type DefaultTreeAdapterTypes as Tree } from "parse5";
 
 const excluded = new Set([
   "script", "style", "title", "meta", "link", "svg", "math", "template", "noscript",
@@ -34,10 +34,17 @@ function hidden(el: Tree.Element) {
 
 export function descriptionMarkdown(input: string) {
   if (!input || input.length > 160_000) return "";
+  const html = /<\/?[a-z][^>]*>/i.test(input);
+  return markdown(html ? parseBounded(input, true)?.childNodes ?? [] : input.split(/\r?\n/));
+}
+
+// Parsed nodes, or plain text lines. `skip` drops page furniture that is visible but not the role.
+export function markdown(input: Tree.ChildNode[] | string[], skip?: (el: Tree.Element) => boolean) {
   const lines: string[] = [];
   let buffer = "", heading = false, strong = false, bullet = 0;
   function flush() {
-    const raw = buffer.trim();
+    // Link removal below rescans from every "[", so one line cannot be a whole document.
+    const raw = buffer.trim().slice(0, 10_000);
     const title = heading || (strong && raw.length < 100) || /^#{1,6}\s+/.test(raw);
     const list = bullet || (/^[-*•]\s/.test(raw) ? 1 : 0);
     const text = cleanText(raw.replace(/^#{1,6}\s+|^[-*•]\s+|^\*\*|\*\*$/g, ""));
@@ -67,7 +74,7 @@ export function descriptionMarkdown(input: string) {
       buffer += node.value;
       return;
     }
-    if (!("tagName" in node) || excluded.has(node.tagName) || hidden(node)) return;
+    if (!("tagName" in node) || excluded.has(node.tagName) || hidden(node) || skip?.(node)) return;
     const tag = node.tagName;
     if (tag === "br" || tag === "hr") return flush();
     if (block.test(tag)) flush();
@@ -78,11 +85,9 @@ export function descriptionMarkdown(input: string) {
     }
     if (block.test(tag)) flush();
   }
-  const html = /<\/?[a-z][^>]*>/i.test(input);
-  if (html) {
-    for (const child of parseFragment(input).childNodes) walk(child);
-  } else {
-    for (const line of input.split(/\r?\n/)) { buffer = line; flush(); }
+  for (const item of input) {
+    if (typeof item === "string") { buffer = item; flush(); }
+    else walk(item);
   }
   flush();
   const body = lines.join("\n");
@@ -109,4 +114,105 @@ export function structuredDescription(page: string, expected: { url: string; tit
     } catch { /* Skip unrelated or malformed structured data. */ }
   }
   return "";
+}
+
+// Bounds parse5's quadratic cases: deep nesting, reconstructed formatting and many attributes on one tag.
+// The attribute hook is internal to parse5; the parser-stall test fails if an upgrade drops it.
+function parseBounded(html: string, fragment: true): Tree.DocumentFragment | undefined;
+function parseBounded(html: string, fragment: false): Tree.Document | undefined;
+function parseBounded(html: string, fragment: boolean) {
+  if ((html.match(/</g)?.length ?? 0) > 20_000) return;
+  let depth = 0, pushed = 0;
+  const options = { treeAdapter: {
+    ...defaultTreeAdapter,
+    onItemPush() { if (++depth > 256 || ++pushed > 30_000) throw Error("Page too complex"); },
+    onItemPop() { depth--; },
+  } };
+  const parser = fragment ? Parser.getFragmentParser<Tree.DefaultTreeAdapterMap>(null, options)
+    : new Parser<Tree.DefaultTreeAdapterMap>(options);
+  const tokenizer = parser.tokenizer as unknown as {
+    currentToken: { attrs: unknown[] }; _createAttr(first: string): void;
+  };
+  const createAttribute = tokenizer._createAttr.bind(tokenizer);
+  tokenizer._createAttr = first => {
+    if (tokenizer.currentToken.attrs.length > 256) throw Error("Page too complex");
+    createAttribute(first);
+  };
+  try { parser.tokenizer.write(html, true); } catch { return; }
+  return fragment ? parser.getFragment() : parser.document;
+}
+
+export const parsePage = (html: string) => parseBounded(html, false);
+
+// Suggestions go into a text field, which shows Markdown escapes literally.
+export const unescapeText = (body: string) => body.replace(/\\([\\\x60*[\]~|#+-]|\d+[.)](?=\s))/g, "$1");
+
+export function elements(root: Tree.ParentNode) {
+  const found: Tree.Element[] = [];
+  const stack = [...root.childNodes].reverse();
+  while (stack.length) {
+    const node = stack.pop()!;
+    if (!("tagName" in node)) continue;
+    found.push(node);
+    for (let i = node.childNodes.length - 1; i >= 0; i--) stack.push(node.childNodes[i]);
+  }
+  return found;
+}
+
+export const attribute = (el: Tree.Element, name: string) => el.attrs.find(a => a.name === name)?.value;
+
+export function visible(el: Tree.Element) {
+  for (let node: Tree.ParentNode | null = el; node && "tagName" in node; node = node.parentNode) {
+    if (hidden(node) || ["template", "noscript", "svg"].includes(node.tagName)) return false;
+  }
+  return true;
+}
+
+export function visibleText(node: Tree.ParentNode): string {
+  const parts: string[] = [];
+  const stack: Tree.ChildNode[] = [...node.childNodes].reverse();
+  while (stack.length) {
+    const child = stack.pop()!;
+    if ("value" in child) parts.push(child.value);
+    else if ("tagName" in child && !hidden(child) &&
+        !["script", "style", "template", "noscript", "svg"].includes(child.tagName)) {
+      if (block.test(child.tagName) || child.tagName === "br") parts.push(" ");
+      for (let i = child.childNodes.length - 1; i >= 0; i--) stack.push(child.childNodes[i]);
+    }
+  }
+  return parts.join("").replace(/\s+/g, " ").trim();
+}
+
+// Character references in a JSON string or attribute, without reading it as markup.
+export function decodeEntities(value: string) {
+  if (!value.includes("&")) return value;
+  const node = parseFragment("<textarea>" + value.replace(/<\/textarea/gi, "") + "</textarea>").childNodes[0];
+  const text = node && "childNodes" in node ? node.childNodes[0] : undefined;
+  return text && "value" in text ? text.value : "";
+}
+
+export type Posting = Record<string, unknown>;
+
+// Every JobPosting on the page, including ones nested in arrays and @graph.
+export function jobPostings(all: Tree.Element[]) {
+  const found: Posting[] = [];
+  for (const el of all) {
+    if (el.tagName !== "script" || attribute(el, "type")?.toLowerCase() !== "application/ld+json") continue;
+    const raw = el.childNodes[0];
+    if (!raw || !("value" in raw) || raw.value.length > 500_000) continue;
+    let json: unknown;
+    try { json = JSON.parse(raw.value); } catch { continue; }
+    const queue: unknown[] = [json];
+    for (let i = 0; i < queue.length && i < 500; i++) {
+      const item = queue[i];
+      if (Array.isArray(item)) queue.push(...item.slice(0, 500));
+      else if (item && typeof item === "object") {
+        const node = item as Posting;
+        if ([node["@type"]].flat().includes("JobPosting")) found.push(node);
+        else if (node["@graph"]) queue.push(node["@graph"]);
+        else if (node.mainEntity) queue.push(node.mainEntity);
+      }
+    }
+  }
+  return found;
 }

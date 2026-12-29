@@ -1,0 +1,83 @@
+// Suggestions for the posting form. A field is present only when the source states it unambiguously.
+export type Cash = { min?: string; max?: string; currency: "CAD" | "USD"; period: "HOUR" | "YEAR" };
+export type Equity = { offered: true; minPct?: string; maxPct?: string };
+export type EmploymentType = "FULL_TIME" | "PART_TIME" | "CONTRACT" | "INTERNSHIP" | "OTHER";
+export type JobFacts = {
+  title: string; company?: string; companyUrl?: string; location?: string;
+  employmentType?: EmploymentType; applyUrl?: string; description?: string;
+  cash?: Cash; equity?: Equity;
+};
+export type Method = "lever-api" | "greenhouse-api" | "ashby-api" | "structured-data" | "page-text";
+export type Reason =
+  | "invalid-link" | "unavailable-here" | "not-one-job" | "closed" | "denied"
+  | "mismatch" | "unreadable" | "too-large" | "timeout";
+export type Imported =
+  | { ok: true; job: JobFacts; source: { url: string; fetched: string; fields: Partial<Record<keyof JobFacts, Method>> } }
+  | { ok: false; reason: Reason };
+
+export class ImportError extends Error {
+  readonly reason: Reason;
+  constructor(reason: Reason) { super(reason); this.reason = reason; }
+}
+
+const unsafeText = /[<>]|https?:\/\/|www\.|javascript:|data:text|\S@\S+\.\S|\b(?:ignore (?:all |any )?(?:previous|prior|above) instructions)\b/i;
+
+export function plain(value: unknown, max = 200) {
+  if (typeof value !== "string" || value.length > max * 4) return;
+  const text = value.normalize("NFKC").replace(/\p{Cf}/gu, "").replace(/[\s\p{Cc}]+/gu, " ").trim();
+  if (text && text.length <= max && !unsafeText.test(text)) return text;
+}
+
+export const sameWords = (a: string, b: string) => fold(a) === fold(b);
+export const fold = (s: string) => s.normalize("NFKC").replace(/\p{Cf}/gu, "").toLowerCase().replace(/\s+/gu, " ").trim();
+
+export function employment(value: unknown): EmploymentType | undefined {
+  const found = new Set<EmploymentType>();
+  for (const item of [value].flat()) {
+    if (typeof item !== "string") continue;
+    const text = item.toLowerCase().replace(/[_-]/g, " ");
+    if (/\b(?:intern|internship|co ?op)\b/.test(text)) found.add("INTERNSHIP");
+    if (/\bpart ?time\b/.test(text)) found.add("PART_TIME");
+    if (/\b(?:contract|contractor|temporary)\b/.test(text)) found.add("CONTRACT");
+    if (/\bfull ?time\b|\bfulltime\b/.test(text)) found.add("FULL_TIME");
+  }
+  if (found.size === 1) return [...found][0];
+}
+
+// Never rounds: a figure the form cannot hold exactly is not a suggestion.
+function decimal(value: unknown, max: number, places: number) {
+  const n = typeof value === "number" ? value
+    : typeof value === "string" && /^\d+(?:\.\d+)?$/.test(value) ? Number(value) : NaN;
+  if (!(n > 0 && n <= max)) return;
+  const text = String(n);
+  if (/e/.test(text) || (text.split(".")[1]?.length ?? 0) > places) return;
+  return text;
+}
+
+function bounds(min: unknown, max: unknown, limit: number, places: number) {
+  const given = (v: unknown) => v !== undefined && v !== null && v !== "";
+  const low = decimal(min, limit, places), high = decimal(max, limit, places);
+  // A stated but unusable bound makes the whole pair ambiguous.
+  if ((given(min) && !low) || (given(max) && !high) || (!low && !high)) return;
+  if (low && high && Number(low) > Number(high)) return;
+  return { ...(low && { low }), ...(high && { high }) };
+}
+
+export function cashFrom(min: unknown, max: unknown, currency: unknown, period: "HOUR" | "YEAR" | undefined): Cash | undefined {
+  const pair = bounds(min, max, 9_999_999.99, 2);
+  if (!pair || !period || (currency !== "CAD" && currency !== "USD")) return;
+  return { ...(pair.low && { min: pair.low }), ...(pair.high && { max: pair.high }), currency, period };
+}
+
+export function equityFrom(min: unknown, max: unknown): Equity | undefined {
+  if ((min === null || min === undefined) && (max === null || max === undefined)) return { offered: true };
+  const pair = bounds(min, max, 100, 4);
+  if (pair) return { offered: true, ...(pair.low && { minPct: pair.low }), ...(pair.high && { maxPct: pair.high }) };
+}
+
+// On-target and total figures include more than base pay. A note scoped to sales roles only counts for them.
+export function notBasePay(title: string, text: string) {
+  const sales = /\b(?:sales|account (?:executive|manager)|business development|revenue)\b/i.test(title);
+  const relevant = sales ? text : text.split(/(?<=[.!?])\s+/).filter(s => !/\bfor sales (?:roles|positions)\b/i.test(s)).join(" ");
+  return /\bOTE\b|on[- ]target|total (?:target )?(?:cash |annual )?compensation|total rewards? range|includ\w+ (?:commission|bonus)/i.test(relevant);
+}
