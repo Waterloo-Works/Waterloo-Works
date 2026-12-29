@@ -6,7 +6,7 @@ export * from "./.open-next/worker.js";
 export default {
   fetch(request, env, ctx) {
     if (request.method === "GET" && request.headers.get("rsc") === "1") {
-      const { pathname } = new URL(request.url);
+      const pathname = new URL(request.url).pathname.replace(/\/$/, "");
       if (pathname === "/agents" || pathname === "/post-job" || pathname === "/draft-job") {
         const headers = new Headers(request.headers);
         headers.set("accept", "text/x-component");

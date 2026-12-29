@@ -217,6 +217,29 @@ function AgentsSkeleton() {
   );
 }
 
+// The title, goose and prompt row never change. The area below depends on who is signed in.
+function DraftSkeleton() {
+  return (
+    <div data-skeleton role="status" className="mx-auto w-full min-w-0 max-w-3xl px-5 py-7 leading-relaxed sm:px-10 sm:py-10">
+      <Loading label="Loading…" />
+      <div aria-hidden>
+        <header className="grid grid-cols-[1fr_33%] items-center gap-x-4">
+          <h1 className="font-header text-4xl tracking-tight-04 sm:text-h2">Draft a job</h1>
+          <CampusGoose scene="labs" className="w-full" />
+        </header>
+        <div className="mt-5 flex items-center gap-2 rounded-2xl border bg-card p-2 pl-4 shadow-sm">
+          <p className="min-w-0 flex-1 text-pretty">Paste this into your AI chat with the job details.</p>
+          <Skeleton className="size-11 shrink-0 rounded-full" />
+        </div>
+        <div className="mt-7 space-y-3 border-t py-6">
+          <Line box="h-[23px]" bar="h-3.5 w-full max-w-xs" />
+          <Skeleton className="h-11 w-60 rounded-full" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // The loading view for whichever page is on its way. The app router has already moved to the new
 // address when a loading view mounts, so the path names the page that is loading.
 export function RouteSkeleton() {
@@ -227,5 +250,8 @@ export function RouteSkeleton() {
   if (path === "/companies") return <CompaniesSkeleton />;
   if (companyPage.test(path)) return <CompanySkeleton />;
   if (path === "/agents") return <AgentsSkeleton />;
+  // /post-job is the draft page only on preview; elsewhere it is the posting form.
+  const page = path.replace(/\/$/, "");
+  if (page === "/draft-job" || (page === "/post-job" && process.env.NEXT_PUBLIC_IS_PREVIEW === "1")) return <DraftSkeleton />;
   return <PageSkeleton />;
 }

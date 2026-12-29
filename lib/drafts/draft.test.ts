@@ -143,8 +143,7 @@ test("a saved hiring contact is refused with the reason, and the instructions no
   assert.deepEqual(await response.json(), reason);
   assert.doesNotMatch(draftPrompt + agentMarkdown(), /CONTACT|hiring contact/);
 });
-// Task intent: main-site draft links target waterloo.app/draft-job, preview keeps /post-job, from deployment settings only.
-test("draft links follow each deployment's shipped settings and ignore request headers", async () => {
+test("each site's approved draft address comes from its shipped settings, never from request headers", async () => {
   const names = ["NEXT_PUBLIC_IS_PREVIEW", "NEXT_PUBLIC_APP_URL", "DRAFT_JOB_PAGE"] as const;
   const saved = names.map(name => process.env[name]);
   const use = (vars: Record<string, string>) => names.forEach(name => {
