@@ -21,19 +21,31 @@ export function SidebarProfileMenu({ user, isAdmin }: SidebarProfileMenuProps) {
 
   // The sidebar's glass panel is the containing block for fixed children, so a full-screen
   // backdrop inside it only covers the sidebar; listening on the document closes the menu
-  // from a press anywhere on the page.
+  // from a press anywhere on the page, and from keyboard focus landing anywhere outside it.
+  // focusin rather than blur: blur also fires when the window loses focus, or when a press on a
+  // row that takes no focus (as in Safari) sends focus to the body before the row's click lands.
   useEffect(() => {
     if (!isOpen) return;
-    const onPointerDown = (event: PointerEvent) => {
+    const closeIfOutside = (event: Event) => {
       if (!menuRef.current?.contains(event.target as Node)) setIsOpen(false);
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") setIsOpen(false);
+      // Tab from the page's last stop moves focus into the browser itself, which sends the document
+      // no focusin, so look where focus went once the native move is done. With Ctrl, Alt or Cmd,
+      // Tab switches browser tabs or windows instead of moving through the page.
+      if (event.key === "Tab" && !event.ctrlKey && !event.altKey && !event.metaKey) {
+        setTimeout(() => {
+          if (!document.hasFocus() || !menuRef.current?.contains(document.activeElement)) setIsOpen(false);
+        });
+      }
     };
-    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("pointerdown", closeIfOutside);
+    document.addEventListener("focusin", closeIfOutside);
     document.addEventListener("keydown", onKeyDown);
     return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("pointerdown", closeIfOutside);
+      document.removeEventListener("focusin", closeIfOutside);
       document.removeEventListener("keydown", onKeyDown);
     };
   }, [isOpen]);
