@@ -1,12 +1,21 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { CampusGoose } from "@/components/CampusGoose";
 import { draftAccess } from "@/lib/drafts/access";
-import { draftPath } from "@/lib/drafts/config";
 import { DraftCopy } from "./DraftCopy";
 import { DraftEditor } from "./DraftEditor";
 
-export default async function DraftPage() {
+export function draftMetadata(path: string): Metadata {
+  return {
+    title: "Draft a job | Waterloo.app",
+    description: "Prepare one employer-sourced draft with your agent and check it privately.",
+    robots: { index: false, follow: false },
+    alternates: { types: { "text/markdown": path + "?format=md" } },
+  };
+}
+
+export default async function DraftPage({ path }: { path: string }) {
   const access = await draftAccess();
   return <main className="mx-auto w-full min-w-0 max-w-3xl px-5 py-7 leading-relaxed sm:px-10 sm:py-10">
     <header className="grid grid-cols-[1fr_33%] items-center gap-x-4">
@@ -22,7 +31,7 @@ export default async function DraftPage() {
               ? "We couldn’t match this account to a listed company. Switch to a verified work account for that employer or ask a Waterloo admin."
               : "Use a verified email at your company’s domain."}
           </p>
-          <Link href={"/login?next=" + draftPath} prefetch={false}
+          <Link href={"/login?next=" + path} prefetch={false}
             className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-medium text-primary-foreground">
             {access.role === "denied" ? "Switch account" : "Sign in to check your draft"}<ArrowRight size={16} aria-hidden />
           </Link>

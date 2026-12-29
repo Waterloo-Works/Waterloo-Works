@@ -3,7 +3,7 @@ import { createClient } from "@/utils/supabase/server";
 import { prisma } from "@/utils/prisma";
 import { authorize, type Access } from "./policy";
 
-// The preview uses the live directory. Keep its entire draft data path read-only.
+// Draft pages read the live directory. Keep their entire data path read-only.
 export async function draftAccess(): Promise<Access> {
   const client = await createClient();
   const { data: { user }, error } = await client.auth.getUser();

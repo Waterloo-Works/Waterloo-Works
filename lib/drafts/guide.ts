@@ -19,10 +19,10 @@ export const draftPrompt = [
 export function draftGuide(request: Request) {
   return new Response(request.method === "HEAD" ? null : [
     "# Waterloo job draft", draftPrompt, "## Human review",
-    "Open " + draftURL() + "?format=html and sign in with a verified company account or as an admin. Paste the AI’s reply. Enter any hiring inbox privately in the editor. Check with the employer before downloading. This preview cannot publish or queue jobs.",
+    "Open " + draftURL() + "?format=html and sign in with a verified company account or as an admin. Paste the AI’s reply. Enter any hiring inbox privately in the editor. Check with the employer before downloading. This draft page cannot publish or queue jobs.",
   ].join("\n\n") + "\n", { headers: {
     "Content-Type": "text/markdown; charset=utf-8", "Cache-Control": "private, no-store, no-transform",
     "X-Content-Type-Options": "nosniff", Vary: guideVary,
-    Link: "<" + draftPath + '?format=html>; rel="alternate"; type="text/html"',
+    Link: "<" + draftPath() + '?format=html>; rel="alternate"; type="text/html"',
   } });
 }
