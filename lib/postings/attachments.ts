@@ -50,6 +50,12 @@ export function openedSaved(initial: SavedJob | undefined, offered: boolean) {
   return initial && (offered ? initial : { ...initial, attachments: [] });
 }
 
+// A form opened with the key unset adopts the saved list once the key returns, when the page shows the same revision and the form holds no files yet.
+export function adoptedSaved(opened: SavedJob | undefined, latest: SavedJob | undefined, shownFiles: number, hiddenAtOpen: boolean) {
+  if (!hiddenAtOpen || !latest || !opened || opened === latest || opened.revision !== latest.revision || shownFiles > 0) return null;
+  return latest;
+}
+
 export function jobSubmission(fields: object, files: (JobAttachment | File)[], saved?: SavedJob) {
   const form = new FormData();
   form.set("fields", JSON.stringify(fields));

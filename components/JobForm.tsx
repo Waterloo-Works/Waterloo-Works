@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import posthog from "posthog-js";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { formatEmploymentType } from "@/lib/formatEmploymentType";
 import { kinds } from "@/lib/listings";
-import { jobSubmission, openedSaved, type JobAttachment, type SavedJob } from "@/lib/postings/attachments";
+import { adoptedSaved, jobSubmission, openedSaved, type JobAttachment, type SavedJob } from "@/lib/postings/attachments";
 import { examplePosting, exampleRefusal } from "@/lib/postings/examplePosting";
 import { JobAttachments } from "./JobAttachments";
 
@@ -36,8 +36,15 @@ const field = `block ${control}`;
 export default function JobForm({ mode, initialData, attachmentsOffered }: JobFormProps & { attachmentsOffered: boolean }) {
   const router = useRouter();
   const jobId = initialData?.id;
-  const [opened] = useState(() => openedSaved(initialData, attachmentsOffered));
+  const [hiddenAtOpen] = useState(!attachmentsOffered);
+  const [opened, setOpened] = useState(() => openedSaved(initialData, attachmentsOffered));
   const [files, setFiles] = useState<(JobAttachment | File)[]>(attachmentsOffered ? initialData?.attachments ?? [] : []);
+  useEffect(() => {
+    const adopted = adoptedSaved(opened, initialData, files.length, hiddenAtOpen && attachmentsOffered);
+    if (!adopted) return;
+    setOpened(adopted);
+    setFiles(adopted.attachments);
+  }, [attachmentsOffered, initialData, files.length, opened, hiddenAtOpen]);
   const [checking, setChecking] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);

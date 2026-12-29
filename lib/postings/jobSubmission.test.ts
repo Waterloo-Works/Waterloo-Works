@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { filesOffered, jobSubmission, maxAttachments, openedSaved, visibleAttachments } from "./attachments.ts";
+import { adoptedSaved, filesOffered, jobSubmission, maxAttachments, openedSaved, visibleAttachments } from "./attachments.ts";
 import { readJobSubmission } from "./jobSubmission.ts";
 
 // Job form requirement: attach files instead of supplying a recording link.
@@ -119,4 +119,12 @@ test("a form opened without the storage key sends no removals for files it never
   const form = await multipart(jobSubmission(fields, [], opened));
   assert.deepEqual(form.getAll("remove"), []);
   assert.equal(form.get("revision"), saved.revision);
+});
+
+test("activating attachments on an open edit adopts the saved files of the same revision", () => {
+  const opened = openedSaved({ ...saved, attachments: [] }, false);
+  assert.deepEqual(adoptedSaved(opened, saved, 0, true), saved);
+  assert.equal(adoptedSaved(opened, { ...saved, revision: "2026-10-15T09:00:00.000Z" }, 0, true), null);
+  assert.equal(adoptedSaved(openedSaved(saved, true), saved, 0, false), null);
+  assert.equal(adoptedSaved(opened, saved, 1, true), null);
 });
