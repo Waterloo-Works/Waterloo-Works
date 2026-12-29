@@ -105,6 +105,11 @@ test("on-target, disagreeing and foreign-currency tiers suggest no cash", async 
   const pounds = await job(ashbyUrl(growth), { [ashbyApi]: json(ashby) });
   assert.equal(pounds.job.cash, undefined);
   assert.deepEqual(pounds.job.equity, { offered: true });
+  const row = ashby.jobs.find((j: { id: string }) => j.id === engineer);
+  const tier = row.compensation.compensationTiers[0];
+  const lower = { ...tier, components: tier.components.map((c: { minValue: number | null }) => c.minValue ? { ...c, minValue: 190000 } : c) };
+  const two = { ...row, compensation: { compensationTiers: [tier, lower] } };
+  assert.equal((await job(ashbyUrl(engineer), { [ashbyApi]: json({ jobs: [two] }) })).job.cash, undefined);
 });
 
 test("missing, unlisted and mismatched Ashby roles are refused without reading a page", async () => {
