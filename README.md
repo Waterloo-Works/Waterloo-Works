@@ -63,25 +63,42 @@ Posters can attach up to three PDFs, Word documents, JPEGs or PNGs (5 MB each). 
 
 Before deploying, apply `prisma/migrations/manual_job_pay.sql` once to the Supabase database used by the app, then regenerate the Prisma client. Apply it before the new code serves traffic: listing pages read the new columns. It only adds columns and checks, so the previous code keeps working against the migrated table. Existing rows are not backfilled and keep showing their `salaryMin` and `salaryMax` text.
 
-To roll back, redeploy the previous code and leave the columns in place. Replaced pay stays readable as text in `salaryMin` and `salaryMax`, but equity is not shown until the new code is back. A pay edit made by the previous code changes only the text, so record the text just before rolling back:
+To roll back, redeploy the previous code and leave the columns in place. Replaced pay stays readable as text in `salaryMin` and `salaryMax`, but equity is not shown until the new code is back. A pay edit made by the previous code changes only the text, so the steps below keep a copy of the text to find those edits.
 
-```sql
-CREATE TABLE public."JobPayBaseline" AS SELECT id, "salaryMin", "salaryMax" FROM public."Job";
-ALTER TABLE public."JobPayBaseline" ENABLE ROW LEVEL SECURITY;
-```
+Both switches need job writes paused: no new submissions, edits, approvals or rejections, for example by taking the site offline, and no request still in flight. A write that lands between the SQL and the switch is missed.
 
-Before deploying the new code again, clear the structured cash only where that text changed, then drop the record. Equity and unchanged jobs stay as they are:
+To switch to the previous code:
 
-```sql
-BEGIN;
-UPDATE public."Job" AS j
-SET "cashMin" = NULL, "cashMax" = NULL, "cashCurrency" = NULL, "cashPeriod" = NULL
-FROM public."JobPayBaseline" AS b
-WHERE j.id = b.id
-  AND (j."salaryMin" IS DISTINCT FROM b."salaryMin" OR j."salaryMax" IS DISTINCT FROM b."salaryMax");
-DROP TABLE public."JobPayBaseline";
-COMMIT;
-```
+1. Pause job writes and wait for requests in flight to finish.
+2. Record the pay text. The record holds unpublished pay, so create and lock it down in one transaction:
+
+   ```sql
+   BEGIN;
+   CREATE TABLE public."JobPayBaseline" AS SELECT id, "salaryMin", "salaryMax" FROM public."Job";
+   ALTER TABLE public."JobPayBaseline" ENABLE ROW LEVEL SECURITY;
+   REVOKE ALL ON public."JobPayBaseline" FROM PUBLIC, anon, authenticated, waterloo_worker;
+   COMMIT;
+   ```
+
+3. Deploy the previous code, and resume writes once only that version serves traffic.
+
+To switch back to the new code:
+
+1. Pause job writes and wait for requests in flight to finish.
+2. Clear the structured cash only where the text changed, then drop the record. Equity and unchanged jobs stay as they are:
+
+   ```sql
+   BEGIN;
+   UPDATE public."Job" AS j
+   SET "cashMin" = NULL, "cashMax" = NULL, "cashCurrency" = NULL, "cashPeriod" = NULL
+   FROM public."JobPayBaseline" AS b
+   WHERE j.id = b.id
+     AND (j."salaryMin" IS DISTINCT FROM b."salaryMin" OR j."salaryMax" IS DISTINCT FROM b."salaryMax");
+   DROP TABLE public."JobPayBaseline";
+   COMMIT;
+   ```
+
+3. Deploy the new code, and resume writes once only that version serves traffic.
 
 Dropping the pay columns loses the currency, period and equity of those jobs.
 

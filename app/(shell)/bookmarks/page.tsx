@@ -41,14 +41,15 @@ async function SavedList() {
   }
 
   return (
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 xl:gap-4">
+    // grid-cols-1 lets the phone column shrink below the longest company name, which truncates.
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 xl:gap-4">
       {jobs.map(job => <SavedJobCard key={job.id} job={job} />)}
     </div>
   );
 }
 
 // Same surface, border, grid and type scale as Explore's JobPreviewCard, so a saved job looks as it
-// did where it was saved. The employment type is a chip. Pay wraps in full; the rest stays on one line.
+// did where it was saved. The employment type is a chip. Pay and location wrap in full.
 function SavedJobCard({ job }: { job: Awaited<ReturnType<typeof getJobs>>[number] }) {
   const pay = payText(job);
   const details = [job.location, timeAgo(job.createdAt)].filter(Boolean).join(" · ");
@@ -70,7 +71,7 @@ function SavedJobCard({ job }: { job: Awaited<ReturnType<typeof getJobs>>[number
       </h3>
       <div className="mt-auto pt-1 text-[13px] leading-5 text-muted-foreground">
         {pay && <p className="break-words">{pay}</p>}
-        <p title={details} className="truncate">{details}</p>
+        <p className="break-words">{details}</p>
       </div>
     </article>
   );
