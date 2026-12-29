@@ -32,6 +32,8 @@ export async function middleware(request: NextRequest) {
   // Next's trailing-slash redirect is off, so both spellings reach the draft page.
   const page = path.replace(/\/$/, "")
   const draft = page === draftPath()
+  // The page's own notFound() would answer 200, because the shell streams its loading view first.
+  if (page === "/draft-job" && !draft) return NextResponse.rewrite(new URL("/_not-found", request.url))
   if (draft && wantsMarkdown(request)) return draftGuide(request)
   const response = await updateSession(request)
   const maxAge = cacheResetLifetime(request, request.cookies.get(cacheCookie)?.value)
