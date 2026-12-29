@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import { saveOrSignOut } from "@/lib/auth/account";
 import { chargeCodeRequest } from "@/lib/auth/codeLimits";
+import { chargeOutcome } from "@/lib/auth/codeRequest";
 import { requesterOf } from "@/lib/auth/requester";
 import { prisma } from "@/utils/prisma";
 import { createClient } from "@/utils/supabase/server";
@@ -16,7 +17,7 @@ export async function requestLoginCode(address: string, captchaToken: string | u
   try {
     await prisma.$transaction(tx => chargeCodeRequest(tx, requester, parsed.data));
   } catch (err) {
-    return err instanceof Error && err.message === "RATE_LIMIT" ? "limited" : "failed";
+    return chargeOutcome(err);
   }
   const client = await createClient();
   const { error } = await client.auth.signInWithOtp({ email: parsed.data, options: { captchaToken } });

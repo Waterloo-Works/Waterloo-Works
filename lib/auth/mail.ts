@@ -10,6 +10,10 @@ const payload = z.object({
 });
 
 // Construct destinations locally. A redirect URL or profile field must never control the email body.
+export function authAction(input: unknown) {
+  return payload.parse(input).email_data.email_action_type;
+}
+
 export function authMessages(input: unknown) {
   const { user, email_data: data } = payload.parse(input);
   const type = data.email_action_type;

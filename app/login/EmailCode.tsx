@@ -4,9 +4,7 @@ import { useEffect, useRef, useState, useTransition, type ReactNode } from "reac
 import { requestLoginCode, confirmLoginCode } from "@/app/actions/email-login";
 import { afterLogin } from "@/lib/auth/provision-user";
 import { useTurnstile } from "@/hooks/use-turnstile";
-
-// Matches Supabase Auth's email OTP expiry (600 seconds) and the code email's "It expires in 10 minutes."
-const CODE_LIFETIME_MS = 10 * 60 * 1000;
+import { refusalMessage, requestAfterCheck } from "@/lib/auth/codeRequest";
 // Supabase Auth refuses another email to the same address within 60 seconds of the last one (its minimum interval).
 const RESEND_AFTER_MS = 60 * 1000;
 
@@ -57,16 +55,18 @@ export function EmailCode({ alternatives }: { alternatives?: ReactNode }) {
   const send = () => start(async () => {
     setError("");
     setCode("");
-    // Supabase starts the code's lifetime while handling this request, so counting from before it never overstates the time left.
-    const requestedAt = Date.now();
     try {
-      const result = await requestLoginCode(email, await turnstile.token());
-      if (result === "sent") {
+      const outcome = await requestAfterCheck(
+        () => turnstile.token(),
+        () => Date.now(),
+        captcha => requestLoginCode(email, captcha),
+      );
+      if (outcome.result === "sent" && outcome.expiresAt !== undefined) {
         setNow(Date.now());
-        setExpiresAt(requestedAt + CODE_LIFETIME_MS);
+        setExpiresAt(outcome.expiresAt);
         // The answer arrives after Supabase records the send, so counting from it never offers Send again too early.
         setResendAt(Date.now() + RESEND_AFTER_MS);
-      } else setError(result === "limited" ? "Too many codes. Try again later." : "Couldn't send a code. Try again.");
+      } else if (outcome.result !== "sent") setError(refusalMessage(outcome.result));
     } catch { setError("Something went wrong. Try again."); }
   });
   const check = (entered: string) => start(async () => {

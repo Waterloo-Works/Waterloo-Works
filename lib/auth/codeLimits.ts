@@ -1,5 +1,6 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
+import { codeBuckets } from "@/lib/auth/codeRequest";
 import { charge, hash } from "@/lib/directory/server";
 
 // The sign-in page limits codes per requester before asking Supabase for one. The mail hook cannot:
@@ -7,9 +8,7 @@ import { charge, hash } from "@/lib/directory/server";
 // A pass lets the hook send that code without drawing on the budget for mail nobody asked for through the page.
 export async function chargeCodeRequest(tx: Prisma.TransactionClient, requester: string, address: string) {
   const to = address.toLowerCase();
-  await charge(tx, "code-ip:" + requester, 20, 3600);
-  await charge(tx, "code-pair:" + requester + " " + to, 3, 3600);
-  await charge(tx, "code-to:" + to, 10, 3600);
+  for (const [scope, max] of codeBuckets(requester, address)) await charge(tx, scope, max, 3600);
   await tx.$executeRaw`
     INSERT INTO public."MailLimit" AS b (bucket, count, expires)
     VALUES (${hash("pass:" + to)}, 1, now() + interval '2 minutes')
