@@ -41,8 +41,7 @@ const base = z.strictObject({
   location: plain(2, 100), applyUrl: link.optional(), applyByEmail: z.literal(true).optional(), responsibility: detail, requirement: detail,
 });
 const shape = base.refine(d => Boolean(d.applyUrl) !== Boolean(d.applyByEmail), { path: ["applyUrl"] });
-const contact = base.pick({ company: true, companyUrl: true }).extend({ kind: z.literal("CONTACT") });
-export type Draft = z.infer<typeof shape> | z.infer<typeof contact>;
+export type Draft = z.infer<typeof shape>;
 
 export function validInbox(email: string, website: string) {
   const domain = websiteDomain(website);
@@ -58,7 +57,7 @@ export function readLocal(input: unknown) {
   }
   return { fields: input, email: "" };
 }
-const tips: Record<keyof z.infer<typeof shape>, string> = {
+const tips: Record<keyof Draft, string> = {
   company: "Use the employer’s official name.",
   companyUrl: "Use the employer’s HTTPS homepage without tracking.",
   position: "Use the specific job title from the posting.",
@@ -93,8 +92,11 @@ export function checkDraft(input: unknown, access: Access): Check {
 }
 
 export function parseDraft(input: unknown): Check {
-  const parsed = input && typeof input === "object" && "kind" in input
-    ? contact.safeParse(input) : shape.safeParse(input);
+  // Files downloaded while general hiring contacts existed still arrive here, so say why.
+  if (input && typeof input === "object" && "kind" in input && input.kind === "CONTACT") {
+    return { errors: ["Waterloo no longer checks general hiring contacts. Paste a job draft instead."] };
+  }
+  const parsed = shape.safeParse(input);
   if (!parsed.success) {
     const errors = parsed.error.issues.map(i => tips[i.path[0] as keyof typeof tips] ?? "Use the requested fields only. Enter email separately after checking.");
     return { errors: [...new Set(errors)] };
@@ -110,7 +112,6 @@ function checkEmployer(d: Draft, access: Extract<Access, { employers: Employer[]
   }
   const errors: string[] = [];
   if (new URL(d.companyUrl).pathname !== "/") errors.push(tips.companyUrl);
-  if ("kind" in d) return errors.length ? { errors } : { draft: { ...d, company: employer?.name ?? d.company } };
   if (d.applyUrl && !roleLink(new URL(d.applyUrl), domain, employer)) errors.push("Link to a specific role on the employer’s site or its registered hiring board.");
   if (/^(role|job|intern(ship)?|hiring|developer|engineer|employee|join us|various|open position)$/i.test(d.position)) errors.push(tips.position);
   if (/^(anywhere|remote|hybrid|onsite|on-site|unknown)$/i.test(d.location)) errors.push(tips.location);
@@ -120,7 +121,6 @@ function checkEmployer(d: Draft, access: Extract<Access, { employers: Employer[]
 }
 
 export function isDuplicate(draft: Draft, jobs: { position: string; location: string; contactUrl: string | null }[]) {
-  if ("kind" in draft) return false;
   return jobs.some(j => (draft.applyUrl && j.contactUrl?.split(/[?#]/)[0].replace(/\/$/, "") === draft.applyUrl.replace(/\/$/, "")) ||
     (clean(j.position) === clean(draft.position) && clean(j.location) === clean(draft.location)));
 }

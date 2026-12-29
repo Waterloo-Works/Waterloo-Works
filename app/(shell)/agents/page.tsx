@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowUpRight, ChevronDown } from "lucide-react";
 import { CampusGoose } from "@/components/CampusGoose";
 import { guideCommand } from "@/lib/agentGuide";
+import { draftURL } from "@/lib/drafts/config";
 import { endpoint } from "@/lib/mcp/config";
 import { CopyLine } from "./CopyLine";
 import { GuideCopy } from "./GuideCopy";
@@ -40,7 +41,7 @@ export default async function Agents() {
         <GuideCopy value={guideCommand} />
       </span>
       {!preview && <Link className={link} href="/agents/api">Developer API</Link>}
-      <a className={link} href="https://preview.waterloo.app/post-job?ref=waterloo.app">Draft a job <ArrowUpRight size={15} aria-hidden /></a>
+      <a className={link} href={draftURL() + "?ref=waterloo.app"}>Draft a job <ArrowUpRight size={15} aria-hidden /></a>
     </div>
   </div>;
 }
