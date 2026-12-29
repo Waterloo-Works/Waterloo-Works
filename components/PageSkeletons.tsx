@@ -153,7 +153,6 @@ function CompanySkeleton() {
           <Line box="h-[27px]" bar="h-4 w-2/3" />
         </div>
         <div className="mb-10 flex gap-6"><Line box="h-[19px]" bar="h-4 w-20" /><Line box="h-[19px]" bar="h-4 w-20" /></div>
-        <Line box="mb-6 h-5" bar="h-3.5 w-56" />
         <Line box="mb-4 h-8" bar="h-6 w-36" />
         {["w-1/2", "w-2/5", "w-3/5", "w-1/3"].map(width => (
           <div key={width} className="border-t py-4">

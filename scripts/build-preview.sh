@@ -24,4 +24,5 @@ export DATABASE_URL=postgresql://localhost:1/unused
 export DIRECT_URL=postgresql://localhost:1/unused
 
 pnpm exec opennextjs-cloudflare build --config wrangler.preview.jsonc
-node scripts/preview-draft-docs.mjs
+# The flag lets a Node 22 older than 22.18 import the TypeScript draft settings.
+node --experimental-strip-types scripts/preview-draft-docs.mjs

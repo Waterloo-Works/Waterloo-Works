@@ -15,8 +15,8 @@ function download(draft: Draft, email: string) {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
-export function DraftEditor({ employer, initial = "" }: { employer: string | null; initial?: string }) {
-  const [text, setText] = useState(initial);
+export function DraftEditor({ employer }: { employer: string | null }) {
+  const [text, setText] = useState("");
   const [email, setEmail] = useState("");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
@@ -56,15 +56,11 @@ export function DraftEditor({ employer, initial = "" }: { employer: string | nul
     finally { setBusy(false); }
   }
 
-  const byEmail = draft && ("kind" in draft || draft.applyByEmail === true);
+  const byEmail = draft?.applyByEmail === true;
   const ready = !!draft && (!byEmail || validInbox(email, draft.companyUrl));
   return <section className="mt-7 space-y-3 border-t pt-6" aria-labelledby="review">
     <h2 id="review" className="font-header text-2xl">{employer ? "Draft for " + employer : "Check a draft"}</h2>
     {!draft ? <>
-      {!text && <button type="button" className="text-sm font-medium underline underline-offset-4"
-        onClick={() => edit(JSON.stringify({ kind: "CONTACT", company: employer || "", companyUrl: "" }, null, 2))}>
-        Start a general hiring contact
-      </button>}
       <label className="block text-sm" htmlFor="draft">Paste the JSON from your AI or a previously downloaded draft.</label>
       <textarea id="draft" spellCheck={false} autoComplete="off" autoCapitalize="off" maxLength={8192}
         className="block w-full rounded-2xl border bg-card p-4 font-mono text-sm leading-relaxed focus-visible:outline-offset-2"
@@ -83,10 +79,6 @@ export function DraftEditor({ employer, initial = "" }: { employer: string | nul
     </> : <>
       <article className="space-y-3 rounded-2xl border bg-card p-5 text-sm">
         <div role="status" className="text-muted-foreground">Draft only · Nothing submitted</div>
-        {"kind" in draft ? <>
-          <h3 className="break-words font-header text-2xl">{draft.company}</h3>
-          <p>General hiring inquiries only. This contact won’t count as an open role.</p>
-        </> : <>
         <h3 className="break-words font-header text-2xl">{draft.position}</h3>
         <p className="break-words">{draft.company} · {draft.location} · {formatEmploymentType(draft.employmentType)}</p>
         <p className="break-words border-t pt-3"><strong className="block">What you’ll do</strong>{draft.responsibility}</p>
@@ -95,7 +87,6 @@ export function DraftEditor({ employer, initial = "" }: { employer: string | nul
           className="inline-flex min-h-11 max-w-full items-center gap-1 underline underline-offset-4">
           <span className="break-all">Check source on {new URL(draft.applyUrl).hostname}</span><ArrowUpRight size={16} aria-hidden />
         </a>}
-        </>}
       </article>
       {byEmail && <div className="space-y-2">
         <label htmlFor="inbox" className="block text-sm font-medium">Company hiring email</label>
@@ -107,8 +98,7 @@ export function DraftEditor({ employer, initial = "" }: { employer: string | nul
       </div>}
       <label className="flex cursor-pointer items-start gap-3 py-2 text-sm">
         <input className="mt-1 size-4 shrink-0" type="checkbox" disabled={!ready} checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />
-        {"kind" in draft ? "The employer welcomes introductions at this inbox." :
-          byEmail ? "The employer confirmed this role is open and accepts applications at this inbox." :
+        {byEmail ? "The employer confirmed this role is open and accepts applications at this inbox." :
           "I checked the original posting. The role is open and these details match."}
       </label>
       <div className="flex flex-wrap items-center gap-5">

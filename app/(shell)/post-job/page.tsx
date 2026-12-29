@@ -1,3 +1,4 @@
+import { draftPath } from "@/lib/drafts/config";
 import DraftPage from "./DraftPage";
 import PostJobForm from "./PostJobForm";
 import { Metadata } from "next";
@@ -11,7 +12,7 @@ export const metadata: Metadata = preview ? {
   title: "Draft a job | Waterloo.app",
   description: "Prepare one employer-sourced draft with your agent and check it privately.",
   robots: { index: false, follow: false },
-  alternates: { types: { "text/markdown": "/post-job?format=md" } },
+  alternates: { types: { "text/markdown": draftPath + "?format=md" } },
 } : {
   title: "Post a Job | Waterloo.app - Hire Top Canadian Students",
   description: "Reach cracked Canadian students from UWaterloo. Post your internship, co-op, or full-time position on waterloo.app and connect with ambitious tech talent ready to match your company's goals.",
@@ -38,6 +39,6 @@ export const metadata: Metadata = preview ? {
   },
 };
 
-export default async function PostJobPage({ searchParams }: { searchParams: Promise<{company?: string}> }) {
-  return preview ? <DraftPage company={(await searchParams).company} /> : <PostJobForm attachmentsOffered={filesOffered(process.env.SUPABASE_SECRET_KEY)} />;
+export default async function PostJobPage() {
+  return preview ? <DraftPage /> : <PostJobForm attachmentsOffered={filesOffered(process.env.SUPABASE_SECRET_KEY)} />;
 }
