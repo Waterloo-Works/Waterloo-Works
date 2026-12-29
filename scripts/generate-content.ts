@@ -76,7 +76,7 @@ updatedAt: "${job.updatedAt.toISOString()}"
 
 **Location:** ${job.location}
 **Employment Type:** ${formatEmploymentType(job.employmentType)}
-**Salary:** ${formatSalary(job.salaryMin, job.salaryMax)}
+**Salary:** ${job.cashCurrency ? [job.salaryMin, job.salaryMax].filter(Boolean).join(" - ") : formatSalary(job.salaryMin, job.salaryMax)}
 
 ## About the Role
 

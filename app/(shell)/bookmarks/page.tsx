@@ -7,6 +7,7 @@ import { SavedListSkeleton } from "@/components/PageSkeletons";
 import SavedSignedOut from "@/components/SavedSignedOut";
 import { formatEmploymentType } from "@/lib/formatEmploymentType";
 import { timeAgo } from "@/lib/timeAgo";
+import { payText } from "@/lib/postings/pay";
 
 export const metadata = { title: "Saved" };
 
@@ -47,11 +48,9 @@ async function SavedList() {
 }
 
 // Same surface, border, grid and type scale as Explore's JobPreviewCard, so a saved job looks as it
-// did where it was saved. The employment type is a chip and the details stay on one line.
+// did where it was saved. The employment type is a chip. Long details wrap so pay is never cut off.
 function SavedJobCard({ job }: { job: Awaited<ReturnType<typeof getJobs>>[number] }) {
-  const pay = job.salaryMin && job.salaryMax ? `${job.salaryMin} - ${job.salaryMax}`
-    : job.salaryMin ? `${job.salaryMin}+` : job.salaryMax ? `Up to ${job.salaryMax}` : "";
-  const details = [job.location, pay, timeAgo(job.createdAt)].filter(Boolean).join(" · ");
+  const details = [job.location, payText(job), timeAgo(job.createdAt)].filter(Boolean).join(" · ");
   return (
     <article className="relative flex h-full flex-col gap-2 rounded-2xl border bg-card px-4 pb-4 pt-3 transition-colors hover:border-sidebar-primary/60">
       <div className="flex items-center gap-2.5">
@@ -68,7 +67,7 @@ function SavedJobCard({ job }: { job: Awaited<ReturnType<typeof getJobs>>[number
           {job.position}
         </Link>
       </h3>
-      <p title={details} className="mt-auto truncate pt-1 text-[13px] leading-5 text-muted-foreground">{details}</p>
+      <p title={details} className="mt-auto line-clamp-2 break-words pt-1 text-[13px] leading-5 text-muted-foreground">{details}</p>
     </article>
   );
 }

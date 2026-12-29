@@ -3,11 +3,16 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import posthog from "posthog-js";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { formatEmploymentType } from "@/lib/formatEmploymentType";
 import { kinds } from "@/lib/listings";
 import { adoptedSaved, jobSubmission, openedSaved, type JobAttachment, type SavedJob } from "@/lib/postings/attachments";
-import { examplePosting, exampleRefusal } from "@/lib/postings/examplePosting";
+import { examplePosting } from "@/lib/postings/examplePosting";
+import { checkJobForm, keepsPay, type JobErrors, type JobValues } from "@/lib/postings/jobForm";
+import { groupAmount, legacyPay, payText, type Cash, type Equity } from "@/lib/postings/pay";
+import { control, Field, field, GrowingTextarea, urlArea } from "./job-form/fields";
+import { PayFields } from "./job-form/PayFields";
 import { JobAttachments } from "./JobAttachments";
 
 type JobFormProps = {
@@ -23,15 +28,32 @@ type JobFormProps = {
     contactUrl?: string;
     location: string;
     employmentType: typeof kinds[number];
-    salaryMin?: string;
-    salaryMax?: string;
+    salaryMin: string | null;
+    salaryMax: string | null;
+    cash: Cash | null;
+    equity: Equity | null;
     notes?: string;
   };
 };
 
-const control = "mt-2 w-full rounded-lg bg-card px-3 py-2.5 font-normal text-base text-foreground ring-1 ring-border focus:outline-none focus:ring-2 focus:ring-ring";
-// Keep the native select layout: block puts its arrow on a separate line in Chromium.
-const field = `block ${control}`;
+// What the pay inputs start with. Old free text is never parsed into them.
+function initialPay(saved?: { cash: Cash | null; equity: Equity | null }): JobValues {
+  if (!saved) {
+    return { currency: "CAD", period: "YEAR", salaryMin: examplePosting.salaryMin, salaryMax: examplePosting.salaryMax };
+  }
+  const { cash, equity } = saved;
+  return {
+    currency: cash?.currency ?? "CAD", period: cash?.period ?? "YEAR",
+    salaryMin: cash?.min ? groupAmount(cash.min) : "", salaryMax: cash?.max ? groupAmount(cash.max) : "",
+    minPct: equity?.minPct ?? "", maxPct: equity?.maxPct ?? "",
+  };
+}
+
+const payNames = ["currency", "period", "salaryMin", "salaryMax", "minPct", "maxPct"];
+
+function readValues(form: HTMLFormElement) {
+  return Object.fromEntries(new FormData(form)) as Record<string, string>;
+}
 
 export default function JobForm({ mode, initialData, attachmentsOffered }: JobFormProps & { attachmentsOffered: boolean }) {
   const router = useRouter();
@@ -47,6 +69,28 @@ export default function JobForm({ mode, initialData, attachmentsOffered }: JobFo
   const [checking, setChecking] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const [savedPay] = useState(() => initialPay(initialData));
+  const legacy = initialData && !initialData.cash ? legacyPay(initialData) : null;
+  const [equity, setEquity] = useState(!!initialData?.equity);
+  const [cleared, setCleared] = useState(false);
+  const [values, setValues] = useState<JobValues>(savedPay);
+  // Submitting shows every error. Before that, only pay fields a person has left, never the untouched example.
+  const [tried, setTried] = useState(false);
+  const [visited, setVisited] = useState<string[]>([]);
+  const [payEdited, setPayEdited] = useState(false);
+  const checked = checkJobForm(values, { create: mode === "create", equity });
+  const errors: JobErrors = tried ? checked.errors : Object.fromEntries(
+    Object.entries(checkJobForm(values, { create: false, equity }).errors).filter(([name]) => visited.includes(name)));
+  const keepPay = mode === "edit" && keepsPay(values, savedPay, cleared);
+  const summary = payEdited && !Object.keys(checked.errors).some(name => payNames.includes(name))
+    ? payText({ ...(keepPay ? initialData : { cash: checked.cash }), equity: checked.equity })
+    : null;
+
+  // The inputs stay uncontrolled. This copy only drives errors and the pay line.
+  function refresh() {
+    if (formRef.current) setValues({ ...values, ...readValues(formRef.current) });
+  }
 
   function exampleField(name: keyof typeof examplePosting, saved?: string) {
     if (mode === "edit") return { defaultValue: saved ?? "" };
@@ -72,14 +116,22 @@ export default function JobForm({ mode, initialData, attachmentsOffered }: JobFo
     event.preventDefault();
     if (checking || submitting) return;
     const form = event.currentTarget;
-    const raw = Object.fromEntries(new FormData(form));
-    const refusal = mode === "create" ? exampleRefusal(raw) : null;
-    if (refusal) {
-      setError(refusal.message);
-      const field = form.elements.namedItem(refusal.field);
-      if (field instanceof HTMLElement) field.focus();
+    const raw = readValues(form);
+    const entry = checkJobForm(raw, { create: mode === "create", equity });
+    if (Object.keys(entry.errors).length) {
+      // Render the errors now: phones only open the keyboard for focus() inside the tap.
+      flushSync(() => {
+        setValues(raw);
+        setTried(true);
+        setError(null);
+      });
+      const invalid = form.querySelector<HTMLElement>('[aria-invalid="true"]');
+      invalid?.focus({ preventScroll: true });
+      invalid?.closest("[data-field]")?.scrollIntoView({ block: "start" });
       return;
     }
+    const { currency: _currency, period: _period, minPct: _minPct, maxPct: _maxPct, ...details } = raw;
+    const cash = mode === "edit" && keepsPay(raw, savedPay, cleared) ? "keep" : entry.cash;
     setSubmitting(true);
     setError(null);
 
@@ -87,7 +139,7 @@ export default function JobForm({ mode, initialData, attachmentsOffered }: JobFo
       const response = await fetch("/api/jobs/submit", {
         method: "POST",
         headers: { "X-Waterloo-Job": "save" },
-        body: jobSubmission(raw, files, opened),
+        body: jobSubmission({ ...details, cash, equity: entry.equity }, files, opened),
       });
       if (response.status === 401) {
         router.push("/login?next=/post-job");
@@ -103,7 +155,7 @@ export default function JobForm({ mode, initialData, attachmentsOffered }: JobFo
       posthog.capture("job_form_submitted", {
         mode, jobId, company: raw.company, position: raw.position,
         employmentType: raw.employmentType,
-        has_salary_range: !!(raw.salaryMin || raw.salaryMax),
+        has_salary_range: cash === "keep" ? !!legacy || !!initialData?.cash : !!cash,
       });
       router.replace("/my-jobs");
       router.refresh();
@@ -120,59 +172,85 @@ export default function JobForm({ mode, initialData, attachmentsOffered }: JobFo
           <h1 className="font-header text-h3 tracking-tight-02">{mode === "edit" ? "Edit job" : "Post a job"}</h1>
           {mode === "create" && <p className="mt-1 text-sm text-muted-foreground">Replace the example with your role.</p>}
         </div>
-        <Link href="/my-jobs" className="text-sm underline underline-offset-4">My submissions</Link>
+        <Link href="/my-jobs" className="inline-flex min-h-11 items-center text-sm underline underline-offset-4">My submissions</Link>
       </header>
-      <form method="post" onSubmit={handleSubmit} className="space-y-5">
-        <fieldset disabled={submitting} className="grid min-w-0 gap-4 text-sm font-medium text-muted-foreground sm:grid-cols-2">
-          <label>
-            Company *
-            <input name="company" required className={field} {...exampleField("company", initialData?.company)} />
-          </label>
-          <label>
-            Company website
-            <input name="companyUrl" type="url" className={field} {...exampleField("companyUrl", initialData?.companyUrl)} />
-          </label>
-          <label className="sm:col-span-2">
-            Position *
-            <input name="position" required className={field} {...exampleField("position", initialData?.position)} />
-          </label>
-          <label>
-            Location *
-            <input name="location" required className={field} {...exampleField("location", initialData?.location)} />
-          </label>
-          <label>
-            Employment type *
-            <select name="employmentType" defaultValue={initialData?.employmentType ?? examplePosting.employmentType} required className={control}>
-              {kinds.map(type => <option key={type} value={type}>{formatEmploymentType(type)}</option>)}
-            </select>
-          </label>
-          <label>
-            Hiring contact *
-            <input name="contact" required className={field} {...exampleField("contact", initialData?.contact)} />
-          </label>
-          <label>
-            Application link
-            <input name="contactUrl" type="url" className={field} {...exampleField("contactUrl", initialData?.contactUrl)} />
-          </label>
-          <label>
-            Minimum salary
-            <input name="salaryMin" className={field} {...exampleField("salaryMin", initialData?.salaryMin)} />
-          </label>
-          <label>
-            Maximum salary
-            <input name="salaryMax" className={field} {...exampleField("salaryMax", initialData?.salaryMax)} />
-          </label>
-          <label className="sm:col-span-2">
-            Job description
-            <textarea name="notes" rows={5} className={field} {...exampleField("notes", initialData?.notes)} />
-          </label>
+      <form
+        ref={formRef}
+        method="post"
+        noValidate
+        onSubmit={handleSubmit}
+        onInput={event => {
+          if (payNames.includes((event.target as HTMLInputElement).name)) setPayEdited(true);
+          refresh();
+        }}
+        onBlur={event => {
+          const { name } = event.target as unknown as HTMLInputElement;
+          if (!payNames.includes(name) || visited.includes(name)) return;
+          setVisited([...visited, name]);
+          refresh();
+        }}
+        className="space-y-5"
+      >
+        <fieldset disabled={submitting} className="grid min-w-0 items-start gap-4 text-sm font-medium text-muted-foreground sm:grid-cols-2">
+          <Field name="company" label="Company *" error={errors.company}>
+            {props => <input {...props} required maxLength={300} className={field} {...exampleField("company", initialData?.company)} />}
+          </Field>
+          <Field name="companyUrl" label="Company website" error={errors.companyUrl}>
+            {props => <GrowingTextarea {...props} {...urlArea} maxLength={2048} className={`${field} resize-none overflow-hidden break-all`} {...exampleField("companyUrl", initialData?.companyUrl)} />}
+          </Field>
+          <Field name="position" label="Position *" error={errors.position} className="sm:col-span-2">
+            {props => <input {...props} required maxLength={300} className={field} {...exampleField("position", initialData?.position)} />}
+          </Field>
+          <Field name="location" label="Location *" error={errors.location}>
+            {props => <input {...props} required maxLength={300} className={field} {...exampleField("location", initialData?.location)} />}
+          </Field>
+          <Field name="employmentType" label="Employment type *">
+            {props => (
+              <select {...props} defaultValue={initialData?.employmentType ?? examplePosting.employmentType} required className={control}>
+                {kinds.map(type => <option key={type} value={type}>{formatEmploymentType(type)}</option>)}
+              </select>
+            )}
+          </Field>
+          <Field name="contact" label="Hiring contact *" error={errors.contact}>
+            {props => <input {...props} required maxLength={300} className={field} {...exampleField("contact", initialData?.contact)} />}
+          </Field>
+          <Field name="contactUrl" label="Application link" error={errors.contactUrl}>
+            {props => <GrowingTextarea {...props} {...urlArea} maxLength={2048} className={`${field} resize-none overflow-hidden break-all`} {...exampleField("contactUrl", initialData?.contactUrl)} />}
+          </Field>
+          <PayFields
+            initial={savedPay}
+            errors={errors}
+            savedText={cleared ? null : legacy}
+            summary={summary}
+            canClear={!!(values.salaryMin || values.salaryMax || (legacy && !cleared))}
+            onClear={() => {
+              const inputs = formRef.current?.elements;
+              for (const name of ["salaryMin", "salaryMax"]) (inputs?.namedItem(name) as HTMLInputElement).value = "";
+              setCleared(true);
+              setPayEdited(true);
+              refresh();
+            }}
+            equity={equity}
+            onEquity={offered => {
+              // Focus must follow inside the same tap, so the inputs have to exist on return.
+              flushSync(() => {
+                setEquity(offered);
+                setPayEdited(true);
+              });
+              refresh();
+            }}
+            example={name => mode === "create" ? exampleField(name) : { defaultValue: savedPay[name] }}
+          />
+          <Field name="notes" label="Job description" className="sm:col-span-2">
+            {props => <GrowingTextarea {...props} rows={5} maxLength={100_000} className={`${field} resize-none overflow-hidden break-words`} {...exampleField("notes", initialData?.notes)} />}
+          </Field>
         </fieldset>
         {attachmentsOffered && <JobAttachments files={files} disabled={submitting || checking} onChange={setFiles} onChecking={setChecking} />}
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <button
           type="submit"
           disabled={submitting || checking}
-          className="w-full rounded-full bg-primary px-6 py-3 font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+          className="min-h-11 w-full rounded-full bg-primary px-6 py-3 font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
         >
           {submitting ? "Submitting…" : mode === "edit" ? "Resubmit for review" : "Submit for review"}
         </button>

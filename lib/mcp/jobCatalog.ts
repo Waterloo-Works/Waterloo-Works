@@ -1,20 +1,9 @@
 import { rankedPostings, searchPostings } from "../postings/catalog";
-import type { Prisma } from "@prisma/client";
 import { prisma } from "@/utils/prisma";
 
-const publicFields = {
-  id: true,
-  position: true,
-  company: true,
-  location: true,
-  employmentType: true,
-  salaryMin: true,
-  salaryMax: true,
-  tags: true,
-  createdAt: true,
-} satisfies Prisma.JobSelect;
-
-export type CatalogJob = Prisma.JobGetPayload<{ select: typeof publicFields }> & { core?: import("../postings/core").CorePick };
+type Ranked = Awaited<ReturnType<typeof rankedPostings>>[number];
+export type CatalogJob = Omit<Ranked, "body" | "companyUrl" | "contactUrl" | "core" | "cash" | "equity"> &
+  Partial<Pick<Ranked, "core" | "cash" | "equity">>;
 
 export type JobSearchFilters = {
   query?: string;
