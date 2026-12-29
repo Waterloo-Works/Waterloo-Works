@@ -242,13 +242,25 @@ test("a redirect keeps the tenant and the whole ID whatever query follows", asyn
   const bare = (body: string) => body.replace(/<link[^>]*rel="canonical"[^>]*>|<meta[^>]*property="og:url"[^>]*>/g, "");
   const elsewhere = html(bare(fixture("greenhouse-page.html")));
   const other = "https://job-boards.greenhouse.io/other/jobs/4461450008?lang=en";
-  for (const start of [greenhouseUrl, greenhouseUrl + "?lang=en"]) {
-    const routes = { [greenhouseApi]: status(500), [start]: status(302, { location: other }), [other]: elsewhere };
-    assert.equal(await reason(start, routes), "mismatch", start);
-  }
+  const routes = { [greenhouseApi]: status(500), [greenhouseUrl]: status(302, { location: other }), [other]: elsewhere };
+  assert.equal(await reason(greenhouseUrl + "?lang=en", routes), "mismatch");
   const from = "https://stripe.com/roles/12345678-aaaa-4bbb-8ccc-abcdefabcde1";
   const to = "https://stripe.com/roles/12345678-aaaa-4bbb-8ccc-abcdefabcde2";
   assert.equal(await reason(from, { [from]: status(302, { location: to }), [to]: html(plainPage(roleBody)) }), "mismatch");
+});
+
+test("a provider's refusal stands, whether its role link carries a query or is reached by a redirect", async () => {
+  const short = "https://stripe.com/a";
+  for (const [link, api] of [[leverUrl, leverApi], [greenhouseUrl, greenhouseApi]]) {
+    const queried = link + "?lang=en";
+    const rolePages = { [link]: html(stripe), [queried]: html(stripe), [short]: status(302, { location: queried }) };
+    for (const [code, expected] of [[404, "closed"], [403, "denied"]] as const) {
+      const direct = await read(queried, { ...rolePages, [api]: status(code) });
+      assert.equal(direct.result.ok ? "read" : direct.result.reason, expected, queried);
+      assert.deepEqual(direct.asked, [api]);
+      assert.equal(await reason(short, { ...rolePages, [api]: status(code) }), expected, link);
+    }
+  }
 });
 
 test("a blocked role page or a challenged API refuses the role", async () => {

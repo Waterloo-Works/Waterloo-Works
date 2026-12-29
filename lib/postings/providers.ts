@@ -22,20 +22,21 @@ function title(value: unknown) {
   return text;
 }
 
+// The path alone names a role, so a leftover query never steers a link past its API.
 export function providerFor(url: URL): Provider | "board" | undefined {
   const parts = url.pathname.split("/").filter(Boolean);
   const host = url.hostname;
   if (host === "jobs.lever.co" || host === "jobs.eu.lever.co") {
     const [site, id, apply, ...rest] = parts;
     if (parts.length < 2) return "board";
-    if (url.search || !slug.test(site) || !uuid.test(id) || (apply && apply !== "apply") || rest.length) return;
+    if (!slug.test(site) || !uuid.test(id) || (apply && apply !== "apply") || rest.length) return;
     return lever(host === "jobs.eu.lever.co" ? "api.eu.lever.co" : "api.lever.co", "https://" + host + "/" + site + "/" + id, site, id);
   }
   if (host === "job-boards.greenhouse.io" || host === "boards.greenhouse.io") {
     const [token, jobs, id, ...rest] = parts;
     if (token === "embed") return;
     if (parts.length < 2) return "board";
-    if (url.search || !slug.test(token) || jobs !== "jobs" || !/^\d{1,20}$/.test(id ?? "") || rest.length) return;
+    if (!slug.test(token) || jobs !== "jobs" || !/^\d{1,20}$/.test(id ?? "") || rest.length) return;
     return greenhouse("https://" + host + "/" + token + "/jobs/" + id, token, id);
   }
   if (host === "jobs.ashbyhq.com" && parts.length < 2) return "board";

@@ -19,9 +19,9 @@ export async function importJobWith(link: unknown, { get, userAgent, capability,
     if (provider === "board" || (!provider && onAshby(url))) return { ok: false, reason: "not-one-job" };
     if (provider) return await fromProvider(get, provider, signal);
     const page = await readLink(get, url, undefined, signal);
-    // A link that lands on Ashby still needs the board to say the role is listed.
+    // A link that lands on a provider's role is answered by that provider's API, as a pasted one is.
     const landed = providerFor(page.url);
-    if (landed && landed !== "board" && landed.method === "ashby-api") return await fromProvider(get, landed, signal);
+    if (landed && landed !== "board") return await fromProvider(get, landed, signal);
     if (onAshby(page.url)) return { ok: false, reason: "not-one-job" };
     const { job, method } = readPage(page.html, page.url);
     return result(page.url, job, method);
@@ -51,15 +51,12 @@ async function fromProvider(get: Get, provider: Provider, signal: AbortSignal): 
 // A redirect may tidy an address but not swap the employer or the role it names.
 function sameRole(start: URL, end: URL, provider: Provider | undefined) {
   if (end.searchParams.get("error") === "true") return true;
-  // A provider's path names the tenant and role, whatever query follows it.
-  const named = (url: URL) => providerFor(new URL(url.origin + url.pathname));
-  const role = provider ?? named(start);
-  if (role && role !== "board") {
-    const landed = named(end);
-    if (landed) return landed !== "board" && landed.method === role.method &&
-      landed.tenant === role.tenant && landed.id === role.id;
+  if (provider) {
+    const landed = providerFor(end);
+    if (landed) return landed !== "board" && landed.method === provider.method &&
+      landed.tenant === provider.tenant && landed.id === provider.id;
     return !/(?:^|\.)(?:lever\.co|greenhouse\.io|ashbyhq\.com)$/.test(end.hostname) &&
-      [...end.pathname.split("/"), ...end.searchParams.values()].includes(role.id);
+      [...end.pathname.split("/"), ...end.searchParams.values()].includes(provider.id);
   }
   // A UUID is tried first, or its leading digits would pass for the whole ID.
   const ids = (url: URL): string[] => (url.pathname + url.search).match(/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}|\d{5,}/gi) ?? [];
