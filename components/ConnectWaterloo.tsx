@@ -91,11 +91,12 @@ export function ConnectWaterloo() {
       <span className="whitespace-nowrap">Connect</span>
       <ChevronDown size={16} aria-hidden className="opacity-70 transition-transform group-data-[state=open]:rotate-180" />
     </PopoverTrigger>
-    {/* Prefer the space above the homepage trigger: below it, AI Chat can fit but the prompt gets
-        cut off on switching. Radix flips below the trigger near the top of Explore.
+    {/* Radix measures the wrapper. Reserve the prompt and gap (3rem) on its far edge so both lists
+        open below when they fit. Only the visible panel should catch clicks, not the extra margin.
         Scroll padding keeps the prompt's focus ring in view when Chromium scrolls it into place. */}
-    <PopoverContent side="top" align="start" sideOffset={8} collisionPadding={16} aria-label="Connect Waterloo to your AI app"
-      className="flex max-h-[var(--radix-popover-content-available-height)] w-[min(23.25rem,100vw-2rem)] scroll-py-1.5 flex-col gap-1 overflow-y-auto rounded-2xl p-1.5 text-left text-foreground">
+    <PopoverContent align="start" sideOffset={8} collisionPadding={16} aria-label="Connect Waterloo to your AI app"
+      className={cn("flex max-h-[var(--radix-popover-content-available-height)] w-[min(23.25rem,100vw-2rem)] scroll-py-1.5 flex-col gap-1 overflow-y-auto rounded-2xl p-1.5 text-left text-foreground",
+        view === "chat" && "data-[side=bottom]:mb-12 data-[side=top]:mt-12 pointer-events-auto [:has(>&)]:pointer-events-none")}>
       {/* Glisse reserves space beyond the track for refraction. Clip it at the panel's padding edge
           (-mx matches p-1.5): unlike hidden, clip can't scroll sideways on focus or a swipe. */}
       <div className="-mx-1.5 flex shrink-0 flex-col overflow-x-clip px-1.5 [container-type:inline-size]">
