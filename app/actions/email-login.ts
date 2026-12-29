@@ -15,8 +15,8 @@ export async function requestLoginCode(address: string, captchaToken: string | u
   const requester = requesterOf((await headers()).get("cf-connecting-ip"));
   try {
     await prisma.$transaction(tx => chargeCodeRequest(tx, requester, parsed.data));
-  } catch {
-    return "limited";
+  } catch (err) {
+    return err instanceof Error && err.message === "RATE_LIMIT" ? "limited" : "failed";
   }
   const client = await createClient();
   const { error } = await client.auth.signInWithOtp({ email: parsed.data, options: { captchaToken } });
