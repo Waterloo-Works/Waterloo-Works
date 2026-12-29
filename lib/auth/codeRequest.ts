@@ -3,7 +3,6 @@
 // during the check would hide the field while the code is still valid.
 export const CODE_LIFETIME_MS = 10 * 60 * 1000;
 
-// Network, then the pair, then the address. A later refusal still counts the earlier charge, as before.
 export const CODE_LIMITS = { network: 20, pair: 3, address: 10 } as const;
 
 export function codeBuckets(requester: string, address: string) {
