@@ -17,11 +17,13 @@ export async function importJobWith(link: unknown, { get, userAgent, capability,
     if (!await publicEgress(get, userAgent, capability, signal)) return { ok: false, reason: "unavailable-here" };
     const provider = providerFor(url);
     if (provider === "board" || (!provider && onAshby(url))) return { ok: false, reason: "not-one-job" };
-    if (provider) return await fromProvider(get, provider, signal);
-    const page = await readLink(get, url, undefined, signal);
-    // A link that lands on a provider's role is answered by that provider's API, as a pasted one is.
+    if (provider) return await fromProvider(get, provider, signal, 2);
+    // The first redirect to name a provider's role ends the chain: that API answers, as for a pasted link,
+    // wherever the role's own page would have gone next.
+    const namesRole = (next: URL) => typeof providerFor(next) === "object";
+    const page = await readLink(get, url, undefined, signal, 2, namesRole);
     const landed = providerFor(page.url);
-    if (landed && landed !== "board") return await fromProvider(get, landed, signal);
+    if (landed && landed !== "board") return await fromProvider(get, landed, signal, page.left);
     if (onAshby(page.url)) return { ok: false, reason: "not-one-job" };
     const { job, method } = readPage(page.html, page.url);
     return result(page.url, job, method);
@@ -33,7 +35,8 @@ export async function importJobWith(link: unknown, { get, userAgent, capability,
 const onAshby = (url: URL) => url.hostname === "jobs.ashbyhq.com" ||
   (url.hostname === "whop.com" && /^\/careers\//.test(url.pathname));
 
-async function fromProvider(get: Get, provider: Provider, signal: AbortSignal): Promise<Found> {
+// `redirects` is what the link has left for this role's page.
+async function fromProvider(get: Get, provider: Provider, signal: AbortSignal, redirects: number): Promise<Found> {
   let job: JobFacts;
   try {
     job = provider.read(await getJson(get, provider.api, provider.max, signal));
@@ -41,11 +44,11 @@ async function fromProvider(get: Get, provider: Provider, signal: AbortSignal): 
     const gap = error instanceof ImportError && (error.reason === "unreadable" || error.reason === "too-large");
     // Only the Ashby board says whether a role is listed, so its page cannot stand in.
     if (!gap || provider.method === "ashby-api") throw error;
-    const page = await readLink(get, new URL(provider.page), provider, signal);
+    const page = await readLink(get, new URL(provider.page), provider, signal, redirects);
     const read = readPage(page.html, page.url);
     return result(page.url, read.job, read.method);
   }
-  return complete(get, provider, job, signal);
+  return complete(get, provider, job, signal, redirects);
 }
 
 // A redirect may tidy an address but not swap the employer or the role it names.
@@ -64,18 +67,19 @@ function sameRole(start: URL, end: URL, provider: Provider | undefined) {
   return ids(start).every(id => found.includes(id));
 }
 
-async function readLink(get: Get, link: URL, provider: Provider | undefined, signal: AbortSignal) {
-  const page = await getPage(get, link, signal);
+async function readLink(get: Get, link: URL, provider: Provider | undefined, signal: AbortSignal,
+  redirects: number, stop?: (url: URL) => boolean) {
+  const page = await getPage(get, link, signal, redirects, stop);
   if (!sameRole(link, page.url, provider)) throw new ImportError("mismatch");
   return page;
 }
 
 // Lever and Ashby APIs omit the employer. Their public page may name it for the same role.
-async function complete(get: Get, provider: Provider, job: JobFacts, signal: AbortSignal) {
+async function complete(get: Get, provider: Provider, job: JobFacts, signal: AbortSignal, redirects: number) {
   const imported = result(new URL(provider.page), job, provider.method);
   if (job.company) return imported;
   try {
-    const link = await readLink(get, new URL(provider.page), provider, signal);
+    const link = await readLink(get, new URL(provider.page), provider, signal, redirects);
     const page = readPage(link.html, link.url, job.title);
     if (!sameWords(page.job.title, job.title)) throw new ImportError("mismatch");
     if (page.method === "structured-data") {

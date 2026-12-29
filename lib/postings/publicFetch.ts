@@ -94,19 +94,22 @@ export async function getJson(get: Get, url: string, max: number, signal: AbortS
   try { return JSON.parse(body); } catch { throw new ImportError("unreadable"); }
 }
 
-async function follow(get: Get, start: URL, accept: string, signal: AbortSignal, allow: (url: URL) => Promise<void>) {
+// `stop` ends the chain at an address before it is fetched, leaving no response. `left` is the redirects still unspent.
+async function follow(get: Get, start: URL, accept: string, signal: AbortSignal, allow: (url: URL) => Promise<void>,
+  redirects = 2, stop?: (url: URL) => boolean): Promise<{ res: Response | null; url: URL; left: number }> {
   let url = start;
   for (let hop = 0; ; hop++) {
     await allow(url);
     const res = await send(get, url.href, accept, signal);
-    if (res.status < 300 || res.status >= 400) return { res, url };
+    if (res.status < 300 || res.status >= 400) return { res, url, left: redirects - hop };
     await res.body?.cancel();
     const location = res.headers.get("location");
-    if (hop === 2 || !location) throw new ImportError("unreadable");
+    if (hop === redirects || !location) throw new ImportError("unreadable");
     let next: URL | undefined;
     try { next = checkLink(new URL(location, url).href); } catch { /* A malformed target is refused below. */ }
     if (!next) throw new ImportError("denied");
     url = next;
+    if (stop?.(url)) return { res: null, url, left: redirects - hop - 1 };
   }
 }
 
@@ -160,12 +163,14 @@ export function robotsAllows(robots: string, path: string) {
   return best.allow;
 }
 
-export async function getPage(get: Get, start: URL, signal: AbortSignal) {
+export async function getPage(get: Get, start: URL, signal: AbortSignal, redirects?: number, stop?: (url: URL) => boolean) {
   const robots = new Map<string, string>();
   async function allow(url: URL) {
     let rules = robots.get(url.origin);
     if (rules === undefined) {
       const { res } = await follow(get, new URL("/robots.txt", url.origin), "text/plain", signal, async () => {});
+      // No `stop` was given, so this chain ended in a response.
+      if (!res) throw new ImportError("unreadable");
       // A missing file permits reading; a challenge, a refusal or a failing server does not.
       if (res.headers.has("cf-mitigated") || res.status >= 500 || [401, 403, 429].includes(res.status)) {
         await res.body?.cancel();
@@ -180,11 +185,12 @@ export async function getPage(get: Get, start: URL, signal: AbortSignal) {
     }
     if (!robotsAllows(rules, url.pathname + url.search)) throw new ImportError("denied");
   }
-  const { res, url } = await follow(get, start, "text/html", signal, allow);
+  const { res, url, left } = await follow(get, start, "text/html", signal, allow, redirects, stop);
+  if (!res) return { url, left, html: "" };
   const type = res.headers.get("content-type")?.toLowerCase() ?? "";
   if (res.status !== 200 || res.headers.has("cf-mitigated") || !/^(?:text\/html|application\/xhtml\+xml)/.test(type)) {
     await res.body?.cancel();
     throw res.headers.has("cf-mitigated") ? new ImportError("denied") : statusError(res.status);
   }
-  return { url, html: await readCapped(res, 1_000_000, signal) };
+  return { url, left, html: await readCapped(res, 1_000_000, signal) };
 }

@@ -263,6 +263,26 @@ test("a provider's refusal stands, whether its role link carries a query or is r
   }
 });
 
+test("the first redirect to a provider's role is answered by its API, wherever that role's page leads", async () => {
+  const short = "https://stripe.com/a";
+  const hop = (to: string) => status(302, { location: to });
+  const own = "https://careers.example.com/openings";
+  const roles = [[leverUrl, leverApi, status(403), "denied"], [greenhouseUrl, greenhouseApi, status(404), "closed"],
+    [ashbyUrl(engineer), ashbyApi, json({ jobs: [] }), "closed"]] as const;
+  for (const [role, api, answer, expected] of roles) {
+    const routes = { [short]: hop(role), [role]: hop(own), [own]: html(stripe), [api]: answer };
+    const { asked, result } = await read(short, routes);
+    assert.equal(result.ok ? "read" : result.reason, expected, role);
+    assert.deepEqual(asked, ["https://stripe.com/robots.txt", short, api]);
+  }
+  // One redirect reached the role, so its page has one left.
+  const moved = "https://careers.example.com/jobs?gh_jid=4461450008", again = moved + "&page=2";
+  const gap = { [short]: hop(greenhouseUrl), [greenhouseApi]: status(500) };
+  const fallback = html(plainPage(roleBody));
+  assert.equal(await reason(short, { ...gap, [greenhouseUrl]: hop(moved), [moved]: fallback }), "read");
+  assert.equal(await reason(short, { ...gap, [greenhouseUrl]: hop(moved), [moved]: hop(again), [again]: fallback }), "unreadable");
+});
+
 test("a blocked role page or a challenged API refuses the role", async () => {
   const wall = fixture("lever-page.html").replace(/<body[^>]*>/, "$&<input type='password'>");
   for (const page of [html(wall), status(403)]) {
