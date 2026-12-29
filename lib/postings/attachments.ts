@@ -40,6 +40,11 @@ export function filesOffered(secretKey: string | undefined) {
   return Boolean(secretKey?.trim());
 }
 
+// Saved files are hidden while the storage key is unset, so pages show no link and an edit loads nothing to remove; callers pass the server's value.
+export function visibleAttachments<T>(files: T[], secretKey: string | undefined) {
+  return filesOffered(secretKey) ? files : [];
+}
+
 export function jobSubmission(fields: object, files: (JobAttachment | File)[], saved?: SavedJob) {
   const form = new FormData();
   form.set("fields", JSON.stringify(fields));

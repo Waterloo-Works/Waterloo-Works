@@ -6,6 +6,7 @@ import { cache } from "react";
 import { prisma } from "@/utils/prisma";
 import { getFaviconUrl } from "./favicon";
 import { companyCard, jobCard, collectionCard, legacySlug } from "./listingBrand";
+import { visibleAttachments } from "./postings/attachments";
 
 export const publicCompanies = cache(() => prisma.company.findMany({ orderBy: { name: "asc" } }));
 
@@ -25,7 +26,7 @@ export const publicJobs = cache(async () => {
       attachments: { select: { id: true, name: true }, orderBy: { name: "asc" } },
     },
   })]);
-  return jobs.map(job => ({ ...job, companyImageUrl: getFaviconUrl(websites.get(job.company) ?? job.companyUrl) }));
+  return jobs.map(job => ({ ...job, attachments: visibleAttachments(job.attachments, process.env.SUPABASE_SECRET_KEY), companyImageUrl: getFaviconUrl(websites.get(job.company) ?? job.companyUrl) }));
 });
 
 // Send only compact ranking evidence to the browser. Full employer text stays on the detail page.

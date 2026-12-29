@@ -9,7 +9,7 @@ import { prisma as prismaClient } from "@/utils/prisma";
 import { provisionOAuthUser } from "@/lib/auth/provision-user";
 import { readJobSubmission, staleJob } from "@/lib/postings/jobSubmission";
 import { cleanUpAttachments, uploadAttachments } from "@/lib/postings/jobStorage";
-import { filesOffered } from "@/lib/postings/attachments";
+import { filesOffered, visibleAttachments } from "@/lib/postings/attachments";
 
 export async function getJobs() {
   return publicJobs();
@@ -225,7 +225,7 @@ export async function getMyJobs() {
     },
     orderBy: { createdAt: "desc" },
   });
-  return jobs.map(job => ({ ...job, companyImageUrl: getFaviconUrl(job.companyUrl) }));
+  return jobs.map(job => ({ ...job, attachments: visibleAttachments(job.attachments, process.env.SUPABASE_SECRET_KEY), companyImageUrl: getFaviconUrl(job.companyUrl) }));
 }
 
 export async function getJobById(jobId: string) {
@@ -249,7 +249,7 @@ export async function getJobById(jobId: string) {
 			return null;
 		}
 
-		return { ...job, companyImageUrl: getFaviconUrl(job.companyUrl) };
+		return { ...job, attachments: visibleAttachments(job.attachments, process.env.SUPABASE_SECRET_KEY), companyImageUrl: getFaviconUrl(job.companyUrl) };
 	} catch (error) {
 		console.error("Error fetching job:", error);
 		return null;

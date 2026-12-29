@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { filesOffered, jobSubmission, maxAttachments } from "./attachments.ts";
+import { filesOffered, jobSubmission, maxAttachments, visibleAttachments } from "./attachments.ts";
 import { readJobSubmission } from "./jobSubmission.ts";
 
 // Job form requirement: attach files instead of supplying a recording link.
@@ -98,5 +98,18 @@ test("without the storage key, an edit keeps the saved files and removes nothing
   const edit = await readJobSubmission(form, previous, false);
   assert.ok("files" in edit);
   assert.deepEqual(edit.files, []);
+  assert.deepEqual(edit.remove, []);
+});
+
+test("saved files are hidden from pages while the storage key is unset", () => {
+  assert.deepEqual(visibleAttachments(saved.attachments, undefined), []);
+  assert.deepEqual(visibleAttachments(saved.attachments, "service-key"), saved.attachments);
+});
+
+test("an edit loaded without the storage key removes nothing once the key is set", async () => {
+  const loaded = { ...saved, attachments: visibleAttachments(saved.attachments, undefined) };
+  const form = await multipart(jobSubmission(fields, [], loaded));
+  const edit = await readJobSubmission(form, previous, true);
+  assert.ok("files" in edit);
   assert.deepEqual(edit.remove, []);
 });

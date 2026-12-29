@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/utils/prisma";
 import FaviconImage from "@/components/FaviconImage";
 import ApprovalButtons from "./ApprovalButtons";
+import { visibleAttachments } from "@/lib/postings/attachments";
 import { formatEmploymentType } from "@/lib/formatEmploymentType";
 import { timeAgo } from "@/lib/timeAgo";
 
@@ -113,7 +114,7 @@ export default async function AdminPage() {
                   </div>
 
                     {job.notes && <p className="whitespace-pre-wrap text-sm">{job.notes}</p>}
-                    <JobAttachmentLinks files={job.attachments} />
+                    <JobAttachmentLinks files={visibleAttachments(job.attachments, process.env.SUPABASE_SECRET_KEY)} />
                     {job.voiceNoteUrl && (
                       <p className="break-all text-sm">Recording URL: {job.voiceNoteUrl}</p>
                     )}
