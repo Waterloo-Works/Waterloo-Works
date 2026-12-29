@@ -2,7 +2,8 @@ import test from "node:test";
 import { strict as assert } from "node:assert";
 import { authorize, checkDraft, isDuplicate, type Access } from "./policy.ts";
 import { validateRequest } from "./handler.ts";
-import { draftGuide, draftURL } from "./guide.ts";
+import { draftGuide, draftPrompt } from "./guide.ts";
+import { draftURL } from "./config.ts";
 import { agentMarkdown } from "../agentGuide.ts";
 import { readFileSync } from "node:fs";
 
@@ -65,7 +66,7 @@ test("reject generic copy, contacts, markup, missing facts and duplicates", () =
   assert.ok(isDuplicate(draft, [{ ...otherDraft, position: "Other", contactUrl: draft.applyUrl + "?ref=x" }]));
   assert.ok(!isDuplicate(draft, []));
 });
-const origin = new URL(draftURL).origin;
+const origin = "https://preview.waterloo.app";
 function request(body: unknown = draft, headers = {}, suffix = "") {
   return new Request(origin + "/api/job-drafts" + suffix, { method: "POST",
     headers: { origin, "Content-Type": "application/json", ...headers },
@@ -102,12 +103,12 @@ test("every draft check reauthorizes before parsing or consulting public jobs", 
   assert.doesNotMatch(await failed.text(),/private/);
 });
 test("draft instructions contain no submission, account or request data", async () => {
-  const r = draftGuide(new Request(draftURL+"?q=secret", { headers: { cookie:"private=secret" } }));
+  const r = draftGuide(new Request(origin+"/post-job?q=secret", { headers: { cookie:"private=secret" } }));
   assert.match(r.headers.get("content-type")!,/markdown/);
   const text = await r.text();
   assert.match(text,/responsibility/);
   assert.doesNotMatch(text,/secret|Bearer|ww_submit_|api\/v1/);
-  assert.equal(await draftGuide(new Request(draftURL,{method:"HEAD"})).text(),"");
+  assert.equal(await draftGuide(new Request(origin+"/post-job",{method:"HEAD"})).text(),"");
   const env = process.env.NEXT_PUBLIC_IS_PREVIEW;
   try {
     process.env.NEXT_PUBLIC_IS_PREVIEW="1";
@@ -133,25 +134,39 @@ test("preview blocks legacy job mutations and never writes through the draft han
   }
 });
 
-test("a hiring contact has no opening, address in the request, or duplicate job lookup", async () => {
-  const {readLocal,validInbox}=await import("./policy.ts");
-  const sky={name:"Skyflare",website:"https://skyflare.tech/",careersUrl:"https://skyflare.tech/careers/"};
-  const contact={kind:"CONTACT",company:sky.name,companyUrl:sky.website};
-  const actor=authorize({...user,email:"synthetic@skyflare.tech"},false,[sky]);
-  const local=readLocal({...contact,contactEmail:"test@example.org"});
-  assert.deepEqual(local.fields,contact);
-  assert.equal(validInbox(local.email,contact.companyUrl),false);
-  assert.equal(validInbox("test@example.org",draft.companyUrl),true);
-  for (const address of ["x@example.org.evil.net","x@invalid","x@example.org?bcc=other","a@example.org\nx",""]) {
-    assert.equal(validInbox(address,draft.companyUrl),false);
+// The owner's choice on general hiring contacts: remove them, and saved copies no longer pass checks.
+test("a saved hiring contact is refused with the reason, and the instructions no longer offer one", async () => {
+  const contact = { kind: "CONTACT", company: "Example Labs", companyUrl: "https://example.org" };
+  const reason = { errors: ["Waterloo no longer checks general hiring contacts. Paste a job draft instead."] };
+  for (const actor of [employer, admin]) assert.deepEqual(checkDraft(contact, actor), reason);
+  const response = await validateRequest(request(contact), async () => employer, async () => false);
+  assert.equal(response.status, 422);
+  assert.deepEqual(await response.json(), reason);
+  assert.doesNotMatch(draftPrompt + agentMarkdown(), /CONTACT|hiring contact/);
+});
+// Ask: one trusted draft address for every link, never one read from request headers.
+test("draft links follow the deployment's settings and ignore request headers", async () => {
+  const names = ["NEXT_PUBLIC_IS_PREVIEW", "NEXT_PUBLIC_APP_URL", "DRAFT_SERVICE_URL"] as const;
+  const saved = names.map(name => process.env[name]);
+  const forged = () => draftGuide(new Request("https://evil.example/post-job", {
+    headers: { host: "evil.example", "x-forwarded-host": "evil.example" },
+  })).text();
+  try {
+    process.env.NEXT_PUBLIC_IS_PREVIEW = "1";
+    process.env.NEXT_PUBLIC_APP_URL = "https://drafts.example.org";
+    delete process.env.DRAFT_SERVICE_URL;
+    assert.equal(draftURL(), "https://drafts.example.org/post-job");
+    assert.match(await forged(), /Open https:\/\/drafts\.example\.org\/post-job\?format=html /);
+    assert.doesNotMatch(await forged(), /evil\.example/);
+    // A build without drafts serves the posting form at /post-job.
+    delete process.env.NEXT_PUBLIC_IS_PREVIEW;
+    process.env.NEXT_PUBLIC_APP_URL = "https://waterloo.app";
+    process.env.DRAFT_SERVICE_URL = "https://service.example.org/draft";
+    assert.ok(agentMarkdown().includes("(https://service.example.org/draft?format=md&ref=waterloo.app)"));
+    assert.doesNotMatch(agentMarkdown(), /waterloo\.app\/post-job/);
+  } finally {
+    names.forEach((name, i) => { if (saved[i] === undefined) delete process.env[name]; else process.env[name] = saved[i]; });
   }
-  assert.deepEqual(checkDraft(contact,actor),{draft:contact});
-  assert.ok("errors" in checkDraft(contact,employer));
-  assert.ok("errors" in checkDraft({...contact,position:"Software Intern"},actor));
-  const run=(body:unknown)=>validateRequest(request(body),async()=>actor,async()=>{throw Error("No lookup for a general contact");});
-  assert.equal((await run({...contact,contactEmail:local.email})).status,422);
-  const r=await run(local.fields);
-  assert.deepEqual(await r.json(),{status:"draft",draft:contact});
 });
 test("email-only applications need role facts and cannot include contact information",async()=>{
   const {applyUrl,...fields}=draft;
@@ -159,6 +174,13 @@ test("email-only applications need role facts and cannot include contact informa
   assert.deepEqual(checkDraft(byEmail,employer),{draft:byEmail});
   for(const d of [fields,{...byEmail,applyUrl},{...byEmail,contactEmail:"test@example.org"},{...byEmail,requirement:"TBD"}]){
     assert.ok("errors" in checkDraft(d,employer));
+  }
+  const { validInbox, readLocal } = await import("./policy.ts");
+  const local = readLocal({ ...byEmail, contactEmail: "test@example.org" });
+  assert.deepEqual(local.fields, byEmail);
+  assert.equal(validInbox(local.email, draft.companyUrl), true);
+  for (const address of ["x@other.example", "x@example.org.evil.net","x@invalid","x@example.org?bcc=other","a@example.org\nx",""]) {
+    assert.equal(validInbox(address,draft.companyUrl),false);
   }
   assert.ok(isDuplicate(byEmail,[{...draft,contactUrl:null}]));
   const response=await validateRequest(request(byEmail),async()=>employer,async()=>true);

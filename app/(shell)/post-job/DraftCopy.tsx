@@ -1,21 +1,26 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { CopyButton } from "@/components/CopyButton";
-import { draftPrompt, draftURL } from "@/lib/drafts/guide";
+import { draftPrompt } from "@/lib/drafts/guide";
 
-export function DraftCopy({ prompt = false }: { prompt?: boolean }) {
+export function DraftCopy() {
   const field = useRef<HTMLParagraphElement>(null);
-  const text = prompt ? draftPrompt : draftURL;
+  const [blocked, setBlocked] = useState(false);
 
   function select() {
+    // The prompt has to be on the page before it can be selected.
+    flushSync(() => setBlocked(true));
     if (field.current) window.getSelection()?.selectAllChildren(field.current);
   }
 
-  return <div className={prompt ? "space-y-4" : "flex flex-wrap items-center gap-2 rounded-2xl border bg-card p-2 pl-4 shadow-sm"}>
-    <p ref={field} className={prompt ? "select-all whitespace-pre-line leading-relaxed text-muted-foreground" :
-      "min-w-0 flex-1 select-all break-words font-mono text-xs leading-relaxed sm:text-sm"}>{text}</p>
-    <CopyButton value={text} label={prompt ? "Copy draft instructions" : "Copy draft guide link"} onFallback={select}
-      className="bg-primary text-primary-foreground hover:bg-primary/90" />
+  return <div className="rounded-2xl border bg-card p-2 pl-4 shadow-sm">
+    <div className="flex items-center gap-2">
+      <p className="min-w-0 flex-1 text-pretty">Paste this into your AI chat with the job details.</p>
+      <CopyButton value={draftPrompt} label="Copy job draft prompt" onFallback={select}
+        className="bg-primary text-primary-foreground hover:bg-primary/90" />
+    </div>
+    {blocked && <p ref={field} className="select-all whitespace-pre-line break-words py-3 pr-2 text-sm text-muted-foreground">{draftPrompt}</p>}
   </div>;
 }
