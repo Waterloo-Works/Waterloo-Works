@@ -33,8 +33,8 @@ function loadTurnstile() {
 }
 
 /**
- * Cloudflare Turnstile for Supabase Auth's captcha protection. The check stays
- * hidden unless Cloudflare wants a click. A token works once, so `token()` hands
+ * Cloudflare Turnstile for sign-in code requests. The check stays hidden
+ * unless Cloudflare wants a click. A token works once, so `token()` hands
  * each one out once and starts the next; it gives nothing without a site key.
  */
 export function useTurnstile() {
@@ -93,10 +93,11 @@ export function useTurnstile() {
 
   const token = useCallback(async (): Promise<string | undefined> => {
     if (!siteKey) return undefined;
-    // A press without a token still charges the person's code limits, so a failed
-    // load is tried again here rather than left failed until the page reloads. It is
-    // called directly: a state update made here would wait for the sign-in transition
-    // that is waiting on this token.
+    // Where tokens are checked, a press without one is refused, and when Supabase Auth
+    // does the checking the press has already charged the person's code limits. So a
+    // failed load is tried again here rather than left failed until the page reloads.
+    // It is called directly: a state update made here would wait for the sign-in
+    // transition that is waiting on this token.
     if (failed.current) {
       failed.current = false;
       retry.current?.();
