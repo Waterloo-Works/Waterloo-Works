@@ -39,6 +39,7 @@ const chat: App[] = [
   { icon: "Cursor", name: "Cursor", detail: "One-click install from Cursor", href: cursorInstallURL },
 ];
 
+const row = "flex min-h-[3.25rem] shrink-0 items-center gap-2 rounded-[0.625rem] px-2.5 sm:gap-3";
 const pressable = "hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 // Not hover:bg-accent: the theme's light --accent is near-black, which hides the dark label.
 const footer = "w-full rounded-[0.625rem] bg-muted font-medium hover:bg-foreground/15";
@@ -54,7 +55,7 @@ function Badge({ icon, className }: { icon: Provider; className?: string }) {
 function Name({ app }: { app: App }) {
   return <>
     <Badge icon={app.icon} />
-    <span className="min-h-11 min-w-0 flex-1 content-center leading-tight">
+    <span className="min-w-0 flex-1 leading-tight">
       <span className="block truncate font-medium">{app.name}</span>
       <span className="block text-pretty text-xs text-muted-foreground">{app.detail}</span>
     </span>
@@ -72,10 +73,6 @@ function external(href: string) {
 
 export function ConnectWaterloo() {
   const [view, setView] = useState("chat");
-  // Share the prompt's 2.75rem and its 0.25rem gap across the three chat rows so switching
-  // tabs doesn't move the control under the pointer when the menu opens above its trigger.
-  const row = cn("flex items-center gap-3 rounded-[0.625rem] px-2.5",
-    view === "chat" ? "basis-[4.25rem]" : "basis-[3.25rem]");
   // Text the clipboard refused, shown selected for copying by hand; n re-selects on each refusal.
   const [manual, setManual] = useState<{ text: string; n: number }>();
   const manualField = useRef<HTMLTextAreaElement>(null);
@@ -94,9 +91,10 @@ export function ConnectWaterloo() {
       <span className="whitespace-nowrap">Connect</span>
       <ChevronDown size={16} aria-hidden className="opacity-70 transition-transform group-data-[state=open]:rotate-180" />
     </PopoverTrigger>
-    {/* Chromium scrolls a focused control only until its border box meets the panel's edge, which hid
-        the bottom of the prompt's 2px focus ring in a short window; scroll-py-1.5 keeps p-1.5's room. */}
-    <PopoverContent align="start" sideOffset={8} collisionPadding={16} aria-label="Connect Waterloo to your AI app"
+    {/* Prefer the space above the homepage trigger: below it, AI Chat can fit but the prompt gets
+        cut off on switching. Radix flips below the trigger near the top of Explore.
+        Scroll padding keeps the prompt's focus ring in view when Chromium scrolls it into place. */}
+    <PopoverContent side="top" align="start" sideOffset={8} collisionPadding={16} aria-label="Connect Waterloo to your AI app"
       className="flex max-h-[var(--radix-popover-content-available-height)] w-[min(23.25rem,100vw-2rem)] scroll-py-1.5 flex-col gap-1 overflow-y-auto rounded-2xl p-1.5 text-left text-foreground">
       {/* Glisse reserves space beyond the track for refraction. Clip it at the panel's padding edge
           (-mx matches p-1.5): unlike hidden, clip can't scroll sideways on focus or a swipe. */}
