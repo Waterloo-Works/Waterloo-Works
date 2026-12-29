@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { authAction, authMessages } from "./mail.ts";
 import { chargeOutcome, codeBuckets, refusalMessage, requestAfterCheck, signInPassCovers } from "./codeRequest.ts";
 
-// A slow Turnstile check must not start the 10-minute countdown early.
 test("a delayed check starts the countdown at the send", async () => {
   const started = 1_700_000_000_000;
   const delay = 30_000;
@@ -25,7 +24,6 @@ test("a delayed check starts the countdown at the send", async () => {
   assert.equal(outcome.expiresAt, started + delay + 10 * 60 * 1000);
 });
 
-// A refused send must not restart the countdown.
 test("a refused send has no countdown", async () => {
   const limited = await requestAfterCheck(async () => "token-from-check", () => 5_000, async () => "limited");
   const failed = await requestAfterCheck(async () => "token-from-check", () => 5_000, async () => "failed");
@@ -33,7 +31,6 @@ test("a refused send has no countdown", async () => {
   assert.equal(failed.expiresAt, undefined);
 });
 
-// The two refusals the page can show are different sentences.
 test("a limit and a charge fault are different errors", () => {
   assert.equal(chargeOutcome(new Error("RATE_LIMIT")), "limited");
   assert.equal(chargeOutcome(new Error("connect ECONNREFUSED")), "failed");
