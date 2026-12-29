@@ -35,21 +35,12 @@ export default async function AdminPage() {
 
   return (
     <main className="mx-auto max-w-6xl px-6 py-12">
-      <div className="mb-8">
-        <h1 className="font-header text-3xl md:text-4xl font-semibold tracking-tight text-foreground mb-2">Admin Dashboard</h1>
-        <p className="font-body text-muted-foreground">Review and approve job submissions</p>
-      </div>
+      <h1 className="font-header text-3xl md:text-4xl font-semibold tracking-tight text-foreground mb-8">Admin Dashboard</h1>
 
       <div>
         <h2 className="text-xl font-header font-semibold text-foreground mb-4">Pending Submissions ({pendingJobs.length})</h2>
 
-        {pendingJobs.length === 0 ? (
-          <div className="text-center py-20 rounded-2xl bg-card ring-1 ring-border">
-            <div className="inline-block w-16 h-16 bg-muted rounded-full mb-4" />
-            <h3 className="font-header text-xl text-foreground mb-2">No pending submissions</h3>
-            <p className="font-body text-muted-foreground">All job submissions have been reviewed</p>
-          </div>
-        ) : (
+        {pendingJobs.length > 0 && (
           <div className="space-y-4">
             {pendingJobs.map((job) => (
               <div key={job.id} className="rounded-2xl bg-card p-6 ring-1 ring-border shadow-sm">

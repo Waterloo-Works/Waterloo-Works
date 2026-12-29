@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import { CampusGoose } from "@/components/CampusGoose";
 import { Skeleton, SkeletonLine as Line } from "@/components/ui/skeleton";
 import ExploreHeader from "@/components/ExploreHeader";
 import ExploreQuickSearches from "@/components/ExploreQuickSearches";
@@ -165,8 +166,8 @@ function CompanySkeleton() {
   );
 }
 
-// Every other page in the shell: a title, a lead paragraph and a few sections, in the narrow column
-// most of them use.
+// A page without its own loading view: a title, a lead paragraph and a few sections, in the narrow
+// column most of them use.
 function PageSkeleton() {
   return (
     <div data-skeleton role="status" className="mx-auto w-full max-w-3xl px-5 py-6 sm:px-10 sm:py-10">
@@ -190,6 +191,33 @@ function PageSkeleton() {
 
 const companyPage = /^\/companies\/[^/]+$/;
 
+// The title and goose are the page's own, so they do not jump when the list arrives.
+function AgentsSkeleton() {
+  return (
+    <div data-skeleton role="status" className="mx-auto w-full min-w-0 max-w-3xl px-5 py-6 sm:px-10 sm:py-10">
+      <Loading label="Loading…" />
+      <div aria-hidden>
+        <header className="mb-6 grid grid-cols-[1fr_35%] items-center gap-x-4">
+          <h1 className="self-center font-header text-4xl tracking-tight-04 sm:text-h2">For agents</h1>
+          <CampusGoose scene="search" className="w-full" />
+        </header>
+        <div className="flex items-center gap-2 rounded-2xl border bg-card p-1.5 pl-4">
+          <Line box="h-9 min-w-0 flex-1" bar="h-3.5 w-48" />
+          <Skeleton className="size-11 shrink-0 rounded-full" />
+        </div>
+        <div className="mt-3 overflow-hidden rounded-2xl border bg-card">
+          {["w-24", "w-16", "w-20", "w-14", "w-24", "w-28", "w-16", "w-16", "w-28"].map((width, row) => (
+            <div key={row} className="flex h-12 items-center gap-3 px-4">
+              <Skeleton className="size-6 shrink-0" />
+              <Line box="h-5 min-w-0 flex-1" bar={"h-3.5 " + width} />
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // The loading view for whichever page is on its way. The app router has already moved to the new
 // address when a loading view mounts, so the path names the page that is loading.
 export function RouteSkeleton() {
@@ -199,5 +227,6 @@ export function RouteSkeleton() {
   if (path === "/job-search") return <JobSearchSkeleton />;
   if (path === "/companies") return <CompaniesSkeleton />;
   if (companyPage.test(path)) return <CompanySkeleton />;
+  if (path === "/agents") return <AgentsSkeleton />;
   return <PageSkeleton />;
 }
