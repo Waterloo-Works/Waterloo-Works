@@ -6,7 +6,7 @@ import posthog from "posthog-js";
 import { useState } from "react";
 import { formatEmploymentType } from "@/lib/formatEmploymentType";
 import { kinds } from "@/lib/listings";
-import { jobSubmission, type JobAttachment, type SavedJob } from "@/lib/postings/attachments";
+import { jobSubmission, openedSaved, type JobAttachment, type SavedJob } from "@/lib/postings/attachments";
 import { examplePosting, exampleRefusal } from "@/lib/postings/examplePosting";
 import { JobAttachments } from "./JobAttachments";
 
@@ -36,6 +36,7 @@ const field = `block ${control}`;
 export default function JobForm({ mode, initialData, attachmentsOffered }: JobFormProps & { attachmentsOffered: boolean }) {
   const router = useRouter();
   const jobId = initialData?.id;
+  const [opened] = useState(() => openedSaved(initialData, attachmentsOffered));
   const [files, setFiles] = useState<(JobAttachment | File)[]>(attachmentsOffered ? initialData?.attachments ?? [] : []);
   const [checking, setChecking] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -80,7 +81,7 @@ export default function JobForm({ mode, initialData, attachmentsOffered }: JobFo
       const response = await fetch("/api/jobs/submit", {
         method: "POST",
         headers: { "X-Waterloo-Job": "save" },
-        body: jobSubmission(raw, files, initialData),
+        body: jobSubmission(raw, files, opened),
       });
       if (response.status === 401) {
         router.push("/login?next=/post-job");

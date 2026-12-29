@@ -45,6 +45,11 @@ export function visibleAttachments<T>(files: T[], secretKey: string | undefined)
   return filesOffered(secretKey) ? files : [];
 }
 
+// The saved list a form opened with. A refresh can later give the page files the form never showed; those must not become removals.
+export function openedSaved(initial: SavedJob | undefined, offered: boolean) {
+  return initial && (offered ? initial : { ...initial, attachments: [] });
+}
+
 export function jobSubmission(fields: object, files: (JobAttachment | File)[], saved?: SavedJob) {
   const form = new FormData();
   form.set("fields", JSON.stringify(fields));

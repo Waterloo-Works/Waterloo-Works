@@ -70,14 +70,14 @@ test("replacing or clearing the example is accepted, and an edit is not treated 
   const saved = { id: "product-designer", revision: "2026-10-14T17:00:00.000Z", attachments: [] };
   const body = jobSubmission(examplePosting, [], saved);
   const form = await new Request("http://localhost/api/jobs/submit", { method: "POST", body }).formData();
-  const edit = await readJobSubmission(form, { updatedAt: new Date(saved.revision), attachments: [] });
+  const edit = await readJobSubmission(form, { updatedAt: new Date(saved.revision), attachments: [] }, true);
   assert.equal("fields" in edit && edit.fields.company, examplePosting.company);
 });
 
 test("a new submission of the example is rejected before it is stored", async () => {
   const body = jobSubmission(examplePosting, []);
   const form = await new Request("http://localhost/api/jobs/submit", { method: "POST", body }).formData();
-  assert.deepEqual(await readJobSubmission(form, null), {
+  assert.deepEqual(await readJobSubmission(form, null, true), {
     status: 400,
     error: "Replace the example company, website, hiring contact, application link, minimum salary, maximum salary and description.",
   });
