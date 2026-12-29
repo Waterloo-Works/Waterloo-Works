@@ -50,9 +50,10 @@ export function openedSaved(initial: SavedJob | undefined, offered: boolean) {
   return initial && (offered ? initial : { ...initial, attachments: [] });
 }
 
-// A form opened with the key unset adopts the saved list once the key returns, when the page shows the same revision and the form holds no files yet.
-export function adoptedSaved(opened: SavedJob | undefined, latest: SavedJob | undefined, shownFiles: number, hiddenAtOpen: boolean) {
-  if (!hiddenAtOpen || !latest || !opened || opened === latest || opened.revision !== latest.revision || shownFiles > 0) return null;
+// A form opened with the key unset adopts the saved list once the key returns: the page shows the same revision, the form has no saved files yet and shows none. After adoption the baseline holds files, so a later refresh cannot restore what the poster removed.
+export function adoptedSaved(opened: SavedJob | undefined, latest: SavedJob | undefined, shownFiles: number, offered: boolean) {
+  if (!offered || !latest || !opened || opened === latest || opened.revision !== latest.revision) return null;
+  if (opened.attachments.length > 0 || shownFiles > 0 || latest.attachments.length === 0) return null;
   return latest;
 }
 

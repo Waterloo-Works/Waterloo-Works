@@ -36,17 +36,14 @@ const field = `block ${control}`;
 export default function JobForm({ mode, initialData, attachmentsOffered }: JobFormProps & { attachmentsOffered: boolean }) {
   const router = useRouter();
   const jobId = initialData?.id;
-  // Cleared once the saved files are adopted, so a later refresh cannot restore files the poster removed.
-  const [hiddenAtOpen, setHiddenAtOpen] = useState(!attachmentsOffered);
   const [opened, setOpened] = useState(() => openedSaved(initialData, attachmentsOffered));
   const [files, setFiles] = useState<(JobAttachment | File)[]>(attachmentsOffered ? initialData?.attachments ?? [] : []);
   useEffect(() => {
-    const adopted = adoptedSaved(opened, initialData, files.length, hiddenAtOpen && attachmentsOffered);
+    const adopted = adoptedSaved(opened, initialData, files.length, attachmentsOffered);
     if (!adopted) return;
-    setHiddenAtOpen(false);
     setOpened(adopted);
     setFiles(adopted.attachments);
-  }, [attachmentsOffered, initialData, files.length, opened, hiddenAtOpen]);
+  }, [attachmentsOffered, initialData, files.length, opened]);
   const [checking, setChecking] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
