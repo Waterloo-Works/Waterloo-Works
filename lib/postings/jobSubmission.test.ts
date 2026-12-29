@@ -128,3 +128,17 @@ test("activating attachments on an open edit adopts the saved files of the same 
   assert.equal(adoptedSaved(openedSaved(saved, true), saved, 0, false), null);
   assert.equal(adoptedSaved(opened, saved, 1, true), null);
 });
+
+test("a later refresh after activation cannot restore files the poster removed", async () => {
+  const opened = openedSaved({ ...saved, attachments: [] }, false);
+  // The form adopts once: after that its hidden flag is cleared, as JobForm does.
+  let hiddenAtOpen = true;
+  const adopted = adoptedSaved(opened, saved, 0, hiddenAtOpen);
+  assert.ok(adopted);
+  hiddenAtOpen = false;
+  // A later refresh delivers a distinct object with the same revision and the form now shows no files.
+  const laterRefresh = { ...saved, attachments: saved.attachments.map(file => ({ ...file })) };
+  assert.equal(adoptedSaved(adopted, laterRefresh, 0, hiddenAtOpen), null);
+  const form = await multipart(jobSubmission(fields, [], adopted));
+  assert.deepEqual(form.getAll("remove"), saved.attachments.map(file => file.id));
+});
