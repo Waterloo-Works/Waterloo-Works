@@ -10,5 +10,6 @@ export function importJob(link: unknown) {
   return importJobWith(link, {
     get,
     userAgent: globalThis.navigator?.userAgent,
+    capability: process.env.JOB_IMPORT_EGRESS,
   });
 }

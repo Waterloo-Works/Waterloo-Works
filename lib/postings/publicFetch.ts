@@ -13,11 +13,13 @@ function request(get: Get, url: string, accept: string, signal: AbortSignal) {
   });
 }
 
-// A deployed Worker refuses direct IP fetches with error 1003 at the edge, which also refuses names
-// resolving to private ranges. Local workerd and Node have neither guard, so anything else fails closed.
+// Local workerd reports the same user agent and reaches private addresses, so nothing a response says can
+// open this. The capability is a Worker secret that only a deployed Worker holds. The probe then checks that
+// the edge itself refuses a direct IP fetch, which it does with error 1003.
+export const edgeCapability = "cloudflare-public";
 const verified = new WeakSet<Get>();
-export async function publicEgress(get: Get, userAgent: string | undefined, signal: AbortSignal) {
-  if (userAgent !== "Cloudflare-Workers") return false;
+export async function publicEgress(get: Get, userAgent: string | undefined, capability: string | undefined, signal: AbortSignal) {
+  if (userAgent !== "Cloudflare-Workers" || capability !== edgeCapability) return false;
   if (verified.has(get)) return true;
   try {
     const res = await request(get, "http://192.0.2.1/", "text/plain",
@@ -103,6 +105,12 @@ async function follow(get: Get, start: URL, accept: string, signal: AbortSignal,
   }
 }
 
+// Unreserved characters compare equal however they are encoded.
+const canonical = (path: string) => path.replace(/%([0-9a-f]{2})/gi, (escape, hex) => {
+  const char = String.fromCharCode(parseInt(hex, 16));
+  return /[\w.~-]/.test(char) ? char : escape.toUpperCase();
+});
+
 // RFC 9309 matching without regular expressions, so a hostile rule cannot backtrack.
 function ruleMatches(rule: string, path: string) {
   const anchored = rule.endsWith("$");
@@ -122,7 +130,7 @@ export function robotsAllows(robots: string, path: string) {
   type Group = { agents: string[]; rules: { allow: boolean; path: string }[] };
   const groups: Group[] = [];
   let group: Group | undefined, naming = false;
-  for (const line of robots.split(/\r?\n|\r/).slice(0, 4000)) {
+  for (const line of robots.split(/\r?\n|\r/)) {
     const [, field, value] = /^\s*([a-z-]+)\s*:\s*([^#]*)/i.exec(line) ?? [];
     if (!field) continue;
     const key = field.toLowerCase(), text = value.trim();
@@ -132,14 +140,14 @@ export function robotsAllows(robots: string, path: string) {
       naming = true;
     } else if (key === "allow" || key === "disallow") {
       naming = false;
-      if (group && text && text.length <= 500) group.rules.push({ allow: key === "allow", path: text });
+      if (group && text) group.rules.push({ allow: key === "allow", path: canonical(text) });
     }
   }
   let mine = groups.filter(g => g.agents.includes(botName));
   if (!mine.length) mine = groups.filter(g => g.agents.includes("*"));
   let best = { allow: true, length: 0 };
   for (const rule of mine.flatMap(g => g.rules)) {
-    if (!ruleMatches(rule.path, path)) continue;
+    if (!ruleMatches(rule.path, canonical(path))) continue;
     if (rule.path.length > best.length || (rule.path.length === best.length && rule.allow))
       best = { allow: rule.allow, length: rule.path.length };
   }
@@ -152,11 +160,14 @@ export async function getPage(get: Get, start: URL, signal: AbortSignal) {
     let rules = robots.get(url.origin);
     if (rules === undefined) {
       const { res } = await follow(get, new URL("/robots.txt", url.origin), "text/plain", signal, async () => {});
-      if (res.status === 200) rules = await readCapped(res, 500_000, signal, true);
+      // A missing file permits reading; a challenge, a refusal or a failing server does not.
+      if (res.headers.has("cf-mitigated") || res.status >= 500 || [401, 403, 429].includes(res.status)) {
+        await res.body?.cancel();
+        throw new ImportError("denied");
+      }
+      if (res.status === 200) rules = await readCapped(res, 500_000, signal);
       else {
         await res.body?.cancel();
-        // A missing file permits reading; a refusing or failing server does not.
-        if (res.status >= 500 || res.status === 429) throw new ImportError("denied");
         rules = "";
       }
       robots.set(url.origin, rules);

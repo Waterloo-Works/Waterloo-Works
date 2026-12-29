@@ -15,7 +15,8 @@ const blockMarker = /^((?:\d+[.)] )*)((?:#{1,6}|[-+])(?= |$)|(?:- ?){3,}$|(?:_ ?
 export function cleanText(value: string) {
   let s = value.normalize("NFKC").replace(/\p{Cf}/gu, "").replace(/[\s\p{Cc}]+/gu, " ").trim();
   if (!s || unsafe.test(s)) return "";
-  s = s.replace(/!?\[([^\]\[]{0,500})\]\([^)]*\)/g, "$1")
+  // A destination stops at "[", so a run of unclosed links is scanned once.
+  s = s.replace(/!?\[([^\]\[]{0,500})\]\([^)\[]*\)/g, "$1")
     .replace(/(?:https?:\/\/|mailto:|tel:|www\.)\S+/gi, "")
     .replace(/\S{1,120}\s*(?:@|\[at\])\s*\S+/gi, "")
     .replace(/(?:\+?\d[\s().-]*){10,15}/g, "")
@@ -32,10 +33,13 @@ function hidden(el: Tree.Element) {
     (name === "class" && /(?:^|\s)(?:sr-only|hidden|visually-hidden)(?:\s|$)/i.test(value)));
 }
 
-export function descriptionMarkdown(input: string) {
+// `bounded` is for text read from a pasted link; saved listings keep every line they had.
+export function descriptionMarkdown(input: string, bounded = false) {
   if (!input || input.length > 160_000) return "";
-  const html = /<\/?[a-z][^>]*>/i.test(input);
-  return markdown(html ? parseBounded(input, true)?.childNodes ?? [] : input.split(/\r?\n/));
+  // Two linear scans: one expression for a whole tag rescans the text from every unterminated "<".
+  const tag = input.search(/<\/?[a-z]/i);
+  if (tag < 0 || input.indexOf(">", tag) < 0) return markdown(input.split(/\r?\n/));
+  return markdown(bounded ? parseBounded(input, true)?.childNodes ?? [] : parseFragment(input).childNodes);
 }
 
 // Parsed nodes, or plain text lines. `skip` drops page furniture that is visible but not the role.
@@ -43,8 +47,7 @@ export function markdown(input: Tree.ChildNode[] | string[], skip?: (el: Tree.El
   const lines: string[] = [];
   let buffer = "", heading = false, strong = false, bullet = 0;
   function flush() {
-    // Link removal below rescans from every "[", so one line cannot be a whole document.
-    const raw = buffer.trim().slice(0, 10_000);
+    const raw = buffer.trim();
     const title = heading || (strong && raw.length < 100) || /^#{1,6}\s+/.test(raw);
     const list = bullet || (/^[-*•]\s/.test(raw) ? 1 : 0);
     const text = cleanText(raw.replace(/^#{1,6}\s+|^[-*•]\s+|^\*\*|\*\*$/g, ""));
@@ -193,25 +196,29 @@ export function decodeEntities(value: string) {
 
 export type Posting = Record<string, unknown>;
 
-// Every JobPosting on the page, including ones nested in arrays and @graph.
+// Every JobPosting on the page, however deeply nested. Undefined when some of the markup could not be
+// searched, since what was skipped might be a second or an expired role.
 export function jobPostings(all: Tree.Element[]) {
   const found: Posting[] = [];
+  let seen = 0;
   for (const el of all) {
-    if (el.tagName !== "script" || attribute(el, "type")?.toLowerCase() !== "application/ld+json") continue;
+    if (el.tagName !== "script" || !attribute(el, "type")?.toLowerCase().startsWith("application/ld+json")) continue;
     const raw = el.childNodes[0];
-    if (!raw || !("value" in raw) || raw.value.length > 500_000) continue;
+    if (!raw || !("value" in raw)) continue;
+    if (raw.value.length > 500_000) return;
     let json: unknown;
-    try { json = JSON.parse(raw.value); } catch { continue; }
+    try { json = JSON.parse(raw.value); } catch {
+      if (raw.value.includes("JobPosting")) return;
+      continue;
+    }
     const queue: unknown[] = [json];
-    for (let i = 0; i < queue.length && i < 500; i++) {
-      const item = queue[i];
-      if (Array.isArray(item)) queue.push(...item.slice(0, 500));
-      else if (item && typeof item === "object") {
-        const node = item as Posting;
-        if ([node["@type"]].flat().includes("JobPosting")) found.push(node);
-        else if (node["@graph"]) queue.push(node["@graph"]);
-        else if (node.mainEntity) queue.push(node.mainEntity);
-      }
+    while (queue.length) {
+      const item = queue.pop();
+      if (!item || typeof item !== "object") continue;
+      if (++seen > 5_000) return;
+      const node = item as Posting;
+      if (!Array.isArray(item) && [node["@type"]].flat().includes("JobPosting")) found.push(node);
+      else for (const value of Object.values(node)) if (value && typeof value === "object") queue.push(value);
     }
   }
   return found;

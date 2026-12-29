@@ -5,7 +5,7 @@ import { checkLink } from "./jobLink.ts";
 import { sourceFor } from "./sources.ts";
 
 export type Provider = {
-  method: Method; api: string; max: number; id: string; page: string;
+  method: Method; api: string; max: number; tenant: string; id: string; page: string;
   read(data: unknown): JobFacts;
 };
 type Row = Record<string, unknown>;
@@ -48,7 +48,7 @@ export function providerFor(url: URL): Provider | "board" | undefined {
 
 function lever(apiHost: string, page: string, site: string, id: string): Provider {
   return {
-    method: "lever-api", id, page, max: 1_000_000,
+    method: "lever-api", tenant: site, id, page, max: 1_000_000,
     api: "https://" + apiHost + "/v0/postings/" + site + "/" + id,
     read(data) {
       const job = record(data), categories = record(job.categories), pay = record(job.salaryRange);
@@ -58,7 +58,7 @@ function lever(apiHost: string, page: string, site: string, id: string): Provide
       const html = [string(job.description), ...list(job.lists).map(l =>
         "<h3>" + escape(string(l.text)) + "</h3><ul>" + string(l.content) + "</ul>"),
         string(job.additional), string(job.salaryDescription)].join("");
-      const name = title(job.text), description = descriptionMarkdown(html) || undefined;
+      const name = title(job.text), description = descriptionMarkdown(html, true) || undefined;
       const interval = pay.interval === "per-year-salary" ? "YEAR" : pay.interval === "per-hour-wage" ? "HOUR" : undefined;
       return {
         title: name, description, applyUrl: page,
@@ -70,16 +70,19 @@ function lever(apiHost: string, page: string, site: string, id: string): Provide
   };
 }
 
-// Greenhouse states no unit beside its cents, so the employer's own heading or note must.
+// Greenhouse states no unit beside its cents, so the employer's words must tie one to the pay itself.
+const yearly = /\b(?:annual(?:ized)?|yearly) (?:base )?(?:salary|pay|wage|compensation)\b|\b(?:salary|pay|wage)(?: range)?(?: is)?[ :(,-]{0,3}(?:per (?:year|annum)|annual(?:ly)?|yearly)\b/i;
+const hourly = /\bhourly (?:base )?(?:rate|pay|wage|salary|range)\b|\b(?:salary|pay|wage|rate)(?: range)?(?: is)?[ :(,-]{0,3}(?:hourly|per hour)\b/i;
+const dollars = (cents: unknown) => cents === undefined || cents === null ? undefined
+  : Number.isSafeInteger(cents) ? (cents as number) / 100 : "not cents";
+
 function greenhousePay(name: string, ranges: Row[]): Cash | undefined {
   const found = new Set<string>();
   let cash: Cash | undefined;
   for (const range of ranges) {
-    const note = string(range.title) + ". " + (descriptionMarkdown(decodeEntities(string(range.blurb))) || "");
-    const yearly = /\bannual(?:ized|ly)?\b|\bper (?:year|annum)\b|\byearly\b/i.test(note);
-    const hourly = /\bhourly\b|\bper hour\b|\/\s?h(?:ou)?r\b/i.test(note);
-    const period = yearly === hourly ? undefined : yearly ? "YEAR" : "HOUR";
-    const dollars = (cents: unknown) => Number.isSafeInteger(cents) ? (cents as number) / 100 : cents;
+    const note = string(range.title) + ". " + descriptionMarkdown(decodeEntities(string(range.blurb)), true);
+    const year = yearly.test(note), hour = hourly.test(note);
+    const period = year === hour ? undefined : year ? "YEAR" : "HOUR";
     cash = notBasePay(name, note) ? undefined
       : cashFrom(dollars(range.min_cents), dollars(range.max_cents), range.currency_type, period);
     found.add(JSON.stringify(cash ?? null));
@@ -89,7 +92,7 @@ function greenhousePay(name: string, ranges: Row[]): Cash | undefined {
 
 function greenhouse(page: string, token: string, id: string): Provider {
   return {
-    method: "greenhouse-api", id, page, max: 1_000_000,
+    method: "greenhouse-api", tenant: token, id, page, max: 1_000_000,
     api: "https://boards-api.greenhouse.io/v1/boards/" + token + "/jobs/" + id + "?pay_transparency=true",
     read(data) {
       const job = record(data);
@@ -103,7 +106,7 @@ function greenhouse(page: string, token: string, id: string): Provider {
       if (String(job.id) !== id || !own) throw new ImportError("mismatch");
       if (Date.parse(string(job.application_deadline)) < Date.now()) throw new ImportError("closed");
       const name = title(job.title);
-      const description = descriptionMarkdown(decodeEntities(string(job.content))) || undefined;
+      const description = descriptionMarkdown(decodeEntities(string(job.content)), true) || undefined;
       return {
         title: name, description, applyUrl: listed.href,
         company: plain(job.company_name, 120),
@@ -140,7 +143,7 @@ function ashbyPay(name: string, compensation: Row, description: string): { cash?
 function ashby(board: string, id: string): Provider {
   const page = "https://jobs.ashbyhq.com/" + board + "/" + id;
   return {
-    method: "ashby-api", id, page, max: 8_000_000,
+    method: "ashby-api", tenant: board, id, page, max: 8_000_000,
     api: "https://api.ashbyhq.com/posting-api/job-board/" + board + "?includeCompensation=true",
     read(data) {
       const jobs = record(data).jobs;
@@ -151,7 +154,7 @@ function ashby(board: string, id: string): Provider {
       if (matches.length > 1 || job.jobUrl !== page) throw new ImportError("mismatch");
       if (job.isListed !== true) throw new ImportError("closed");
       const name = title(job.title);
-      const description = descriptionMarkdown(string(job.descriptionHtml)) || undefined;
+      const description = descriptionMarkdown(string(job.descriptionHtml), true) || undefined;
       return {
         title: name, description, applyUrl: page,
         location: plain(job.location),

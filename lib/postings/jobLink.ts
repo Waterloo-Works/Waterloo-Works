@@ -1,7 +1,8 @@
 // Which links may leave the server. Address syntax only: the Cloudflare edge enforces where a name resolves.
 const ownHosts = /(?:^|\.)(?:waterloo\.app|waterloo\.works|workers\.dev|supabase\.co)$/;
 const privateNames = /\.(?:local|localhost|internal|intranet|lan|home|corp|private|arpa|test|invalid|example|onion)$/;
-const secret = /^(?:access_?token|refresh_?token|id_token|token|auth|authorization|api_?key|key|secret|client_secret|password|passwd|pwd|sig|signature|session|session_?id|sid|jwt|otp|code|email|x-amz-.*|x-goog-.*)$/i;
+// Compared without case or separators, so api-key, auth_token and clientSecret are all caught.
+const secret = /(?:token|secret|password|passwd|apikey|accesskey|signature|credentials?|sessionid)$|^(?:auth.*|key|pwd|sig|sid|session|jwt|otp|code|email|xamz.*|xgoog.*)$/;
 const tracking = /^(?:utm_.*|lever-.*|mc_[ce]id|gclid|fbclid|msclkid|dclid|_ga|_gl|ref|referrer|referer|source|src|gh_src|trk|trackingid|refid)$/i;
 
 export function checkLink(raw: unknown): URL | undefined {
@@ -16,7 +17,7 @@ export function checkLink(raw: unknown): URL | undefined {
       ownHosts.test(host) || privateNames.test(host)) return;
   const fragment = new URLSearchParams(url.hash.replace(/^#(?:[^?]*\?|\/)?/, ""));
   for (const [name, value] of [...url.searchParams, ...fragment]) {
-    if (secret.test(name) || /^eyJ[\w-]{10,}\./.test(value)) return;
+    if (secret.test(name.toLowerCase().replace(/[^a-z0-9]/g, "")) || /^eyJ[\w-]{10,}\./.test(value)) return;
   }
   for (const name of [...url.searchParams.keys()]) if (tracking.test(name)) url.searchParams.delete(name);
   url.hash = "";
@@ -25,6 +26,8 @@ export function checkLink(raw: unknown): URL | undefined {
 
 // The same role page, ignoring scheme, tracking, parameter order and a trailing slash.
 export function roleKey(value: string | URL, base?: URL) {
+  // Page metadata reaches here; the loops below cost the square of its length.
+  if (typeof value === "string" && value.length > 2000) return "";
   try {
     const url = new URL(value, base);
     for (const name of [...url.searchParams.keys()]) if (tracking.test(name)) url.searchParams.delete(name);

@@ -103,3 +103,7 @@ To switch back to the new code:
 Dropping the pay columns loses the currency, period and equity of those jobs.
 
 Base pay is optional on the posting form. Admin review flags a job with no base pay or only one end of a range, so a reviewer can check local disclosure rules. `lib/postings/pay.ts` holds the accepted values and the display format.
+
+## Job link import
+
+`lib/postings/importJob.server.ts` reads one public job link into suggestions for the posting form. It fetches only from a deployed Cloudflare Worker that has the secret `JOB_IMPORT_EGRESS` set to `cloudflare-public`; everywhere else it answers `unavailable-here`. Set it once on a deployed Worker with `npx wrangler secret put JOB_IMPORT_EGRESS --config <the Worker's config>`. Never set it in `.dev.vars` or another local environment: local Workers can reach private network addresses.

@@ -7,13 +7,14 @@ import {
 import { cashFrom, employment, fold, ImportError, notBasePay, plain, type JobFacts, type Method } from "./jobFacts.ts";
 import { checkLink, roleKey } from "./jobLink.ts";
 
-const closed = /no longer accepting applications|applications? (?:are|is) (?:now )?closed|(?:position|job|role) (?:has been|is now) (?:filled|closed)|(?:this|the) (?:job|position|role|posting|listing|opportunity) (?:has expired|is no longer (?:available|open|active))/i;
-const social = /(?:^|\.)(?:linkedin|facebook|twitter|x|instagram|youtube|glassdoor|crunchbase|wellfound|indeed|lever|ashbyhq|greenhouse)\.(?:com|co|io)$/;
-const generic = /^(?:careers?|jobs?|open (?:roles|positions)|current openings|join (?:us|our team)|work with us|sign in|log in)$/i;
+const closed = /this (?:job|position|role|posting|listing|opportunity) (?:is|has been)(?: now)? closed|no longer accepting applications|applications? (?:are|is) (?:now )?closed|(?:position|job|role) (?:has been|is now) (?:filled|closed)|(?:this|the) (?:job|position|role|posting|listing|opportunity) (?:has expired|is no longer (?:available|open|active))/i;
+const social = /(?:^|\.)(?:linkedin|facebook|twitter|x|instagram|youtube|wikipedia|wikidata|glassdoor|crunchbase|wellfound|indeed|lever|ashbyhq|greenhouse)\.(?:com|co|io)$/;
+const generic = /^(?:(?:careers?|jobs?|open (?:roles|positions)|current openings)(?: (?:at|with) .{1,80})?|join (?:us|our team)|work with us|sign in|log in)$/i;
 const jobSignals = /responsibilit|requirements?\b|qualifications?\b|what you(?:['’]ll| will)|about (?:the|this) (?:role|job|position|opportunity)|how to apply|apply (?:now|for this)/i;
-const roleLink = /\/(?:jobs?|careers?|positions?|openings?)\/[^?#]*(?:\d{4}|[a-f0-9]{8}-[a-f0-9]{4})|[?&]gh_jid=\d/i;
+const roleLink = /\/(?:jobs?|careers?|positions?|openings?|roles?)\/(?!(?:benefits|culture|life|teams?|how-we-hire[\w-]*|values|faq)\b)[^/?#]|[?&]gh_jid=\d/i;
 const furniture = /(?:^|[\s_-])(?:cookie|consent|related|similar|breadcrumbs?|share|sharing|newsletter|subscribe|other-jobs|more-jobs)(?:$|[\s_-])/i;
 
+const separator = /\s+[|@·–—-]\s+|\s+at\s+/g;
 const record = (value: unknown): Posting => value && typeof value === "object" && !Array.isArray(value) ? value as Posting : {};
 const text = (value: unknown, max?: number) => typeof value === "string" ? plain(decodeEntities(value), max) : undefined;
 
@@ -26,6 +27,9 @@ export function readPage(html: string, url: URL, now = Date.now()): { job: JobFa
   const shown = visibleText(body);
   if (closed.test(shown) || url.searchParams.get("error") === "true") throw new ImportError("closed");
 
+  if (all.some(el => el.tagName === "input" && attribute(el, "type")?.toLowerCase() === "password" && visible(el)))
+    throw new ImportError("denied");
+
   const meta = (property: string) => all.find(el => el.tagName === "meta" && attribute(el, "property") === property);
   const canonical = all.find(el => el.tagName === "link" && attribute(el, "rel")?.toLowerCase() === "canonical");
   const ogUrl = meta("og:url");
@@ -35,15 +39,25 @@ export function readPage(html: string, url: URL, now = Date.now()): { job: JobFa
   const titleElement = all.find(el => el.tagName === "title");
   const documentTitle = titleElement ? visibleText(titleElement) : "";
   const socialTitle = meta("og:title");
-  const headTitles = [documentTitle, (socialTitle && attribute(socialTitle, "content")) || ""];
+  const headTitles = [documentTitle, (socialTitle && attribute(socialTitle, "content")) || ""].map(t => t.slice(0, 1_000));
+  const shownHeadings = (tag: string) => all.filter(el => el.tagName === tag && visible(el))
+    .map(el => visibleText(el).slice(0, 1_000));
   const h1 = all.filter(el => el.tagName === "h1" && visible(el));
-  const headings = [...headTitles, ...all.filter(el => /^h[12]$/.test(el.tagName) && visible(el)).map(visibleText)];
-  // A title matches a whole heading or a whole part of one, never a fragment of a longer role name.
-  const headed = (title: string) => headings.some(h => [h, ...h.split(/\s+[|@·–—-]\s+|\s+at\s+/)]
-    .some(part => fold(part) === fold(title)));
+  // A title matches a whole heading, or everything on one side of a separator in it, never a fragment of
+  // a longer role name. The title may itself hold a separator, as in "Engineer - Platform | Acme".
+  const sides = (heading: string) => [heading, ...heading.split(separator), ...Array.from(heading.matchAll(separator))
+    .flatMap(cut => [heading.slice(0, cut.index), heading.slice(cut.index + cut[0].length)])];
+  const matches = (headings: string[], title: string) =>
+    headings.some(heading => sides(heading).some(side => fold(side) === fold(title)));
+  // The page's own headline outranks its head metadata, which only stands in for a page without one.
+  const headed = (title: string) => {
+    const primary = [shownHeadings("h1"), shownHeadings("h2"), headTitles].find(list => list.length)!;
+    return matches(primary, title);
+  };
 
   const postings = jobPostings(all);
-  if (postings.length > 1) throw new ImportError("not-one-job");
+  if (!postings) throw new ImportError("too-large");
+  if (postings.length > 1) throw new ImportError("mismatch");
   if (postings.length) {
     const posting = postings[0];
     const organization = record(posting.hiringOrganization);
@@ -54,32 +68,42 @@ export function readPage(html: string, url: URL, now = Date.now()): { job: JobFa
     const named = [...headTitles, shown,
       ...all.filter(el => el.tagName === "img").map(el => attribute(el, "alt") ?? ""),
       ...all.filter(el => attribute(el, "property") === "og:site_name").map(el => attribute(el, "content") ?? "")];
-    if (!headed(title) || !named.some(s => fold(s).includes(fold(company)))) throw new ImportError("mismatch");
+    // The employer must be named as whole words, somewhere besides the role's own title.
+    const words = (value: string) => " " + fold(value).replace(/[^\p{L}\p{N}]+/gu, " ").trim() + " ";
+    const employer = words(company);
+    if (!headed(title) || employer === "  " ||
+        !named.some(s => words(s).replaceAll(words(title), " | ").includes(employer))) throw new ImportError("mismatch");
 
     let source = typeof posting.description === "string" ? posting.description : "";
     if (!/<[a-z]/i.test(source) && /&lt;/i.test(source)) source = decodeEntities(source);
-    const description = descriptionMarkdown(source) || undefined;
+    const description = descriptionMarkdown(source, true) || undefined;
     return { method: "structured-data", job: {
       title, company, description, applyUrl: url.href,
-      companyUrl: homepage(organization.sameAs, organization.url),
+      companyUrl: homepage(company, organization),
       location: location(posting),
       employmentType: employment(posting.employmentType),
       cash: notBasePay(title, description ?? "") ? undefined : salary(posting.baseSalary),
     } };
   }
 
-  if (all.some(el => el.tagName === "input" && attribute(el, "type")?.toLowerCase() === "password" && visible(el)))
-    throw new ImportError("denied");
   const title = h1.length === 1 ? plain(visibleText(h1[0])) : undefined;
-  if (!title || generic.test(title) || !headTitles.some(t => fold(t).includes(fold(title))))
+  if (!title || generic.test(title) || !matches(headTitles, title))
     throw new ImportError("not-one-job");
   const container = roleContainer(all, h1[0]);
-  const links = new Set(elements(container).filter(el => el.tagName === "a")
-    .map(el => attribute(el, "href") ?? "").filter(href => roleLink.test(href) && roleKey(href, url) !== roleKey(url))
-    .map(href => roleKey(href, url)));
-  if (links.size >= 4 || !jobSignals.test(visibleText(container))) throw new ImportError("not-one-job");
-  const description = markdown(container.childNodes, el => el.tagName === "h1" || el.tagName === "header" ||
-    furniture.test((attribute(el, "class") ?? "") + " " + (attribute(el, "id") ?? "")));
+  const isFurniture = (el: Tree.Element) => furniture.test((attribute(el, "class") ?? "") + " " + (attribute(el, "id") ?? ""));
+  const outside = (el: Tree.Element) => {
+    for (let node: Tree.ParentNode | null = el; node && "tagName" in node && node !== container; node = node.parentNode)
+      if (node.tagName === "nav" || node.tagName === "footer" || node.tagName === "aside" || isFurniture(node)) return false;
+    return true;
+  };
+  // Links to this role, such as its application form, are not other roles. An index page prefixes all of
+  // its role links, so a shared path is not enough.
+  const own = roleKey(url);
+  const links = new Set(elements(container).filter(el => el.tagName === "a" && outside(el))
+    .map(el => attribute(el, "href") ?? "").filter(href => roleLink.test(href))
+    .map(href => roleKey(href, url)).filter(key => key !== own && !key.startsWith(own + "/appl")));
+  if (links.size >= 2 || !jobSignals.test(visibleText(container))) throw new ImportError("not-one-job");
+  const description = markdown(container.childNodes, el => el.tagName === "h1" || el.tagName === "header" || isFurniture(el));
   if (!description) throw new ImportError("unreadable");
   return { method: "page-text", job: { title, description, applyUrl: url.href } };
 }
@@ -101,10 +125,16 @@ function expired(value: string, now: number) {
   return end < now;
 }
 
-function homepage(...values: unknown[]) {
-  for (const value of values.flat()) {
-    const url = checkLink(value);
-    if (url && !social.test(url.hostname)) return url.href;
+// The stated website, or a profile link only when its host carries the employer's name.
+function homepage(company: string, organization: Posting) {
+  const name = fold(company).replace(/[^a-z0-9]/g, "");
+  const related = (host: string) => host.split(".").slice(0, -1)
+    .some(label => label.length > 2 && label !== "www" && name.includes(label.replaceAll("-", "")));
+  for (const [values, trusted] of [[organization.url, true], [organization.sameAs, false]] as const) {
+    for (const value of [values].flat()) {
+      const url = checkLink(value);
+      if (url && !social.test(url.hostname) && (trusted || related(url.hostname))) return url.href;
+    }
   }
 }
 

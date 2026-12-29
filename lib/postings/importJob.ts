@@ -1,65 +1,97 @@
 // Reads one public role link on demand. Nothing is stored, logged or submitted.
-import { ImportError, sameWords, type Imported, type JobFacts, type Method } from "./jobFacts.ts";
+import { ImportError, sameWords, withoutContact, type Imported, type JobFacts, type Method } from "./jobFacts.ts";
 import { checkLink } from "./jobLink.ts";
 import { readPage } from "./jobPage.ts";
 import { unescapeText } from "./parse.ts";
 import { providerFor, type Provider } from "./providers.ts";
 import { getJson, getPage, publicEgress, type Get } from "./publicFetch.ts";
 
-type Runtime = { get: Get; userAgent: string | undefined; timeout?: number };
+type Runtime = { get: Get; userAgent: string | undefined; capability: string | undefined; timeout?: number };
+type Found = Extract<Imported, { ok: true }>;
 
-export async function importJobWith(link: unknown, { get, userAgent, timeout = 5000 }: Runtime): Promise<Imported> {
+export async function importJobWith(link: unknown, { get, userAgent, capability, timeout = 5000 }: Runtime): Promise<Imported> {
   const url = checkLink(link);
   if (!url) return { ok: false, reason: "invalid-link" };
   const signal = AbortSignal.timeout(timeout);
   try {
-    if (!await publicEgress(get, userAgent, signal)) return { ok: false, reason: "unavailable-here" };
+    if (!await publicEgress(get, userAgent, capability, signal)) return { ok: false, reason: "unavailable-here" };
     const provider = providerFor(url);
-    if (provider === "board") return { ok: false, reason: "not-one-job" };
-    if (provider) {
-      try {
-        const job = provider.read(await getJson(get, provider.api, provider.max, signal));
-        return await complete(get, provider, job, signal);
-      } catch (error) {
-        const gap = error instanceof ImportError && (error.reason === "unreadable" || error.reason === "too-large");
-        if (!gap) throw error;
-      }
-    }
-    const page = await readLink(get, provider ? new URL(provider.page) : url, provider?.id, signal);
-    return result(page.url, page.job, page.method);
+    if (provider === "board" || (!provider && onAshby(url))) return { ok: false, reason: "not-one-job" };
+    if (provider) return await fromProvider(get, provider, signal);
+    const page = await readLink(get, url, undefined, signal);
+    // A link that lands on Ashby still needs the board to say the role is listed.
+    const landed = providerFor(page.url);
+    if (landed && landed !== "board" && landed.method === "ashby-api") return await fromProvider(get, landed, signal);
+    if (onAshby(page.url)) return { ok: false, reason: "not-one-job" };
+    const { job, method } = readPage(page.html, page.url);
+    return result(page.url, job, method);
   } catch (error) {
     return { ok: false, reason: error instanceof ImportError ? error.reason : "unreadable" };
   }
 }
 
-async function readLink(get: Get, link: URL, id: string | undefined, signal: AbortSignal) {
-  const { url, html } = await getPage(get, link, signal);
-  // A redirect may tidy an address but not swap the role it names.
-  const ids = id ? [id] : (link.pathname + link.search).match(/\d{5,}|[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}/gi) ?? [];
-  if (url.searchParams.get("error") !== "true" && !ids.every(part => (url.pathname + url.search).includes(part)))
-    throw new ImportError("mismatch");
-  return { url, ...readPage(html, url) };
+const onAshby = (url: URL) => url.hostname === "jobs.ashbyhq.com" ||
+  (url.hostname === "whop.com" && /^\/careers\//.test(url.pathname));
+
+async function fromProvider(get: Get, provider: Provider, signal: AbortSignal): Promise<Found> {
+  let job: JobFacts;
+  try {
+    job = provider.read(await getJson(get, provider.api, provider.max, signal));
+  } catch (error) {
+    const gap = error instanceof ImportError && (error.reason === "unreadable" || error.reason === "too-large");
+    // Only the Ashby board says whether a role is listed, so its page cannot stand in.
+    if (!gap || provider.method === "ashby-api") throw error;
+    const page = await readLink(get, new URL(provider.page), provider, signal);
+    const read = readPage(page.html, page.url);
+    return result(page.url, read.job, read.method);
+  }
+  return complete(get, provider, job, signal);
 }
 
-// Lever and Ashby APIs omit the employer. Their public page may name it for the same titled role.
+// A redirect may tidy an address but not swap the employer or the role it names.
+function sameRole(start: URL, end: URL, provider: Provider | undefined) {
+  if (end.searchParams.get("error") === "true") return true;
+  if (provider) {
+    const landed = providerFor(end);
+    if (!landed) return [...end.pathname.split("/"), ...end.searchParams.values()].includes(provider.id);
+    return landed !== "board" && landed.method === provider.method &&
+      landed.tenant === provider.tenant && landed.id === provider.id;
+  }
+  const ids = (url: URL): string[] => (url.pathname + url.search).match(/\d{5,}|[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}/gi) ?? [];
+  const found = ids(end);
+  return ids(start).every(id => found.includes(id));
+}
+
+async function readLink(get: Get, link: URL, provider: Provider | undefined, signal: AbortSignal) {
+  const page = await getPage(get, link, signal);
+  if (!sameRole(link, page.url, provider)) throw new ImportError("mismatch");
+  return page;
+}
+
+// Lever and Ashby APIs omit the employer. Their public page may name it for the same role.
 async function complete(get: Get, provider: Provider, job: JobFacts, signal: AbortSignal) {
   const imported = result(new URL(provider.page), job, provider.method);
-  if (job.company || !imported.ok) return imported;
+  if (job.company) return imported;
   try {
-    const page = await readLink(get, new URL(provider.page), provider.id, signal);
-    if (page.method === "structured-data" && sameWords(page.job.title, job.title)) {
+    const link = await readLink(get, new URL(provider.page), provider, signal);
+    const page = readPage(link.html, link.url);
+    if (!sameWords(page.job.title, job.title)) throw new ImportError("mismatch");
+    if (page.method === "structured-data") {
       for (const field of ["company", "companyUrl"] as const) {
         if (!page.job[field]) continue;
         imported.job[field] = page.job[field];
         imported.source.fields[field] = page.method;
       }
     }
-  } catch { /* The employer name is optional; the API facts stand on their own. */ }
+  } catch (error) {
+    // An unread page only leaves the employer blank; one that says closed or names another role does not.
+    if (error instanceof ImportError && (error.reason === "closed" || error.reason === "mismatch")) throw error;
+  }
   return imported;
 }
 
-function result(url: URL, job: JobFacts, method: Method): Imported {
-  if (job.description) job = { ...job, description: unescapeText(job.description) };
+function result(url: URL, job: JobFacts, method: Method): Found {
+  if (job.description) job = { ...job, description: withoutContact(unescapeText(job.description)) };
   const stated = Object.entries(job).filter(([, value]) => value !== undefined);
   return {
     ok: true,

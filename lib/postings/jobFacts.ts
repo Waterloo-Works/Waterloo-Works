@@ -21,11 +21,14 @@ export class ImportError extends Error {
 }
 
 const unsafeText = /[<>]|https?:\/\/|www\.|javascript:|data:text|\S@\S+\.\S|\b(?:ignore (?:all |any )?(?:previous|prior|above) instructions)\b/i;
+// Phone numbers, and addresses spelled to dodge the plain form.
+const contact = /(?:\+?\d[\s().-]{0,3}){10,15}|[\w.+-]{1,64}(?:@| ?[[({] ?at ?[\])}] ?)[\w-]{1,64}(?:\.[\w-]{1,64}){0,8}?(?:\.| ?[[({] ?dot ?[\])}] ?| dot )[a-z]{2,}(?:\.[a-z]{2,8}){0,3}|[\w.+-]{1,64} at [\w-]{1,64} dot [a-z]{2,}/gi;
+export const withoutContact = (text: string) => text.replace(contact, "");
 
 export function plain(value: unknown, max = 200) {
   if (typeof value !== "string" || value.length > max * 4) return;
   const text = value.normalize("NFKC").replace(/\p{Cf}/gu, "").replace(/[\s\p{Cc}]+/gu, " ").trim();
-  if (text && text.length <= max && !unsafeText.test(text)) return text;
+  if (text && text.length <= max && !unsafeText.test(text) && withoutContact(text) === text) return text;
 }
 
 export const sameWords = (a: string, b: string) => fold(a) === fold(b);
@@ -79,5 +82,5 @@ export function equityFrom(min: unknown, max: unknown): Equity | undefined {
 export function notBasePay(title: string, text: string) {
   const sales = /\b(?:sales|account (?:executive|manager)|business development|revenue)\b/i.test(title);
   const relevant = sales ? text : text.split(/(?<=[.!?])\s+/).filter(s => !/\bfor sales (?:roles|positions)\b/i.test(s)).join(" ");
-  return /\bOTE\b|on[- ]target|total (?:target )?(?:cash |annual )?compensation|total rewards? range|includ\w+ (?:commission|bonus)/i.test(relevant);
+  return /\bOTE\b|on[- ]target|total (?:target )?(?:cash |annual )?compensation|total rewards? range|includ\w{1,8} (?:commission|bonus)/i.test(relevant);
 }
