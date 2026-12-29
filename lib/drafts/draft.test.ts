@@ -134,7 +134,6 @@ test("preview blocks legacy job mutations and never writes through the draft han
   }
 });
 
-// The owner's choice on general hiring contacts: remove them, and saved copies no longer pass checks.
 test("a saved hiring contact is refused with the reason, and the instructions no longer offer one", async () => {
   const contact = { kind: "CONTACT", company: "Example Labs", companyUrl: "https://example.org" };
   const reason = { errors: ["Waterloo no longer checks general hiring contacts. Paste a job draft instead."] };
@@ -144,7 +143,6 @@ test("a saved hiring contact is refused with the reason, and the instructions no
   assert.deepEqual(await response.json(), reason);
   assert.doesNotMatch(draftPrompt + agentMarkdown(), /CONTACT|hiring contact/);
 });
-// Ask: one trusted draft address for every link, never one read from request headers.
 test("draft links follow the deployment's settings and ignore request headers", async () => {
   const names = ["NEXT_PUBLIC_IS_PREVIEW", "NEXT_PUBLIC_APP_URL", "DRAFT_SERVICE_URL"] as const;
   const saved = names.map(name => process.env[name]);
