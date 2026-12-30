@@ -38,26 +38,26 @@ test("a limit and a charge fault are different errors", () => {
   assert.equal(refusalMessage("failed"), "Couldn't send a code. Try again.");
 });
 
-// WAW-207's plan: a direct request to Supabase Auth must neither spend the allowance directory verification
-// shares nor a sign-in pass. Only invitations, which need admin credentials, stay on that allowance.
+// A direct request to Supabase Auth must spend neither the allowance directory verification shares nor
+// a sign-in pass. Only invitations, which need admin credentials, stay on that allowance.
 test("only signup and magic link may spend a sign-in pass, and only an invite the shared allowance", () => {
   const person = "person@example.org";
   const next = "next@example.org";
-  const cases: { data: Record<string, string>; covers: boolean }[] = [
-    { data: { email_action_type: "signup", token: "48213977" }, covers: true },
-    { data: { email_action_type: "magiclink", token: "48213977" }, covers: true },
-    { data: { email_action_type: "recovery", token_hash: "pkce_3f1c9a" }, covers: false },
-    { data: { email_action_type: "invite", token_hash: "pkce_3f1c9a" }, covers: false },
-    { data: { email_action_type: "reauthentication", token: "48213977" }, covers: false },
-    { data: { email_action_type: "email_change", token_hash: "new-hash", token_hash_new: "old-hash" }, covers: false },
-    { data: { email_action_type: "email_changed_notification" }, covers: false },
+  const cases: { data: Record<string, string>; covers: boolean; shared: boolean }[] = [
+    { data: { email_action_type: "signup", token: "48213977" }, covers: true, shared: false },
+    { data: { email_action_type: "magiclink", token: "48213977" }, covers: true, shared: false },
+    { data: { email_action_type: "recovery", token_hash: "pkce_3f1c9a" }, covers: false, shared: false },
+    { data: { email_action_type: "invite", token_hash: "pkce_3f1c9a" }, covers: false, shared: true },
+    { data: { email_action_type: "reauthentication", token: "48213977" }, covers: false, shared: false },
+    { data: { email_action_type: "email_change", token_hash: "new-hash", token_hash_new: "old-hash" }, covers: false, shared: false },
+    { data: { email_action_type: "email_changed_notification" }, covers: false, shared: false },
   ];
   for (const item of cases) {
     const input = { user: { email: person, new_email: next }, email_data: item.data };
     const [message] = authMessages(input);
     assert.equal(message.to, person);
     assert.equal(signInPassCovers(authAction(input)), item.covers, item.data.email_action_type);
-    assert.equal(sharedAllowanceCovers(authAction(input)), item.data.email_action_type === "invite", item.data.email_action_type);
+    assert.equal(sharedAllowanceCovers(authAction(input)), item.shared, item.data.email_action_type);
   }
 });
 

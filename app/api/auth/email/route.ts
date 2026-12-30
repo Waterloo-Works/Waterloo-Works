@@ -6,6 +6,9 @@ import { authAction, authMessages } from "@/lib/auth/mail";
 import { prisma } from "@/utils/prisma";
 import { charge, chargeVerificationEmail, clearExpiredMailLimits } from "@/lib/directory/server";
 
+// Supabase Auth reports a hook's bare 429 to the sign-in page as a 500; an error body's http_code reaches it as is.
+const refused = () => Response.json({ error: { http_code: 429, message: "Please try again later." } });
+
 type Mail = ReturnType<typeof authMessages>[number];
 type Bindings = {
   AUTH_MAIL_HOOK?: string;
@@ -25,26 +28,27 @@ export async function POST(request: Request) {
     return new Response(null, { status: 401 });
   }
   try {
-    const messages = authMessages(body);
     const action = authAction(body);
+    // Anyone can ask Supabase Auth for mail with the public key, so refusals must cost no database write.
+    if (!signInPassCovers(action) && !sharedAllowanceCovers(action)) return refused();
+    const messages = authMessages(body);
     await prisma.$transaction(async tx => {
+      // Before the replay charge: a missing pass then rolls back a transaction that wrote nothing.
+      if (signInPassCovers(action))
+        for (const item of messages)
+          if (!(await redeemPass(tx, item.to))) throw new Error("RATE_LIMIT");
       await charge(tx, "hook:" + request.headers.get("webhook-id"), 1, 600);
-      for (const item of messages) {
-        if (signInPassCovers(action) && await redeemPass(tx, item.to)) continue;
-        // Anyone can ask Supabase Auth for mail with the public key, so without the page's pass
-        // there is nothing to charge: the shared allowance also carries directory verification.
-        if (!sharedAllowanceCovers(action)) throw new Error("RATE_LIMIT");
-        await charge(tx, "auth:" + item.to.toLowerCase(), 5, 3600);
-        await chargeVerificationEmail(tx);
-      }
+      if (sharedAllowanceCovers(action))
+        for (const item of messages) {
+          await charge(tx, "auth:" + item.to.toLowerCase(), 5, 3600);
+          await chargeVerificationEmail(tx);
+        }
       await clearExpiredMailLimits(tx);
     });
     await Promise.all(messages.map(item => sender.send(item)));
     return Response.json({});
   } catch (err) {
-    // Supabase Auth reports a hook's bare 429 to the sign-in page as a 500; an error body's http_code reaches it as is.
-    if (err instanceof Error && err.message === "RATE_LIMIT")
-      return Response.json({ error: { http_code: 429, message: "Please try again later." } });
+    if (err instanceof Error && err.message === "RATE_LIMIT") return refused();
     return Response.json({ error: { message: "Email delivery failed." } }, { status: 500 });
   }
 }

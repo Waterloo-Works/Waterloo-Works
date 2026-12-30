@@ -22,7 +22,8 @@ export function refusalMessage(result: "limited" | "failed") {
   return result === "limited" ? "Too many codes. Try again later." : "Couldn't send a code. Try again.";
 }
 
-// The pass is how the mail hook knows our page asked for a sign-in code. Other mail must not spend it.
+// The sign-in page leaves a short-lived pass for the address it asks a code for, and the mail hook spends it.
+// It names an address, not one request. Other mail must not spend it.
 export function signInPassCovers(action: string) {
   return action === "signup" || action === "magiclink";
 }
