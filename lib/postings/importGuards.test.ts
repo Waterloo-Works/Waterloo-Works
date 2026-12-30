@@ -356,8 +356,13 @@ test("a benefit label in another row does not excuse the pay above or below it",
     monthly + row("Phone allowance included"), monthly + "<br>Phone allowance included", "Home office budget" + row(monthly),
     "5,000 - 10,000 USD per month" + row("Phone allowance included"), "Housing stipend" + row("5,000 - 10,000 USD per month"),
     "Monthly salary: $5,000 - $10,000" + row("Phone allowance included"), "Monthly salary: $5,000" + row("Phone allowance included"),
-    "Monthly salary: $5,000 - $10,000" + row("Monthly phone allowance included")]) {
+    "Monthly salary: $5,000 - $10,000" + row("Monthly phone allowance included"),
+    "Monthly salary: $5,000 - $10,000" + row("Yearly phone allowance included"), "Monthly salary" + row("$5,000 - $10,000")]) {
     assert.equal(page(shownPay(says), intern).cash, undefined, says);
+  }
+  for (const says of ["Yearly salary: $5,000 - $10,000" + row("Monthly phone allowance included"),
+    "$5,000" + row("Monthly phone allowance included")]) {
+    assert.deepEqual(page(shownPay(says), intern).cash, yearly, says);
   }
 });
 

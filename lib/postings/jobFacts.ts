@@ -86,11 +86,11 @@ export function notBasePay(title: string, text: string) {
 }
 
 // A figure with its period on either side: "$5K - $10K / monthly", "USD 5,000 per month", "Monthly salary: $5,000".
-const statedPay = /(?:\b(hourly|daily|weekly|biweekly|monthly|annual|yearly) (?:base )?(?:salary|pay|rate|wage|stipend|compensation)(?: range)?(?: of| is|:)?\s*)?(?:\b(?:USD|CAD|CA|US|C)\s?)?(?:[$€£]\s?)?(?<!\d)([\d.,]{1,12})\s?(k?)(?:\s?(?:-|–|—|to)\s?(?:(?:USD|CAD|CA|US|C)\s?)?[$€£]?\s?([\d.,]{1,12})\s?(k?))?(?:\s?(?:USD|CAD))?(?:\s?(?:(?:\/|per |a |an |each )\s?(hour(?:ly)?|hr|day|week(?:ly)?|wk|month(?:ly)?|mo|year(?:ly)?|yr|annum)|(hourly|daily|weekly|biweekly|monthly|annually|yearly))\b)?/gi;
+// A rate ends on its figure's row: a next row's first word is not its period. A pay heading may sit on the row above.
+const statedPay = /(?:\b(hourly|daily|weekly|biweekly|monthly|annual|yearly) (?:base )?(?:salary|pay|rate|wage|stipend|compensation)(?: range)?(?: of| is|:)?\s*)?(?:\b(?:USD|CAD|CA|US|C)\s?)?(?:[$€£]\s?)?(?<!\d)([\d.,]{1,12}) ?(k?)(?: ?(?:-|–|—|to) ?(?:(?:USD|CAD|CA|US|C) ?)?[$€£]? ?([\d.,]{1,12}) ?(k?))?(?: ?(?:USD|CAD))?(?: ?(?:(?:\/|per |a |an |each ) ?(hour(?:ly)?|hr|day|week(?:ly)?|wk|month(?:ly)?|mo|year(?:ly)?|yr|annum)|(hourly|daily|weekly|biweekly|monthly|annually|yearly))\b)?/gi;
 // A benefit's own period says nothing about pay, even when its amount matches.
 const benefit = "(?:phone|internet|mobile|cell|wi-?fi|equipment|home office|wellness|fitness|gym|health|commuter|transit|parking|meal|lunch|food|learning|education|development|travel|housing|relocation) (?:allowance|stipend|reimbursement|budget|credit|benefit)";
 // A label excuses a rate only from the rate's own row: these match spaces, never the line break between rows.
-// A rate match can itself end on the next row (a line break, or a period word found there), so no label after it counts.
 const benefitBefore = new RegExp(benefit + " ?(?:of|is|:|-|–|—)? ?(?:up to ?)?$", "i");
 const benefitAfter = new RegExp("^ ?(?:for (?:a |your )?)?" + benefit, "i");
 
@@ -106,7 +106,7 @@ export function periodContradicted(cash: Cash, shown: string) {
     const same = [[first, firstK], [second, secondK]].some(([figure, k]) =>
       figure && amounts.includes(Number(figure.replaceAll(",", "")) * (k ? 1000 : 1)));
     if (same && !benefitBefore.test(shown.slice(Math.max(0, match.index - 60), match.index)) &&
-        (whole.includes("\n") || !benefitAfter.test(shown.slice(match.index + whole.length, match.index + whole.length + 60)))) return true;
+        !benefitAfter.test(shown.slice(match.index + whole.length, match.index + whole.length + 60))) return true;
   }
   return false;
 }
