@@ -1,16 +1,18 @@
 import "server-only";
 import { createServerClient } from "@supabase/ssr";
-import { cookies } from "next/headers";
+import { cookies, headers as requestHeaders } from "next/headers";
 import { authCookieOptions } from "@/utils/supabase/env";
+import { visitorAuth } from "@/utils/supabase/visitorAuth";
 
 /** A Supabase client that keeps the visitor's session in this request's cookies. */
 export async function createCookieClient(url: string, key: string, headers: Record<string, string> = {}) {
   const cookieStore = await cookies();
+  const visitor = visitorAuth((await requestHeaders()).get("cf-connecting-ip"));
 
   return createServerClient(url, key, {
-    global: { headers },
+    global: { headers, fetch: visitor.fetch },
     cookieOptions: authCookieOptions(url),
-    cookies: {
+    cookies: visitor.cookies({
       getAll() {
         return cookieStore.getAll();
       },
@@ -25,6 +27,6 @@ export async function createCookieClient(url: string, key: string, headers: Reco
           // user sessions.
         }
       },
-    },
+    }),
   });
 }
