@@ -22,6 +22,8 @@ export function checkJobForm(values: JobValues, { create, equity }: { create: bo
   for (const [key, label] of Object.entries(required) as [keyof typeof required, string][]) {
     if (!typed(key)) errors[key] = `Enter the ${label}.`;
   }
+  // A fill that finds no type leaves the select on its blank choice.
+  if (values.employmentType === "") errors.employmentType = "Choose the employment type.";
   if (!website.safeParse(typed("companyUrl")).success) errors.companyUrl = "Enter a complete web address.";
   if (!applyLink.safeParse(typed("contactUrl")).success) errors.contactUrl = "Enter a complete web address.";
 

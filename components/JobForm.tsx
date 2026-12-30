@@ -9,9 +9,11 @@ import { formatEmploymentType } from "@/lib/formatEmploymentType";
 import { kinds } from "@/lib/listings";
 import { adoptedSaved, jobSubmission, openedSaved, type JobAttachment, type SavedJob } from "@/lib/postings/attachments";
 import { examplePosting } from "@/lib/postings/examplePosting";
+import { formFill, type Suggestion } from "@/lib/postings/formFill";
 import { checkJobForm, keepsPay, type JobErrors, type JobValues } from "@/lib/postings/jobForm";
 import { groupAmount, legacyPay, type Cash, type Equity } from "@/lib/postings/pay";
 import { control, Field, field, GrowingTextarea, urlArea } from "./job-form/fields";
+import { ImportPanel } from "./job-form/ImportPanel";
 import { PayFields } from "./job-form/PayFields";
 import { JobAttachments } from "./JobAttachments";
 
@@ -88,6 +90,21 @@ export default function JobForm({ mode, initialData, attachmentsOffered }: JobFo
   const [visited, setVisited] = useState<string[]>([]);
   const errors: JobErrors = tried ? checkJobForm(values, { create: mode === "create", equity }).errors : Object.fromEntries(
     Object.entries(checkJobForm(values, { create: false, equity }).errors).filter(([name]) => visited.includes(name)));
+  // Fields the person has changed, which no later fill may overwrite.
+  const touched = useRef(new Set<string>());
+  const touch = (...names: string[]) => names.forEach(name => name && touched.current.add(name));
+  function applyFill(job: Suggestion) {
+    const form = formRef.current;
+    if (!form) return;
+    const fill = formFill(job, touched.current);
+    // The equity inputs must exist before their values are written.
+    if (fill.equity !== null) flushSync(() => setEquity(fill.equity!));
+    for (const [name, value] of Object.entries(fill.values)) {
+      const input = form.elements.namedItem(name) as HTMLInputElement | null;
+      if (input) input.value = value;
+    }
+    setValues({ ...values, ...readValues(form) });
+  }
   // The inputs stay uncontrolled. This copy drives the errors, the sliders and Clear pay.
   function refresh() {
     if (formRef.current) setValues({ ...values, ...readValues(formRef.current) });
@@ -177,7 +194,10 @@ export default function JobForm({ mode, initialData, attachmentsOffered }: JobFo
         method="post"
         noValidate
         onSubmit={handleSubmit}
-        onInput={refresh}
+        onInput={event => {
+          touch((event.target as unknown as HTMLInputElement).name);
+          refresh();
+        }}
         onBlur={event => {
           const { name } = event.target as unknown as HTMLInputElement;
           if (!payNames.includes(name) || visited.includes(name)) return;
@@ -186,6 +206,7 @@ export default function JobForm({ mode, initialData, attachmentsOffered }: JobFo
         }}
         className="space-y-5"
       >
+        {mode === "create" && <ImportPanel disabled={submitting} onFill={applyFill} />}
         <fieldset disabled={submitting} className="grid min-w-0 items-start gap-4 text-sm font-medium text-muted-foreground sm:grid-cols-2">
           <Field name="company" label="Company *" error={errors.company}>
             {props => <input {...props} required maxLength={300} className={field} {...exampleField("company", initialData?.company)} />}
@@ -199,9 +220,10 @@ export default function JobForm({ mode, initialData, attachmentsOffered }: JobFo
           <Field name="location" label="Location *" error={errors.location}>
             {props => <input {...props} required maxLength={300} className={field} {...exampleField("location", initialData?.location)} />}
           </Field>
-          <Field name="employmentType" label="Employment type *">
+          <Field name="employmentType" label="Employment type *" error={errors.employmentType}>
             {props => (
               <select {...props} defaultValue={initialData?.employmentType ?? examplePosting.employmentType} required className={control}>
+                {mode === "create" && <option value="">Choose</option>}
                 {kinds.map(type => <option key={type} value={type}>{formatEmploymentType(type)}</option>)}
               </select>
             )}
@@ -222,15 +244,20 @@ export default function JobForm({ mode, initialData, attachmentsOffered }: JobFo
               const inputs = formRef.current?.elements;
               for (const name of ["salaryMin", "salaryMax"]) (inputs?.namedItem(name) as HTMLInputElement).value = "";
               setCleared(true);
+              touch("salaryMin", "salaryMax");
               refresh();
             }}
             equity={equity}
             onEquity={offered => {
               // Focus must follow inside the same tap, so the inputs have to exist on return.
               flushSync(() => setEquity(offered));
+              touch("equity");
               refresh();
             }}
-            onSlide={refresh}
+            onSlide={name => {
+              touch(name);
+              refresh();
+            }}
             example={name => mode === "create" ? exampleField(name) : { defaultValue: savedPay[name] }}
           />
           <Field name="notes" label="Job description" error={errors.notes} className="sm:col-span-2">
