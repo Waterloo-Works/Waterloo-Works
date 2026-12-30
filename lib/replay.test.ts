@@ -21,4 +21,15 @@ test("fetching a page that lists or edits an unpublished job loses both bodies",
     assert.deepEqual([masked.requestBody, masked.responseBody], [undefined, undefined], path);
   }
   assert.equal(maskJobRequests(exchange("https://waterloo.app/jobs/ck1?_rsc=1")).responseBody, '{"ok":true}');
+  for (const path of ["/admin/archived?_rsc=1", "/bookmarks?_rsc=1", "/job-search?tab=saved&_rsc=1"]) {
+    const masked = maskJobRequests(exchange("https://waterloo.app" + path));
+    assert.deepEqual([masked.requestBody, masked.responseBody], [undefined, undefined], path);
+  }
+  const post = { ...exchange("https://waterloo.app/companies/mecka/jobs/ck1"), method: "POST" };
+  assert.equal(maskJobRequests(post).requestBody, undefined);
+  assert.equal(maskJobRequests(exchange("https://waterloo.app/job-search?q=engineer")).responseBody, '{"ok":true}');
+  assert.equal(maskJobRequests(exchange("/job-search?tab=%73aved")).requestBody, undefined);
+  assert.equal(maskJobRequests(exchange("/job-search?tab=saved&tab=search")).requestBody, undefined);
+  assert.equal(maskJobRequests(exchange("/job-search?tab=search&tab=saved")).responseBody, '{"ok":true}');
+  assert.equal(maskJobRequests(exchange("https://waterloo.app/job-search?tab=saved%20jobs")).responseBody, '{"ok":true}');
 });

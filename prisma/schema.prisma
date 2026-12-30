@@ -18,6 +18,7 @@ enum JobStatus {
   PENDING
   APPROVED
   REJECTED
+  ARCHIVED
 }
 
 enum EmploymentType {
@@ -65,6 +66,8 @@ model Job {
   reviewedBy      String? // User ID who approved/rejected the job
   reviewer        User?          @relation("ReviewedJobs", fields: [reviewedBy], references: [id])
   rejectionReason String?        @db.Text // Reason for rejection (if status is REJECTED)
+  archivedAt      DateTime?
+  archiveReason   String?        @db.Text
   applications    Application[]
   attachments     JobAttachment[]
   createdAt       DateTime       @default(now())
@@ -75,6 +78,7 @@ model Job {
   @@index([postedBy])
   @@index([reviewedBy])
   @@index([tags])
+  @@index([archivedAt])
 }
 
 model JobAttachment {

@@ -10,15 +10,20 @@ import { Sheet } from "glisse";
 import { TourGate } from "@/components/TourGate";
 import { SearchHeader } from "./SearchHeader";
 import { filterByRole } from "@/lib/search/rolePresets";
-import { changeSearch, clearedFilters, didYouMean, filterDirectory, filtersFrom, groupDirectory, locationOptions, optionCounts, removals, type Changes } from "@/lib/search/directory";
+import { changeSearch, clearedFilters, didYouMean, filterDirectory, filtersFrom, groupDirectory, locationOptions, optionCounts, removals, savedTab, type Changes } from "@/lib/search/directory";
 import { rememberSearch } from "@/lib/search/lastSearch";
 import { tagCluster, tagClusters } from "@/lib/search/tagClusters";
 import { JobDirectory, type Job } from "./JobDirectory";
 import { JobDetail, type Team } from "./JobDetail";
 import { JobPanesSkeleton } from "./JobSearchSkeleton";
 import { useBookmarkedIds } from "@/hooks/useBookmarks";
+import { ArchiveReadRetry } from "@/components/ArchiveReadRetry";
+import { ArchivedSavedCard } from "@/components/ArchivedSavedCard";
+import type { ArchiveSummary } from "@/lib/jobs/archive";
 
-export default function JobSearchClient({ jobs, teams }: { teams: Team[]; jobs: Job[] }) {
+export default function JobSearchClient({ jobs, teams, archived = [], archiveFailed = false }: {
+  teams: Team[]; jobs: Job[]; archived?: ArchiveSummary[]; archiveFailed?: boolean;
+}) {
   const sp = useSearchParams();
   const [isMobile, setIsMobile] = useState<boolean>();
   useEffect(() => {
@@ -31,7 +36,7 @@ export default function JobSearchClient({ jobs, teams }: { teams: Team[]; jobs: 
 
   useEffect(() => rememberSearch(window.location.search), []);
 
-  const tab = sp.get("tab") === "saved" ? "saved" : "search";
+  const tab = savedTab(sp.get("tab")) ? "saved" : "search";
   const shortlist = sp.get("shortlist");
   const [filters, setFilters] = useState(() => filtersFrom(sp));
   const [selectedId, setSelectedId] = useState(sp.get("selected"));
@@ -39,9 +44,10 @@ export default function JobSearchClient({ jobs, teams }: { teams: Team[]; jobs: 
   const { data } = useBookmarkedIds();
   const bookmarkedIds = useMemo(() => new Set(data?.ids ?? []), [data]);
   const availableTags = useMemo(() => {
-    const present = new Set(jobs.flatMap(job => job.tags.map(tagCluster)));
+    const source = tab === "saved" ? [...jobs, ...archived] : jobs;
+    const present = new Set(source.flatMap(job => job.tags.map(tagCluster)));
     return tagClusters.filter(({ value }) => present.has(value) || filters.tags.has(value));
-  }, [jobs, filters.tags]);
+  }, [jobs, archived, tab, filters.tags]);
 
   // A phone opens a job from the list in its own history entry, marked so that Back, Forward and
   // Close step between the same results and the sheet. Desktop and shared links keep one entry.
@@ -79,12 +85,25 @@ export default function JobSearchClient({ jobs, teams }: { teams: Team[]; jobs: 
     }
     return tab === "saved" ? rows.filter(job => bookmarkedIds.has(job.id)) : rows;
   }, [jobs, shortlist, tab, bookmarkedIds]);
+  const archiveRows = useMemo(() => {
+    if (tab !== "saved") return [];
+    if (shortlist === null) return archived;
+    const allowed = new Set(parseJobShortlist(shortlist));
+    return archived.filter(row => allowed.has(row.id));
+  }, [archived, shortlist, tab]);
+  const facetRows = useMemo(
+    () => tab === "saved" ? [...base, ...archiveRows] : base,
+    [base, archiveRows, tab],
+  );
 
   const { results, counts, folders } = useMemo(() => {
-    const matches = filterDirectory(base, { ...filters, q: query });
-    const filtered = filterByRole(matches, filters.focus);
-    return { ...filtered, folders: groupDirectory(filtered.results, shortlist !== null) };
-  }, [base, filters, query, shortlist]);
+    const current = { ...filters, q: query };
+    const filtered = filterByRole(filterDirectory(base, current), filters.focus);
+    const counts = tab === "saved"
+      ? filterByRole(filterDirectory(facetRows, current), filters.focus).counts
+      : filtered.counts;
+    return { results: filtered.results, counts, folders: groupDirectory(filtered.results, shortlist !== null) };
+  }, [base, facetRows, filters, query, shortlist, tab]);
 
   function onChange(changes: Changes) {
     update({ ...changes, selected: "" });
@@ -110,12 +129,12 @@ export default function JobSearchClient({ jobs, teams }: { teams: Team[]; jobs: 
   }
 
   const options = useMemo(() => ({
-    counts: optionCounts(base, { ...filters, q: query }), locations: locationOptions(base, filters.loc),
-  }), [base, filters, query]);
+    counts: optionCounts(facetRows, { ...filters, q: query }), locations: locationOptions(facetRows, filters.loc),
+  }), [facetRows, filters, query]);
   const empty = useMemo(() => results.length ? null : {
-    removals: removals(base, { ...filters, q: query }),
-    suggestion: filters.q.trim() ? didYouMean(base, filters.q) : null,
-  }, [results.length, base, filters, query]);
+    removals: removals(facetRows, { ...filters, q: query }),
+    suggestion: filters.q.trim() ? didYouMean(facetRows, filters.q) : null,
+  }, [results.length, facetRows, filters, query]);
 
   const selectedJob = results.find(j => j.id === selectedId);
   // The phone's sheet keeps showing its job while it slides closed, rather than emptying and collapsing first.
@@ -149,16 +168,43 @@ export default function JobSearchClient({ jobs, teams }: { teams: Team[]; jobs: 
   const detail = displayJob && detailFor(displayJob);
   const filtersActive = !!(filters.type.size || filters.focus.size || filters.loc.size || filters.tags.size);
   const directoryKey = JSON.stringify([tab, shortlist, query, [...filters.focus], [...filters.loc], [...filters.tags], [...filters.type]]);
-  const directory = <JobDirectory key={directoryKey}
+  const savedArchive = tab === "saved"
+    ? filterByRole(filterDirectory(archiveRows, { ...filters, q: query }), filters.focus).results
+    : [];
+  const hideEmptyDirectory = tab === "saved" && !folders.length && (savedArchive.length > 0 || archiveFailed);
+  const directory = hideEmptyDirectory ? null : <JobDirectory key={directoryKey}
     folders={folders} bookmarkedIds={bookmarkedIds} selectedId={displayJob?.id}
     onSelect={onListSelect} onClear={clearFilters} onClearQuery={clearQuery}
     filtered={filtersActive} query={filters.q} empty={empty} onChange={onChange} />;
+  const archivedList = savedArchive.length > 0 && <div className="grid grid-cols-1 gap-3 px-3 py-3 sm:grid-cols-2">
+    {savedArchive.map(job => <ArchivedSavedCard key={job.id} job={job} />)}
+  </div>;
+  const companyCount = tab === "saved"
+    ? groupDirectory([...folders.flat(), ...savedArchive]).length
+    : folders.length;
+  // Public search keeps this list as the scroll owner. Archives join it only inside the shared scroller below.
+  const savedResults = <>
+    {!hideEmptyDirectory && (isMobile !== false || !folders.length) && <div className={"min-h-32 min-w-0" + (savedArchive.length ? " shrink-0" : " flex-1") + (folders.length ? " md:hidden" : "")}>{directory}</div>}
+    {/* Until hydration tells the layouts apart, a wide screen shows the panes' placeholders, not an empty body. */}
+    {isMobile === undefined && folders.length > 0 && <JobPanesSkeleton className="max-md:hidden" />}
+    {isMobile === false && folders.length > 0 && (
+      <ResizablePanelGroup direction="horizontal" className="min-h-32 flex-1 bg-background">
+        <ResizablePanel defaultSize={36} minSize={28} maxSize={50} className="min-w-[220px] border-r border-border">
+          {directory}
+        </ResizablePanel>
+        <ResizableHandle withHandle />
+        <ResizablePanel defaultSize={64} minSize={40} className="min-w-0">
+          <div key={displayJob?.id} className="h-full overflow-y-auto">{detail}</div>
+        </ResizablePanel>
+      </ResizablePanelGroup>
+    )}
+  </>;
 
   return (
     <div className="flex h-[calc(100svh-3.5rem)] flex-col lg:h-svh">
       <SearchHeader filters={filters} counts={counts} options={options} availableTags={availableTags}
         onClear={clearFilters} onChange={onChange}
-        resultCount={results.length} companyCount={folders.length} tab={tab} />
+        resultCount={results.length + savedArchive.length} companyCount={companyCount} tab={tab} />
       {shortlist !== null && (
         <div className="flex items-center justify-between gap-4 border-b border-border px-4 py-2 text-sm">
           <span>Job shortlist</span>
@@ -166,20 +212,15 @@ export default function JobSearchClient({ jobs, teams }: { teams: Team[]; jobs: 
             onClick={() => onChange({ shortlist: "" })}>Show all jobs</button>
         </div>
       )}
-      {(isMobile !== false || !folders.length) && <div className={"min-h-0 flex-1" + (folders.length ? " md:hidden" : "")}>{directory}</div>}
-      {/* Until hydration tells the layouts apart, a wide screen shows the panes' placeholders, not an empty body. */}
-      {isMobile === undefined && folders.length > 0 && <JobPanesSkeleton className="max-md:hidden" />}
-      {isMobile === false && folders.length > 0 && (
-        <ResizablePanelGroup direction="horizontal" className="min-h-0 flex-1 bg-background">
-          <ResizablePanel defaultSize={36} minSize={28} maxSize={50} className="min-w-[220px] border-r border-border">
-            {directory}
-          </ResizablePanel>
-          <ResizableHandle withHandle />
-          <ResizablePanel defaultSize={64} minSize={40} className="min-w-0">
-            <div key={displayJob?.id} className="h-full overflow-y-auto">{detail}</div>
-          </ResizablePanel>
-        </ResizablePanelGroup>
-      )}
+      {tab === "saved" && archiveFailed && <div className="border-b border-border px-4 py-2"><ArchiveReadRetry /></div>}
+      {savedArchive.length > 0 ? (
+        <div key={directoryKey} className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+          <div className={folders.length
+            ? "max-h-[min(12rem,35svh)] shrink-0 overflow-y-auto border-b border-border"
+            : "min-h-0 flex-1 overflow-y-auto"}>{archivedList}</div>
+          {savedResults}
+        </div>
+      ) : savedResults}
       {isMobile && (
         <Sheet aria-label={selectedJob?.position ?? "Job details"} closeButton open={!!selectedJob}
           onOpenChange={open => { if (!open) closeSheet(); }}>

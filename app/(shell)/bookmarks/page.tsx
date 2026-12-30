@@ -2,10 +2,14 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { getSavedJobIds } from "@/app/actions/bookmarks";
 import { getJobs } from "@/app/actions/jobs";
+import { ArchiveReadRetry } from "@/components/ArchiveReadRetry";
+import { ArchivedSavedCard } from "@/components/ArchivedSavedCard";
 import FaviconImage from "@/components/FaviconImage";
 import { SavedListSkeleton } from "@/components/PageSkeletons";
 import SavedSignedOut from "@/components/SavedSignedOut";
 import { formatEmploymentType } from "@/lib/formatEmploymentType";
+import { privateArchivedBookmarks } from "@/lib/jobs/savedArchive";
+import { omitArchived, savedListShape } from "@/lib/jobs/archive";
 import { timeAgo } from "@/lib/timeAgo";
 import { payText } from "@/lib/postings/pay";
 
@@ -25,10 +29,15 @@ export default async function SavedPage() {
 async function SavedList() {
   const ids = await getSavedJobIds();
   if (!ids) return <SavedSignedOut />;
-  const all = ids.size ? await getJobs() : [];
-  const jobs = all.filter((j) => ids.has(j.id));
+  const [all, archived] = await Promise.all([
+    ids.size ? getJobs() : Promise.resolve([]),
+    privateArchivedBookmarks(),
+  ]);
+  const archivedJobs = archived.ok ? archived.jobs : [];
+  const jobs = omitArchived(all.filter((j) => ids.has(j.id)), archivedJobs);
+  const shape = savedListShape(jobs.length, archivedJobs.length);
 
-  if (jobs.length === 0) {
+  if (archived.ok && shape.showEmpty) {
     return (
       <div className="text-center py-20">
         <h3 className="font-header text-xl text-foreground mb-2">No saved jobs yet</h3>
@@ -41,9 +50,12 @@ async function SavedList() {
   }
 
   return (
-    // grid-cols-1 lets the phone column shrink below the longest company name, which truncates.
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 xl:gap-4">
-      {jobs.map(job => <SavedJobCard key={job.id} job={job} />)}
+    <div className="space-y-4">
+      {!archived.ok && <ArchiveReadRetry />}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 xl:gap-4">
+        {shape.showApproved && jobs.map(job => <SavedJobCard key={job.id} job={job} />)}
+        {shape.showArchived && archivedJobs.map(job => <ArchivedSavedCard key={job.id} job={job} />)}
+      </div>
     </div>
   );
 }

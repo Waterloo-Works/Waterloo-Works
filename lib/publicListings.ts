@@ -5,6 +5,7 @@ import seed from "./postings/snapshot.generated.json";
 import { cache } from "react";
 import { prisma } from "@/utils/prisma";
 import { getFaviconUrl } from "./favicon";
+import { publicJobFilter } from "./jobs/archive";
 import { paySelect, publicPay } from "./postings/pay";
 import { companyCard, jobCard, collectionCard, legacySlug } from "./listingBrand";
 import { visibleAttachments } from "./postings/attachments";
@@ -18,22 +19,22 @@ export const companyWebsites = cache(async () => new Map((await publicCompanies(
 const approvedJobs = cache(async () => {
   // Never include the poster's email or user id.
   const [websites, jobs] = await Promise.all([companyWebsites(), prisma.job.findMany({
-    where: { status: "APPROVED" },
+    where: publicJobFilter,
     orderBy: [{ createdAt: "desc" }, { id: "asc" }],
     select: {
       id: true, company: true, companyUrl: true,
       position: true, contact: true, contactUrl: true, location: true,
       employmentType: true, ...paySelect, notes: true,
-      voiceNoteUrl: true, tags: true, createdAt: true, reviewedBy: true,
+      voiceNoteUrl: true, tags: true, createdAt: true, updatedAt: true, reviewedBy: true,
       attachments: { select: { id: true, name: true }, orderBy: { name: "asc" } },
     },
   })]);
   return jobs.map(job => ({ ...publicPay(job), attachments: visibleAttachments(job.attachments, process.env.SUPABASE_SECRET_KEY), companyImageUrl: getFaviconUrl(websites.get(job.company) ?? job.companyUrl) }));
 });
 
-const withoutReviewer = <T extends { reviewedBy: string | null }>({ reviewedBy: _reviewer, ...job }: T) => job;
+const published = <T extends { reviewedBy: string | null; updatedAt: Date }>({ reviewedBy: _reviewer, updatedAt: _updated, ...job }: T) => job;
 
-export const publicJobs = cache(async () => (await approvedJobs()).map(withoutReviewer));
+export const publicJobs = cache(async () => (await approvedJobs()).map(published));
 
 // Send only compact ranking evidence to the browser. Full employer text stays on the detail page.
 export const searchDirectory = cache(async () => {
@@ -41,14 +42,14 @@ export const searchDirectory = cache(async () => {
   const docs = await readDescriptions(rows, seed);
   const ranks = rankCore(rows, docs);
   // Skills the posting mentions travel with the row, so searching "python" needs no description text in the browser.
-  return rows.map(withoutReviewer).map((job, i) => ({ ...job, core: ranks.get(job.id), mentions: mentions(job.position, job.tags, docs[i].body) }));
+  return rows.map(published).map((job, i) => ({ ...job, core: ranks.get(job.id), mentions: mentions(job.position, job.tags, docs[i].body) }));
 });
 
 export const companyListing = cache(async (slug: string) => {
   const company = await prisma.company.findUnique({ where: { slug } });
   if (!company) return null;
   const jobs = await prisma.job.findMany({
-    where: { company: company.name, status: "APPROVED" },
+    where: { company: company.name, ...publicJobFilter },
     orderBy: [{ createdAt: "desc" }, { id: "asc" }],
     select: { id: true, position: true, location: true, employmentType: true },
   });
@@ -58,7 +59,7 @@ export const companyListing = cache(async (slug: string) => {
 const summary = { id: true, company: true, companyUrl: true, position: true, location: true, employmentType: true } as const;
 
 export const jobListing = cache(async (id: string) => {
-  const job = await prisma.job.findFirst({ where: { id, status: "APPROVED" }, select: summary });
+  const job = await prisma.job.findFirst({ where: { id, ...publicJobFilter }, select: summary });
   if (!job) return null;
   const website = (await companyWebsites()).get(job.company) ?? job.companyUrl;
   return { ...job, companyImageUrl: getFaviconUrl(website) };
@@ -70,12 +71,19 @@ export const publicPosting = cache(async (key: string, slug?: string) => {
   const byId = jobs.find(job => job.id === key);
   const matches = byId ? [byId] : jobs.filter(job => legacySlug(job) === key);
   if (matches.length !== 1) return null;
-  const job = matches[0];
+  const source = (await approvedJobs()).find(row => row.id === matches[0].id);
+  if (!source) return null;
+  const job = published(source);
   const team = companies.find(c => c.name === job.company);
   if (slug !== undefined && team?.slug !== slug) return null;
   const related = jobs.filter(j => j.company === job.company && j.id !== job.id).slice(0, 5);
-  const [description] = await readDescriptions((await approvedJobs()).filter(row => row.id === job.id), seed);
-  return { job: { ...job, notes: description.body || null }, team, related };
+  const [description] = await readDescriptions([source], seed);
+  return {
+    job: { ...job, notes: description.body || null },
+    revision: source.updatedAt.toISOString(),
+    team,
+    related,
+  };
 });
 
 export async function getCard(kind: string, id: string) {

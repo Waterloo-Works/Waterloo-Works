@@ -28,11 +28,15 @@ const clusters = (s: string | null) => new Set([...csv(s)].map(tagCluster).filte
 // The URL is the whole search. With no focus in it, Jobs opens on Engineering, shown as a picked
 // role filter that one click clears ("focus=all"). A link to one job, a shared shortlist or the
 // saved tab names its own jobs, so a default role never hides them.
+export function savedTab(value: string | string[] | null | undefined) {
+  return (Array.isArray(value) ? value[0] : value) === "saved";
+}
+
 export function filtersFrom(params: Params) {
   const loc = csv(params.get("loc")?.toLowerCase() ?? null);
   if (loc.delete("sf")) loc.add("san francisco");
   if (params.get("remote") === "true") loc.add("remote");
-  const named = params.has("selected") || params.has("shortlist") || params.get("tab") === "saved";
+  const named = params.has("selected") || params.has("shortlist") || savedTab(params.get("tab"));
   const focus = params.has("focus") || named ? selectedRoles(params.get("focus")) : new Set<Role>(["engineering"]);
   return {
     loc, focus,
@@ -78,9 +82,17 @@ export const searchTerms = (q: string) =>
 const textOf = (job: Listing) =>
   [job.position, job.company, job.location, ...job.tags, ...(job.mentions ?? []), job.core?.reason, job.notes]
     .join(" ").toLowerCase();
-function hasTerm(job: Listing, text: string, term: string) {
+function hasTerm(job: Pick<Listing, "location" | "tags">, text: string, term: string) {
   if (term === "sf") return atLocation(job, "san francisco");
   return startsWord(text, term) || expansions(term).some(long => startsWord(text, long));
+}
+
+function matchesTerms(job: Pick<Listing, "location" | "tags">, text: string, terms: readonly string[]) {
+  return terms.every(term => hasTerm(job, text, term));
+}
+
+export function queryMatches(job: Pick<Listing, "location" | "tags">, text: string, q: string) {
+  return matchesTerms(job, text, searchTerms(q));
 }
 
 // Splits text into pieces, marking those a search term (or its spelled-out form) starts.
@@ -108,8 +120,7 @@ export function filterDirectory<T extends Listing>(jobs: T[], f: ReturnType<type
       const cluster = tagCluster(tag);
       return cluster !== null && f.tags.has(cluster);
     })) return false;
-    const text = textOf(job);
-    return terms.every(term => hasTerm(job, text, term));
+    return matchesTerms(job, textOf(job), terms);
   });
 }
 
