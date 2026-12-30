@@ -3,28 +3,34 @@
 import { useRef, useState } from "react";
 import { Plus } from "lucide-react";
 import type { JobErrors, JobValues } from "@/lib/postings/jobForm";
-import { currencies, periods } from "@/lib/postings/pay";
-import { control, Field, field } from "./fields";
+import { currencies, groupAmount, periods, readAmount, readPercent } from "@/lib/postings/pay";
+import { cashScales, equityScale, type Range } from "@/lib/postings/paySlider";
+import { box } from "./fields";
+import { RangeField } from "./RangeField";
 
 type Props = {
   initial: JobValues;
+  values: JobValues;
   errors: JobErrors;
   savedText: string | null;
-  summary: string | null;
   canClear: boolean;
   onClear: () => void;
   equity: boolean;
   onEquity: (offered: boolean) => void;
+  // Called after the slider writes into the inputs, which raises no input event.
+  onSlide: () => void;
+  disabled: boolean;
   // Spread onto the example amounts so the first focus selects them.
   example: (name: "salaryMin" | "salaryMax") => React.ComponentProps<"input">;
 };
 
-const periodLabels = { YEAR: "Year", HOUR: "Hour" };
+const periodLabels = { YEAR: "per year", HOUR: "per hour" };
 const textButton = "inline-flex min-h-11 items-center gap-1.5 font-medium underline underline-offset-4";
 
-export function PayFields({ initial, errors, savedText, summary, canClear, onClear, equity, onEquity, example }: Props) {
+export function PayFields(props: Props) {
+  const { initial, values, errors, savedText, canClear, onClear, equity, onEquity, onSlide, disabled, example } = props;
   const section = useRef<HTMLDivElement>(null);
-  const focus = (selector: string) => section.current?.querySelector<HTMLElement>(selector)?.focus();
+  const element = (selector: string) => section.current?.querySelector<HTMLInputElement>(selector);
 
   // Removing equity discards its bounds, so adding it again must not bring the saved ones back.
   const [removed, setRemoved] = useState(false);
@@ -33,53 +39,59 @@ export function PayFields({ initial, errors, savedText, summary, canClear, onCle
   function toggleEquity(offered: boolean) {
     if (!offered) setRemoved(true);
     onEquity(offered);
-    focus(offered ? '[name="minPct"]' : "[data-add-equity]");
+    element(offered ? '[name="minPct"]' : "[data-add-equity]")?.focus();
+  }
+
+  function write(min: keyof JobValues, max: keyof JobValues, text: Range) {
+    element(`[name="${min}"]`)!.value = text.min;
+    element(`[name="${max}"]`)!.value = text.max;
+    onSlide();
   }
 
   return (
     // The whole section stays out of replay: errors repeat the unpublished amounts, not just the inputs.
-    <div ref={section} data-pay className="ph-mask min-w-0 scroll-mt-20 space-y-3 border-t pt-3 sm:col-span-2">
+    <div ref={section} data-pay className="ph-mask min-w-0 scroll-mt-20 space-y-2 py-2 sm:col-span-2">
       <div className="flex min-h-11 items-center justify-between gap-3">
         <span className="text-foreground">Base pay</span>
         {canClear && <button type="button" className={textButton} onClick={onClear}>Clear pay</button>}
       </div>
       {savedText && <p className="break-words font-normal">Saved pay: {savedText}</p>}
-      <div className="grid grid-cols-2 items-start gap-3">
-        <Field name="currency" label="Currency">
-          {props => (
-            <select {...props} defaultValue={initial.currency} className={control}>
-              {currencies.map(code => <option key={code}>{code}</option>)}
-            </select>
-          )}
-        </Field>
-        <Field name="period" label="Per">
-          {props => (
-            <select {...props} defaultValue={initial.period} className={control}>
-              {periods.map(period => <option key={period} value={period}>{periodLabels[period]}</option>)}
-            </select>
-          )}
-        </Field>
-        <Field name="salaryMin" label="Minimum" error={errors.salaryMin}>
-          {props => <input {...props} {...example("salaryMin")} inputMode="decimal" maxLength={20} className={field} />}
-        </Field>
-        <Field name="salaryMax" label="Maximum" error={errors.salaryMax}>
-          {props => <input {...props} {...example("salaryMax")} inputMode="decimal" maxLength={20} className={field} />}
-        </Field>
+      <div className="flex gap-3">
+        <select name="currency" aria-label="Currency" defaultValue={initial.currency} className={box}>
+          {currencies.map(code => <option key={code}>{code}</option>)}
+        </select>
+        <select name="period" aria-label="Pay period" defaultValue={initial.period} className={box}>
+          {periods.map(period => <option key={period} value={period}>{periodLabels[period]}</option>)}
+        </select>
       </div>
+      <RangeField
+        what="pay"
+        scale={cashScales[values.period === "HOUR" ? "HOUR" : "YEAR"]}
+        text={{ min: values.salaryMin ?? "", max: values.salaryMax ?? "" }}
+        read={readAmount}
+        show={groupAmount}
+        onSlide={text => write("salaryMin", "salaryMax", text)}
+        disabled={disabled}
+        min={{ ...example("salaryMin"), name: "salaryMin", label: "Minimum", error: errors.salaryMin, maxLength: 20 }}
+        max={{ ...example("salaryMax"), name: "salaryMax", label: "Maximum", error: errors.salaryMax, maxLength: 20 }}
+      />
       {equity ? (
         <>
-          <div className="flex min-h-11 items-center justify-between gap-3">
+          <div className="flex min-h-11 items-center justify-between gap-3 pt-2">
             <span className="text-foreground">Equity</span>
             <button type="button" className={textButton} onClick={() => toggleEquity(false)}>Remove equity</button>
           </div>
-          <div className="grid grid-cols-2 items-start gap-3">
-            <Field name="minPct" label="Minimum %" error={errors.minPct}>
-              {props => <input {...props} defaultValue={bounds.minPct} inputMode="decimal" maxLength={10} className={field} />}
-            </Field>
-            <Field name="maxPct" label="Maximum %" error={errors.maxPct}>
-              {props => <input {...props} defaultValue={bounds.maxPct} inputMode="decimal" maxLength={10} className={field} />}
-            </Field>
-          </div>
+          <RangeField
+            what="equity"
+            scale={equityScale}
+            text={{ min: values.minPct ?? "", max: values.maxPct ?? "" }}
+            read={readPercent}
+            show={amount => amount}
+            onSlide={text => write("minPct", "maxPct", text)}
+            disabled={disabled}
+            min={{ name: "minPct", label: "Minimum %", error: errors.minPct, defaultValue: bounds.minPct, maxLength: 10 }}
+            max={{ name: "maxPct", label: "Maximum %", error: errors.maxPct, defaultValue: bounds.maxPct, maxLength: 10 }}
+          />
         </>
       ) : (
         <button type="button" data-add-equity className={textButton} onClick={() => toggleEquity(true)}>
@@ -87,7 +99,6 @@ export function PayFields({ initial, errors, savedText, summary, canClear, onCle
           Add equity
         </button>
       )}
-      <p role="status" className="break-words text-foreground empty:hidden">{summary}</p>
     </div>
   );
 }

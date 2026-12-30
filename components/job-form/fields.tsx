@@ -2,7 +2,8 @@
 
 import { useEffect, useLayoutEffect, useRef } from "react";
 
-export const control = "mt-2 min-h-11 w-full min-w-0 rounded-lg bg-card px-3 py-2.5 font-normal text-base text-foreground ring-1 ring-border focus:outline-none focus:ring-2 focus:ring-ring aria-[invalid=true]:ring-red-700 dark:aria-[invalid=true]:ring-red-300";
+export const box = "min-h-11 min-w-0 rounded-lg bg-card px-3 py-2.5 font-normal text-base text-foreground ring-1 ring-border focus:outline-none focus:ring-2 focus:ring-ring aria-[invalid=true]:ring-red-700 dark:aria-[invalid=true]:ring-red-300";
+export const control = `mt-2 w-full ${box}`;
 // Keep the native select layout: block puts its arrow on a separate line in Chromium.
 export const field = `block ${control}`;
 

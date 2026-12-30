@@ -10,7 +10,7 @@ import { kinds } from "@/lib/listings";
 import { adoptedSaved, jobSubmission, openedSaved, type JobAttachment, type SavedJob } from "@/lib/postings/attachments";
 import { examplePosting } from "@/lib/postings/examplePosting";
 import { checkJobForm, keepsPay, type JobErrors, type JobValues } from "@/lib/postings/jobForm";
-import { groupAmount, legacyPay, payText, type Cash, type Equity } from "@/lib/postings/pay";
+import { groupAmount, legacyPay, type Cash, type Equity } from "@/lib/postings/pay";
 import { control, Field, field, GrowingTextarea, urlArea } from "./job-form/fields";
 import { PayFields } from "./job-form/PayFields";
 import { JobAttachments } from "./JobAttachments";
@@ -86,16 +86,9 @@ export default function JobForm({ mode, initialData, attachmentsOffered }: JobFo
   // Submitting shows every error. Before that, only pay fields a person has left, never the untouched example.
   const [tried, setTried] = useState(false);
   const [visited, setVisited] = useState<string[]>([]);
-  const [payEdited, setPayEdited] = useState(false);
-  const checked = checkJobForm(values, { create: mode === "create", equity });
-  const errors: JobErrors = tried ? checked.errors : Object.fromEntries(
+  const errors: JobErrors = tried ? checkJobForm(values, { create: mode === "create", equity }).errors : Object.fromEntries(
     Object.entries(checkJobForm(values, { create: false, equity }).errors).filter(([name]) => visited.includes(name)));
-  const keepPay = mode === "edit" && keepsPay(values, savedPay, cleared);
-  const summary = payEdited && !Object.keys(checked.errors).some(name => payNames.includes(name))
-    ? payText({ ...(keepPay ? initialData : { cash: checked.cash }), equity: checked.equity })
-    : null;
-
-  // The inputs stay uncontrolled. This copy only drives errors and the pay line.
+  // The inputs stay uncontrolled. This copy only drives errors and the sliders.
   function refresh() {
     if (formRef.current) setValues({ ...values, ...readValues(formRef.current) });
   }
@@ -176,10 +169,7 @@ export default function JobForm({ mode, initialData, attachmentsOffered }: JobFo
   return (
     <main className="mx-auto max-w-3xl px-5 py-8 sm:px-6">
       <header className="mb-6 flex scroll-mt-20 flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="font-header text-h3 tracking-tight-02">{mode === "edit" ? "Edit job" : "Post a job"}</h1>
-          {mode === "create" && <p className="mt-1 text-sm text-muted-foreground">Replace the example with your role.</p>}
-        </div>
+        <h1 className="font-header text-h3 tracking-tight-02">{mode === "edit" ? "Edit job" : "Post a job"}</h1>
         <Link href="/my-jobs" className="inline-flex min-h-11 items-center text-sm underline underline-offset-4">My submissions</Link>
       </header>
       <form
@@ -187,10 +177,7 @@ export default function JobForm({ mode, initialData, attachmentsOffered }: JobFo
         method="post"
         noValidate
         onSubmit={handleSubmit}
-        onInput={event => {
-          if (payNames.includes((event.target as HTMLInputElement).name)) setPayEdited(true);
-          refresh();
-        }}
+        onInput={refresh}
         onBlur={event => {
           const { name } = event.target as unknown as HTMLInputElement;
           if (!payNames.includes(name) || visited.includes(name)) return;
@@ -227,26 +214,24 @@ export default function JobForm({ mode, initialData, attachmentsOffered }: JobFo
           </Field>
           <PayFields
             initial={savedPay}
+            values={values}
             errors={errors}
             savedText={cleared ? null : legacy}
-            summary={summary}
             canClear={!!(values.salaryMin || values.salaryMax || (legacy && !cleared))}
             onClear={() => {
               const inputs = formRef.current?.elements;
               for (const name of ["salaryMin", "salaryMax"]) (inputs?.namedItem(name) as HTMLInputElement).value = "";
               setCleared(true);
-              setPayEdited(true);
               refresh();
             }}
             equity={equity}
             onEquity={offered => {
               // Focus must follow inside the same tap, so the inputs have to exist on return.
-              flushSync(() => {
-                setEquity(offered);
-                setPayEdited(true);
-              });
+              flushSync(() => setEquity(offered));
               refresh();
             }}
+            onSlide={refresh}
+            disabled={submitting}
             example={name => mode === "create" ? exampleField(name) : { defaultValue: savedPay[name] }}
           />
           <Field name="notes" label="Job description" error={errors.notes} className="sm:col-span-2">
