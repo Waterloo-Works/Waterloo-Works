@@ -96,22 +96,19 @@ function roleLink(url: URL, domain: string, employer?: Employer) {
   } catch { return false; }
 }
 
-type Check = { errors: string[] } | { draft: Draft };
+// `refused` marks a rule about the request or account, which a corrected job cannot satisfy.
+type Check = { errors: string[]; refused?: true } | { draft: Draft };
 export function checkDraft(input: unknown, access: Access): Check {
-  if (!("employers" in access)) return { errors: ["Use a verified employer account."] };
+  if (!("employers" in access)) return { errors: ["Use a verified employer account."], refused: true };
   const parsed = parseDraft(input);
   if ("errors" in parsed) return parsed;
   return checkEmployer(parsed.draft, access);
 }
 
-export function retiredContact(input: unknown) {
-  return !!input && typeof input === "object" && "kind" in input && input.kind === "CONTACT";
-}
-
 export function parseDraft(input: unknown): Check {
   // Files downloaded while general hiring contacts existed still arrive here, so say why.
-  if (retiredContact(input)) {
-    return { errors: ["Waterloo no longer checks general hiring contacts. Paste a job draft instead."] };
+  if (input && typeof input === "object" && "kind" in input && input.kind === "CONTACT") {
+    return { errors: ["Waterloo no longer checks general hiring contacts. Paste a job draft instead."], refused: true };
   }
   const parsed = shape.safeParse(input);
   if (!parsed.success) {
@@ -125,7 +122,7 @@ function checkEmployer(d: Draft, access: Extract<Access, { employers: Employer[]
   const domain = websiteDomain(d.companyUrl);
   const employer = access.employers.find(c => clean(c.name) === clean(d.company));
   if ((!employer && access.role !== "admin") || !domain || (employer && domain !== websiteDomain(employer.website))) {
-    return { errors: ["The company and website must match your verified employer."] };
+    return { errors: ["The company and website must match your verified employer."], refused: true };
   }
   const errors: string[] = [];
   if (new URL(d.companyUrl).pathname !== "/") errors.push(tips.companyUrl);

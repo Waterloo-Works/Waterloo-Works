@@ -1,11 +1,11 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, ClipboardPaste, Download } from "lucide-react";
 import { CopyButton } from "@/components/CopyButton";
 import { formatEmploymentType } from "@/lib/formatEmploymentType";
 import { payText } from "@/lib/postings/pay";
-import { parseDraft, readLocal, readReply, retiredContact, validInbox, type Draft } from "@/lib/drafts/policy";
+import { parseDraft, readLocal, readReply, validInbox, type Draft } from "@/lib/drafts/policy";
 
 // Far above the 8 KB the server takes, to leave room for the prose around a draft.
 const maxInput = 65536;
@@ -20,7 +20,7 @@ function download(draft: Draft, email: string) {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
-export function DraftEditor({ employer }: { employer: string | null }) {
+export function DraftEditor() {
   const [email, setEmail] = useState("");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
@@ -30,6 +30,10 @@ export function DraftEditor({ employer }: { employer: string | null }) {
   const [blocked, setBlocked] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const reading = useRef(false);
+  const title = useRef<HTMLHeadingElement>(null);
+
+  // A successful check removes the focused button, so screen readers are moved to the result.
+  useEffect(() => { if (draft) title.current?.focus(); }, [draft]);
 
   function reset() {
     setEmail("");
@@ -62,14 +66,13 @@ export function DraftEditor({ employer }: { employer: string | null }) {
       // Check the shape locally before any draft content leaves this tab.
       const local = readLocal(input);
       const parsed = parseDraft(local.fields);
-      // A retired hiring contact has no vacancy for an AI to turn into a job.
-      if ("errors" in parsed) { refuse(parsed.errors, !retiredContact(local.fields)); return; }
+      if ("errors" in parsed) { refuse(parsed.errors, !parsed.refused); return; }
       const response = await fetch("/api/job-drafts", {
         method: "POST", headers: { "Content-Type": "application/json" },
         cache: "no-store", redirect: "error", credentials: "same-origin", body: JSON.stringify(parsed.draft),
       });
       const result = await response.json();
-      if (!response.ok) { refuse(result.errors ?? ["Sign in again to check a draft."], response.status === 422); return; }
+      if (!response.ok) { refuse(result.errors ?? ["Sign in again to check a draft."], response.status === 422 && !result.refused); return; }
       if (result.status !== "draft") throw new Error();
       setEmail(local.email);
       setDraft(result.draft);
@@ -104,8 +107,7 @@ export function DraftEditor({ employer }: { employer: string | null }) {
   </ul>;
   const byEmail = draft?.applyByEmail === true;
   const ready = !!draft && (!byEmail || validInbox(email, draft.companyUrl));
-  return <section className="ph-no-capture ph-mask mt-7 space-y-3 border-t pt-6" aria-labelledby="review" data-private>
-    <h2 id="review" className="font-header text-2xl">{employer ? "Draft for " + employer : "Check a draft"}</h2>
+  return <section className="ph-no-capture ph-mask mt-8 space-y-3" aria-label="Job details" data-private>
     {!draft ? <>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         <button type="button" disabled={busy} onClick={paste}
@@ -141,15 +143,14 @@ export function DraftEditor({ employer }: { employer: string | null }) {
       </div>}
     </> : <>
       <article className="space-y-3 rounded-2xl border bg-card p-5 text-sm">
-        <div role="status" className="text-muted-foreground">Draft only · Nothing submitted</div>
-        <h3 className="break-words font-header text-2xl">{draft.position}</h3>
+        <h2 ref={title} tabIndex={-1} className="break-words font-header text-2xl">{draft.position}</h2>
         <p className="break-words">{draft.company} · {draft.location} · {formatEmploymentType(draft.employmentType)}</p>
         {payText(draft) && <p className="break-words font-medium">{payText(draft)}</p>}
         <p className="break-words border-t pt-3"><strong className="block">What you’ll do</strong>{draft.responsibility}</p>
         <p className="break-words"><strong className="block">What you’ll need</strong>{draft.requirement}</p>
         {draft.applyUrl && <a href={draft.applyUrl + "?ref=waterloo.app"} rel="noreferrer noopener" target="_blank"
           className="inline-flex min-h-11 max-w-full items-center gap-1 underline underline-offset-4">
-          <span className="break-all">Check source on {new URL(draft.applyUrl).hostname}</span><ArrowUpRight size={16} aria-hidden />
+          <span className="break-all">Posting on {new URL(draft.applyUrl).hostname}</span><ArrowUpRight size={16} aria-hidden />
         </a>}
       </article>
       {byEmail && <div className="space-y-2">
@@ -157,22 +158,20 @@ export function DraftEditor({ employer }: { employer: string | null }) {
         <input id="inbox" type="email" autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={254}
           className="w-full rounded-xl border bg-card px-4 py-3" value={email} aria-describedby="info"
           onChange={e => { setEmail(e.target.value.trim()); setConfirmed(false); }} />
-        <p id="info" className="text-sm text-muted-foreground">Use a hiring inbox at {new URL(draft.companyUrl).hostname.replace(/^www\./, "")}. The address stays in this tab and your private download.</p>
+        <p id="info" className="text-sm text-muted-foreground">At {new URL(draft.companyUrl).hostname.replace(/^www\./, "")}. It stays in this tab and your downloaded file.</p>
         {email && !ready && <p role="alert" className="text-sm text-red-700 dark:text-red-300">Use a valid email on the employer’s domain.</p>}
       </div>}
       <label className="flex cursor-pointer items-start gap-3 py-2 text-sm">
         <input className="mt-1 size-4 shrink-0" type="checkbox" disabled={!ready} checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />
-        {byEmail ? "The employer confirmed the role is open, these details match and applications go to this inbox." :
-          "I checked the original posting. The role is open and these details match."}
+        {byEmail ? "The role is open and this inbox takes applications." : "The role is open and matches the posting."}
       </label>
       <div className="flex flex-wrap items-center gap-5">
         <button type="button" disabled={!ready || !confirmed} onClick={() => download(draft, byEmail ? email : "")}
           className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">
-          <Download size={16} aria-hidden />Download draft
+          <Download size={16} aria-hidden />Download
         </button>
         <button type="button" className="min-h-11 text-sm underline underline-offset-4" onClick={reset}>Start over</button>
       </div>
-      <p className="text-xs text-muted-foreground">Nothing is saved. Download a copy before you leave.</p>
     </>}
   </section>;
 }

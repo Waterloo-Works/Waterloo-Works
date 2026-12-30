@@ -49,6 +49,18 @@ test("admins bypass the domain match only and still need a source", () => {
   invalid({ applyUrl: "https://example.org/jobs" }, admin);
   invalid({ requirement: "TBD" }, admin);
 });
+// The request asked for recovery help: only what a corrected job can fix is offered back to the AI.
+test("refusals about the account or employer are marked apart from fixable fields", () => {
+  const refused = (input: object, access: Access) => {
+    const result = checkDraft(input, access);
+    assert.ok("errors" in result);
+    return result.refused === true;
+  };
+  assert.ok(refused(otherDraft, employer));
+  assert.ok(refused(draft, { role: "denied" }));
+  assert.ok(!refused({ ...draft, requirement: "TBD" }, employer));
+  assert.ok(!refused({ ...draft, applyUrl: "https://example.org/careers" }, employer));
+});
 test("reject unrelated links, untrusted board tenants, credentials, fragments and tracking", () => {
   for (const applyUrl of ["https://example.org.evil.net/role-123","https://jobs.ashbyhq.com/other/123",
     "https://jobs.ashbyhq.com/examplelabs","https://example.org/careers","http://example.org/jobs/123",
@@ -136,7 +148,7 @@ test("preview blocks legacy job mutations and never writes through the draft han
 
 test("a saved hiring contact is refused with the reason, and the instructions no longer offer one", async () => {
   const contact = { kind: "CONTACT", company: "Example Labs", companyUrl: "https://example.org" };
-  const reason = { errors: ["Waterloo no longer checks general hiring contacts. Paste a job draft instead."] };
+  const reason = { errors: ["Waterloo no longer checks general hiring contacts. Paste a job draft instead."], refused: true };
   for (const actor of [employer, admin]) assert.deepEqual(checkDraft(contact, actor), reason);
   const response = await validateRequest(request(contact), async () => employer, async () => false);
   assert.equal(response.status, 422);
