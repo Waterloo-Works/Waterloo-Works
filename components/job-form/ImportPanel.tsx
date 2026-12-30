@@ -19,7 +19,7 @@ const messages: Record<string, string> = {
   closed: "This job is closed.",
   limited: "Too many links. Try again later.",
 };
-const failed = "Couldn't read that link. Paste the job text, or type it in below.";
+const failed = "Couldn't read that link. Paste its text instead.";
 const textButton = "inline-flex min-h-11 items-center gap-1.5 font-medium underline underline-offset-4";
 
 export function ImportPanel({ disabled, onFill }: Props) {
@@ -79,10 +79,11 @@ export function ImportPanel({ disabled, onFill }: Props) {
     setProblem(null);
     const request = pending.current = new AbortController();
     // The reader carries an HTML parser, loaded only for someone who pastes.
-    const { readJobText } = await import("@/lib/postings/jobText");
+    const parser = await import("@/lib/postings/jobText").catch(() => null);
     if (pending.current !== request) return;
     pending.current = null;
-    const job = readJobText(text);
+    if (!parser) return setProblem("Couldn't read that text. Try again.");
+    const job = parser.readJobText(text);
     if (!Object.keys(job).length) return setProblem("Nothing to fill from that text.");
     fill.current(job);
     setSource({});
@@ -139,7 +140,7 @@ export function ImportPanel({ disabled, onFill }: Props) {
               : problem ? <p className="text-red-700 dark:text-red-300">{problem}</p>
               : source && (
                 <p className="flex min-h-11 flex-wrap items-center gap-x-1">
-                  {source.url ? "Filled from" : "Filled from your text"}
+                  {source.url ? "Filled from" : "Filled"}
                   {source.url && <a href={source.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center break-all underline underline-offset-4">{new URL(source.url).hostname}</a>}
                 </p>
               )}
