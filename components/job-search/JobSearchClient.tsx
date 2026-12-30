@@ -17,8 +17,10 @@ import { JobDirectory, type Job } from "./JobDirectory";
 import { JobDetail, type Team } from "./JobDetail";
 import { JobPanesSkeleton } from "./JobSearchSkeleton";
 import { useBookmarkedIds } from "@/hooks/useBookmarks";
+import { ArchivedSavedCard } from "@/components/ArchivedSavedCard";
+import type { ArchiveSummary } from "@/lib/jobs/archive";
 
-export default function JobSearchClient({ jobs, teams }: { teams: Team[]; jobs: Job[] }) {
+export default function JobSearchClient({ jobs, teams, archived = [] }: { teams: Team[]; jobs: Job[]; archived?: ArchiveSummary[] }) {
   const sp = useSearchParams();
   const [isMobile, setIsMobile] = useState<boolean>();
   useEffect(() => {
@@ -149,10 +151,15 @@ export default function JobSearchClient({ jobs, teams }: { teams: Team[]; jobs: 
   const detail = displayJob && detailFor(displayJob);
   const filtersActive = !!(filters.type.size || filters.focus.size || filters.loc.size || filters.tags.size);
   const directoryKey = JSON.stringify([tab, shortlist, query, [...filters.focus], [...filters.loc], [...filters.tags], [...filters.type]]);
-  const directory = <JobDirectory key={directoryKey}
+  const savedArchive = tab === "saved" ? archived : [];
+  const hideEmptyDirectory = tab === "saved" && !folders.length && savedArchive.length > 0 && !filtersActive && !query;
+  const directory = hideEmptyDirectory ? null : <JobDirectory key={directoryKey}
     folders={folders} bookmarkedIds={bookmarkedIds} selectedId={displayJob?.id}
     onSelect={onListSelect} onClear={clearFilters} onClearQuery={clearQuery}
     filtered={filtersActive} query={filters.q} empty={empty} onChange={onChange} />;
+  const archivedList = savedArchive.length > 0 && <div className="grid grid-cols-1 gap-3 px-3 py-3 sm:grid-cols-2">
+    {savedArchive.map(job => <ArchivedSavedCard key={job.id} job={job} />)}
+  </div>;
 
   return (
     <div className="flex h-[calc(100svh-3.5rem)] flex-col lg:h-svh">
@@ -166,7 +173,10 @@ export default function JobSearchClient({ jobs, teams }: { teams: Team[]; jobs: 
             onClick={() => onChange({ shortlist: "" })}>Show all jobs</button>
         </div>
       )}
-      {(isMobile !== false || !folders.length) && <div className={"min-h-0 flex-1" + (folders.length ? " md:hidden" : "")}>{directory}</div>}
+      {savedArchive.length > 0 && (
+        <div className={"overflow-y-auto " + (folders.length ? "max-h-72 shrink-0 border-b border-border" : "min-h-0 flex-1")}>{archivedList}</div>
+      )}
+      {!hideEmptyDirectory && (isMobile !== false || !folders.length) && <div className={"min-h-0 flex-1" + (folders.length ? " md:hidden" : "")}>{directory}</div>}
       {/* Until hydration tells the layouts apart, a wide screen shows the panes' placeholders, not an empty body. */}
       {isMobile === undefined && folders.length > 0 && <JobPanesSkeleton className="max-md:hidden" />}
       {isMobile === false && folders.length > 0 && (

@@ -2,6 +2,7 @@
 
 import { prisma } from "@/utils/prisma";
 import { createClient } from "@/utils/supabase/server";
+import { canCreateBookmark } from "@/lib/jobs/archive";
 
 type BookmarkModel = {
   findUnique(args: { where: { userId_jobId: { userId: string; jobId: string } } }): Promise<{ id: string } | null>;
@@ -29,10 +30,11 @@ export async function toggleBookmark(jobId: string) {
     if (existing) {
       await models.bookmark.delete({ where: { id: existing.id } });
       return { success: true, bookmarked: false } as const;
-    } else {
-      await models.bookmark.create({ data: { userId: user.id, jobId } });
-      return { success: true, bookmarked: true } as const;
     }
+    const job = await prisma.job.findUnique({ where: { id: jobId }, select: { status: true } });
+    if (!canCreateBookmark(job?.status)) return { success: false, error: "Could not save this job." } as const;
+    await models.bookmark.create({ data: { userId: user.id, jobId } });
+    return { success: true, bookmarked: true } as const;
   } catch (e: unknown) {
     return { success: false, error: "Server error updating bookmark" } as const;
   }

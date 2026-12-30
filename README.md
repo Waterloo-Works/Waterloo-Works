@@ -59,6 +59,12 @@ Without the secret, the attachment field on Post a job and Edit job stays hidden
 
 Posters can attach up to three PDFs, Word documents, JPEGs or PNGs (5 MB each). Files upload to Supabase Storage on submit, not selection. Posters can download their saved files from My job submissions or the editor. Only the poster and admins can download them until approval. Editing returns the listing and its files to review. The separate draft editor (`/draft-job` on waterloo.app, `/post-job` on preview) does not submit jobs.
 
+## Archived jobs
+
+Before deploying, apply `prisma/migrations/manual_job_archive.sql`, let it commit, then apply `prisma/migrations/manual_job_archive_check.sql`. Regenerate the Prisma client. The first file adds an `ARCHIVED` status and two empty columns. The second file checks that an archived job has a time and a reason, and that every other job has neither. Neither file changes existing rows.
+
+Deploy the reader to both sites before storing any `ARCHIVED` value. A site that does not know the status cannot read a row that uses it. `scripts/archive-closed-mecka.ts` prepares statements for two closed Mecka AI listings and does not connect to a database. Apply a statement only after both sites can read `ARCHIVED`, a direct closure check passes, and there is separate consent. A mismatch changes no row.
+
 ## Job pay and equity
 
 Before deploying, apply `prisma/migrations/manual_job_pay.sql` once to the Supabase database used by the app, then regenerate the Prisma client. Apply it before the new code serves traffic: listing pages read the new columns. It only adds columns and checks, so the previous code keeps working against the migrated table. Existing rows are not backfilled and keep showing their `salaryMin` and `salaryMax` text.

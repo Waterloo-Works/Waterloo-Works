@@ -2,10 +2,13 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { getSavedJobIds } from "@/app/actions/bookmarks";
 import { getJobs } from "@/app/actions/jobs";
+import { ArchivedSavedCard } from "@/components/ArchivedSavedCard";
 import FaviconImage from "@/components/FaviconImage";
 import { SavedListSkeleton } from "@/components/PageSkeletons";
 import SavedSignedOut from "@/components/SavedSignedOut";
 import { formatEmploymentType } from "@/lib/formatEmploymentType";
+import { privateArchivedBookmarks } from "@/lib/jobs/savedArchive";
+import { savedListShape } from "@/lib/jobs/archive";
 import { timeAgo } from "@/lib/timeAgo";
 import { payText } from "@/lib/postings/pay";
 
@@ -25,10 +28,14 @@ export default async function SavedPage() {
 async function SavedList() {
   const ids = await getSavedJobIds();
   if (!ids) return <SavedSignedOut />;
-  const all = ids.size ? await getJobs() : [];
+  const [all, archived] = await Promise.all([
+    ids.size ? getJobs() : Promise.resolve([]),
+    privateArchivedBookmarks().catch(() => []),
+  ]);
   const jobs = all.filter((j) => ids.has(j.id));
+  const shape = savedListShape(jobs.length, archived.length);
 
-  if (jobs.length === 0) {
+  if (shape.showEmpty) {
     return (
       <div className="text-center py-20">
         <h3 className="font-header text-xl text-foreground mb-2">No saved jobs yet</h3>
@@ -44,6 +51,7 @@ async function SavedList() {
     // grid-cols-1 lets the phone column shrink below the longest company name, which truncates.
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 xl:gap-4">
       {jobs.map(job => <SavedJobCard key={job.id} job={job} />)}
+      {archived.map(job => <ArchivedSavedCard key={job.id} job={job} />)}
     </div>
   );
 }

@@ -1,0 +1,52 @@
+"use client";
+
+import { useId, useState } from "react";
+import { useRouter } from "next/navigation";
+import { archiveJob } from "@/app/actions/archive";
+
+export function ArchiveListing({ jobId, revision }: { jobId: string; revision: string }) {
+  const router = useRouter();
+  const field = useId();
+  const [open, setOpen] = useState(false);
+  const [evidence, setEvidence] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  if (!open) {
+    return (
+      <button type="button" onClick={() => setOpen(true)} className="text-sm underline underline-offset-4">
+        Archive
+      </button>
+    );
+  }
+  return (
+    <form
+      className="mt-4 flex max-w-xl flex-col gap-3"
+      onSubmit={async event => {
+        event.preventDefault();
+        setPending(true);
+        setError(null);
+        const result = await archiveJob(jobId, revision, evidence, true);
+        setPending(false);
+        if (!result.success) {
+          setError(result.error ?? "Could not archive this job.");
+          return;
+        }
+        router.push("/admin/archived");
+        router.refresh();
+      }}
+    >
+      <label htmlFor={field} className="text-sm">What showed it was closed</label>
+      <textarea
+        id={field}
+        required
+        value={evidence}
+        onChange={event => setEvidence(event.target.value)}
+        className="min-h-24 rounded-xl border bg-card px-3 py-2 text-sm"
+      />
+      <button type="submit" disabled={pending} className="inline-flex min-h-11 w-fit items-center rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">
+        Archive
+      </button>
+      {error && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{error}</p>}
+    </form>
+  );
+}

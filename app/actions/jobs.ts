@@ -63,7 +63,7 @@ async function saveJob(form: FormData, jobId?: string) {
       await prisma.job.update({
         where: { id: previous.id, postedBy: user.id, updatedAt: previous.updatedAt },
         data: {
-          ...fields, status: "PENDING", rejectionReason: null, reviewedBy: null,
+          ...fields, status: "PENDING", rejectionReason: null, reviewedBy: null, archivedAt: null, archiveReason: null,
           attachments: { create: uploaded, deleteMany: { id: { in: remove } } },
         },
       });
