@@ -49,6 +49,18 @@ test("admins bypass the domain match only and still need a source", () => {
   invalid({ applyUrl: "https://example.org/jobs" }, admin);
   invalid({ requirement: "TBD" }, admin);
 });
+// A corrected reply cannot change the signed-in account or its employer, so those refusals are never offered to the AI.
+test("refusals about the account or employer are marked apart from fixable fields", () => {
+  const refused = (input: object, access: Access) => {
+    const result = checkDraft(input, access);
+    assert.ok("errors" in result);
+    return result.refused === true;
+  };
+  assert.ok(refused(otherDraft, employer));
+  assert.ok(refused(draft, { role: "denied" }));
+  assert.ok(!refused({ ...draft, requirement: "TBD" }, employer));
+  assert.ok(!refused({ ...draft, applyUrl: "https://example.org/careers" }, employer));
+});
 test("reject unrelated links, untrusted board tenants, credentials, fragments and tracking", () => {
   for (const applyUrl of ["https://example.org.evil.net/role-123","https://jobs.ashbyhq.com/other/123",
     "https://jobs.ashbyhq.com/examplelabs","https://example.org/careers","http://example.org/jobs/123",
@@ -136,32 +148,41 @@ test("preview blocks legacy job mutations and never writes through the draft han
 
 test("a saved hiring contact is refused with the reason, and the instructions no longer offer one", async () => {
   const contact = { kind: "CONTACT", company: "Example Labs", companyUrl: "https://example.org" };
-  const reason = { errors: ["Waterloo no longer checks general hiring contacts. Paste a job draft instead."] };
+  const reason = { errors: ["Waterloo no longer checks general hiring contacts. Paste a job draft instead."], refused: true };
   for (const actor of [employer, admin]) assert.deepEqual(checkDraft(contact, actor), reason);
   const response = await validateRequest(request(contact), async () => employer, async () => false);
   assert.equal(response.status, 422);
   assert.deepEqual(await response.json(), reason);
   assert.doesNotMatch(draftPrompt + agentMarkdown(), /CONTACT|hiring contact/);
 });
-test("draft links follow the deployment's settings and ignore request headers", async () => {
-  const names = ["NEXT_PUBLIC_IS_PREVIEW", "NEXT_PUBLIC_APP_URL", "DRAFT_SERVICE_URL"] as const;
+test("each site's approved draft address comes from its shipped settings, never from request headers", async () => {
+  const names = ["NEXT_PUBLIC_IS_PREVIEW", "NEXT_PUBLIC_APP_URL", "DRAFT_JOB_PAGE"] as const;
   const saved = names.map(name => process.env[name]);
+  const use = (vars: Record<string, string>) => names.forEach(name => {
+    if (name in vars) process.env[name] = vars[name]; else delete process.env[name];
+  });
+  const shipped = (file: string) =>
+    JSON.parse(readFileSync(file, "utf8").replace(/^\s*\/\/.*$/gm, "")).vars as Record<string, string>;
   const forged = () => draftGuide(new Request("https://evil.example/post-job", {
     headers: { host: "evil.example", "x-forwarded-host": "evil.example" },
-  })).text();
+  }));
   try {
-    process.env.NEXT_PUBLIC_IS_PREVIEW = "1";
-    process.env.NEXT_PUBLIC_APP_URL = "https://drafts.example.org";
-    delete process.env.DRAFT_SERVICE_URL;
-    assert.equal(draftURL(), "https://drafts.example.org/post-job");
-    assert.match(await forged(), /Open https:\/\/drafts\.example\.org\/post-job\?format=html /);
-    assert.doesNotMatch(await forged(), /evil\.example/);
-    // A build without drafts serves the posting form at /post-job.
-    delete process.env.NEXT_PUBLIC_IS_PREVIEW;
-    process.env.NEXT_PUBLIC_APP_URL = "https://waterloo.app";
-    process.env.DRAFT_SERVICE_URL = "https://service.example.org/draft";
-    assert.ok(agentMarkdown().includes("(https://service.example.org/draft?format=md&ref=waterloo.app)"));
-    assert.doesNotMatch(agentMarkdown(), /waterloo\.app\/post-job/);
+    for (const [file, url, path] of [
+      ["wrangler.jsonc", "https://waterloo.app/draft-job", "/draft-job"],
+      ["wrangler.preview.jsonc", "https://preview.waterloo.app/post-job", "/post-job"],
+    ]) {
+      use(shipped(file));
+      const guide = forged();
+      const text = await guide.text();
+      assert.equal(draftURL(), url);
+      assert.ok(text.includes("Open " + url + "?format=html "));
+      assert.doesNotMatch(text, /evil\.example/);
+      assert.equal(guide.headers.get("link"), "<" + path + '?format=html>; rel="alternate"; type="text/html"');
+      assert.ok(agentMarkdown().includes("(" + url + "?format=md&ref=waterloo.app)"));
+    }
+    // A build with neither setting has no draft page of its own.
+    use({ NEXT_PUBLIC_APP_URL: "http://localhost:3000" });
+    assert.equal(draftURL(), "https://preview.waterloo.app/post-job");
   } finally {
     names.forEach((name, i) => { if (saved[i] === undefined) delete process.env[name]; else process.env[name] = saved[i]; });
   }

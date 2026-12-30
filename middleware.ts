@@ -29,7 +29,11 @@ export async function middleware(request: NextRequest) {
   if (path === "/jobs.md" || path.startsWith("/api/jobs/") && path.endsWith(".md")) return NextResponse.next()
   if (path === "/api/mcp" || path.startsWith("/share/") || path === "/agents.md" || path === "/mcp") return NextResponse.next()
   if (path === "/agents" && wantsMarkdown(request)) return guideResponse(request)
-  const draft = process.env.NEXT_PUBLIC_IS_PREVIEW === "1" && path === draftPath
+  // Next's trailing-slash redirect is off, so both spellings reach the draft page.
+  const page = path.replace(/\/$/, "")
+  const draft = page === draftPath()
+  // The page's own notFound() would answer 200, because the shell streams its loading view first.
+  if (page === "/draft-job" && !draft) return NextResponse.rewrite(new URL("/_not-found", request.url))
   if (draft && wantsMarkdown(request)) return draftGuide(request)
   const response = await updateSession(request)
   const maxAge = cacheResetLifetime(request, request.cookies.get(cacheCookie)?.value)
@@ -44,7 +48,7 @@ export async function middleware(request: NextRequest) {
     response.headers.append("Vary", guideVary)
     response.headers.set("Cache-Control", "private, no-store, no-transform")
     response.headers.set("Referrer-Policy", "no-referrer")
-    response.headers.append("Link", "<" + draftPath + '?format=md>; rel="alternate"; type="text/markdown"')
+    response.headers.append("Link", "<" + page + '?format=md>; rel="alternate"; type="text/markdown"')
   }
   if (path === "/agents") {
     response.headers.append("Vary", guideVary)
