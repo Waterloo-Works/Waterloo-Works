@@ -2,6 +2,7 @@
 	"name": "waterloo-works",
 	"version": "0.1.0",
 	"private": true,
+	"packageManager": "pnpm@10.34.10",
 	"scripts": {
 		"jobs:markdown": "node scripts/markdownify-jobs.ts",
 		"generate:share": "ts-node scripts/prepare-share-assets.ts",
