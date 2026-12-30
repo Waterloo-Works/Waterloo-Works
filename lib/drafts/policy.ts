@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { kinds } from "../listings.ts";
+import { cashSchema, equitySchema } from "../postings/pay.ts";
 
 export type Employer = { name: string; website: string; careersUrl: string | null };
 type Identity = { email?: string; email_confirmed_at?: string | null; is_anonymous?: boolean };
@@ -39,6 +40,7 @@ const link = z.string().trim().max(500).regex(/^https:\/\/[a-z\d.-]+(?:\/[a-z\d.
 const base = z.strictObject({
   company: plain(2, 90), companyUrl: link, position: plain(4, 100), employmentType: z.enum(kinds),
   location: plain(2, 100), applyUrl: link.optional(), applyByEmail: z.literal(true).optional(), responsibility: detail, requirement: detail,
+  cash: cashSchema.optional(), equity: equitySchema.optional(),
 });
 const shape = base.refine(d => Boolean(d.applyUrl) !== Boolean(d.applyByEmail), { path: ["applyUrl"] });
 export type Draft = z.infer<typeof shape>;
@@ -67,6 +69,8 @@ const tips: Record<keyof Draft, string> = {
   applyByEmail: "For email applications, set applyByEmail to true and omit applyUrl.",
   responsibility: "Describe one concrete task in at least five words. Remove filler and contact details.",
   requirement: "Give one specific qualification from the source in at least five words. Remove filler and contact details.",
+  cash: "For cash, use CAD or USD, YEAR or HOUR, and min, max or both as strings like \"80000\" or \"32.5\", min first. Leave cash out if the source doesn’t say all of this.",
+  equity: "For equity, set offered to true. Add minPct or maxPct only as strings above 0 up to 100, min first. Leave equity out if the source doesn’t offer it for this role.",
 };
 const clean = (text: string) => text.trim().toLowerCase().replace(/\s+/g," ");
 

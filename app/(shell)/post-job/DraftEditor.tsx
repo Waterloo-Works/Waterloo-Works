@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ArrowUpRight, Download } from "lucide-react";
 import { formatEmploymentType } from "@/lib/formatEmploymentType";
+import { payText } from "@/lib/postings/pay";
 import { parseDraft, readLocal, validInbox, type Draft } from "@/lib/drafts/policy";
 
 function download(draft: Draft, email: string) {
@@ -81,6 +82,7 @@ export function DraftEditor({ employer }: { employer: string | null }) {
         <div role="status" className="text-muted-foreground">Draft only · Nothing submitted</div>
         <h3 className="break-words font-header text-2xl">{draft.position}</h3>
         <p className="break-words">{draft.company} · {draft.location} · {formatEmploymentType(draft.employmentType)}</p>
+        {payText(draft) && <p className="break-words font-medium">{payText(draft)}</p>}
         <p className="break-words border-t pt-3"><strong className="block">What you’ll do</strong>{draft.responsibility}</p>
         <p className="break-words"><strong className="block">What you’ll need</strong>{draft.requirement}</p>
         {draft.applyUrl && <a href={draft.applyUrl + "?ref=waterloo.app"} rel="noreferrer noopener" target="_blank"

@@ -184,3 +184,56 @@ test("email-only applications need role facts and cannot include contact informa
   const response=await validateRequest(request(byEmail),async()=>employer,async()=>true);
   assert.equal(response.status,409);
 });
+
+// Asked for the draft: minimum and maximum pay, and equity for startups, inferred from an existing posting.
+const cash = { min: "80000", max: "95000", currency: "CAD", period: "YEAR" };
+
+test("a draft keeps the stated pay and equity exactly, and drafts without pay stay valid", async () => {
+  const stated = [
+    { cash, equity: { offered: true, minPct: "0.1", maxPct: "0.25" } },
+    { cash: { min: "32.5", max: "32.5", currency: "USD", period: "HOUR" } },
+    { cash: { max: "9999999.99", currency: "CAD", period: "YEAR" }, equity: { offered: true } },
+    { equity: { offered: true, minPct: "100" } },
+    {},
+  ];
+  for (const pay of stated) {
+    const sent = { ...draft, ...pay };
+    const response = await validateRequest(request(sent), async () => employer, async () => false);
+    const checked = (await response.json()).draft;
+    assert.deepEqual(checked, sent);
+    // The download is this object as JSON; reimporting it must give the same draft.
+    assert.deepEqual(checkDraft(JSON.parse(JSON.stringify(checked)), employer), { draft: sent });
+  }
+});
+
+test("unclear pay or equity is refused with the field to fix, before jobs are read", async () => {
+  const bad = {
+    cash: [null, {}, { currency: "CAD", period: "YEAR" }, { ...cash, min: "95000", max: "80000" },
+      { ...cash, min: "0" }, { ...cash, min: "80,000" }, { ...cash, min: "$80k" }, { ...cash, min: 80000 },
+      { ...cash, max: "95000.999" }, { ...cash, max: "10000000" }, { ...cash, currency: "EUR" },
+      { ...cash, period: "MONTH" }, { min: "80000", currency: "CAD" }, { ...cash, bonus: "5000" }],
+    equity: [null, { offered: false }, { minPct: "1" }, { offered: true, minPct: "0" },
+      { offered: true, minPct: "101" }, { offered: true, minPct: "2", maxPct: "1" },
+      { offered: true, maxPct: "0.00001" }, { offered: true, shares: "4000" }],
+  };
+  let reads = 0;
+  for (const [field, values] of Object.entries(bad)) {
+    for (const value of values) {
+      const response = await validateRequest(request({ ...draft, [field]: value }),
+        async () => employer, async () => { reads++; return false; });
+      assert.equal(response.status, 422, JSON.stringify(value));
+      const { errors } = await response.json();
+      assert.equal(errors.length, 1, JSON.stringify(value));
+      assert.match(errors[0], new RegExp("^For " + field + ","), JSON.stringify(value));
+    }
+  }
+  assert.equal(reads, 0);
+});
+
+test("the pay examples an agent is given are ones the checker accepts", async () => {
+  const guide = await draftGuide(new Request(origin + "/post-job")).text();
+  const examples = guide.match(/\{.*?\}/g)!.map(example => JSON.parse(example));
+  assert.equal(examples.length, 2);
+  const [exampleCash, exampleEquity] = examples;
+  assert.ok("draft" in checkDraft({ ...draft, cash: exampleCash, equity: exampleEquity }, employer));
+});

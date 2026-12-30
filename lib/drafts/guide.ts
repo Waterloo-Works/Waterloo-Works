@@ -9,6 +9,8 @@ export const draftPrompt = [
   "- company and companyUrl — official name and HTTPS homepage",
   "- position and employmentType — exact title and one of FULL_TIME, PART_TIME, INTERNSHIP, CONTRACT or OTHER",
   "- location and applyUrl — city or remote region and a direct HTTPS role page without query strings or fragments",
+  "- cash (optional) — base pay, as {\"min\":\"80000\",\"max\":\"95000\",\"currency\":\"CAD\",\"period\":\"YEAR\"}. currency is CAD or USD and period is YEAR or HOUR. Give min, max or both, with the same value in both for a fixed amount. Write amounts as strings of digits, without commas, symbols or trailing zeros after a decimal point, such as \"32.5\". Leave cash out unless the source states the amount, currency and period. A bare $ does not state the currency. Never convert or estimate.",
+  "- equity (optional) — {\"offered\":true} only when the source says this role gets equity. Add minPct, maxPct or both, the same for a fixed share, only for ownership percentages the source states, as strings above 0 up to 100 such as \"0.25\". Never work out ownership from a share count, option grant or dollar value.",
   "- responsibility and requirement — one specific task and one concrete qualification",
   "Each of the last two fields needs a distinct sentence of 28 to 320 characters with at least five different words.",
   "Do not log in, request access, submit, post or call a write API. Leave the JSON for me to check in the signed-in draft editor.",
