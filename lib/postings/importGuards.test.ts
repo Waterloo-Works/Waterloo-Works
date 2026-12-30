@@ -349,7 +349,8 @@ test("any other period in the page text leaves pay out, whatever row or benefit 
   for (const says of ["$5K - $10K<br>per month", "$5K - $10K" + row("/ monthly"), "$5K - $10K / year. Phone allowance: $50/month",
     "$5K - $10K / year" + row("Monthly phone allowance included"), "Monthly salary" + row("$5,000 - $10,000"),
     "$5K - $10K / year" + row("$400 per day"), "$5K - $10K / year" + row("$400 a day"),
-    "$5K - $10K / year" + row("$400/day"), "$5K - $10K / year" + row("Day rate: $400")]) {
+    "$5K - $10K / year" + row("$400/day"), "$5K - $10K / year" + row("Day rate: $400"),
+    "$5K - $10K" + row("Base pay: 400 dollars a day"), "$5K - $10K" + row("$400+ a day")]) {
     assert.equal(page(shownPay(says), intern).cash, undefined, says);
   }
   assert.deepEqual(page(shownPay("$5K - $10K / year" + row("Annual learning budget")), intern).cash, yearly);
@@ -357,7 +358,8 @@ test("any other period in the page text leaves pay out, whatever row or benefit 
 
 test("daily and every day in ordinary prose are not a pay period", () => {
   // Wording from a live Stripe role page whose job data states correct yearly pay.
-  const prose = ["how Solutions Architects work every day", "You'll ship code daily.", "people you can see using your work every day"];
+  const prose = ["how Solutions Architects work every day", "You'll ship code daily.", "people you can see using your work every day",
+    "Spend a day with our customers."];
   for (const says of prose) {
     assert.deepEqual(page(shownPay(`$5K - $10K / year</span></div><p>${says}</p><div><span>`), intern).cash, yearly, says);
   }
