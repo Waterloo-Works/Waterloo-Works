@@ -19,7 +19,7 @@ export function cleanText(value: string) {
     .replace(/\s+/g, " ").trim();
   if (!s || /[@<>]|%40|javascript:|data:text|[a-z0-9_-]{60}/i.test(s)) return "";
   return s.replace(/([\\\x60*[\]~|])/g, "\\$1")
-    .replace(/^(#{1,6}|[-+]|\d+[.)])(?=\s)/, "\\$1");
+    .replace(/^(#{1,6}|[-+])(?=\s)/, "\\$1");
 }
 
 function hidden(el: Tree.Element) {
