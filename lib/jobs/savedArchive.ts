@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/utils/prisma";
 import { createClient } from "@/utils/supabase/server";
 import { getFaviconUrl } from "@/lib/favicon";
@@ -6,16 +7,29 @@ import { adminArchiveRows, priorArchiveSelect, privateArchiveSummary, type Archi
 
 export type ArchiveRead<T> = { ok: true; jobs: T[] } | { ok: false };
 
+// The production client forwards $queryRaw only. The shared SQL keeps one $1,
+// and Prisma.sql supplies that value, so the date check stays in the query.
+function priorArchiveQuery(userId: string) {
+  const at = priorArchiveSelect.indexOf("$1");
+  if (at < 0 || priorArchiveSelect.includes("$1", at + 2)) {
+    throw new Error("prior archive query must take one user parameter");
+  }
+  return Prisma.sql([
+    priorArchiveSelect.slice(0, at),
+    priorArchiveSelect.slice(at + 2),
+  ] as unknown as TemplateStringsArray, userId);
+}
+
 export async function privateArchivedBookmarks(): Promise<ArchiveRead<ArchiveSummary>> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { ok: true, jobs: [] };
   try {
     const [rows, websites] = await Promise.all([
-      prisma.$queryRawUnsafe<Array<{
+      prisma.$queryRaw<Array<{
         id: string; position: string; company: string; companyUrl: string | null; location: string;
         employmentType: string; tags: string[]; archivedAt: Date; bookmarkedAt: Date;
-      }>>(priorArchiveSelect, user.id),
+      }>>(priorArchiveQuery(user.id)),
       companyWebsites(),
     ]);
     const summaries = rows.flatMap(row => {
