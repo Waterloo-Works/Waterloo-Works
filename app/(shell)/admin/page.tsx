@@ -157,7 +157,7 @@ function RecentlyUpdated({ jobs }: { jobs: Awaited<ReturnType<typeof getRecently
   }
 
   return (
-    // Rejected listings here were never published.
+    // A rejected listing can hold details that were never published, even one approved before.
     <section className="ph-no-capture">
       <h2 id="recently-updated" className="mb-4 font-header text-xl font-semibold">Recently updated</h2>
       <ol aria-labelledby="recently-updated">
