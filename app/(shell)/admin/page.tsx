@@ -47,7 +47,7 @@ export default async function AdminPage() {
           <h2 className="text-xl font-header font-semibold text-foreground mb-4">Pending Submissions ({pendingJobs.length})</h2>
           <div className="space-y-4">
             {pendingJobs.map(publicPay).map((job) => (
-              <div key={job.id} className="rounded-2xl bg-card p-6 ring-1 ring-border shadow-sm">
+              <div key={job.id} className="ph-no-capture rounded-2xl bg-card p-6 ring-1 ring-border shadow-sm">
                 <div className="space-y-4">
                   <div className="flex flex-col items-start gap-2 sm:flex-row sm:justify-between sm:gap-4">
                     <div className="flex items-start gap-3 sm:flex-1">
@@ -157,7 +157,8 @@ function RecentlyUpdated({ jobs }: { jobs: Awaited<ReturnType<typeof getRecently
   }
 
   return (
-    <section>
+    // Rejected listings here were never published.
+    <section className="ph-no-capture">
       <h2 id="recently-updated" className="mb-4 font-header text-xl font-semibold">Recently updated</h2>
       <ol aria-labelledby="recently-updated">
         {jobs.map((job) => {

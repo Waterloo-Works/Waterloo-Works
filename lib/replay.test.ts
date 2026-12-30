@@ -13,3 +13,12 @@ test("reading and submitting a job lose both bodies, and other requests keep the
   }
   assert.equal(maskJobRequests(exchange("https://waterloo.app/api/jobs?limit=5")).responseBody, '{"ok":true}');
 });
+
+// Safety requirement: an unpublished listing stays out of session replay, the pages in-app navigation fetches included.
+test("fetching a page that lists or edits an unpublished job loses both bodies", () => {
+  for (const path of ["/my-jobs?_rsc=1", "/admin?_rsc=1", "/jobs/ck1/edit?_rsc=1", "/my-jobs"]) {
+    const masked = maskJobRequests(exchange("https://waterloo.app" + path));
+    assert.deepEqual([masked.requestBody, masked.responseBody], [undefined, undefined], path);
+  }
+  assert.equal(maskJobRequests(exchange("https://waterloo.app/jobs/ck1?_rsc=1")).responseBody, '{"ok":true}');
+});
