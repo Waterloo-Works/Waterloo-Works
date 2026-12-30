@@ -111,9 +111,9 @@ export function EmailCode({ alternatives }: { alternatives?: ReactNode }) {
         className="w-full px-4 py-3 rounded-xl border bg-background" />}
       {/* Stays mounted on the code step so Send again can take a fresh token. Hidden unless Cloudflare asks for a click. */}
       {turnstile.box && <div ref={turnstile.box} className={turnstile.shown ? undefined : "!mt-0"} />}
-      {/* Dark mode's --destructive is a fill red that reads about 1.4:1 as text on the card. React clears the message
-          only when its request ends, so hiding it while pending keeps its Try again from running a second time. */}
-      {error && !pending && <p role="alert" className="text-sm text-destructive dark:text-red-300">
+      {/* --destructive is a fill red: as text it reads about 3.8:1 on the white card and 1.4:1 on the dark one. React clears
+          the message only when its request ends, so hiding it while pending keeps its Try again from running a second time. */}
+      {error && !pending && <p role="alert" className="text-sm text-red-700 dark:text-red-300">
         {error}{retry && <> <button type="submit" className="underline">Try again</button>.</>}
       </p>}
       {(!sent || expired) && <button ref={submitButton} type="submit" disabled={pending} className="w-full rounded-xl bg-primary text-primary-foreground py-3.5 font-medium disabled:opacity-60">
