@@ -16,6 +16,7 @@ const messages: Record<string, string> = {
   "invalid-link": "Use a public https job link.",
   "not-one-job": "Paste the link to one job, or paste its text.",
   closed: "This job is closed.",
+  unlisted: "This job isn't listed publicly.",
   limited: "Too many links. Try again later.",
 };
 const failed = "Couldn't read that link. Paste its text instead.";
