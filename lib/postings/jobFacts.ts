@@ -87,7 +87,8 @@ export function notBasePay(title: string, text: string) {
 
 // Job data can call a monthly figure yearly while the page says monthly. Which words are about pay, or which row they
 // belong to, is guesswork, so any other period anywhere in the visible text leaves pay out, benefits included.
-const statedPeriod = /\b(?:hourly|daily|weekly|bi-?weekly|fortnightly|monthly|quarterly|annually|annual|yearly)\b|(?:\/ ?|\b(?:per|a|an|each|every) )(?:hour|hr|day|week|wk|fortnight|month|mo|quarter|year|yr|annum)\b/gi;
+// Ordinary prose says "daily" and "every day", so a day counts only as per, each, a slash, a rate, or "a day" after a figure.
+const statedPeriod = /\b(?:hourly|weekly|bi-?weekly|fortnightly|monthly|quarterly|annually|annual|yearly)\b|(?:\/ ?|\b(?:per|a|an|each|every) )(?:hour|hr|week|wk|fortnight|month|mo|quarter|year|yr|annum)\b|(?:\/ ?|\b(?:per|each) )day\b|\d ?k?(?: (?:USD|CAD))? a day\b|\bday rate\b/gi;
 
 export function periodContradicted(cash: Cash, shown: string) {
   const agrees = cash.period === "HOUR" ? /(?:hour|hourly|hr)$/i : /(?:year|yearly|yr|annum|annual|annually)$/i;

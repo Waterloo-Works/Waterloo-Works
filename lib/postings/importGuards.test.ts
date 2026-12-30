@@ -348,10 +348,19 @@ test("any other period in the page text leaves pay out, whatever row or benefit 
   const row = (text: string) => `</span></div><p>${text}</p><div><span>`;
   for (const says of ["$5K - $10K<br>per month", "$5K - $10K" + row("/ monthly"), "$5K - $10K / year. Phone allowance: $50/month",
     "$5K - $10K / year" + row("Monthly phone allowance included"), "Monthly salary" + row("$5,000 - $10,000"),
-    "$5K - $10K" + row("Daily standups")]) {
+    "$5K - $10K / year" + row("$400 per day"), "$5K - $10K / year" + row("$400 a day"),
+    "$5K - $10K / year" + row("$400/day"), "$5K - $10K / year" + row("Day rate: $400")]) {
     assert.equal(page(shownPay(says), intern).cash, undefined, says);
   }
   assert.deepEqual(page(shownPay("$5K - $10K / year" + row("Annual learning budget")), intern).cash, yearly);
+});
+
+test("daily and every day in ordinary prose are not a pay period", () => {
+  // Wording from a live Stripe role page whose job data states correct yearly pay.
+  const prose = ["how Solutions Architects work every day", "You'll ship code daily.", "people you can see using your work every day"];
+  for (const says of prose) {
+    assert.deepEqual(page(shownPay(`$5K - $10K / year</span></div><p>${says}</p><div><span>`), intern).cash, yearly, says);
+  }
 });
 
 test("hourly pay stays when the page states only hours, and goes when it also states a month", () => {
