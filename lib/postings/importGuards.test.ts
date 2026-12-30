@@ -328,15 +328,33 @@ test("robots rules written in plain letters match encoded addresses", () => {
   assert.equal(robotsAllows("User-agent: *\nDisallow: /carri%c3%a8res/", "/carri\u00e8res/1"), false);
 });
 
-// Bug found on live listings: job data labelled a monthly intern rate as yearly pay.
+const intern = "https://www.ycombinator.com/companies/revyl/jobs/d5wDFIK-gtm-intern";
+const internPage = fixture("yc-intern-page.html");
+const shownPay = (says: string) => internPage.replace("$5K - $10K / monthly", says);
+const yearly = { min: "5000", max: "10000", currency: "USD", period: "YEAR" };
+
 test("pay is left out when the page states another period than its job data", () => {
-  const link = "https://www.ycombinator.com/companies/revyl/jobs/d5wDFIK-gtm-intern";
-  const listed = fixture("yc-intern-page.html");
-  for (const says of ["/ monthly", "per month", "a week"]) {
-    assert.equal(page(listed.replace("/ monthly", says), link).cash, undefined, says);
+  for (const says of ["$5K - $10K / monthly", "$5K - $10K per month", "$5K - $10K a week", "USD 5,000–10,000 per month",
+    "CAD 5,000 to CAD 10,000 monthly", "5,000 - 10,000 USD per month", "Monthly salary: $5,000 - $10,000"]) {
+    assert.equal(page(shownPay(says), intern).cash, undefined, says);
   }
-  const yearly = { min: "5000", max: "10000", currency: "USD", period: "YEAR" };
-  for (const says of ["/ year", "annually", ""]) {
-    assert.deepEqual(page(listed.replace("/ monthly", says), link).cash, yearly, says);
+  for (const says of ["$5K - $10K / year", "USD 5,000–10,000 annually", "$5K - $10K"]) {
+    assert.deepEqual(page(shownPay(says), intern).cash, yearly, says);
+  }
+});
+
+test("a benefit paid on another period does not hide the stated pay", () => {
+  for (const says of ["$5K - $10K / year. Phone allowance: $5,000/month", "$5K - $10K / year. $5,000 per month housing stipend"]) {
+    assert.deepEqual(page(shownPay(says), intern).cash, yearly, says);
+  }
+});
+
+test("a provider page standing in for its API leaves contradicted pay out", async () => {
+  const salary = { currency: "USD", value: { unitText: "YEAR", minValue: 5000, maxValue: 10000 } };
+  const listed = fixture("lever-page.html").replace('"@type"', `"baseSalary": ${JSON.stringify(salary)}, "@type"`);
+  for (const [says, cash] of [["USD 5,000–10,000 per year", yearly], ["USD 5,000–10,000 per month", undefined]] as const) {
+    const shown = listed.replace("</body>", `<p>${says}</p></body>`);
+    const found = await job(leverUrl, { [leverApi]: status(500), [leverUrl]: html(shown) });
+    assert.deepEqual(found.job.cash, cash, says);
   }
 });

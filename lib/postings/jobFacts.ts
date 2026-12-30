@@ -85,13 +85,25 @@ export function notBasePay(title: string, text: string) {
   return /\bOTE\b|on[- ]target|total (?:target )?(?:cash |annual )?compensation|total rewards? range|includ\w{1,8} (?:commission|bonus)/i.test(relevant);
 }
 
-const statedPay = /[$€£]\s?([\d.,]{1,12})\s?(k?)(?:\s?(?:-|–|—|to)\s?[A-Z]{0,3}[$€£]?\s?([\d.,]{1,12})\s?(k?))?(?:\s?(?:CAD|USD))?\s?(?:(?:\/|per |a |an |each )\s?(hour(?:ly)?|hr|day|week(?:ly)?|wk|month(?:ly)?|mo|year(?:ly)?|yr|annum)|(hourly|daily|weekly|biweekly|monthly|annually|yearly))\b/gi;
+// A figure with its period on either side: "$5K - $10K / monthly", "USD 5,000 per month", "Monthly salary: $5,000".
+const statedPay = /(?:\b(hourly|daily|weekly|biweekly|monthly|annual|yearly) (?:base )?(?:salary|pay|rate|wage|stipend|compensation)(?: range)?(?: of| is|:)?\s*)?(?:\b(?:USD|CAD|CA|US|C)\s?)?[$€£]?\s?(?<!\d)([\d.,]{1,12})\s?(k?)(?:\s?(?:-|–|—|to)\s?(?:(?:USD|CAD|CA|US|C)\s?)?[$€£]?\s?([\d.,]{1,12})\s?(k?))?(?:\s?(?:USD|CAD))?(?:\s?(?:(?:\/|per |a |an |each )\s?(hour(?:ly)?|hr|day|week(?:ly)?|wk|month(?:ly)?|mo|year(?:ly)?|yr|annum)|(hourly|daily|weekly|biweekly|monthly|annually|yearly))\b)?/gi;
+// A benefit's own period says nothing about pay, even when its amount matches.
+const benefit = "(?:phone|internet|mobile|cell|wi-?fi|equipment|home office|wellness|fitness|gym|health|commuter|transit|parking|meal|lunch|food|learning|education|development|travel|housing|relocation) (?:allowance|stipend|reimbursement|budget|credit|benefit)";
+const benefitBefore = new RegExp(benefit + "\\s*(?:of|is|:|-|–|—)?\\s*(?:up to\\s*)?$", "i");
+const benefitAfter = new RegExp("^\\s*(?:for (?:a |your )?)?" + benefit, "i");
 
 // Job data can call a monthly figure yearly while the page itself says monthly; neither is then safe to suggest.
 export function periodContradicted(cash: Cash, shown: string) {
   const amounts = [cash.min, cash.max].filter(Boolean).map(Number);
-  const agrees = cash.period === "HOUR" ? /^(?:hour|hourly|hr)$/i : /^(?:year|yearly|yr|annum|annually)$/i;
-  return Array.from(shown.matchAll(statedPay)).some(([, first, firstK, second, secondK, unit, adverb]) =>
-    [[first, firstK], [second, secondK]].some(([figure, k]) =>
-      figure && amounts.includes(Number(figure.replaceAll(",", "")) * (k ? 1000 : 1))) && !agrees.test(unit ?? adverb));
+  const agrees = cash.period === "HOUR" ? /^(?:hour|hourly|hr)$/i : /^(?:year|yearly|yr|annum|annual|annually)$/i;
+  for (const match of shown.matchAll(statedPay)) {
+    const [whole, lead, first, firstK, second, secondK, unit, adverb] = match;
+    const period = unit ?? adverb ?? lead;
+    if (!period || agrees.test(period) || !/[$€£]|USD|CAD/i.test(whole)) continue;
+    const same = [[first, firstK], [second, secondK]].some(([figure, k]) =>
+      figure && amounts.includes(Number(figure.replaceAll(",", "")) * (k ? 1000 : 1)));
+    if (same && !benefitBefore.test(shown.slice(Math.max(0, match.index - 60), match.index)) &&
+        !benefitAfter.test(shown.slice(match.index + whole.length, match.index + whole.length + 60))) return true;
+  }
+  return false;
 }
