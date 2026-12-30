@@ -9,7 +9,7 @@ export type JobFacts = {
 };
 export type Method = "lever-api" | "greenhouse-api" | "ashby-api" | "structured-data" | "page-text";
 export type Reason =
-  | "invalid-link" | "unavailable-here" | "not-one-job" | "closed" | "denied"
+  | "invalid-link" | "unavailable-here" | "not-one-job" | "closed" | "unlisted" | "denied"
   | "mismatch" | "unreadable" | "too-large" | "timeout" | "limited" | "failed";
 export type Imported =
   | { ok: true; job: JobFacts; source: { url: string; fetched: string; fields: Partial<Record<keyof JobFacts, Method>> } }

@@ -68,9 +68,11 @@ test("on-target, disagreeing and foreign-currency tiers suggest no cash", async 
   assert.equal((await job(ashbyUrl(engineer), { [ashbyApi]: json({ jobs: [two] }), [ashbyUrl(engineer)]: pageDown })).job.cash, undefined);
 });
 
+// The public board can leave out a role whose application is still open, so absence is refused but never called closed.
 test("missing, unlisted and mismatched Ashby roles are refused without reading a page", async () => {
   const row = ashby.jobs.find((j: { id: string }) => j.id === engineer);
-  for (const [jobs, expected] of [[[], "closed"], [[{ ...row, isListed: false }], "closed"],
+  const others = ashby.jobs.filter((j: { id: string }) => j.id !== engineer);
+  for (const [jobs, expected] of [[others, "unlisted"], [[{ ...row, isListed: false }], "unlisted"],
     [[{ ...row, jobUrl: "https://jobs.ashbyhq.com/other/" + engineer }], "mismatch"], [[row, row], "mismatch"]] as const) {
     const { asked, result } = await read(ashbyUrl(engineer), { [ashbyApi]: json({ jobs }) });
     assert.equal(result.ok ? "read" : result.reason, expected);
@@ -197,4 +199,10 @@ test("a closure notice in a provider's description stops the fill, even when the
   const content = "&lt;p&gt;This job is &lt;strong&gt;closed&lt;/strong&gt;.&lt;/p&gt;";
   assert.equal(await reason(greenhouseUrl, { [greenhouseApi]: json({ ...greenhouse, content }) }), "closed");
   assert.equal(await reason(leverUrl, { [leverApi]: json({ ...lever, description: "<p>No longer accepting applications</p>" }), [leverUrl]: pageDown }), "closed");
+  // A listed Ashby role that says so is closed, unlike one its board leaves out.
+  const row = ashby.jobs.find((j: { id: string }) => j.id === engineer);
+  const descriptionHtml = row.descriptionHtml + "<p>Applications are closed.</p>";
+  const { asked, result } = await read(ashbyUrl(engineer), { [ashbyApi]: json({ jobs: [{ ...row, descriptionHtml }] }) });
+  assert.equal(result.ok ? "read" : result.reason, "closed");
+  assert.deepEqual(asked, [ashbyApi]);
 });

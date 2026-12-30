@@ -57,7 +57,10 @@ async function fromProvider(get: Get, provider: Provider, signal: AbortSignal, r
   try {
     job = provider.read(await getJson(get, provider.api, provider.max, signal));
   } catch (error) {
-    const gap = error instanceof ImportError && (error.reason === "unreadable" || error.reason === "too-large");
+    const reason = error instanceof ImportError ? error.reason : undefined;
+    // Ashby answers for a whole board, so its missing board says nothing about one role.
+    if (provider.method === "ashby-api" && reason === "closed") throw new ImportError("unreadable");
+    const gap = reason === "unreadable" || reason === "too-large";
     // Only the Ashby board says whether a role is listed, so its page cannot stand in.
     if (!gap || provider.method === "ashby-api") throw error;
     const page = await readLink(get, new URL(provider.page), provider, signal, redirects);
