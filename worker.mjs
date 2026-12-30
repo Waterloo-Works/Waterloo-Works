@@ -4,15 +4,15 @@ import worker from "./.open-next/worker.js";
 export * from "./.open-next/worker.js";
 
 async function connect(connectionString) {
-  const { default: { Client } } = await import("pg");
-  const client = new Client({ connectionString, connectionTimeoutMillis: 10_000, query_timeout: 20_000 });
+  const { default: { Pool } } = await import("pg");
+  // Checks run side by side and pg allows a client one query at a time, so a pool of one queues them.
+  const pool = new Pool({ connectionString, max: 1, connectionTimeoutMillis: 10_000, query_timeout: 20_000 });
   // pg reports a dropped idle connection as an event, and one with no listener would end the run mid-check.
-  // The next query rejects anyway.
-  client.on("error", () => {});
-  await client.connect();
+  // The next query opens another.
+  pool.on("error", () => {});
   return {
-    query: async (text, values) => (await client.query(text, values)).rows,
-    close: () => client.end(),
+    query: async (text, values) => (await pool.query(text, values)).rows,
+    close: () => pool.end(),
   };
 }
 

@@ -17,10 +17,11 @@ Object.assign(globalThis, { closureTestDatabase: database });
 // Loads the real entry point. A checkout has no build output, and no test may open a database connection.
 const stands = {
   "./.open-next/worker.js": `export default { fetch: () => new Response("site") }`,
-  pg: `export default { Client: class {
-    constructor({ connectionString }) { globalThis.closureTestDatabase.opened.push(connectionString); }
+  pg: `export default { Pool: class {
+    constructor({ connectionString, max = 10 }) {
+      globalThis.closureTestDatabase.opened.push(...Array(max).fill(connectionString));
+    }
     on() {}
-    async connect() {}
     async query(text, values) { return { rows: await globalThis.closureTestDatabase.query(text, values) }; }
     async end() { globalThis.closureTestDatabase.closed++; }
   } }`,
