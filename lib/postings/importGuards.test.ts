@@ -343,33 +343,22 @@ test("pay is left out when the page states another period than its job data", ()
   }
 });
 
-test("a benefit paid on another period does not hide the stated pay", () => {
-  for (const says of ["$5K - $10K / year. Phone allowance: $5,000/month", "$5K - $10K / year. $5,000 per month housing stipend"]) {
-    assert.deepEqual(page(shownPay(says), intern).cash, yearly, says);
-  }
-});
-
-test("a benefit label in another row does not excuse the pay above or below it", () => {
+// Nothing tells a benefit from pay, or one row from the next, so no period is ever guessed.
+test("any other period in the page text leaves pay out, whatever row or benefit states it", () => {
   const row = (text: string) => `</span></div><p>${text}</p><div><span>`;
-  const monthly = "$5K - $10K / monthly";
-  for (const says of [monthly + row("Phone allowance: $50/month"), monthly + row("Wellness budget of $50 a month"),
-    monthly + row("Phone allowance included"), monthly + "<br>Phone allowance included", "Home office budget" + row(monthly),
-    "5,000 - 10,000 USD per month" + row("Phone allowance included"), "Housing stipend" + row("5,000 - 10,000 USD per month"),
-    "Monthly salary: $5,000 - $10,000" + row("Phone allowance included"), "Monthly salary: $5,000" + row("Phone allowance included"),
-    "Monthly salary: $5,000 - $10,000" + row("Monthly phone allowance included"),
-    "Monthly salary: $5,000 - $10,000" + row("Yearly phone allowance included"), "Monthly salary" + row("$5,000 - $10,000")]) {
+  for (const says of ["$5K - $10K<br>per month", "$5K - $10K" + row("/ monthly"), "$5K - $10K / year. Phone allowance: $50/month",
+    "$5K - $10K / year" + row("Monthly phone allowance included"), "Monthly salary" + row("$5,000 - $10,000"),
+    "$5K - $10K" + row("Daily standups")]) {
     assert.equal(page(shownPay(says), intern).cash, undefined, says);
   }
-  for (const says of ["Yearly salary: $5,000 - $10,000" + row("Monthly phone allowance included"),
-    "$5,000" + row("Monthly phone allowance included")]) {
-    assert.deepEqual(page(shownPay(says), intern).cash, yearly, says);
-  }
+  assert.deepEqual(page(shownPay("$5K - $10K / year" + row("Annual learning budget")), intern).cash, yearly);
 });
 
-test("an hourly wage survives a monthly allowance of the same amount in its own row", () => {
-  const hourly = shownPay("$25/hour</span></div><p>Phone allowance $25/month</p><div><span>")
-    .replace('"unitText": "YEAR", "minValue": 5000, "maxValue": 10000', '"unitText": "HOUR", "value": 25');
-  assert.deepEqual(page(hourly, intern).cash, { min: "25", max: "25", currency: "USD", period: "HOUR" });
+test("hourly pay stays when the page states only hours, and goes when it also states a month", () => {
+  const hourly = (says: string) => page(shownPay(says)
+    .replace('"unitText": "YEAR", "minValue": 5000, "maxValue": 10000', '"unitText": "HOUR", "value": 25'), intern).cash;
+  assert.deepEqual(hourly("$25 an hour"), { min: "25", max: "25", currency: "USD", period: "HOUR" });
+  assert.equal(hourly("$25/hour. Phone allowance $25/month"), undefined);
 });
 
 test("a provider page standing in for its API leaves contradicted pay out", async () => {

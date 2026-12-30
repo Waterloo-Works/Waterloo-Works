@@ -96,7 +96,7 @@ export function readPage(html: string, url: URL, listed?: string, now = Date.now
       companyUrl: homepage(company, organization),
       location: location(posting),
       employmentType: employment(posting.employmentType),
-      cash: !cash || notBasePay(title, description ?? "") || periodContradicted(cash, visibleText(body, true)) ? undefined : cash,
+      cash: !cash || notBasePay(title, description ?? "") || periodContradicted(cash, visibleText(body)) ? undefined : cash,
     } };
   }
 
