@@ -38,8 +38,8 @@ test("a limit and a charge fault are different errors", () => {
   assert.equal(refusalMessage("failed"), "Couldn't send a code. Try again.");
 });
 
-// A direct request to Supabase Auth must spend neither the allowance directory verification shares nor
-// a sign-in pass. Only invitations, which need admin credentials, stay on that allowance.
+// A sign-in code needs a live page pass for its destination address. Only invitations, which need admin
+// credentials, stay on the allowance directory verification shares, so strangers cannot drain it.
 test("only signup and magic link may spend a sign-in pass, and only an invite the shared allowance", () => {
   const person = "person@example.org";
   const next = "next@example.org";

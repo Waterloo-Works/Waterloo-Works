@@ -17,9 +17,10 @@ test("different /64s in one /48 share a smaller, slower allowance than the site"
   assert.ok(prefixCodes.refillSeconds > publicCodes.refillSeconds);
 });
 
-// Supabase Auth's hourly email limit is at its maximum, so Cloudflare's daily send limit is the provider bound.
+// The page documents at most 320 requests an hour and 1,700 a day (codeBudget.ts, AGENTS.md). Supabase Auth's
+// hourly email limit is at its maximum, so Cloudflare's daily send limit is the provider bound.
 // Include a full burst at the start of a window, even if every slot refills before the next reset.
-test("ordinary and reserved codes together leave room under Cloudflare's daily limit", () => {
+test("ordinary and reserved codes together stay within the page's caps and Cloudflare's daily limit", () => {
   const hour = 3600;
   const site = [publicCodes, checkedCodes];
   const maxRequests = (seconds: number) => site.reduce((n, { burst, refillSeconds }) =>
@@ -27,6 +28,8 @@ test("ordinary and reserved codes together leave room under Cloudflare's daily l
   for (const budget of site) {
     assert.ok(budget.burst > 0 && budget.refillSeconds > 0);
   }
+  assert.ok(maxRequests(hour) <= 320, "page requests per hour");
+  assert.ok(maxRequests(24 * hour) <= 1700, "page requests per 24 hours");
   // A Cloudflare day may overlap two verification budget windows.
   assert.ok(maxRequests(24 * hour) + 2 * verificationEmailsPerDay < 2000, "Cloudflare sends per day");
 });
