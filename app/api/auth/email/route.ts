@@ -1,7 +1,7 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { Webhook } from "standardwebhooks";
 import { redeemPass } from "@/lib/auth/codeLimits";
-import { signInPassCovers } from "@/lib/auth/codeRequest";
+import { sharedAllowanceCovers, signInPassCovers } from "@/lib/auth/codeRequest";
 import { authAction, authMessages } from "@/lib/auth/mail";
 import { prisma } from "@/utils/prisma";
 import { charge, chargeVerificationEmail, clearExpiredMailLimits } from "@/lib/directory/server";
@@ -31,6 +31,9 @@ export async function POST(request: Request) {
       await charge(tx, "hook:" + request.headers.get("webhook-id"), 1, 600);
       for (const item of messages) {
         if (signInPassCovers(action) && await redeemPass(tx, item.to)) continue;
+        // Anyone can ask Supabase Auth for mail with the public key, so without the page's pass
+        // there is nothing to charge: the shared allowance also carries directory verification.
+        if (!sharedAllowanceCovers(action)) throw new Error("RATE_LIMIT");
         await charge(tx, "auth:" + item.to.toLowerCase(), 5, 3600);
         await chargeVerificationEmail(tx);
       }
