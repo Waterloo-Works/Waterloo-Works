@@ -1,4 +1,4 @@
-import { parseFragment, type DefaultTreeAdapterTypes as Tree } from "parse5";
+import { defaultTreeAdapter, Parser, parseFragment, type DefaultTreeAdapterTypes as Tree } from "parse5";
 
 const excluded = new Set([
   "script", "style", "title", "meta", "link", "svg", "math", "template", "noscript",
@@ -11,11 +11,30 @@ const unsafe = /(?:\b(?:bearer|password|authorization|api[_ -]?key|access[_ -]?t
 // Markdown can start a new block after each list number. Escape the marker, not the digits.
 const blockMarker = /^((?:\d+[.)] )*)((?:#{1,6}|[-+])(?= |$)|(?:- ?){3,}$|(?:_ ?){3,}$)/;
 
+// Keeps each link's label and drops its whole destination, brackets included. One pass: an expression for
+// the same rescans to the end of the line from every unclosed link.
+function labelsOnly(line: string) {
+  let kept = "", done = 0, open = -1;
+  for (let i = 0; i < line.length; i++) {
+    if (line[i] === "[") open = i;
+    if (line[i] !== "]") continue;
+    if (open >= 0 && line[i + 1] === "(") {
+      const close = line.indexOf(")", i + 2);
+      if (close < 0) break;
+      kept += line.slice(done, open > done && line[open - 1] === "!" ? open - 1 : open) + line.slice(open + 1, i);
+      done = close + 1;
+      i = close;
+    }
+    open = -1;
+  }
+  return kept + line.slice(done);
+}
+
 // Only visible text crosses the boundary. Never reuse HTML attributes or Markdown destinations.
 export function cleanText(value: string) {
   let s = value.normalize("NFKC").replace(/\p{Cf}/gu, "").replace(/[\s\p{Cc}]+/gu, " ").trim();
   if (!s || unsafe.test(s)) return "";
-  s = s.replace(/!?\[([^\]\[]{0,500})\]\([^)]*\)/g, "$1")
+  s = labelsOnly(s)
     .replace(/(?:https?:\/\/|mailto:|tel:|www\.)\S+/gi, "")
     .replace(/\S{1,120}\s*(?:@|\[at\])\s*\S+/gi, "")
     .replace(/(?:\+?\d[\s().-]*){10,15}/g, "")
@@ -32,8 +51,17 @@ function hidden(el: Tree.Element) {
     (name === "class" && /(?:^|\s)(?:sr-only|hidden|visually-hidden)(?:\s|$)/i.test(value)));
 }
 
-export function descriptionMarkdown(input: string) {
+// `bounded` is for text read from a pasted link; saved listings keep every line they had.
+export function descriptionMarkdown(input: string, bounded = false) {
   if (!input || input.length > 160_000) return "";
+  // Two linear scans: one expression for a whole tag rescans the text from every unterminated "<".
+  const tag = input.search(/<\/?[a-z]/i);
+  if (tag < 0 || input.indexOf(">", tag) < 0) return markdown(input.split(/\r?\n/));
+  return markdown(bounded ? parseBounded(input, true)?.childNodes ?? [] : parseFragment(input).childNodes);
+}
+
+// Parsed nodes, or plain text lines. `skip` drops page furniture that is visible but not the role.
+export function markdown(input: Tree.ChildNode[] | string[], skip?: (el: Tree.Element) => boolean) {
   const lines: string[] = [];
   let buffer = "", heading = false, strong = false, bullet = 0;
   function flush() {
@@ -67,7 +95,7 @@ export function descriptionMarkdown(input: string) {
       buffer += node.value;
       return;
     }
-    if (!("tagName" in node) || excluded.has(node.tagName) || hidden(node)) return;
+    if (!("tagName" in node) || excluded.has(node.tagName) || hidden(node) || skip?.(node)) return;
     const tag = node.tagName;
     if (tag === "br" || tag === "hr") return flush();
     if (block.test(tag)) flush();
@@ -78,11 +106,9 @@ export function descriptionMarkdown(input: string) {
     }
     if (block.test(tag)) flush();
   }
-  const html = /<\/?[a-z][^>]*>/i.test(input);
-  if (html) {
-    for (const child of parseFragment(input).childNodes) walk(child);
-  } else {
-    for (const line of input.split(/\r?\n/)) { buffer = line; flush(); }
+  for (const item of input) {
+    if (typeof item === "string") { buffer = item; flush(); }
+    else walk(item);
   }
   flush();
   const body = lines.join("\n");
@@ -109,4 +135,109 @@ export function structuredDescription(page: string, expected: { url: string; tit
     } catch { /* Skip unrelated or malformed structured data. */ }
   }
   return "";
+}
+
+// Bounds parse5's quadratic cases: deep nesting, reconstructed formatting and many attributes on one tag.
+// The attribute hook is internal to parse5; the parser-stall test fails if an upgrade drops it.
+function parseBounded(html: string, fragment: true): Tree.DocumentFragment | undefined;
+function parseBounded(html: string, fragment: false): Tree.Document | undefined;
+function parseBounded(html: string, fragment: boolean) {
+  if ((html.match(/</g)?.length ?? 0) > 20_000) return;
+  let depth = 0, pushed = 0;
+  const options = { treeAdapter: {
+    ...defaultTreeAdapter,
+    onItemPush() { if (++depth > 256 || ++pushed > 30_000) throw Error("Page too complex"); },
+    onItemPop() { depth--; },
+  } };
+  const parser = fragment ? Parser.getFragmentParser<Tree.DefaultTreeAdapterMap>(null, options)
+    : new Parser<Tree.DefaultTreeAdapterMap>(options);
+  const tokenizer = parser.tokenizer as unknown as {
+    currentToken: { attrs: unknown[] }; _createAttr(first: string): void;
+  };
+  const createAttribute = tokenizer._createAttr.bind(tokenizer);
+  tokenizer._createAttr = first => {
+    if (tokenizer.currentToken.attrs.length > 256) throw Error("Page too complex");
+    createAttribute(first);
+  };
+  try { parser.tokenizer.write(html, true); } catch { return; }
+  return fragment ? parser.getFragment() : parser.document;
+}
+
+export const parsePage = (html: string) => parseBounded(html, false);
+
+// Suggestions go into a text field, which shows Markdown escapes literally.
+export const unescapeText = (body: string) => body.replace(/\\([\\\x60*_[\]~|#+-])/g, "$1");
+
+export function elements(root: Tree.ParentNode) {
+  const found: Tree.Element[] = [];
+  const stack = [...root.childNodes].reverse();
+  while (stack.length) {
+    const node = stack.pop()!;
+    if (!("tagName" in node)) continue;
+    found.push(node);
+    for (let i = node.childNodes.length - 1; i >= 0; i--) stack.push(node.childNodes[i]);
+  }
+  return found;
+}
+
+export const attribute = (el: Tree.Element, name: string) => el.attrs.find(a => a.name === name)?.value;
+
+export function visible(el: Tree.Element) {
+  for (let node: Tree.ParentNode | null = el; node && "tagName" in node; node = node.parentNode) {
+    if (hidden(node) || ["template", "noscript", "svg"].includes(node.tagName)) return false;
+  }
+  return true;
+}
+
+export function visibleText(node: Tree.ParentNode): string {
+  const parts: string[] = [];
+  const stack: Tree.ChildNode[] = [...node.childNodes].reverse();
+  while (stack.length) {
+    const child = stack.pop()!;
+    if ("value" in child) parts.push(child.value);
+    else if ("tagName" in child && !hidden(child) &&
+        !["script", "style", "template", "noscript", "svg"].includes(child.tagName)) {
+      if (block.test(child.tagName) || child.tagName === "br") parts.push(" ");
+      for (let i = child.childNodes.length - 1; i >= 0; i--) stack.push(child.childNodes[i]);
+    }
+  }
+  return parts.join("").replace(/\s+/g, " ").trim();
+}
+
+// Character references in a JSON string or attribute, without reading it as markup.
+export function decodeEntities(value: string) {
+  if (!value.includes("&")) return value;
+  const node = parseFragment("<textarea>" + value.replace(/<\/textarea/gi, "") + "</textarea>").childNodes[0];
+  const text = node && "childNodes" in node ? node.childNodes[0] : undefined;
+  return text && "value" in text ? text.value : "";
+}
+
+export type Posting = Record<string, unknown>;
+
+// Every JobPosting on the page, however deeply nested. Undefined when some of the markup could not be
+// searched, since what was skipped might be a second or an expired role.
+export function jobPostings(all: Tree.Element[]) {
+  const found: Posting[] = [];
+  let seen = 0;
+  for (const el of all) {
+    if (el.tagName !== "script" || !attribute(el, "type")?.toLowerCase().startsWith("application/ld+json")) continue;
+    const raw = el.childNodes[0];
+    if (!raw || !("value" in raw)) continue;
+    if (raw.value.length > 500_000) return;
+    let json: unknown;
+    try { json = JSON.parse(raw.value); } catch {
+      if (raw.value.includes("JobPosting")) return;
+      continue;
+    }
+    const queue: unknown[] = [json];
+    while (queue.length) {
+      const item = queue.pop();
+      if (!item || typeof item !== "object") continue;
+      if (++seen > 5_000) return;
+      const node = item as Posting;
+      if (!Array.isArray(item) && [node["@type"]].flat().includes("JobPosting")) found.push(node);
+      for (const value of Object.values(node)) if (value && typeof value === "object") queue.push(value);
+    }
+  }
+  return found;
 }
