@@ -19,18 +19,23 @@ export function position(value: string | null, scale: Scale, end: End) {
   return within(Math.round((Number(value) - scale.floor) / scale.step) + 1, scale);
 }
 
-// What a drag writes into its own bound, or null when it may not move there. A thumb stops at the
-// last round amount that does not pass the other bound, so it never takes or rounds that amount.
-export function dragged(end: End, at: number, other: string | null, scale: Scale): string | null {
-  if (at === (end === "min" ? 0 : lastPosition(scale))) return "";
+// What moving a thumb from one position to another writes into its own bound, or null to leave it.
+// A thumb stops at the last round amount that does not pass the other bound, so it never takes or
+// rounds that amount.
+export function dragged(
+  end: End, from: number, to: number, current: string | null, other: string | null, scale: Scale,
+): string | null {
+  if (to === (end === "min" ? 0 : lastPosition(scale))) return "";
   const amount = (position: number) => Number((scale.floor + (position - 1) * scale.step).toFixed(2));
-  let to = within(at, scale);
+  let at = within(to, scale);
   if (other) {
     // The tolerance absorbs binary fractions, so an amount exactly on a step counts as that step.
     const steps = (Number(other) - scale.floor) / scale.step;
-    if (end === "min" && amount(to) > Number(other)) to = Math.floor(steps + 1e-9) + 1;
-    if (end === "max" && amount(to) < Number(other)) to = Math.ceil(steps - 1e-9) + 1;
-    if (to < 1 || to > lastPosition(scale) - 1) return null;
+    if (end === "min" && amount(at) > Number(other)) at = Math.floor(steps + 1e-9) + 1;
+    if (end === "max" && amount(at) < Number(other)) at = Math.ceil(steps - 1e-9) + 1;
+    if (at < 1 || at > lastPosition(scale) - 1) return null;
   }
-  return String(amount(to));
+  // Stopping at the scale or the other bound can land behind a typed amount, which would move it backwards.
+  if (current && (to > from ? amount(at) <= Number(current) : amount(at) >= Number(current))) return null;
+  return String(amount(at));
 }

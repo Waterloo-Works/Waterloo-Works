@@ -29,10 +29,13 @@ const at = (share: number) => `calc(1.5rem + (100% - 3rem) * ${share})`;
 
 export function RangeField({ what, scale, text, read, show, spoken, onSlide, min, max }: Props) {
   const last = lastPosition(scale);
-  const positions = { min: position(read(text.min), scale, "min"), max: position(read(text.max), scale, "max") };
+  const low = position(read(text.min), scale, "min");
+  // Reversed entries keep their text and error, but the maximum is drawn beside the minimum so both stay touchable.
+  const positions = { min: low, max: Math.max(low, position(read(text.max), scale, "max")) };
 
   function slide(end: End, to: number) {
-    const amount = dragged(end, to, read(text[end === "min" ? "max" : "min"]), scale);
+    const other = end === "min" ? "max" : "min";
+    const amount = dragged(end, positions[end], to, read(text[end]), read(text[other]), scale);
     if (amount !== null) onSlide(end, amount && show(amount));
   }
 
@@ -58,7 +61,7 @@ export function RangeField({ what, scale, text, read, show, spoken, onSlide, min
               <input
                 type="range"
                 aria-label={`${word} ${what}`}
-                aria-valuetext={amount ? spoken(show(amount)) : open}
+                aria-valuetext={amount ? spoken(show(amount)) : text[end].trim() ? "Invalid amount" : open}
                 min={0}
                 max={last}
                 value={positions[end]}
