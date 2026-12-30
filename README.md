@@ -28,6 +28,8 @@ codex mcp add waterloo --url http://localhost:3000/api/mcp
 
 The server exposes `search_jobs`, `get_job`, and `create_shortlist_link` for approved public listings. Shortlist links open Job Search for the user to review and bookmark. Bookmarks use the existing Waterloo sign-in flow.
 
+`submit_feedback` saves a user's note in the `Feedback` table, which also receives notes from the feedback form at `/feedback`. A note sent from the form while signed in records the sender's user id; signed-out and MCP notes record none. The two share a site-wide limit of 200 notes a day. Create that table once with `prisma/migrations/manual_feedback.sql` before deploying code that sends feedback.
+
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
@@ -52,5 +54,7 @@ Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/bui
 Before deploying, apply `prisma/migrations/manual_job_attachments.sql` once to the Supabase database used by the app, then regenerate the Prisma client. The migration adds the job attachment table and a private `job-attachments` bucket. Keep the bucket private with no direct client access, including through existing storage policies.
 
 Set `SUPABASE_SECRET_KEY` as a server-only runtime secret for the same project as `NEXT_PUBLIC_SUPABASE_URL`. Never expose it through a public variable. The server uses it only for this bucket. Uploads and downloads need this secret, not ordinary job submissions.
+
+Without the secret, the attachment field on Post a job and Edit job stays hidden, saved files get no links on any page, and job submissions and edits still save without files. Setting the secret brings the field and the links back with no code change. The migration is still needed before the secret is set.
 
 Posters can attach up to three PDFs, Word documents, JPEGs or PNGs (5 MB each). Files upload to Supabase Storage on submit, not selection. Posters can download their saved files from My job submissions or the editor. Only the poster and admins can download them until approval. Editing returns the listing and its files to review. The separate preview draft editor does not submit jobs.

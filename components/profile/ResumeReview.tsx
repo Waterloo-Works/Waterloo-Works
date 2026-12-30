@@ -28,21 +28,15 @@ export function ResumeReview({ preview, current, accept, discard }: Props) {
   const [selected, setSelected] = useState<string[]>(review.skillSource === "listed" ? skills : []);
   const count = choices.filter((c) => c.checked).length + Number(!!selected.length);
   const fields =
-    "w-full min-w-0 rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm outline-offset-2";
+    "w-full min-w-0 rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground outline-offset-2";
   const toggle = (skill: string) =>
     setSelected((prev) => (prev.includes(skill) ? prev.filter((v) => v !== skill) : [...prev, skill]));
 
   return (
-    <div className="space-y-5 break-words text-zinc-900">
-      <div>
-        <h3 className="text-xl font-semibold tracking-tight">Review resume details</h3>
-        <p className="mt-1 text-sm text-zinc-600">
-          Choose what to add to your draft. Existing values stay unless you select a replacement. Your
-          account and directory card won’t change.
-        </p>
-      </div>
+    <div className="space-y-5 break-words">
+      <h3 className="text-xl font-semibold tracking-tight">Review resume details</h3>
       {review.warnings.length > 0 && (
-        <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-950" role="status">
+        <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:bg-amber-950/40 dark:text-amber-100" role="status">
           {review.warnings.join(" ")}
         </p>
       )}
@@ -75,13 +69,13 @@ export function ResumeReview({ preview, current, accept, discard }: Props) {
                       type="checkbox"
                       checked={checked}
                       onChange={(e) => update({ checked: e.target.checked })}
-                      className="h-4 w-4 accent-zinc-900"
+                      className="h-4 w-4 accent-primary"
                     />
                     {labels[key]}
                   </label>
                   {current[key] && (
-                    <p className="whitespace-pre-wrap text-xs text-zinc-600">
-                      Current value · {current[key]}
+                    <p className="whitespace-pre-wrap text-xs text-muted-foreground">
+                      Current: {current[key]}
                     </p>
                   )}
                   {key === "experienceSummary" ? (
@@ -97,8 +91,8 @@ export function ResumeReview({ preview, current, accept, discard }: Props) {
                       maxLength={/Url$|Website$/.test(key) ? 2048 : 300}
                     />
                   )}
-                  <details className="text-xs leading-relaxed text-zinc-600">
-                    <summary className="cursor-pointer hover:underline">View source</summary>
+                  <details className="text-xs leading-relaxed text-muted-foreground">
+                    <summary className="cursor-pointer hover:underline">Show in resume</summary>
                     {evidence.map((id) => (
                       <p className="mt-1" key={id}>
                         {review.lines[id].text}
@@ -113,25 +107,22 @@ export function ResumeReview({ preview, current, accept, discard }: Props) {
         {!!skills.length && (
           <fieldset>
             <legend className="text-sm font-medium">Add skills</legend>
-            <p className="my-2 text-xs text-zinc-600">
-              Select the skills you want to add. Your existing skills will be kept.
-            </p>
-            <div className="flex flex-wrap gap-2">
+            <div className="mt-2 flex flex-wrap gap-2">
               {skills.map((skill) => (
                 <button
                   key={skill}
                   type="button"
                   onClick={() => toggle(skill)}
                   aria-pressed={selected.includes(skill)}
-                  className="inline-flex max-w-full break-all items-center gap-1 rounded-full border px-3 py-1.5 text-sm aria-pressed:border-zinc-900 aria-pressed:bg-zinc-900 aria-pressed:text-white"
+                  className="inline-flex max-w-full break-all items-center gap-1 rounded-full border px-3 py-1.5 text-sm aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground"
                 >
                   {selected.includes(skill) && <Check className="h-3.5 w-3.5" />}
                   {skill}
                 </button>
               ))}
             </div>
-            <details className="mt-2 text-xs leading-relaxed text-zinc-600">
-              <summary className="cursor-pointer hover:underline">View skill sources</summary>
+            <details className="mt-2 text-xs leading-relaxed text-muted-foreground">
+              <summary className="cursor-pointer hover:underline">Show in resume</summary>
               {review.evidence.skills.map((id) => (
                 <p className="mt-1" key={id}>
                   {review.lines[id].text}
@@ -141,16 +132,16 @@ export function ResumeReview({ preview, current, accept, discard }: Props) {
           </fieldset>
         )}
         {!choices.length && !skills.length && (
-          <p>No new profile fields to suggest. You can still attach the file.</p>
+          <p>Nothing new to add from this resume.</p>
         )}
         <div className="flex flex-wrap items-center gap-3">
           {(!!choices.length || !!skills.length) && (
             <button
               type="submit"
               disabled={!count}
-              className="rounded-lg bg-zinc-900 px-4 py-2.5 text-sm font-medium text-white disabled:opacity-40"
+              className="rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground disabled:opacity-40"
             >
-              Use selected fields
+              Use selected
             </button>
           )}
           <button
@@ -160,15 +151,11 @@ export function ResumeReview({ preview, current, accept, discard }: Props) {
           >
             Attach file only
           </button>
-          <button type="button" onClick={discard} className="text-sm text-zinc-600 underline">
+          <button type="button" onClick={discard} className="text-sm text-muted-foreground underline">
             Discard
           </button>
         </div>
       </form>
-      <p className="text-xs text-zinc-600">
-        Save Profile uploads the file and saves your edits. The search index and review notes below stay on
-        this device.
-      </p>
       <ResumeEvidence {...preview} />
     </div>
   );

@@ -35,6 +35,28 @@ export function attachmentUrl(id: string) {
   return `/api/jobs/attachments/${id}`;
 }
 
+// Files are offered only once the server-only storage key is set; callers pass the server's value.
+export function filesOffered(secretKey: string | undefined) {
+  return Boolean(secretKey?.trim());
+}
+
+// Saved files are hidden while the storage key is unset, so pages show no link and an edit loads nothing to remove; callers pass the server's value.
+export function visibleAttachments<T>(files: T[], secretKey: string | undefined) {
+  return filesOffered(secretKey) ? files : [];
+}
+
+// The saved list a form opened with. A refresh can later give the page files the form never showed; those must not become removals.
+export function openedSaved(initial: SavedJob | undefined, offered: boolean) {
+  return initial && (offered ? initial : { ...initial, attachments: [] });
+}
+
+// A form opened with the key unset adopts the saved list once the key returns: the page shows the same revision, the form has no saved files yet and shows none. After adoption the baseline holds files, so a later refresh cannot restore what the poster removed.
+export function adoptedSaved(opened: SavedJob | undefined, latest: SavedJob | undefined, shownFiles: number, offered: boolean) {
+  if (!offered || !latest || !opened || opened === latest || opened.revision !== latest.revision) return null;
+  if (opened.attachments.length > 0 || shownFiles > 0 || latest.attachments.length === 0) return null;
+  return latest;
+}
+
 export function jobSubmission(fields: object, files: (JobAttachment | File)[], saved?: SavedJob) {
   const form = new FormData();
   form.set("fields", JSON.stringify(fields));

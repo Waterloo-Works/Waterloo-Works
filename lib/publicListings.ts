@@ -1,10 +1,12 @@
 import { rankCore } from "./postings/core";
+import { mentions } from "./postings/keywords";
 import { readDescriptions } from "./postings/documents";
 import seed from "./postings/snapshot.generated.json";
 import { cache } from "react";
 import { prisma } from "@/utils/prisma";
 import { getFaviconUrl } from "./favicon";
 import { companyCard, jobCard, collectionCard, legacySlug } from "./listingBrand";
+import { visibleAttachments } from "./postings/attachments";
 
 export const publicCompanies = cache(() => prisma.company.findMany({ orderBy: { name: "asc" } }));
 
@@ -24,7 +26,7 @@ export const publicJobs = cache(async () => {
       attachments: { select: { id: true, name: true }, orderBy: { name: "asc" } },
     },
   })]);
-  return jobs.map(job => ({ ...job, companyImageUrl: getFaviconUrl(websites.get(job.company) ?? job.companyUrl) }));
+  return jobs.map(job => ({ ...job, attachments: visibleAttachments(job.attachments, process.env.SUPABASE_SECRET_KEY), companyImageUrl: getFaviconUrl(websites.get(job.company) ?? job.companyUrl) }));
 });
 
 // Send only compact ranking evidence to the browser. Full employer text stays on the detail page.
@@ -32,7 +34,8 @@ export const searchDirectory = cache(async () => {
   const rows = await publicJobs();
   const docs = await readDescriptions(rows, seed);
   const ranks = rankCore(rows, docs);
-  return rows.map(job => ({ ...job, core: ranks.get(job.id) }));
+  // Skills the posting mentions travel with the row, so searching "python" needs no description text in the browser.
+  return rows.map((job, i) => ({ ...job, core: ranks.get(job.id), mentions: mentions(job.position, job.tags, docs[i].body) }));
 });
 
 export const companyListing = cache(async (slug: string) => {

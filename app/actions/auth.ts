@@ -1,5 +1,6 @@
 "use server";
 
+import { signOutSession } from "@/lib/auth/account";
 import { prisma } from "@/utils/prisma";
 import { createClient } from "@/utils/supabase/server";
 import { redirect } from "next/navigation";
@@ -58,11 +59,6 @@ export async function updateUserSource(source: string) {
 }
 
 export async function signOut() {
-	try {
-		const supabase = await createClient();
-		await supabase.auth.signOut({ scope: "local" });
-	} catch (error) {
-		console.error("Error signing out:", error);
-	}
-	redirect("/");
+  await signOutSession(await createClient(), "local");
+  redirect("/");
 }

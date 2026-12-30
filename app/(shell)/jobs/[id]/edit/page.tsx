@@ -2,6 +2,7 @@ import { createClient } from "@/utils/supabase/server";
 import { redirect } from "next/navigation";
 import { getJobById } from "@/app/actions/jobs";
 import JobForm from "@/components/JobForm";
+import { filesOffered, visibleAttachments } from "@/lib/postings/attachments";
 
 export default async function EditJobPage({
 	params,
@@ -27,6 +28,7 @@ export default async function EditJobPage({
     return (
         <JobForm
             mode="edit"
+            attachmentsOffered={filesOffered(process.env.SUPABASE_SECRET_KEY)}
             initialData={{
                 id: job.id,
                 company: job.company,
@@ -40,7 +42,7 @@ export default async function EditJobPage({
                 salaryMax: job.salaryMax || undefined,
                 notes: job.notes || undefined,
                 revision: job.updatedAt.toISOString(),
-                attachments: job.attachments,
+                attachments: visibleAttachments(job.attachments, process.env.SUPABASE_SECRET_KEY),
             }}
         />
     );

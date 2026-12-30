@@ -1,14 +1,17 @@
 import Link from "next/link";
-import Image from "next/image";
-import { ChevronRight, Sparkles } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { getJobs } from "@/app/actions/jobs";
+import ExploreHeader from "@/components/ExploreHeader";
+import ExploreQuickSearches from "@/components/ExploreQuickSearches";
 import FaviconImage from "@/components/FaviconImage";
 import BookmarkButton from "@/components/BookmarkButton";
 import { getBookmarkedJobIds } from "@/app/actions/bookmarks";
 import { formatEmploymentType } from "@/lib/formatEmploymentType";
 export const dynamic = "force-dynamic";
 import { timeAgo } from "@/lib/timeAgo";
+import { atLocation, filtersFrom, resultsFor } from "@/lib/search/directory";
 import { collectionCard, listingMetadata } from "@/lib/listingBrand";
+import { allJobsQuery } from "@/lib/exploreQuickSearches";
 
 export const metadata = listingMetadata(collectionCard("explore")!, "/explore");
 
@@ -17,155 +20,83 @@ export default async function ExplorePage() {
   if (!jobs) return <p role="alert" className="p-8">Jobs are temporarily unavailable. Please refresh in a moment.</p>;
   const captureSnippet = `try{window.posthog&&window.posthog.capture('explore_loaded')}catch{}`;
 
-  const regions = groupJobsByRegion(jobs);
+  const sections = jobSections(jobs);
 
   const bookmarked = await getBookmarkedJobIds();
 
-  const dmRecipientId = process.env.NEXT_PUBLIC_X_DM_RECIPIENT_ID;
-  const dmHref = dmRecipientId
-    ? `https://x.com/messages/compose?recipient_id=${dmRecipientId}`
-    : "https://x.com/onlychans1";
-
   return (
     <div className="mx-auto w-full max-w-[1640px] px-4 pb-10 pt-3 md:px-7 md:pt-5 xl:px-10">
-      <header className="relative isolate flex min-h-[150px] flex-col items-start justify-center gap-4 overflow-hidden rounded-2xl border px-5 py-5 md:min-h-[clamp(160px,20vh,226px)] md:px-8">
-        <div aria-hidden data-glisse-backdrop="" className="pointer-events-none absolute inset-0 -z-10">
-          <Image src="/hero.png" unoptimized alt="" fill priority className="object-cover object-[center_30%]" />
-          <div className="absolute inset-0 bg-gradient-to-r from-background via-background/90 via-[27%] to-transparent to-[90%] md:to-[66%]" />
-          <div className="absolute inset-0 hidden bg-background/30 dark:block" />
-        </div>
-        <h1 className="font-header text-4xl tracking-tight-04 md:text-h2">Explore</h1>
-        <Link href="/agents?connect=ai" className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground hover:opacity-90">
-          <Sparkles size={16} aria-hidden/> Connect your AI
-        </Link>
-      </header>
-
-      <div className="mt-6 md:mt-7">
       <script dangerouslySetInnerHTML={{ __html: captureSnippet }} />
+      <ExploreHeader />
+      <ExploreQuickSearches />
 
-      {Object.keys(regions).length === 0 ? (
-        <>
-
-          <EmptyState />
-        </>
-      ) : (
-        <div className="space-y-8 md:space-y-10">
-          {Object.entries(regions).map(([region, regionJobs]) => (
-            <section key={region} className="space-y-3 md:space-y-4">
-              <div className="flex items-center justify-between">
-                <h2 className="font-header text-2xl tracking-tight-02 text-foreground md:text-3xl">
-                  <Link
-                    href={
-                      region === "Remote"
-                        ? { pathname: "/job-search", query: { remote: "true" } }
-                        : { pathname: "/job-search", query: { loc: region.toLowerCase() } }
-                    }
-                    className="group inline-flex items-center gap-2 hover:underline underline-offset-4"
-                  >
-                    {region === "Remote"
-                      ? "Remote jobs"
-                      : `Job picks in ${region}`}
-                    <ChevronRight className="h-5 w-5 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-                  </Link>
-                </h2>
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 xl:gap-4">
-                {rankJobs(regionJobs).slice(0, 6).map((job) => (
-                  <JobPreviewCard key={job.id} job={job} initialBookmarked={bookmarked.has(job.id)} />)
-                )}
-              </div>
-            </section>
-          ))}
-
-          <section className="space-y-3">
-            <div className="font-body text-sm text-muted-foreground">
-              Not what you&apos;re looking for? {" "}
-              <a
-                href={dmHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="underline"
-              >
-                Let us know!
-              </a>
-              .
+      <div className="mt-8 space-y-8 md:space-y-10">
+        {sections.map(({ title, href, jobs: matches, cards }) => (
+          <section key={title} className="space-y-3 md:space-y-4">
+            <div className="flex items-baseline justify-between gap-3">
+              <h2 className="font-header text-2xl tracking-tight-02 text-foreground md:text-3xl">
+                <Link href={href} className="hover:underline underline-offset-4">
+                  {title}
+                </Link>
+              </h2>
+              <Link href={href} className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-sm text-muted-foreground hover:text-foreground">
+                See all {matches.length} <ChevronRight className="h-4 w-4" aria-hidden />
+              </Link>
             </div>
-
-            <div className="pt-2">
-              <h3 className="mb-4 text-lg font-medium text-foreground">Suggested job searches</h3>
-              <div className="flex flex-wrap gap-3">
-                {suggestedSearches.map((s) => (
-                  <Link
-                    key={s.label}
-                    href={{ pathname: "/job-search", query: s.query }}
-                    className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1 text-sm text-foreground shadow-sm hover:bg-muted"
-                  >
-                    <span>🔍</span>
-                    <span>{s.label}</span>
-                  </Link>
-                ))}
-              </div>
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 xl:gap-4">
+              {cards.map((job) => (
+                <JobPreviewCard key={job.id} job={job} initialBookmarked={bookmarked.has(job.id)} />
+              ))}
             </div>
           </section>
-        </div>
-      )}
-    </div>
+        ))}
+        <p className="text-sm text-muted-foreground">
+          Not what you&apos;re looking for? <Link href="/feedback" className="underline">Let us know!</Link>
+        </p>
+      </div>
     </div>
   );
 }
 
-const suggestedSearches = [
-  { label: "San Francisco", query: { loc: "san francisco" } },
-  { label: "New York", query: { loc: "new york" } },
-  { label: "Toronto", query: { loc: "toronto" } },
-  { label: "Remote", query: { remote: "true" } },
-  { label: "Internship", query: { type: "INTERNSHIP" } },
-];
 
 type Jobs = Awaited<ReturnType<typeof getJobs>>;
 type Job = Jobs[number];
 
-function groupJobsByRegion(jobs: Jobs): Record<string, Job[]> {
-  const ORDER = ["San Francisco", "New York", "Toronto", "Remote"] as const;
-  const buckets: Record<string, Job[]> = {
-    "San Francisco": [],
-    "New York": [],
-    "Toronto": [],
-    Remote: [],
-  };
+// Regional counts use the same city filters and Engineering default as the linked Jobs search.
+const regions = [
+  { region: "San Francisco", cities: ["san francisco", "palo alto", "san mateo", "san jose", "oakland", "berkeley", "mountain view", "menlo park", "redwood city", "cupertino", "sunnyvale", "santa clara", "fremont"] },
+  { region: "New York", cities: ["new york", "brooklyn", "manhattan", "queens", "bronx", "staten island"] },
+  { region: "Toronto", cities: ["toronto", "mississauga", "scarborough", "north york", "etobicoke", "markham", "vaughan", "richmond hill", "brampton"] },
+  { region: "Remote", cities: ["remote"] },
+];
+const cardsPerSection = 3;
 
-  const add = (key: typeof ORDER[number], job: Job) => {
-    buckets[key].push(job);
-  };
+function jobSections(jobs: Jobs) {
+  // A role in two cities counts in both, but its card is shown once: later sections pick roles not
+  // shown above, and repeat only when they have nothing new.
+  const shown = new Set<string>();
+  const sections = regions.flatMap(({ region, cities }) => {
+    // Only cities that listings actually name go in the link, so the Jobs page's filters stay readable.
+    const named = cities.filter(city => jobs.some(job => atLocation(job, city)));
+    const query: Record<string, string> = region === "Remote" ? { remote: "true" } : { loc: named.join(",") };
+    const params = new URLSearchParams(query);
+    const found = named.length ? resultsFor(jobs, filtersFrom(params)) : [];
+    if (!found.length) return [];
+    const ranked = rankJobs(found);
+    const fresh = ranked.filter(job => !shown.has(job.id));
+    const cards = (fresh.length ? fresh : ranked).slice(0, cardsPerSection);
+    for (const job of cards) shown.add(job.id);
+    const title = region === "Remote" ? "Remote jobs" : `Job picks in ${region}`;
+    return [{ title, href: { pathname: "/job-search", query }, jobs: found, cards }];
+  });
 
-  for (const job of jobs) {
-    const loc = (job.location || "").toLowerCase();
-    if (/(remote|anywhere|work from home|wfh|distributed)/.test(loc)) {
-      add("Remote", job);
-      continue;
-    }
-    if (/(san francisco|\bsf\b|bay area|san mateo|palo alto|san jose|oakland|berkeley|mountain view|menlo park|redwood city|cupertino|sunnyvale|santa clara|fremont)/.test(loc)) {
-      add("San Francisco", job);
-      continue;
-    }
-    if (/(new york|nyc|brooklyn|manhattan|queens|bronx|staten island)/.test(loc)) {
-      add("New York", job);
-      continue;
-    }
-    if (/(toronto|gta|mississauga|scarborough|north york|etobicoke|markham|vaughan|richmond hill|brampton)/.test(loc)) {
-      add("Toronto", job);
-      continue;
-    }
-    // Ignore other regions for the Explore page by design
-  }
-
-  // Return only non-empty buckets, in the desired order
-  const result: Record<string, Job[]> = {};
-  for (const key of ORDER) {
-    if (buckets[key].length > 0) result[key] = buckets[key];
-  }
-  return result;
+  if (sections.length || !jobs.length) return sections;
+  return [{
+    title: "Job picks",
+    href: { pathname: "/job-search", query: allJobsQuery },
+    jobs,
+    cards: rankJobs(jobs).slice(0, cardsPerSection),
+  }];
 }
 
 // Lightweight ranking to prioritize relevant engineering roles.
@@ -242,15 +173,5 @@ function JobPreviewCard({
         </p>
       </div>
     </article>
-  );
-}
-
-function EmptyState() {
-  return (
-    <div className="text-center py-20">
-      <div className="inline-block h-16 w-16 rounded-full bg-muted mb-4" />
-      <h3 className="font-header text-xl text-foreground mb-2">No listings yet</h3>
-      <p className="font-body text-muted-foreground">Check back soon for fresh roles.</p>
-    </div>
   );
 }

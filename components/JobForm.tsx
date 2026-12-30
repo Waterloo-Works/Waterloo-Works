@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import posthog from "posthog-js";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { formatEmploymentType } from "@/lib/formatEmploymentType";
 import { kinds } from "@/lib/listings";
-import { jobSubmission, type JobAttachment, type SavedJob } from "@/lib/postings/attachments";
+import { adoptedSaved, jobSubmission, openedSaved, type JobAttachment, type SavedJob } from "@/lib/postings/attachments";
 import { examplePosting, exampleRefusal } from "@/lib/postings/examplePosting";
 import { JobAttachments } from "./JobAttachments";
 
@@ -33,10 +33,17 @@ const control = "mt-2 w-full rounded-lg bg-card px-3 py-2.5 font-normal text-bas
 // Keep the native select layout: block puts its arrow on a separate line in Chromium.
 const field = `block ${control}`;
 
-export default function JobForm({ mode, initialData }: JobFormProps) {
+export default function JobForm({ mode, initialData, attachmentsOffered }: JobFormProps & { attachmentsOffered: boolean }) {
   const router = useRouter();
   const jobId = initialData?.id;
-  const [files, setFiles] = useState<(JobAttachment | File)[]>(initialData?.attachments ?? []);
+  const [opened, setOpened] = useState(() => openedSaved(initialData, attachmentsOffered));
+  const [files, setFiles] = useState<(JobAttachment | File)[]>(attachmentsOffered ? initialData?.attachments ?? [] : []);
+  useEffect(() => {
+    const adopted = adoptedSaved(opened, initialData, files.length, attachmentsOffered);
+    if (!adopted) return;
+    setOpened(adopted);
+    setFiles(adopted.attachments);
+  }, [attachmentsOffered, initialData, files.length, opened]);
   const [checking, setChecking] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -80,7 +87,7 @@ export default function JobForm({ mode, initialData }: JobFormProps) {
       const response = await fetch("/api/jobs/submit", {
         method: "POST",
         headers: { "X-Waterloo-Job": "save" },
-        body: jobSubmission(raw, files, initialData),
+        body: jobSubmission(raw, files, opened),
       });
       if (response.status === 401) {
         router.push("/login?next=/post-job");
@@ -160,7 +167,7 @@ export default function JobForm({ mode, initialData }: JobFormProps) {
             <textarea name="notes" rows={5} className={field} {...exampleField("notes", initialData?.notes)} />
           </label>
         </fieldset>
-        <JobAttachments files={files} disabled={submitting || checking} onChange={setFiles} onChecking={setChecking} />
+        {attachmentsOffered && <JobAttachments files={files} disabled={submitting || checking} onChange={setFiles} onChecking={setChecking} />}
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <button
           type="submit"

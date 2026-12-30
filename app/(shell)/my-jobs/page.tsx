@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getMyJobs } from "@/app/actions/jobs";
 import FaviconImage from "@/components/FaviconImage";
+import { visibleAttachments } from "@/lib/postings/attachments";
 import { JobAttachmentLinks } from "@/components/JobAttachmentLinks";
 import { formatEmploymentType } from "@/lib/formatEmploymentType";
 
@@ -55,7 +56,7 @@ export default async function MyJobsPage() {
             </span>
           </div>
           {job.notes && <p className="mt-5 whitespace-pre-wrap text-sm leading-relaxed">{job.notes}</p>}
-          <JobAttachmentLinks files={job.attachments} />
+          <JobAttachmentLinks files={visibleAttachments(job.attachments, process.env.SUPABASE_SECRET_KEY)} />
           <footer className="ds-divider mt-5 flex items-center justify-between gap-3 pt-3 text-sm">
             <span className="text-muted-foreground">Submitted {job.createdAt.toLocaleDateString()}</span>
             <Link href={`/jobs/${job.id}/edit`} className="py-2 font-medium underline underline-offset-4">Edit</Link>

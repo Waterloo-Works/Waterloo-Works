@@ -1,17 +1,18 @@
-'use client'
-
-import { createClient } from '@/utils/supabase/client'
-import { Button } from '@/components/ui/button'
-import { useRouter } from 'next/navigation'
+import { redirect } from "next/navigation";
+import { Button } from "@/components/ui/button";
+import { signOutSession } from "@/lib/auth/account";
+import { createClient } from "@/utils/supabase/server";
 
 export function LogoutButton() {
-  const router = useRouter()
-
-  const logout = async () => {
-    const supabase = createClient()
-    await supabase.auth.signOut()
-    router.push('/auth/login')
+  async function logout() {
+    "use server";
+    await signOutSession(await createClient(), "global");
+    redirect("/auth/login");
   }
 
-  return <Button onClick={logout}>Logout</Button>
+  return (
+    <form action={logout}>
+      <Button type="submit">Logout</Button>
+    </form>
+  );
 }

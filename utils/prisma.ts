@@ -90,7 +90,7 @@ const ALLOWED_MODELS = new Set([
   "blog",
   "resource",
   "company",
-  "directoryMember", "emailProof", "listingToken", "mailLimit",
+  "directoryMember", "emailProof", "listingToken", "mailLimit", "feedback",
 ]);
 
 const ALLOWED_CLIENT_METHODS = new Set([

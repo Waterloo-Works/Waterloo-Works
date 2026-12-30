@@ -1,3 +1,4 @@
+import { draftURL } from "./drafts/config.ts";
 import { endpoint } from "./mcp/config.ts";
 
 const origin = process.env.NEXT_PUBLIC_APP_URL || "https://waterloo.app";
@@ -23,7 +24,7 @@ export function agentMarkdown() {
     "- `GET /api/v1/people` accepts `q`. Directory cards are self-reported and exclude email addresses.",
     "- Both return JSON with `results` and `nextOffset`. Start at `offset=0` with `limit=20` (maximum 50). Use the returned offset until it is null.",
     "## Draft a job",
-    "Read the [draft guide](https://preview.waterloo.app/post-job?format=md&ref=waterloo.app). A general hiring contact is not an opening. For a confirmed role that accepts email, use applyByEmail set to true instead of applyUrl. Leave inbox entry to the employer or admin. Never include an email in the JSON or send an application.",
+    "Read the [draft guide](" + draftURL() + "?format=md&ref=waterloo.app). For a confirmed role that accepts email, use applyByEmail set to true instead of applyUrl. Leave inbox entry to the employer or admin. Never include an email in the JSON or send an application.",
     "[OpenAPI schema](" + origin + "/openapi.json) · [Browser guide](" + origin + "/agents?format=html) · [Markdown](" + origin + "/agents.md)",
   ].join("\n\n") + "\n";
 }

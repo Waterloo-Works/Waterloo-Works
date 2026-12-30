@@ -3,7 +3,9 @@
   "name": "waterloo-works",
   "vars": {
     "NEXT_PUBLIC_APP_URL": "https://waterloo.app",
-    "NEXT_PUBLIC_SITE_URL": "https://waterloo.app"
+    "NEXT_PUBLIC_SITE_URL": "https://waterloo.app",
+    // This site has no drafts, so its draft links go to the draft service.
+    "DRAFT_SERVICE_URL": "https://preview.waterloo.app/post-job"
   },
   "main": "worker.mjs",
   "compatibility_date": "2026-11-30",

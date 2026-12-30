@@ -16,6 +16,7 @@ export NEXT_PUBLIC_SITE_URL=https://preview.waterloo.app
 export NEXT_PUBLIC_APP_URL=https://preview.waterloo.app
 export NEXT_PUBLIC_IS_PREVIEW=1
 export NEXT_PUBLIC_SUPABASE_URL=https://auth.waterloo.app
+export NEXT_PUBLIC_TURNSTILE_SITE_KEY=0x4AAAAAAHGV5UVI5Zp1_DLN
 # Unreachable on purpose: generate-content skips its Postgres reads when the
 # connection fails, so the build never reads production. At runtime the Worker
 # uses Hyperdrive.
@@ -23,4 +24,5 @@ export DATABASE_URL=postgresql://localhost:1/unused
 export DIRECT_URL=postgresql://localhost:1/unused
 
 pnpm exec opennextjs-cloudflare build --config wrangler.preview.jsonc
-node scripts/preview-draft-docs.mjs
+# The flag lets a Node 22 older than 22.18 import the TypeScript draft settings.
+node --experimental-strip-types scripts/preview-draft-docs.mjs

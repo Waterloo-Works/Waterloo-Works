@@ -612,6 +612,13 @@
   --lg-ring: hsl(var(--foreground));
 }
 
+/* A card-colored thumb disappears into dark panels. Keep the selected half lighter than
+   the glass without letting its backdrop push the label below 4.5:1 contrast. */
+:root.dark {
+  --lg-segment-track: hsl(var(--background) / 0.95);
+  --lg-segment-thumb: color-mix(in srgb, var(--lg-foreground) 37%, hsl(var(--background)));
+}
+
 /* Glisse paints filled labels #fff, about 2.5:1 on the dark theme's light terracotta fill.
    Its hover and pressed rules change only the fill, so this label holds in every state.
    Tinted and destructive buttons fill with their own colour, not --lg-fill. */
@@ -626,6 +633,26 @@
   :root:not(.dark) .lg-button[data-variant="filled"]:not([data-tint], [data-destructive], :active, [data-pressed], [data-loading]):hover {
     background-color: color-mix(in srgb, var(--lg-button-fill) 92%, #000);
   }
+}
+
+/* Sidebar rows fade their hover and selected fill in 150ms, like the app's other hover states.
+   Glisse transitions only their width and padding, so the fill cut over at once. */
+@media (prefers-reduced-motion: no-preference) {
+  .lg-sidebar-menu-button {
+    transition: width var(--lg-sidebar-ease), padding var(--lg-sidebar-ease),
+      background-color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+}
+
+/* A row whose page is still loading takes the selected fill from the current row, so the click shows
+   even while the old page stays up. */
+.lg-sidebar-menu-button:has(> [data-link-pending]) {
+  background: var(--lg-sidebar-selection, var(--lg-selection));
+  color: var(--lg-sidebar-selection-foreground, inherit);
+}
+.lg-sidebar-content:has([data-link-pending]) .lg-sidebar-menu-button[data-active]:not(:has(> [data-link-pending])) {
+  background: transparent;
+  color: inherit;
 }
 
 /* Reserve the mobile layout before Glisse measures the sidebar on hydration. */

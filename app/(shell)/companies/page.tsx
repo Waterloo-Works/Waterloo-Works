@@ -24,7 +24,7 @@ export default async function CompaniesIndexPage() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {profiles.map(company => (
           <Link key={company.slug} href={`/companies/${company.slug}`}
-            className="flex flex-col gap-3 rounded-2xl border bg-background p-6 hover:shadow-md">
+            className="flex flex-col gap-3 rounded-2xl border bg-background p-6 transition-shadow hover:shadow-md">
             <h2 className="flex items-center gap-3 text-2xl font-semibold">
               <FaviconImage src={getFaviconUrl(company.website)} alt="" company={company.name} className="size-9"/>
               {company.name}
