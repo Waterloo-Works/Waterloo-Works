@@ -166,7 +166,7 @@ function parseBounded(html: string, fragment: boolean) {
 export const parsePage = (html: string) => parseBounded(html, false);
 
 // Suggestions go into a text field, which shows Markdown escapes literally.
-export const unescapeText = (body: string) => body.replace(/\\([\\\x60*[\]~|#+-]|\d+[.)](?=\s))/g, "$1");
+export const unescapeText = (body: string) => body.replace(/\\([\\\x60*_[\]~|#+-])/g, "$1");
 
 export function elements(root: Tree.ParentNode) {
   const found: Tree.Element[] = [];

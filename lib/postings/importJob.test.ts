@@ -155,9 +155,10 @@ test("monthly, sales on-target and estimated pay are not suggested", () => {
 
 test("suggested descriptions carry no Markdown escapes", async () => {
   const link = "https://example.org/jobs/firmware";
-  const body = plainPage(roleBody + "<p>Use [C] and a*b on board~1.</p>");
+  const body = plainPage(roleBody + "<p>Use [C] and a*b on board~1.</p><p>5. __ _</p>");
   const found = await job(link, { [link]: html(body) });
   assert.match(found.job.description!, /Use \[C\] and a\*b on board~1\./);
+  assert.match(found.job.description!, /^5\. __ _$/m);
 });
 
 test("a role name holding a separator still matches its page title", () => {
