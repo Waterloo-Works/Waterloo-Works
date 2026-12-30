@@ -109,7 +109,7 @@ export function DraftEditor({ employer }: { employer: string | null }) {
             {list}
           </details>
         </> : list}
-        {fixable && <CopyButton label="Copy fixes for your AI" className="size-auto min-h-11 px-4 font-medium"
+        {fixable && <CopyButton label="Copy fixes for your AI" className="-ml-3 size-auto min-h-11 px-3 font-medium"
           value={() => "Fix the job draft and reply with the whole JSON object in one code block.\n- " + errors.join("\n- ")}>
           Fixes for your AI
         </CopyButton>}
