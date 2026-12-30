@@ -6,6 +6,8 @@ import { CopyButton } from "@/components/CopyButton";
 import { formatEmploymentType } from "@/lib/formatEmploymentType";
 import { payText } from "@/lib/postings/pay";
 import { parseDraft, readLocal, readReply, validInbox, type Draft } from "@/lib/drafts/policy";
+import { DraftCopy } from "./DraftCopy";
+import { DraftStep } from "./DraftStep";
 
 // Far above the 8 KB the server takes, to leave room for the prose around a draft.
 const maxInput = 65536;
@@ -109,21 +111,22 @@ export function DraftEditor() {
   const ready = !!draft && (!byEmail || validInbox(email, draft.companyUrl));
   return <section className="ph-no-capture ph-mask mt-8 space-y-3" aria-label="Job details" data-private>
     {!draft ? <>
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+      <DraftCopy />
+      <DraftStep n={2}>
         <button type="button" disabled={busy} onClick={paste}
-          className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">
+          className="inline-flex min-h-11 w-60 items-center justify-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">
           <ClipboardPaste size={16} aria-hidden />{busy ? "Checking…" : "Paste AI reply"}
         </button>
-        <label className="inline-flex min-h-11 cursor-pointer items-center rounded text-sm underline underline-offset-4 focus-within:ring-2 focus-within:ring-ring">
-          Open a saved draft
-          <input type="file" accept=".json,application/json" disabled={busy} className="sr-only"
-            onChange={e => {
-              const file = e.target.files?.[0];
-              e.target.value = "";
-              if (file) openFile(file);
-            }} />
-        </label>
-      </div>
+      </DraftStep>
+      <label className="ml-6 flex min-h-11 w-60 cursor-pointer items-center justify-center rounded-full text-sm text-muted-foreground underline underline-offset-4 focus-within:ring-2 focus-within:ring-ring">
+        Open a saved draft
+        <input type="file" accept=".json,application/json" disabled={busy} className="sr-only"
+          onChange={e => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            if (file) openFile(file);
+          }} />
+      </label>
       {blocked && <textarea aria-label="Your AI’s reply" placeholder="Paste your AI’s reply here" rows={2} readOnly={busy}
         spellCheck={false} autoComplete="off" autoCapitalize="off" value=""
         className="block w-full resize-none rounded-2xl border bg-card p-4 placeholder:text-muted-foreground focus-visible:outline-offset-2"

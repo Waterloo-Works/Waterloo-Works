@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { CampusGoose } from "@/components/CampusGoose";
+import { DraftStep } from "@/app/(shell)/post-job/DraftStep";
 import { Skeleton, SkeletonLine as Line } from "@/components/ui/skeleton";
 import ExploreHeader from "@/components/ExploreHeader";
 import ExploreQuickSearches from "@/components/ExploreQuickSearches";
@@ -217,7 +218,7 @@ function AgentsSkeleton() {
   );
 }
 
-// The title, goose and prompt row never change. The area below depends on who is signed in.
+// The title, goose and two steps are on every draft page, whoever is signed in.
 function DraftSkeleton() {
   return (
     <div data-skeleton role="status" className="mx-auto w-full min-w-0 max-w-3xl px-5 py-7 leading-relaxed sm:px-10 sm:py-10">
@@ -227,13 +228,9 @@ function DraftSkeleton() {
           <h1 className="font-header text-4xl tracking-tight-04 sm:text-h2">Draft a job</h1>
           <CampusGoose scene="labs" className="w-full" />
         </header>
-        <div className="mt-5 flex items-center gap-2 rounded-2xl border bg-card p-2 pl-4 shadow-sm">
-          <p className="min-w-0 flex-1 text-pretty">Paste this into your AI chat with the job details.</p>
-          <Skeleton className="size-11 shrink-0 rounded-full" />
-        </div>
         <div className="mt-8 space-y-3">
-          <Line box="h-[23px]" bar="h-3.5 w-full max-w-xs" />
-          <Skeleton className="h-11 w-60 rounded-full" />
+          <DraftStep n={1}><Skeleton className="h-11 w-60 rounded-full" /></DraftStep>
+          <DraftStep n={2}><Skeleton className="h-11 w-60 rounded-full" /></DraftStep>
         </div>
       </div>
     </div>
