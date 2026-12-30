@@ -1,0 +1,28 @@
+{
+ "absolute_url": "https://job-boards.greenhouse.io/anthropic/jobs/4461450008",
+ "internal_job_id": 4147866008,
+ "location": {
+  "name": "New York City, NY; San Francisco, CA | New York City, NY"
+ },
+ "id": 4461450008,
+ "updated_at": "2026-12-10T15:06:58-05:00",
+ "requisition_id": "3356",
+ "title": "Account Executive, AI Native",
+ "pay_input_ranges": [
+  {
+   "min_cents": 22280000,
+   "max_cents": 29000000,
+   "currency_type": "USD",
+   "title": "Annual Salary:",
+   "blurb": "<p>The annual compensation range for this role is listed below.&nbsp;</p>\n<p>For sales roles, the range provided is the role’s On Target Earnings (\"OTE\") range, meaning that the range includes both the sales commissions/sales bonuses target and annual base salary for the role.</p>"
+  }
+ ],
+ "company_name": "Anthropic",
+ "first_published": "2024-12-20T13:53:38-05:00",
+ "language": "en",
+ "application_deadline": null,
+ "content": "&lt;p&gt;Anthropic’s mission is to create reliable, interpretable, and steerable AI systems. We want AI to be safe and beneficial for our users and for society as a whole. Our team is a quickly growing group of committed researchers, engineers, policy experts, and business leaders working together to build beneficial AI systems.&lt;/p&gt;&lt;li&gt;Win new business and drive revenue for Anthropic. Find your way to the right people at prospective customers, educate them about LLMs, and help them succeed with Anthropic. You’ll own the full sales cycle, from first outbound to launch&lt;/li&gt;&lt;li&gt;Design and execute innovative sales strategies to meet and exceed revenue quotas. Analyze market landscapes, trends, and dynamics to translate high-level plans into targeted sales activities, partnerships, and campaigns&lt;/li&gt;",
+ "ai_disclaimer": null,
+ "include_ai_disclaimer": null,
+ "ai_opt_out_request_url": null
+}

@@ -1,0 +1,35 @@
+{
+ "id": "ad208490-4052-4f91-a57e-433f2d1e484b",
+ "text": "Customer Success Manager",
+ "categories": {
+  "commitment": "Regular Full Time (Salary)",
+  "department": "Customer Success",
+  "location": "Atlanta, Georgia",
+  "team": "Customer Success Team",
+  "allLocations": [
+   "Atlanta, Georgia"
+  ]
+ },
+ "salaryRange": {
+  "min": 85000,
+  "max": 175000,
+  "currency": "USD",
+  "interval": "per-year-salary"
+ },
+ "country": "US",
+ "workplaceType": "hybrid",
+ "hostedUrl": "https://jobs.lever.co/leverdemo/ad208490-4052-4f91-a57e-433f2d1e484b",
+ "applyUrl": "https://jobs.lever.co/leverdemo/ad208490-4052-4f91-a57e-433f2d1e484b/apply",
+ "description": "<div>This is a test job for testing candidate insights.</div>\n<div>&nbsp;</div>\n<div><span style=\"font-size: 16px;\">Join a scaling, tight-knit team that’s working directly with innovative talent acquisition teams and thought leaders across various industries and geographies to make hiring a strategic advantage for their organizations. You'll serve as an advisor to our customers and take a consultative approach to ensure customers are setup for long-term success as high performing hiring organizations using the Lever product suite.</span></div>\n<div><span style=\"font-s",
+ "lists": [
+  {
+   "text": "Skill Set:",
+   "content": "<li>3+ years of customer relationship or account management experience working in software as a service (SaaS)</li><li>Solutions and results-oriented mindset</li>"
+  },
+  {
+   "text": "Within 1 Month You'll:",
+   "content": "<li>Attend Ramp Camp, which is Lever’s week-long version of onboarding where you’ll learn about all aspects of the business with a cross-functional group of new Leveroos</li><li>Master Lever’s various product training demo frameworks, customized for various customer stakeholders, demonstrated by hosting sessions independently</li>"
+  }
+ ],
+ "additional": ""
+}
