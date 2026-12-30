@@ -2,20 +2,23 @@ import { z } from "zod";
 import { kinds } from "../listings.ts";
 import { checkAttachments, maxAttachments, type JobAttachment } from "./attachments.ts";
 import { exampleRefusal } from "./examplePosting.ts";
+import { applyLink, website } from "./jobForm.ts";
+import { cashColumns, cashSchema, equityColumns, equitySchema } from "./pay.ts";
 
 const text = z.string().trim().max(300);
-const link = z.string().trim().max(2048).transform(value => value || null);
-const website = link.refine(value => !value || z.url({ protocol: /^https?$/ }).safeParse(value).success);
 const jobFields = z.object({
   company: text.min(1),
   companyUrl: website,
   position: text.min(1),
   contact: text.min(1),
-  contactUrl: link.refine(value => !value || z.url({ protocol: /^(https?|mailto)$/ }).safeParse(value).success),
+  contactUrl: applyLink,
   location: text.min(1),
   employmentType: z.enum(kinds),
-  salaryMin: text.transform(value => value || null),
-  salaryMax: text.transform(value => value || null),
+  // The typed pay, read only by the example check. Stored pay comes from cash.
+  salaryMin: text.optional(),
+  salaryMax: text.optional(),
+  cash: z.union([z.literal("keep"), cashSchema.nullable()]),
+  equity: equitySchema.nullable(),
   notes: z.string().max(100_000).transform(value => value || null),
 }).strict();
 
@@ -36,7 +39,9 @@ export async function readJobSubmission(form: FormData, previous: Previous | nul
     if (example) return { status: 400, error: example.message };
   }
   const fields = jobFields.safeParse(raw);
-  if (!fields.success) return { status: 400, error: "Check the job details and links." };
+  if (!fields.success || (!previous && fields.data.cash === "keep")) {
+    return { status: 400, error: "Check the job details, pay and links." };
+  }
 
   const saved = previous?.attachments ?? [];
   const removed = offered ? form.getAll("remove") : [];
@@ -47,5 +52,7 @@ export async function readJobSubmission(form: FormData, previous: Previous | nul
   }
   const issue = await checkAttachments(files, saved.length - remove.length);
   if (issue) return { status: 400, error: issue };
-  return { fields: fields.data, files, remove };
+  const { salaryMin: _typedMin, salaryMax: _typedMax, cash, equity, ...details } = fields.data;
+  const pay = { ...equityColumns(equity), ...(cash === "keep" ? {} : cashColumns(cash)) };
+  return { fields: { ...details, ...pay }, files, remove };
 }

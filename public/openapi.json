@@ -155,6 +155,72 @@
                             "type": "string",
                             "format": "date-time"
                           },
+                          "pay": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "Pay and equity as shown on the listing. Null when neither is listed."
+                          },
+                          "cash": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "description": "Base pay. Null when no structured amount is saved, including older listings whose pay is only in the pay text.",
+                            "properties": {
+                              "min": {
+                                "type": "string",
+                                "description": "Decimal amount in the currency's main unit."
+                              },
+                              "max": {
+                                "type": "string",
+                                "description": "Decimal amount in the currency's main unit."
+                              },
+                              "currency": {
+                                "type": "string",
+                                "enum": [
+                                  "CAD",
+                                  "USD"
+                                ]
+                              },
+                              "period": {
+                                "type": "string",
+                                "enum": [
+                                  "YEAR",
+                                  "HOUR"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "currency",
+                              "period"
+                            ]
+                          },
+                          "equity": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "description": "Equity offer. Null when none is listed.",
+                            "properties": {
+                              "offered": {
+                                "type": "boolean",
+                                "const": true
+                              },
+                              "minPct": {
+                                "type": "string",
+                                "description": "Decimal string in percentage points: 0.1 means 0.1%."
+                              },
+                              "maxPct": {
+                                "type": "string",
+                                "description": "Decimal string in percentage points: 0.1 means 0.1%."
+                              }
+                            },
+                            "required": [
+                              "offered"
+                            ]
+                          },
                           "markdownUrl": {
                             "type": "string",
                             "format": "uri",

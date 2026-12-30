@@ -5,6 +5,7 @@ import { ChevronRight } from "lucide-react";
 import FaviconImage from "@/components/FaviconImage";
 import BookmarkButton from "@/components/BookmarkButton";
 import { formatEmploymentType } from "@/lib/formatEmploymentType";
+import { payText } from "@/lib/postings/pay";
 import { markMatches, type Changes, type removals } from "@/lib/search/directory";
 
 const removalLabel = { q: "the search words", loc: "the location", type: "the job type", focus: "the role", tags: "the tags" };
@@ -109,6 +110,7 @@ export function JobDirectory({ folders, selectedId, bookmarkedIds, onSelect, onC
                   <span className="block text-sm font-medium leading-snug"><Marked text={job.position} q={query} /></span>
                   <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">
                     {formatEmploymentType(job.employmentType)} · <Marked text={job.location} q={query} />
+                    {payText(job) && ` · ${payText(job)}`}
                   </span>
                 </button>
                 <div data-tour="bookmark-button" className="mr-0.5 mt-0.5 shrink-0">

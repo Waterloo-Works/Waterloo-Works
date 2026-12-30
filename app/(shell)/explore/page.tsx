@@ -7,6 +7,7 @@ import FaviconImage from "@/components/FaviconImage";
 import BookmarkButton from "@/components/BookmarkButton";
 import { getBookmarkedJobIds } from "@/app/actions/bookmarks";
 import { formatEmploymentType } from "@/lib/formatEmploymentType";
+import { payText } from "@/lib/postings/pay";
 export const dynamic = "force-dynamic";
 import { timeAgo } from "@/lib/timeAgo";
 import { atLocation, filtersFrom, resultsFor } from "@/lib/search/directory";
@@ -142,13 +143,7 @@ function JobPreviewCard({
   job: Awaited<ReturnType<typeof getJobs>>[number];
   initialBookmarked: boolean;
 }) {
-  const compText = job.salaryMin && job.salaryMax
-    ? `${job.salaryMin} - ${job.salaryMax}`
-    : job.salaryMin
-    ? `${job.salaryMin}+`
-    : job.salaryMax
-    ? `Up to ${job.salaryMax}`
-    : undefined;
+  const compText = payText(job);
 
   return (
     <article className="relative flex h-full flex-col gap-2 rounded-2xl border bg-card px-4 pb-4 pt-3 transition-colors hover:border-sidebar-primary/60">
@@ -168,7 +163,7 @@ function JobPreviewCard({
       </h3>
       <div className="mt-auto pt-1 text-sm leading-5 text-muted-foreground">
         {job.location && <p>{job.location}</p>}
-        <p className="text-[13px]">
+        <p className="break-words text-[13px]">
           {compText ? `${compText} · ` : ""}{formatEmploymentType(job.employmentType)} · {timeAgo(job.createdAt)}
         </p>
       </div>

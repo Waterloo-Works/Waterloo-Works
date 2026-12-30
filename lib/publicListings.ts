@@ -5,6 +5,7 @@ import seed from "./postings/snapshot.generated.json";
 import { cache } from "react";
 import { prisma } from "@/utils/prisma";
 import { getFaviconUrl } from "./favicon";
+import { paySelect, publicPay } from "./postings/pay";
 import { companyCard, jobCard, collectionCard, legacySlug } from "./listingBrand";
 import { visibleAttachments } from "./postings/attachments";
 
@@ -21,12 +22,12 @@ export const publicJobs = cache(async () => {
     select: {
       id: true, company: true, companyUrl: true,
       position: true, contact: true, contactUrl: true, location: true,
-      employmentType: true, salaryMin: true, salaryMax: true, notes: true,
+      employmentType: true, ...paySelect, notes: true,
       voiceNoteUrl: true, tags: true, createdAt: true,
       attachments: { select: { id: true, name: true }, orderBy: { name: "asc" } },
     },
   })]);
-  return jobs.map(job => ({ ...job, attachments: visibleAttachments(job.attachments, process.env.SUPABASE_SECRET_KEY), companyImageUrl: getFaviconUrl(websites.get(job.company) ?? job.companyUrl) }));
+  return jobs.map(job => ({ ...publicPay(job), attachments: visibleAttachments(job.attachments, process.env.SUPABASE_SECRET_KEY), companyImageUrl: getFaviconUrl(websites.get(job.company) ?? job.companyUrl) }));
 });
 
 // Send only compact ranking evidence to the browser. Full employer text stays on the detail page.

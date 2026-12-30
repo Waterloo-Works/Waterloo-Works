@@ -5,6 +5,7 @@ import FaviconImage from "@/components/FaviconImage";
 import { visibleAttachments } from "@/lib/postings/attachments";
 import { JobAttachmentLinks } from "@/components/JobAttachmentLinks";
 import { formatEmploymentType } from "@/lib/formatEmploymentType";
+import { payText } from "@/lib/postings/pay";
 
 const statuses = { PENDING: "In review", APPROVED: "Approved", REJECTED: "Rejected" };
 
@@ -45,8 +46,7 @@ export default async function MyJobsPage() {
           <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted-foreground">
             <span>{job.location}</span>
             <span>{formatEmploymentType(job.employmentType)}</span>
-            {job.salaryMin && job.salaryMax ? <span>{job.salaryMin} – {job.salaryMax}</span>
-              : job.salaryMin ? <span>{job.salaryMin}+</span> : job.salaryMax && <span>Up to {job.salaryMax}</span>}
+            {payText(job) && <span>{payText(job)}</span>}
             <span>
               Contact: {job.contactUrl ? (
                 <a href={job.contactUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
@@ -59,7 +59,7 @@ export default async function MyJobsPage() {
           <JobAttachmentLinks files={visibleAttachments(job.attachments, process.env.SUPABASE_SECRET_KEY)} />
           <footer className="ds-divider mt-5 flex items-center justify-between gap-3 pt-3 text-sm">
             <span className="text-muted-foreground">Submitted {job.createdAt.toLocaleDateString()}</span>
-            <Link href={`/jobs/${job.id}/edit`} className="py-2 font-medium underline underline-offset-4">Edit</Link>
+            <Link href={`/jobs/${job.id}/edit`} className="inline-flex min-h-11 items-center font-medium underline underline-offset-4">Edit</Link>
           </footer>
         </article>
       ))}

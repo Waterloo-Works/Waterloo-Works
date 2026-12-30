@@ -48,6 +48,14 @@ model Job {
   employmentType  EmploymentType @default(FULL_TIME)
   salaryMin       String?
   salaryMax       String?
+  // Structured pay. salaryMin and salaryMax stay as the text shown to older readers.
+  cashMin         Decimal?       @db.Decimal(9, 2)
+  cashMax         Decimal?       @db.Decimal(9, 2)
+  cashCurrency    String?
+  cashPeriod      String?
+  equityOffered   Boolean        @default(false)
+  equityMinPct    Decimal?       @db.Decimal(7, 4)
+  equityMaxPct    Decimal?       @db.Decimal(7, 4)
   notes           String?        @db.Text
   voiceNoteUrl    String? // Voice note URL (Loom, SoundCloud, etc.)
   tags            String[]       @default([]) // Tags for categorization (e.g., "YC", "Voice AI", "Biotech")

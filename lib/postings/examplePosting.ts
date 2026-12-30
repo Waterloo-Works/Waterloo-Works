@@ -30,12 +30,16 @@ const exampleFields = {
 
 export type ExampleField = keyof typeof exampleFields;
 
-export function exampleRefusal(raw: Record<string, unknown>): { field: ExampleField; message: string } | null {
-  const left = (Object.keys(exampleFields) as ExampleField[]).filter(key => {
+export function exampleLeft(raw: Record<string, unknown>) {
+  return (Object.keys(exampleFields) as ExampleField[]).filter(key => {
     // Compare trimmed text so a trailing space cannot survive the server trim and save the example.
     const value = typeof raw[key] === "string" ? raw[key].trim() : "";
     return value !== "" && value === examplePosting[key];
   });
+}
+
+export function exampleRefusal(raw: Record<string, unknown>): { field: ExampleField; message: string } | null {
+  const left = exampleLeft(raw);
   if (!left.length) return null;
   const names = left.map(key => exampleFields[key]);
   const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;

@@ -4,6 +4,7 @@ import FaviconImage from "@/components/FaviconImage";
 import { collectionCard, jobPath, listingMetadata } from "@/lib/listingBrand";
 import { publicJobs, publicCompanies } from "@/lib/publicListings";
 import { formatEmploymentType } from "@/lib/formatEmploymentType";
+import { payText } from "@/lib/postings/pay";
 
 export const dynamic = "force-dynamic";
 export const metadata = listingMetadata(collectionCard("jobs")!, "/jobs");
@@ -22,11 +23,11 @@ export default async function JobsIndexPage() {
       <Link key={job.id} href={jobPath(job.id, slugs.get(job.company))}
         className="flex items-start gap-4 border-t py-4 hover:bg-muted">
         <FaviconImage src={job.companyImageUrl} company={job.company} alt="" />
-        <div>
+        <div className="min-w-0 break-words">
           <h2 className="font-header text-xl tracking-tight-02">{job.position}</h2>
           <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
             {[job.company, job.location, formatEmploymentType(job.employmentType),
-              [job.salaryMin, job.salaryMax].filter(Boolean).join(" – ")].filter(Boolean).join(" · ")}
+              payText(job)].filter(Boolean).join(" · ")}
           </p>
         </div>
       </Link>

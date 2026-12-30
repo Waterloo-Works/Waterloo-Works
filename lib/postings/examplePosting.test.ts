@@ -32,6 +32,8 @@ const replaced = {
   contactUrl: "https://studio.example/jobs/designer",
   salaryMin: "$90k",
   salaryMax: "$110k",
+  cash: { min: "90000", max: "110000", currency: "CAD", period: "YEAR" },
+  equity: null,
   notes: "Design the student tools used in weekly studio critiques.\n\nA portfolio with shipped interface work.",
 };
 
@@ -68,14 +70,15 @@ test("replacing or clearing the example is accepted, and an edit is not treated 
   };
   assert.equal(exampleRefusal(cleared), null);
   const saved = { id: "product-designer", revision: "2026-10-14T17:00:00.000Z", attachments: [] };
-  const body = jobSubmission(examplePosting, [], saved);
+  const body = jobSubmission({ ...examplePosting, cash: "keep", equity: null }, [], saved);
   const form = await new Request("http://localhost/api/jobs/submit", { method: "POST", body }).formData();
   const edit = await readJobSubmission(form, { updatedAt: new Date(saved.revision), attachments: [] }, true);
   assert.equal("fields" in edit && edit.fields.company, examplePosting.company);
 });
 
 test("a new submission of the example is rejected before it is stored", async () => {
-  const body = jobSubmission(examplePosting, []);
+  const cash = { min: "80000", max: "96000", currency: "CAD", period: "YEAR" };
+  const body = jobSubmission({ ...examplePosting, cash, equity: null }, []);
   const form = await new Request("http://localhost/api/jobs/submit", { method: "POST", body }).formData();
   assert.deepEqual(await readJobSubmission(form, null, true), {
     status: 400,

@@ -14,6 +14,7 @@ import { JobAttachmentLinks } from "../JobAttachmentLinks";
 import { VoiceNotePlayer } from "../VoiceNotePlayer";
 import { timeAgo } from "@/lib/timeAgo";
 import { formatEmploymentType } from "@/lib/formatEmploymentType";
+import { payText } from "@/lib/postings/pay";
 
 type Job = Awaited<ReturnType<typeof import("@/app/actions/jobs").getJobs>>[number];
 export type Team = { name: string; summary: string; slug: string };
@@ -22,8 +23,7 @@ export function JobDetail({ job, team, related, initialSaved, onSelect }: {
   job: Job & { core?: { reason: string } }; team?: Team; related: Job[]; initialSaved: boolean; onSelect?: (id: string) => void;
 }) {
   const Heading = onSelect ? "h2" : "h1";
-  const comp = job.salaryMin && job.salaryMax ? `${job.salaryMin} – ${job.salaryMax}`
-    : job.salaryMin ? `${job.salaryMin}+` : job.salaryMax ? `Up to ${job.salaryMax}` : null;
+  const comp = payText(job);
   const url = job.contactUrl && /^(https?:\/\/|mailto:)/i.test(job.contactUrl) ? job.contactUrl : null;
   // A posting that opens with its own About company section already says what the summary would.
   const name = job.company.trim().split(/\s+/)[0].replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
