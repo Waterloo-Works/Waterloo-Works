@@ -72,6 +72,11 @@ export function DraftEditor({ employer }: { employer: string | null }) {
     await check(reply);
   }
 
+  // The pay rules are written for the AI and run long, so they stay folded until asked for.
+  const long = errors.some(error => error.length > 150);
+  const list = <ul className="list-disc space-y-1 pl-5 text-red-800 dark:text-red-300">
+    {errors.map(error => <li key={error}>{error}</li>)}
+  </ul>;
   const byEmail = draft?.applyByEmail === true;
   const ready = !!draft && (!byEmail || validInbox(email, draft.companyUrl));
   return <section className="ph-no-capture ph-mask mt-7 space-y-3 border-t pt-6" aria-labelledby="review" data-private>
@@ -96,11 +101,15 @@ export function DraftEditor({ employer }: { employer: string | null }) {
         spellCheck={false} autoComplete="off" autoCapitalize="off" value=""
         className="block w-full resize-none rounded-2xl border bg-card p-4 focus-visible:outline-offset-2"
         onChange={e => check(e.target.value)} />}
-      {errors.length > 0 && <div className="space-y-1">
-        <ul role="alert" className="list-disc space-y-1 pl-5 text-sm text-red-800 dark:text-red-300">
-          {errors.map(error => <li key={error}>{error}</li>)}
-        </ul>
-        {fixable && <CopyButton label="Copy fixes for your AI" className="size-auto min-h-11 px-4 text-sm font-medium"
+      {errors.length > 0 && <div role="alert" className="space-y-1 text-sm">
+        {long ? <>
+          <p>Your AI’s reply needs a fix.</p>
+          <details>
+            <summary className="min-h-11 cursor-pointer py-3 underline underline-offset-4">What’s wrong</summary>
+            {list}
+          </details>
+        </> : list}
+        {fixable && <CopyButton label="Copy fixes for your AI" className="size-auto min-h-11 px-4 font-medium"
           value={() => "Fix the job draft and reply with the whole JSON object in one code block.\n- " + errors.join("\n- ")}>
           Fixes for your AI
         </CopyButton>}
