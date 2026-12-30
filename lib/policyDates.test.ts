@@ -17,7 +17,7 @@ function loadPage(name: string): ComponentType {
   return page.default;
 }
 
-// Source: both texts promise to update this date when they change, but it used to show the day of the visit.
+// Source: both texts promise to update this date when they change.
 for (const name of ["privacy", "terms"]) {
   test(`the ${name} page's update date does not follow the clock`, (t) => {
     t.mock.timers.enable({ apis: ["Date"], now: Date.UTC(2031, 2, 4) });
