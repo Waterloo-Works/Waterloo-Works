@@ -13,6 +13,8 @@ import { paySelect, payReview, payText, publicPay } from "@/lib/postings/pay";
 import { RECENT_DECISION_STATUSES, showArchivedLink } from "@/lib/jobs/archive";
 import { ArchiveReadRetry } from "@/components/ArchiveReadRetry";
 import { archivedJobExists } from "@/lib/jobs/savedArchive";
+import { ClosedJobList } from "@/components/admin/ClosedJobList";
+import { closuresForAdmin } from "@/lib/jobs/closureAdmin";
 
 export default async function AdminPage() {
   const supabase = await createClient();
@@ -40,7 +42,7 @@ export default async function AdminPage() {
 
   // Resolve the replacement list before returning the page so the last decision swaps out the whole queue.
   const recentJobs = pendingJobs.length === 0 ? await getRecentlyUpdatedJobs() : null;
-  const archived = await archivedJobExists();
+  const [archived, closures] = await Promise.all([archivedJobExists(), closuresForAdmin()]);
 
   return (
     <main className="mx-auto max-w-6xl px-6 py-12">
@@ -52,8 +54,8 @@ export default async function AdminPage() {
         {!archived.ok && <ArchiveReadRetry />}
       </div>
 
-      {recentJobs !== null ? <RecentlyUpdated jobs={recentJobs} /> : (
-        <div>
+      {recentJobs === null && (
+        <div className="mb-12">
           <h2 className="text-xl font-header font-semibold text-foreground mb-4">Pending Submissions ({pendingJobs.length})</h2>
           <div className="space-y-4">
             {pendingJobs.map(publicPay).map((job) => (
@@ -132,6 +134,11 @@ export default async function AdminPage() {
           </div>
         </div>
       )}
+      {!closures.ok && <div className="mb-12"><ArchiveReadRetry jobs="Closed jobs" /></div>}
+      {closures.ok && closures.jobs.length > 0 && (
+        <ClosedJobList jobs={closures.jobs} preview={process.env.NEXT_PUBLIC_IS_PREVIEW === "1"} />
+      )}
+      {recentJobs !== null && <RecentlyUpdated jobs={recentJobs} />}
     </main>
   );
 }
