@@ -26,6 +26,7 @@ export async function archiveJob(jobId: string, revision: string, evidence: unkn
     confirmation,
   });
   if (!decision.ok) return { success: false, error: decision.error };
+  if (typeof evidence !== "string") return { success: false, error: "Add what showed it was closed." };
   try {
     const update = archiveUpdate(jobId, revision, evidence, new Date());
     await prisma.job.update(update);

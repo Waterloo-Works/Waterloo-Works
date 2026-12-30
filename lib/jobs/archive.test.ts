@@ -5,7 +5,8 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { conversionFromStdin, isConversionCli } from "../../scripts/archive-closed-mecka.ts";
 import { filterDirectory } from "../search/directory.ts";
-import { filterByRole } from "../search/rolePresets.ts";
+import { filterByRole, type Role } from "../search/rolePresets.ts";
+import { type TagCluster } from "../search/tagClusters.ts";
 import {
   adminArchiveRows, archiveWrite, bookmarkRemoval, canCreateBookmark, decideArchive,
   formatArchiveDate, hideArchiveReason, omitArchived, posterListing, privateArchiveSummary, publicJobFilter,
@@ -49,7 +50,7 @@ function closedSet(url: string, patch: Partial<ClosureReading> = {}) {
 }
 
 const search = {
-  q: "", loc: new Set<string>(), type: new Set<string>(), tags: new Set<string>(), focus: new Set<never>(),
+  q: "", loc: new Set<string>(), type: new Set<string>(), tags: new Set<TagCluster>(), focus: new Set<Role>(),
 };
 
 test("an admin can archive only a published listing, and a stale or unconfirmed request writes nothing", () => {
@@ -170,7 +171,7 @@ test("saved search uses the directory filters, including type and tags", () => {
   assert.deepEqual(filterDirectory(rows, { ...search, q: "electronics" }).map(item => item.id), [ELECTRONICS_ID]);
   assert.equal(filterDirectory(rows, { ...search, q: "electronics" })[0].label, "Archived Dec 29, 2026");
   assert.deepEqual(filterDirectory(rows, { ...search, type: new Set(["FULL_TIME"]) }).map(item => item.id), [IT_ID]);
-  assert.deepEqual(filterDirectory(rows, { ...search, tags: new Set(["hardware"]) }).map(item => item.id), [ELECTRONICS_ID]);
+  assert.deepEqual(filterDirectory(rows, { ...search, tags: new Set<TagCluster>(["hardware"]) }).map(item => item.id), [ELECTRONICS_ID]);
   assert.deepEqual(filterByRole(rows, new Set(["engineering"])).results.map(item => item.id), [ELECTRONICS_ID]);
 });
 
