@@ -163,7 +163,7 @@ export function DraftEditor() {
       </div>}
       <label className="flex cursor-pointer items-start gap-3 py-2 text-sm">
         <input className="mt-1 size-4 shrink-0" type="checkbox" disabled={!ready} checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />
-        {byEmail ? "The role is open and this inbox takes applications." : "The role is open and matches the posting."}
+        {byEmail ? "The employer confirmed the open role, these details and this inbox." : "The role is open and matches the posting."}
       </label>
       <div className="flex flex-wrap items-center gap-5">
         <button type="button" disabled={!ready || !confirmed} onClick={() => download(draft, byEmail ? email : "")}

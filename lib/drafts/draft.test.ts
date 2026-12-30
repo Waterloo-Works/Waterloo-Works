@@ -49,7 +49,7 @@ test("admins bypass the domain match only and still need a source", () => {
   invalid({ applyUrl: "https://example.org/jobs" }, admin);
   invalid({ requirement: "TBD" }, admin);
 });
-// The request asked for recovery help: only what a corrected job can fix is offered back to the AI.
+// A corrected reply cannot change the signed-in account or its employer, so those refusals are never offered to the AI.
 test("refusals about the account or employer are marked apart from fixable fields", () => {
   const refused = (input: object, access: Access) => {
     const result = checkDraft(input, access);
