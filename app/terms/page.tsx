@@ -8,11 +8,8 @@ export const metadata: Metadata = {
 export default function TermsOfServicePage() {
   const siteName = "Waterloo App";
   const contactEmail = "contact@waterloo.app";
-  const lastUpdated = new Date().toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
+  // The day this page's words last changed, the name and address above included. Update it by hand when they do.
+  const lastUpdated = "October 19, 2025";
 
   return (
     <div className="bg-white">
