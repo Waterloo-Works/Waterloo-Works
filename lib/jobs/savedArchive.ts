@@ -2,7 +2,7 @@ import { prisma } from "@/utils/prisma";
 import { createClient } from "@/utils/supabase/server";
 import { getFaviconUrl } from "@/lib/favicon";
 import { companyWebsites } from "@/lib/publicListings";
-import { adminArchiveRows, privateArchiveSummary, type ArchiveSummary } from "@/lib/jobs/archive";
+import { adminArchiveRows, privateArchiveSummary, projectSavedArchive, type ArchiveSummary } from "@/lib/jobs/archive";
 
 export type ArchiveRead<T> = { ok: true; jobs: T[] } | { ok: false };
 
@@ -19,7 +19,10 @@ export async function privateArchivedBookmarks(): Promise<ArchiveRead<ArchiveSum
     const [jobs, websites] = await Promise.all([
       prisma.job.findMany({
         where: { id: { in: bookmarks.map(row => row.jobId) }, status: "ARCHIVED" },
-        select: { id: true, position: true, company: true, companyUrl: true, location: true, archivedAt: true },
+        select: {
+          id: true, position: true, company: true, companyUrl: true, location: true,
+          employmentType: true, tags: true, archivedAt: true,
+        },
       }),
       companyWebsites(),
     ]);
@@ -27,17 +30,20 @@ export async function privateArchivedBookmarks(): Promise<ArchiveRead<ArchiveSum
     const summaries = jobs.flatMap(job => {
       const bookmarkedAt = savedAt.get(job.id);
       if (!bookmarkedAt) return [];
+      const shown = projectSavedArchive(job);
       const summary = privateArchiveSummary({
         bookmarkUserId: user.id,
         bookmarkedAt,
-        archivedAt: job.archivedAt,
+        archivedAt: shown.archivedAt,
         status: "ARCHIVED",
         job: {
-          id: job.id,
-          position: job.position,
-          company: job.company,
-          location: job.location,
-          companyImageUrl: getFaviconUrl(websites.get(job.company) ?? job.companyUrl),
+          id: shown.id,
+          position: shown.position,
+          company: shown.company,
+          location: shown.location,
+          employmentType: shown.employmentType,
+          tags: shown.tags,
+          companyImageUrl: getFaviconUrl(websites.get(shown.company) ?? shown.companyUrl),
         },
       }, user.id);
       return summary ? [summary] : [];

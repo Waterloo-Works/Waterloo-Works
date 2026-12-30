@@ -19,7 +19,7 @@ import { JobPanesSkeleton } from "./JobSearchSkeleton";
 import { useBookmarkedIds } from "@/hooks/useBookmarks";
 import { ArchiveReadRetry } from "@/components/ArchiveReadRetry";
 import { ArchivedSavedCard } from "@/components/ArchivedSavedCard";
-import { matchingArchives, type ArchiveSummary } from "@/lib/jobs/archive";
+import { archiveListing, type ArchiveSummary } from "@/lib/jobs/archive";
 
 export default function JobSearchClient({ jobs, teams, archived = [], archiveFailed = false }: {
   teams: Team[]; jobs: Job[]; archived?: ArchiveSummary[]; archiveFailed?: boolean;
@@ -44,9 +44,10 @@ export default function JobSearchClient({ jobs, teams, archived = [], archiveFai
   const { data } = useBookmarkedIds();
   const bookmarkedIds = useMemo(() => new Set(data?.ids ?? []), [data]);
   const availableTags = useMemo(() => {
-    const present = new Set(jobs.flatMap(job => job.tags.map(tagCluster)));
+    const source = tab === "saved" ? [...jobs, ...archived] : jobs;
+    const present = new Set(source.flatMap(job => job.tags.map(tagCluster)));
     return tagClusters.filter(({ value }) => present.has(value) || filters.tags.has(value));
-  }, [jobs, filters.tags]);
+  }, [jobs, archived, tab, filters.tags]);
 
   // A phone opens a job from the list in its own history entry, marked so that Back, Forward and
   // Close step between the same results and the sheet. Desktop and shared links keep one entry.
@@ -84,12 +85,28 @@ export default function JobSearchClient({ jobs, teams, archived = [], archiveFai
     }
     return tab === "saved" ? rows.filter(job => bookmarkedIds.has(job.id)) : rows;
   }, [jobs, shortlist, tab, bookmarkedIds]);
+  const archiveRows = useMemo(() => {
+    if (tab !== "saved") return [];
+    let rows = archived.map(archiveListing);
+    if (shortlist !== null) {
+      const allowed = new Set(parseJobShortlist(shortlist));
+      rows = rows.filter(row => allowed.has(row.id));
+    }
+    return rows;
+  }, [archived, shortlist, tab]);
+  const facetRows = useMemo(
+    () => tab === "saved" ? [...base, ...archiveRows] : base,
+    [base, archiveRows, tab],
+  );
 
   const { results, counts, folders } = useMemo(() => {
-    const matches = filterDirectory(base, { ...filters, q: query });
-    const filtered = filterByRole(matches, filters.focus);
-    return { ...filtered, folders: groupDirectory(filtered.results, shortlist !== null) };
-  }, [base, filters, query, shortlist]);
+    const current = { ...filters, q: query };
+    const filtered = filterByRole(filterDirectory(base, current), filters.focus);
+    const counts = tab === "saved"
+      ? filterByRole(filterDirectory(facetRows, current), filters.focus).counts
+      : filtered.counts;
+    return { results: filtered.results, counts, folders: groupDirectory(filtered.results, shortlist !== null) };
+  }, [base, facetRows, filters, query, shortlist, tab]);
 
   function onChange(changes: Changes) {
     update({ ...changes, selected: "" });
@@ -115,8 +132,8 @@ export default function JobSearchClient({ jobs, teams, archived = [], archiveFai
   }
 
   const options = useMemo(() => ({
-    counts: optionCounts(base, { ...filters, q: query }), locations: locationOptions(base, filters.loc),
-  }), [base, filters, query]);
+    counts: optionCounts(facetRows, { ...filters, q: query }), locations: locationOptions(facetRows, filters.loc),
+  }), [facetRows, filters, query]);
   const empty = useMemo(() => results.length ? null : {
     removals: removals(base, { ...filters, q: query }),
     suggestion: filters.q.trim() ? didYouMean(base, filters.q) : null,
@@ -154,11 +171,12 @@ export default function JobSearchClient({ jobs, teams, archived = [], archiveFai
   const detail = displayJob && detailFor(displayJob);
   const filtersActive = !!(filters.type.size || filters.focus.size || filters.loc.size || filters.tags.size);
   const directoryKey = JSON.stringify([tab, shortlist, query, [...filters.focus], [...filters.loc], [...filters.tags], [...filters.type]]);
-  const savedArchive = tab === "saved" ? matchingArchives(archived, {
-    q: query, loc: filters.loc, type: filters.type, tags: filters.tags, focus: filters.focus,
-    shortlist: shortlist === null ? null : parseJobShortlist(shortlist),
-  }) : [];
-  const hideEmptyDirectory = tab === "saved" && !folders.length && savedArchive.length > 0;
+  const archiveMatches = tab === "saved"
+    ? filterByRole(filterDirectory(archiveRows, { ...filters, q: query }), filters.focus).results
+    : [];
+  const savedById = new Map(archived.map(job => [job.id, job]));
+  const savedArchive = archiveMatches.flatMap(row => savedById.get(row.id) ?? []);
+  const hideEmptyDirectory = tab === "saved" && !folders.length && (savedArchive.length > 0 || archiveFailed);
   const directory = hideEmptyDirectory ? null : <JobDirectory key={directoryKey}
     folders={folders} bookmarkedIds={bookmarkedIds} selectedId={displayJob?.id}
     onSelect={onListSelect} onClear={clearFilters} onClearQuery={clearQuery}
@@ -182,7 +200,9 @@ export default function JobSearchClient({ jobs, teams, archived = [], archiveFai
       )}
       {tab === "saved" && archiveFailed && <div className="border-b border-border px-4 py-2"><ArchiveReadRetry /></div>}
       {savedArchive.length > 0 && (
-        <div className="max-h-[min(12rem,35svh)] min-h-0 shrink overflow-y-auto border-b border-border">{archivedList}</div>
+        <div className={folders.length
+          ? "max-h-[min(12rem,35svh)] min-h-0 shrink overflow-y-auto border-b border-border"
+          : "min-h-0 flex-1 overflow-y-auto"}>{archivedList}</div>
       )}
       {!hideEmptyDirectory && (isMobile !== false || !folders.length) && <div className={"min-h-32 min-w-0 flex-1" + (folders.length ? " md:hidden" : "")}>{directory}</div>}
       {/* Until hydration tells the layouts apart, a wide screen shows the panes' placeholders, not an empty body. */}

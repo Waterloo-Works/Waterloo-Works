@@ -1,6 +1,3 @@
-import { atLocation, queryMatches } from "../search/directory.ts";
-import { classify, roles } from "../search/rolePresets.ts";
-
 // Archive date is the Pacific calendar date. The server has no viewer zone, and the approved
 // takedown date is December 29, 2026 in America/Los_Angeles.
 const archiveDate = new Intl.DateTimeFormat("en-US", {
@@ -9,27 +6,6 @@ const archiveDate = new Intl.DateTimeFormat("en-US", {
 
 export const PUBLIC_STATUS = "APPROVED";
 export const RECENT_DECISION_STATUSES = ["APPROVED", "REJECTED"] as const;
-
-export const TAKEDOWN_TIMESTAMP = "2026-12-30 05:09:05.541";
-export const MECKA_COMPANY = "Mecka AI";
-export const EXCLUDED_TITLE = "Mechanical Engineer";
-export const ORIGINAL_REJECTION = "Mecka AI's application link says \"Job not found\".";
-export const CLOSURE_EVIDENCE = "Ashby showed \"Job not found\" on the application page.";
-
-export const MECKA_TARGETS = [
-  {
-    id: "mecka-20c9c82d-6e5b-48bd-9883-4c14338bddbf",
-    ashbyId: "20c9c82d-6e5b-48bd-9883-4c14338bddbf",
-    title: "IT Manager",
-    createdAt: "2026-12-01 02:02:55.417",
-  },
-  {
-    id: "mecka-49a29226-4dc9-488e-8b50-ff8136f634d2",
-    ashbyId: "49a29226-4dc9-488e-8b50-ff8136f634d2",
-    title: "Electronics Engineer",
-    createdAt: "2026-10-07 16:49:14.370",
-  },
-] as const;
 
 export type ArchiveDecisionInput = {
   preview: boolean;
@@ -86,8 +62,20 @@ export function archiveWrite(evidence: string, at: Date) {
   };
 }
 
+export function archiveUpdate(jobId: string, revision: string, evidence: string, at: Date) {
+  return {
+    where: { id: jobId, status: "APPROVED" as const, updatedAt: new Date(revision) },
+    data: archiveWrite(evidence, at),
+  };
+}
+
 export function canCreateBookmark(status: string | null | undefined) {
   return status === "APPROVED";
+}
+
+export function bookmarkRemoval(userId: string, jobId: unknown): { userId: string; jobId: string } | null {
+  if (typeof jobId !== "string" || jobId.length === 0 || jobId.length > 255) return null;
+  return { userId, jobId };
 }
 
 export function hideArchiveReason<T extends { archiveReason?: string | null }>(job: T) {
@@ -100,10 +88,39 @@ export type ArchiveSummary = {
   position: string;
   company: string;
   location: string;
+  employmentType: string;
+  tags: string[];
   companyImageUrl: string | null;
   archivedAt: string;
   label: string;
 };
+
+export function projectSavedArchive<T extends {
+  id: string; position: string; company: string; companyUrl: string | null; location: string;
+  employmentType: string; tags: string[]; archivedAt: Date | null;
+}>(job: T) {
+  return {
+    id: job.id,
+    position: job.position,
+    company: job.company,
+    companyUrl: job.companyUrl,
+    location: job.location,
+    employmentType: job.employmentType,
+    tags: job.tags,
+    archivedAt: job.archivedAt,
+  };
+}
+
+export function archiveListing(job: ArchiveSummary) {
+  return {
+    id: job.id,
+    company: job.company,
+    position: job.position,
+    location: job.location,
+    employmentType: job.employmentType,
+    tags: job.tags,
+  };
+}
 
 type PrivateBookmark = {
   bookmarkUserId: string;
@@ -115,6 +132,8 @@ type PrivateBookmark = {
     position: string;
     company: string;
     location: string;
+    employmentType: string;
+    tags: string[];
     companyImageUrl: string | null;
   };
 };
@@ -129,6 +148,8 @@ export function privateArchiveSummary(row: PrivateBookmark, viewerId: string): A
     position: row.job.position,
     company: row.job.company,
     location: row.job.location,
+    employmentType: row.job.employmentType,
+    tags: row.job.tags,
     companyImageUrl: row.job.companyImageUrl,
     archivedAt: row.archivedAt.toISOString(),
     label: archiveLabel(row.archivedAt),
@@ -178,11 +199,6 @@ export function posterListing(job: {
   };
 }
 
-export {
-  applicationUrls, closureIsDirect, conversionSql, planConversion, prepareConversion, rollbackSql,
-} from "./archiveConversion.ts";
-export type { ClosureReading, ConversionInput, ConversionRow, ConversionVersions, PlannedConversion } from "./archiveConversion.ts";
-
 export function savedListShape(approved: number, archived: number) {
   return {
     showApproved: approved > 0,
@@ -191,24 +207,3 @@ export function savedListShape(approved: number, archived: number) {
   };
 }
 
-export function matchingArchives(rows: ArchiveSummary[], search: {
-  q: string;
-  loc: ReadonlySet<string>;
-  type: ReadonlySet<string>;
-  tags: ReadonlySet<string>;
-  focus: ReadonlySet<string>;
-  shortlist: readonly string[] | null;
-}) {
-  const allowed = search.shortlist ? new Set(search.shortlist) : null;
-  return rows.filter(row => {
-    if (allowed && !allowed.has(row.id)) return false;
-    if (search.type.size || search.tags.size) return false;
-    if (search.loc.size && ![...search.loc].some(token => atLocation({ location: row.location, tags: [] }, token))) return false;
-    if (search.focus.size) {
-      const matches = classify({ position: row.position, tags: [] });
-      if (!roles.some(role => search.focus.has(role) && matches[role])) return false;
-    }
-    const text = [row.position, row.company, row.location].join(" ").toLowerCase();
-    return queryMatches({ location: row.location, tags: [] }, text, search.q);
-  });
-}

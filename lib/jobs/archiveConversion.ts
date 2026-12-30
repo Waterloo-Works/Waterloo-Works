@@ -1,10 +1,27 @@
-import {
-  CLOSURE_EVIDENCE, EXCLUDED_TITLE, MECKA_COMPANY, MECKA_TARGETS, ORIGINAL_REJECTION, TAKEDOWN_TIMESTAMP,
-} from "./archive.ts";
+export const TAKEDOWN_TIMESTAMP = "2026-12-30 05:09:05.541";
+export const MECKA_COMPANY = "Mecka AI";
+export const EXCLUDED_TITLE = "Mechanical Engineer";
+export const ORIGINAL_REJECTION = "Mecka AI's application link says \"Job not found\".";
+export const CLOSURE_EVIDENCE = "Ashby showed \"Job not found\" on the application page.";
+
+export const MECKA_TARGETS = [
+  {
+    id: "mecka-20c9c82d-6e5b-48bd-9883-4c14338bddbf",
+    ashbyId: "20c9c82d-6e5b-48bd-9883-4c14338bddbf",
+    title: "IT Manager",
+    createdAt: "2026-12-01 02:02:55.417",
+  },
+  {
+    id: "mecka-49a29226-4dc9-488e-8b50-ff8136f634d2",
+    ashbyId: "49a29226-4dc9-488e-8b50-ff8136f634d2",
+    title: "Electronics Engineer",
+    createdAt: "2026-10-07 16:49:14.370",
+  },
+] as const;
 
 export function applicationUrls(ashbyId: string) {
   const base = "https://jobs.ashbyhq.com/mecka.ai/" + ashbyId;
-  return [base, base + "?ref=waterloo.app"];
+  return [base, base + "?ref=waterloo.app", base + "/application"];
 }
 
 export type ClosureReading = {
@@ -22,9 +39,19 @@ function closurePage(body: string) {
   return /^Job not found[.!]?$/i.test(line);
 }
 
-// Every reading of the exact application must be that closure page. One open form, a redirect,
-// an error, or the phrase buried in other text rejects the set.
-export function closureIsDirect(readings: ClosureReading[], ashbyId: string) {
+export function isClosureReading(value: unknown): value is ClosureReading {
+  if (!value || typeof value !== "object") return false;
+  const reading = value as Record<string, unknown>;
+  return typeof reading.url === "string"
+    && (typeof reading.body === "string" || reading.body === null)
+    && typeof reading.redirected === "boolean"
+    && typeof reading.error === "boolean";
+}
+
+// Every reading of the landing page, the Waterloo referral and the application form must be the
+// closure page. A missing flag, a second open form, a redirect or buried text rejects the set.
+export function closureIsDirect(readings: readonly unknown[], ashbyId: string) {
+  if (!readings.every(isClosureReading)) return false;
   const urls = applicationUrls(ashbyId);
   return urls.every(url => {
     const relevant = readings.filter(reading => reading.url === url);
@@ -64,8 +91,7 @@ const STAMP = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}$/;
 
 export function conversionVersions(versions: ConversionVersions) {
   if (!STAMP.test(versions.convertedAt) || !STAMP.test(versions.rolledBackAt)) return false;
-  if (versions.convertedAt === TAKEDOWN_TIMESTAMP || versions.convertedAt === versions.rolledBackAt) return false;
-  return true;
+  return TAKEDOWN_TIMESTAMP < versions.convertedAt && versions.convertedAt < versions.rolledBackAt;
 }
 
 function sqlString(value: string) {

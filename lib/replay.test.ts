@@ -28,4 +28,6 @@ test("fetching a page that lists or edits an unpublished job loses both bodies",
   const post = { ...exchange("https://waterloo.app/companies/mecka/jobs/ck1"), method: "POST" };
   assert.equal(maskJobRequests(post).requestBody, undefined);
   assert.equal(maskJobRequests(exchange("https://waterloo.app/job-search?q=engineer")).responseBody, '{"ok":true}');
+  assert.equal(maskJobRequests(exchange("/job-search?tab=%73aved")).requestBody, undefined);
+  assert.equal(maskJobRequests(exchange("https://waterloo.app/job-search?tab=saved%20jobs")).responseBody, '{"ok":true}');
 });

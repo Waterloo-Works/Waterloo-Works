@@ -78,14 +78,13 @@ export const searchTerms = (q: string) =>
 const textOf = (job: Listing) =>
   [job.position, job.company, job.location, ...job.tags, ...(job.mentions ?? []), job.core?.reason, job.notes]
     .join(" ").toLowerCase();
-function hasTerm(job: Listing, text: string, term: string) {
+function hasTerm(job: Pick<Listing, "location" | "tags">, text: string, term: string) {
   if (term === "sf") return atLocation(job, "san francisco");
   return startsWord(text, term) || expansions(term).some(long => startsWord(text, long));
 }
 
-export function queryMatches(job: Pick<Listing, "location" | "tags">, text: string, q: string) {
-  const listing = { ...job, id: "", company: "", position: "", employmentType: "" };
-  return searchTerms(q).every(term => hasTerm(listing, text, term));
+function queryMatches(job: Pick<Listing, "location" | "tags">, text: string, terms: readonly string[]) {
+  return terms.every(term => hasTerm(job, text, term));
 }
 
 // Splits text into pieces, marking those a search term (or its spelled-out form) starts.
@@ -105,6 +104,7 @@ export function markMatches(text: string, q: string) {
 }
 
 export function filterDirectory<T extends Listing>(jobs: T[], f: ReturnType<typeof filtersFrom>) {
+  const terms = searchTerms(f.q);
   return jobs.filter(job => {
     if (f.type.size && !f.type.has(job.employmentType)) return false;
     if (f.loc.size && ![...f.loc].some(token => atLocation(job, token))) return false;
@@ -112,7 +112,7 @@ export function filterDirectory<T extends Listing>(jobs: T[], f: ReturnType<type
       const cluster = tagCluster(tag);
       return cluster !== null && f.tags.has(cluster);
     })) return false;
-    return queryMatches(job, textOf(job), f.q);
+    return queryMatches(job, textOf(job), terms);
   });
 }
 

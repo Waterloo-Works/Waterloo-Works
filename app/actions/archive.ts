@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/utils/prisma";
 import { createClient } from "@/utils/supabase/server";
-import { archiveWrite, decideArchive } from "@/lib/jobs/archive";
+import { archiveUpdate, decideArchive } from "@/lib/jobs/archive";
 
 export async function archiveJob(jobId: string, revision: string, evidence: unknown, confirmation: unknown) {
   if (typeof jobId !== "string" || !jobId || jobId.length > 255) return { success: false, error: "Invalid job." };
@@ -27,10 +27,8 @@ export async function archiveJob(jobId: string, revision: string, evidence: unkn
   });
   if (!decision.ok) return { success: false, error: decision.error };
   try {
-    await prisma.job.update({
-      where: { id: jobId, status: "APPROVED", updatedAt: new Date(revision) },
-      data: archiveWrite(evidence as string, new Date()),
-    });
+    const update = archiveUpdate(jobId, revision, evidence, new Date());
+    await prisma.job.update(update);
   } catch (error) {
     if (error && typeof error === "object" && "code" in error && error.code === "P2025") {
       return { success: false, error: "This listing changed. Reload it." };
