@@ -21,7 +21,7 @@ type Props = {
 
 // Each thumb is its own native input, so neither can pass, swap with or cover the other: the minimum's
 // 44px target lies wholly left of its amount and the maximum's wholly right, even when the two are equal.
-const thumb = "[&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:size-11 [&::-webkit-slider-thumb]:appearance-none [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:size-11 [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-transparent";
+const thumb = "[&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:size-11 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:bg-transparent [&::-webkit-slider-thumb]:shadow-none [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:size-11 [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-transparent";
 const range = `peer pointer-events-none absolute top-0 h-11 w-[calc(100%-0.25rem)] appearance-none bg-transparent focus:outline-none [&::-webkit-slider-runnable-track]:h-11 ${thumb}`;
 const dot = "pointer-events-none absolute top-2.5 size-6 rounded-full border-2 border-primary bg-background shadow peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background peer-disabled:opacity-50";
 // Where an amount falls on the track. The track is inset by a handle, so the outer targets reach into the page margin.
