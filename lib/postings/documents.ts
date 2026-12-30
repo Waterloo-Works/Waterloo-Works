@@ -12,8 +12,9 @@ export async function readDescriptions(rows: (SourceRow & { notes: string | null
   const refresh: SourceRow[] = [];
   const keys = new Map<string, string>();
   for (const row of rows) {
-    // A reviewer approved these notes, so the board's text never replaces them. Only unreviewed catalog rows refresh.
-    const src = row.reviewedBy ? undefined : sourceFor(row.contactUrl);
+    // Board text never replaces a description, blank included, that the form saved and a reviewer approved.
+    // Token submissions save no notes and catalog rows have no reviewer, so both still refresh.
+    const src = row.reviewedBy && row.notes !== null ? undefined : sourceFor(row.contactUrl);
     if (!src) continue;
     const key = JSON.stringify([row.id, row.company, row.position, src.url]);
     keys.set(row.id, key);

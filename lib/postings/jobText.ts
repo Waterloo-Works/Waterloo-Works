@@ -32,14 +32,15 @@ function only<T>(found: (T | undefined)[]) {
 function ends(text: string): [string | undefined, string | undefined] | undefined {
   const open = /^(from|starting at|minimum|up to|maximum)\s+(.+)$/i.exec(text);
   if (open) return /^(?:up to|maximum)$/i.test(open[1]) ? [undefined, open[2]] : [open[2], undefined];
-  const parts = text.split(/\s*(?:-|–|—|\bto\b)\s*/);
+  // The separator alone: spaces around it here would rescan a long run of them once per space.
+  const parts = text.split(/-|–|—|\bto\b/);
   if (parts.length === 1) return [parts[0], parts[0]];
   if (parts.length === 2) return [parts[0], parts[1]];
 }
 
 // A currency and a period must both be written out: a bare "$" names neither.
-export function readPay(text: string): Cash | undefined {
-  const currencies = new Set<string>(), periods = new Set<"HOUR" | "YEAR">();
+export function readPay(text: string, labeled?: "HOUR"): Cash | undefined {
+  const currencies = new Set<string>(), periods = new Set<"HOUR" | "YEAR">(labeled ? [labeled] : []);
   const figures = text
     .replace(/\b(CAD|USD)\b|\b(CA|C|US)\$/gi, (_, code?: string, prefix?: string) => {
       currencies.add(code?.toUpperCase() ?? (prefix!.toUpperCase() === "US" ? "USD" : "CAD"));
@@ -73,8 +74,8 @@ export function readEquity(text: string): Equity | undefined {
 }
 
 // Throws rather than fill part of a form from text it cannot take whole.
-export function readJobText(input: string): Suggestion {
-  const text = input.slice(0, 100_000);
+export function readJobText(text: string): Suggestion {
+  if (text.length > 100_000) throw new ImportError("too-large");
   if (saysClosed(text)) throw new ImportError("closed");
   if (!parses(text)) throw new ImportError("unreadable");
   const lines = text.split(/\r?\n/).map(line =>
@@ -102,9 +103,7 @@ export function readJobText(input: string): Suggestion {
   lines.forEach((line, at) => { if (labeled(line, "(?:hiring )?contact")) used.add(at); });
   const pay = lines.flatMap(line => {
     const [, label, value] = payLine.exec(line) ?? [];
-    if (!value) return [];
-    const cash = readPay(value);
-    return [/^hourly/i.test(label) && cash?.period !== "HOUR" ? undefined : cash];
+    return value ? [readPay(value, /^hourly/i.test(label) ? "HOUR" : undefined)] : [];
   });
   const shares = lines.flatMap(line => equityLine.exec(line)?.[1] ?? []);
   if (pay.length && !notBasePay(job.title ?? "", text)) job.cash = only(pay);

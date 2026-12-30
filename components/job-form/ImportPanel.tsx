@@ -87,7 +87,8 @@ export function ImportPanel({ disabled, onFill }: Props) {
     try {
       job = parser.readJobText(text);
     } catch (error) {
-      return setProblem(messages[(error as { reason?: string }).reason ?? ""] ?? "Couldn't read that text.");
+      const { reason = "" } = error as { reason?: string };
+      return setProblem(reason === "too-large" ? "That text is too long." : messages[reason] ?? "Couldn't read that text.");
     }
     if (!Object.keys(job).length) return setProblem("Nothing to fill from that text.");
     fill.current(job);
@@ -106,7 +107,7 @@ export function ImportPanel({ disabled, onFill }: Props) {
         <fieldset disabled={disabled} className="min-w-0 space-y-2">
           {pasting ? (
             <textarea
-              key="text" aria-label="Job text" rows={6} value={text} maxLength={100_000}
+              key="text" aria-label="Job text" rows={6} value={text}
               className={`${field} break-words`}
               onChange={event => { cancel(); setProblem(null); setText(event.target.value); }}
             />

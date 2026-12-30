@@ -71,3 +71,20 @@ test("markup built to stall the parser is refused quickly and fills nothing", ()
   }
   assert.ok(performance.now() - started < 1_000);
 });
+
+test("common closed notices stop a fill, and the usual open-until wording does not", () => {
+  for (const notice of ["Applications closed", "This position is filled.", "Status: Closed"]) {
+    assert.throws(() => readJobText("Job title: Designer\n" + notice), { reason: "closed" }, notice);
+  }
+  for (const open of ["Apply until the position is filled.", "Open until this position has been filled.", "Status: Open"]) {
+    assert.equal(readJobText("Job title: Designer\n" + open).title, "Designer", open);
+  }
+});
+
+test("an hourly label supplies the hour, oversized text is refused whole and long spacing stays quick", () => {
+  assert.deepEqual(readJobText("Hourly rate: CAD 35–40").cash, { min: "35", max: "40", currency: "CAD", period: "HOUR" });
+  assert.throws(() => readJobText("Job title: Designer\n" + "a ".repeat(50_000) + "This job is closed"), { reason: "too-large" });
+  const started = performance.now();
+  assert.equal(readJobText("Equity: 1" + " ".repeat(90_000) + "%x").equity, undefined);
+  assert.ok(performance.now() - started < 1_000);
+});

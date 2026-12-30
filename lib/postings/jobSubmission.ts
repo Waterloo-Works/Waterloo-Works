@@ -19,7 +19,8 @@ const jobFields = z.object({
   salaryMax: text.optional(),
   cash: z.union([z.literal("keep"), cashSchema.nullable()]),
   equity: equitySchema.nullable(),
-  notes: z.string().max(100_000).transform(value => value || null),
+  // A blank saves as "", not null: it says the poster left it empty, where null says no one could write one.
+  notes: z.string().max(100_000),
 }).strict();
 
 type Previous = { updatedAt: Date; attachments: JobAttachment[] };
