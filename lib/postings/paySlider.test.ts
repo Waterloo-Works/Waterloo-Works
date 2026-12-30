@@ -1,32 +1,30 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { checkJobForm } from "./jobForm.ts";
-import { groupAmount, payText, readPercent } from "./pay.ts";
-import { cashScales, equityScale, lastPosition, position, slide } from "./paySlider.ts";
+import { payText, readPercent } from "./pay.ts";
+import { cashScales, dragged, equityScale, lastPosition, position } from "./paySlider.ts";
 
-// Requested of the pay fields: a minimum to maximum slider that allows no maximum, showing only a minimum.
 const year = cashScales.YEAR;
 const open = lastPosition(year);
-const typed = { min: "$82,537.50", max: "96k" };
-const from = [position("82537.5", year, "min"), position("96000", year, "max")];
-const listed = (range: { min: string; max: string }) => payText({ cash: checkJobForm(
-  { currency: "CAD", period: "YEAR", salaryMin: range.min, salaryMax: range.max },
-  { create: false, equity: false }).cash });
-
-test("a thumb at its end lists only the other bound and keeps that typed amount", () => {
-  const noMaximum = slide(typed, from, [from[0], open], year, groupAmount);
-  assert.deepEqual(noMaximum, { min: "$82,537.50", max: "" });
-  assert.equal(listed(noMaximum), "From CAD 82,537.50/year");
-  const noMinimum = slide(typed, from, [0, from[1]], year, groupAmount);
-  assert.deepEqual(noMinimum, { min: "", max: "96k" });
-  assert.equal(listed(noMinimum), "Up to CAD 96,000/year");
+const listed = (salaryMin: string, salaryMax: string) => payText({
+  cash: checkJobForm({ currency: "CAD", period: "YEAR", salaryMin, salaryMax }, { create: false, equity: false }).cash,
 });
 
-test("a thumb passing the other leaves the resting amount as typed", () => {
-  assert.deepEqual(slide(typed, from, [from[1], from[1] + 2], year, groupAmount),
-    { min: "96k", max: "105,000" });
-  assert.deepEqual(slide(typed, from, [from[0] - 2, from[0]], year, groupAmount),
-    { min: "75,000", max: "$82,537.50" });
+test("a thumb at its end leaves that bound unset, so only the other is listed", () => {
+  assert.equal(dragged("max", open, "82537.5", year), "");
+  assert.equal(dragged("min", 0, "96000", year), "");
+  assert.equal(listed("82,537.50", dragged("max", open, "82537.5", year)!), "From CAD 82,537.50/year");
+  assert.equal(listed(dragged("min", 0, "96000", year)!, "96k"), "Up to CAD 96,000/year");
+});
+
+test("a thumb stops short of the other typed amount and writes only its own round amount", () => {
+  assert.equal(dragged("min", open - 1, "96000.5", year), "95000");
+  assert.equal(dragged("min", open - 1, "95000", year), "95000");
+  assert.equal(dragged("max", 1, "82537.5", year), "85000");
+  assert.equal(dragged("max", 1, "85000", year), "85000");
+  assert.equal(dragged("min", 5, "12000", year), null);
+  assert.equal(dragged("max", 5, "900000", year), null);
+  assert.equal(dragged("min", lastPosition(equityScale) - 1, "0.35", equityScale), "0.35");
 });
 
 test("amounts beyond the scale never read as an open end", () => {
@@ -36,9 +34,8 @@ test("amounts beyond the scale never read as an open end", () => {
 });
 
 test("equity steps stay within the precision the form accepts", () => {
-  const last = lastPosition(equityScale);
-  for (let at = 1; at < last; at += 1) {
-    const { max } = slide({ min: "", max: "" }, [0, last], [0, at], equityScale, amount => amount);
-    assert.equal(readPercent(max), max);
+  for (let at = 1; at < lastPosition(equityScale); at += 1) {
+    const amount = dragged("max", at, null, equityScale)!;
+    assert.equal(readPercent(amount), amount);
   }
 });

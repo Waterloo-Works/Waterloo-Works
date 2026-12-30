@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { Plus } from "lucide-react";
 import type { JobErrors, JobValues } from "@/lib/postings/jobForm";
 import { currencies, groupAmount, periods, readAmount, readPercent } from "@/lib/postings/pay";
-import { cashScales, equityScale, type Range } from "@/lib/postings/paySlider";
+import { cashScales, equityScale } from "@/lib/postings/paySlider";
 import { box } from "./fields";
 import { RangeField } from "./RangeField";
 
@@ -17,9 +17,8 @@ type Props = {
   onClear: () => void;
   equity: boolean;
   onEquity: (offered: boolean) => void;
-  // Called after the slider writes into the inputs, which raises no input event.
+  // Called after the slider writes into an input, which raises no input event there.
   onSlide: () => void;
-  disabled: boolean;
   // Spread onto the example amounts so the first focus selects them.
   example: (name: "salaryMin" | "salaryMax") => React.ComponentProps<"input">;
 };
@@ -28,7 +27,7 @@ const periodLabels = { YEAR: "per year", HOUR: "per hour" };
 const textButton = "inline-flex min-h-11 items-center gap-1.5 font-medium underline underline-offset-4";
 
 export function PayFields(props: Props) {
-  const { initial, values, errors, savedText, canClear, onClear, equity, onEquity, onSlide, disabled, example } = props;
+  const { initial, values, errors, savedText, canClear, onClear, equity, onEquity, onSlide, example } = props;
   const section = useRef<HTMLDivElement>(null);
   const element = (selector: string) => section.current?.querySelector<HTMLInputElement>(selector);
 
@@ -42,11 +41,11 @@ export function PayFields(props: Props) {
     element(offered ? '[name="minPct"]' : "[data-add-equity]")?.focus();
   }
 
-  function write(min: keyof JobValues, max: keyof JobValues, text: Range) {
-    element(`[name="${min}"]`)!.value = text.min;
-    element(`[name="${max}"]`)!.value = text.max;
+  function write(name: keyof JobValues, text: string) {
+    element(`[name="${name}"]`)!.value = text;
     onSlide();
   }
+  const period = values.period === "HOUR" ? "HOUR" : "YEAR";
 
   return (
     // The whole section stays out of replay: errors repeat the unpublished amounts, not just the inputs.
@@ -66,12 +65,12 @@ export function PayFields(props: Props) {
       </div>
       <RangeField
         what="pay"
-        scale={cashScales[values.period === "HOUR" ? "HOUR" : "YEAR"]}
+        scale={cashScales[period]}
         text={{ min: values.salaryMin ?? "", max: values.salaryMax ?? "" }}
         read={readAmount}
         show={groupAmount}
-        onSlide={text => write("salaryMin", "salaryMax", text)}
-        disabled={disabled}
+        spoken={amount => `${values.currency ?? "CAD"} ${amount} ${periodLabels[period]}`}
+        onSlide={(end, text) => write(end === "min" ? "salaryMin" : "salaryMax", text)}
         min={{ ...example("salaryMin"), name: "salaryMin", label: "Minimum", error: errors.salaryMin, maxLength: 20 }}
         max={{ ...example("salaryMax"), name: "salaryMax", label: "Maximum", error: errors.salaryMax, maxLength: 20 }}
       />
@@ -87,8 +86,8 @@ export function PayFields(props: Props) {
             text={{ min: values.minPct ?? "", max: values.maxPct ?? "" }}
             read={readPercent}
             show={amount => amount}
-            onSlide={text => write("minPct", "maxPct", text)}
-            disabled={disabled}
+            spoken={amount => `${amount} percent`}
+            onSlide={(end, text) => write(end === "min" ? "minPct" : "maxPct", text)}
             min={{ name: "minPct", label: "Minimum %", error: errors.minPct, defaultValue: bounds.minPct, maxLength: 10 }}
             max={{ name: "maxPct", label: "Maximum %", error: errors.maxPct, defaultValue: bounds.maxPct, maxLength: 10 }}
           />

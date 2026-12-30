@@ -1,8 +1,7 @@
 // A slider position for each bound of a pay or equity range. The first position is "no minimum", the
 // last is "no maximum", and the ones between are round amounts. Typed text stays the value that is saved.
 export type Scale = { floor: number; top: number; step: number };
-export type Range = { min: string; max: string };
-type Show = (amount: string) => string;
+export type End = "min" | "max";
 
 export const cashScales = {
   YEAR: { floor: 20_000, top: 300_000, step: 5_000 },
@@ -15,23 +14,23 @@ export const lastPosition = ({ floor, top, step }: Scale) => Math.round((top - f
 const within = (position: number, scale: Scale) => Math.min(Math.max(position, 1), lastPosition(scale) - 1);
 
 // Amounts beyond the scale sit next to the open end, never on it.
-export function position(value: string | null, scale: Scale, end: keyof Range) {
+export function position(value: string | null, scale: Scale, end: End) {
   if (!value) return end === "min" ? 0 : lastPosition(scale);
   return within(Math.round((Number(value) - scale.floor) / scale.step) + 1, scale);
 }
 
-function amountAt(at: number, scale: Scale, end: keyof Range, show: Show) {
+// What a drag writes into its own bound, or null when it may not move there. A thumb stops at the
+// last round amount that does not pass the other bound, so it never takes or rounds that amount.
+export function dragged(end: End, at: number, other: string | null, scale: Scale): string | null {
   if (at === (end === "min" ? 0 : lastPosition(scale))) return "";
-  return show(String(Number((scale.floor + (within(at, scale) - 1) * scale.step).toFixed(2))));
-}
-
-// Only the thumb that moved gets a new amount, so a typed value beside it is never rounded.
-export function slide(range: Range, from: number[], to: number[], scale: Scale, show: Show): Range {
-  const [low, high] = to;
-  if (low === from[0]) return high === from[1] ? range : { ...range, max: amountAt(high, scale, "max", show) };
-  if (high === from[1]) return { ...range, min: amountAt(low, scale, "min", show) };
-  // One thumb passed the other: the slider re-sorts them, so the resting amount changes sides.
-  return low === from[1]
-    ? { min: range.max, max: amountAt(high, scale, "max", show) }
-    : { min: amountAt(low, scale, "min", show), max: range.min };
+  const amount = (position: number) => Number((scale.floor + (position - 1) * scale.step).toFixed(2));
+  let to = within(at, scale);
+  if (other) {
+    // The tolerance absorbs binary fractions, so an amount exactly on a step counts as that step.
+    const steps = (Number(other) - scale.floor) / scale.step;
+    if (end === "min" && amount(to) > Number(other)) to = Math.floor(steps + 1e-9) + 1;
+    if (end === "max" && amount(to) < Number(other)) to = Math.ceil(steps - 1e-9) + 1;
+    if (to < 1 || to > lastPosition(scale) - 1) return null;
+  }
+  return String(amount(to));
 }

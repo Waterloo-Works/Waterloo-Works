@@ -88,7 +88,7 @@ export default function JobForm({ mode, initialData, attachmentsOffered }: JobFo
   const [visited, setVisited] = useState<string[]>([]);
   const errors: JobErrors = tried ? checkJobForm(values, { create: mode === "create", equity }).errors : Object.fromEntries(
     Object.entries(checkJobForm(values, { create: false, equity }).errors).filter(([name]) => visited.includes(name)));
-  // The inputs stay uncontrolled. This copy only drives errors and the sliders.
+  // The inputs stay uncontrolled. This copy drives the errors, the sliders and Clear pay.
   function refresh() {
     if (formRef.current) setValues({ ...values, ...readValues(formRef.current) });
   }
@@ -231,7 +231,6 @@ export default function JobForm({ mode, initialData, attachmentsOffered }: JobFo
               refresh();
             }}
             onSlide={refresh}
-            disabled={submitting}
             example={name => mode === "create" ? exampleField(name) : { defaultValue: savedPay[name] }}
           />
           <Field name="notes" label="Job description" error={errors.notes} className="sm:col-span-2">
