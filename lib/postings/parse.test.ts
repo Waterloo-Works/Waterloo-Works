@@ -28,7 +28,7 @@ test("numbered job lines cannot turn literal text into headings, bullets or rule
     ["4. ---", "---"],
     ["5. __ _", "__ _"],
   ]) {
-    const html = renderToStaticMarkup(createElement(Markdown, { children: descriptionMarkdown(line) }));
+    const html = renderToStaticMarkup(createElement(Markdown, null, descriptionMarkdown(line)));
     assert.ok(html.includes(`<li>${text}</li>`), html);
   }
 });
