@@ -50,7 +50,7 @@ Example: `pnpm dev` then open http://localhost:3000.
 - Group related changes; avoid noisy refactors in feature PRs.
 - PRs must include: what/why, screenshots for UI, and any env/config notes. Link issues with `Closes #123`.
 - Keep PRs small and focused; add checklists for follow‑ups when needed.
-- Open every PR into `preview`, urgent fixes included. `main` takes only releases: a PR from `preview`, merged with a merge commit, never squashed.
+- Open every PR into `preview`, urgent fixes included. `main` takes only releases. Cut each release from one commit of `preview` on its own `release/<commit>` branch, and deploy and open the PR from that branch, never from `preview`, which changes with every merge. Review what the release adds: the merge, settings and migrations. Each change in it already had its own review. Merge the release PR with a merge commit, never squashed.
 
 ## Security & Configuration Tips
 - Secrets in `/.env.local` (not committed). Prisma expects `DATABASE_URL` and `DIRECT_URL` when used.
