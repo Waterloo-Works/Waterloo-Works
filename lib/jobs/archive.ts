@@ -115,7 +115,20 @@ type SavedArchiveJob = {
   rejectionReason?: string | null;
 };
 
-// A bookmark created at or after the archive is a new save, which must not reveal the listing.
+// The date check stays in the query. A later filter would already have read the listing,
+// and that read is what a late bookmark must never receive.
+export const priorArchiveSelect = `
+  SELECT j.id, j.position, j.company, j."companyUrl", j.location,
+         j."employmentType"::text AS "employmentType", j.tags,
+         j."archivedAt", b."createdAt" AS "bookmarkedAt"
+  FROM public."Job" j
+  INNER JOIN public."Bookmark" b ON b."jobId" = j.id
+  WHERE b."userId" = $1
+    AND j.status = 'ARCHIVED'::"JobStatus"
+    AND j."archivedAt" IS NOT NULL
+    AND b."createdAt" < j."archivedAt"
+`;
+
 export function privateArchiveSummary(row: {
   bookmarkedAt: Date;
   job: SavedArchiveJob;

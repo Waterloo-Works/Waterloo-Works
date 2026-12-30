@@ -2,7 +2,7 @@ import { prisma } from "@/utils/prisma";
 import { createClient } from "@/utils/supabase/server";
 import { getFaviconUrl } from "@/lib/favicon";
 import { companyWebsites } from "@/lib/publicListings";
-import { adminArchiveRows, privateArchiveSummary, type ArchiveSummary } from "@/lib/jobs/archive";
+import { adminArchiveRows, priorArchiveSelect, privateArchiveSummary, type ArchiveSummary } from "@/lib/jobs/archive";
 
 export type ArchiveRead<T> = { ok: true; jobs: T[] } | { ok: false };
 
@@ -11,29 +11,18 @@ export async function privateArchivedBookmarks(): Promise<ArchiveRead<ArchiveSum
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { ok: true, jobs: [] };
   try {
-    const bookmarks = await prisma.bookmark.findMany({
-      where: { userId: user.id },
-      select: { jobId: true, createdAt: true },
-    });
-    if (!bookmarks.length) return { ok: true, jobs: [] };
-    const [jobs, websites] = await Promise.all([
-      prisma.job.findMany({
-        where: { id: { in: bookmarks.map(row => row.jobId) }, status: "ARCHIVED" },
-        select: {
-          id: true, position: true, company: true, companyUrl: true, location: true,
-          employmentType: true, tags: true, archivedAt: true,
-        },
-      }),
+    const [rows, websites] = await Promise.all([
+      prisma.$queryRawUnsafe<Array<{
+        id: string; position: string; company: string; companyUrl: string | null; location: string;
+        employmentType: string; tags: string[]; archivedAt: Date; bookmarkedAt: Date;
+      }>>(priorArchiveSelect, user.id),
       companyWebsites(),
     ]);
-    const savedAt = new Map(bookmarks.map(row => [row.jobId, row.createdAt]));
-    const summaries = jobs.flatMap(job => {
-      const bookmarkedAt = savedAt.get(job.id);
-      if (!bookmarkedAt) return [];
+    const summaries = rows.flatMap(row => {
       const summary = privateArchiveSummary({
-        bookmarkedAt,
-        job,
-        companyImageUrl: getFaviconUrl(websites.get(job.company) ?? job.companyUrl),
+        bookmarkedAt: row.bookmarkedAt instanceof Date ? row.bookmarkedAt : new Date(row.bookmarkedAt),
+        job: { ...row, archivedAt: row.archivedAt instanceof Date ? row.archivedAt : new Date(row.archivedAt) },
+        companyImageUrl: getFaviconUrl(websites.get(row.company) ?? row.companyUrl),
       });
       return summary ? [summary] : [];
     }).sort((a, b) => (a.archivedAt < b.archivedAt ? 1 : -1));

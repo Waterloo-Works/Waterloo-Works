@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
-import { archiveUpdate, bookmarkRemoval, decideArchive, privateArchiveSummary, publicJobFilter } from "./archive.ts";
+import { archiveUpdate, bookmarkRemoval, decideArchive, priorArchiveSelect, privateArchiveSummary, publicJobFilter } from "./archive.ts";
 import { prepareConversion, type ClosureReading, type ConversionRow } from "./archiveConversion.ts";
 
 // Approved archive plan: run the migration, the archive write, public filter, conversion and
@@ -107,6 +107,20 @@ test("a disposable database archives a confirmed listing and rolls back only the
   });
   assert.deepEqual(plan.statements.map(item => item.id), [IT_ID, ELECTRONICS_ID]);
   for (const statement of plan.statements) await db.exec(statement.sql);
+  await db.query(`INSERT INTO public."Bookmark" (id, "userId", "jobId", "createdAt") VALUES
+    ('save-late', 'late', $1, '2026-12-30 08:00:00.000'),
+    ('save-same', 'same', $1, $2)`, [IT_ID, TAKEDOWN]);
+  const early = await db.query<Record<string, unknown>>(priorArchiveSelect, ["ada"]);
+  assert.deepEqual(early.rows.map(row => row.id).sort(), [ELECTRONICS_ID, IT_ID].sort());
+  assert.equal(Object.hasOwn(early.rows[0], "contactUrl"), false);
+  assert.equal(Object.hasOwn(early.rows[0], "archiveReason"), false);
+  assert.equal(Object.hasOwn(early.rows[0], "rejectionReason"), false);
+  const late = await db.query<{ id: string }>(priorArchiveSelect, ["late"]);
+  assert.deepEqual(late.rows, []);
+  const sameInstant = await db.query<{ id: string }>(priorArchiveSelect, ["same"]);
+  assert.deepEqual(sameInstant.rows, []);
+  const unrelated = await db.query<{ id: string }>(priorArchiveSelect, ["nobody"]);
+  assert.deepEqual(unrelated.rows, []);
   const decoyWrite = await db.query(plan.statements[0].sql.replaceAll(IT_ID, "decoy-it"));
   assert.equal(decoyWrite.affectedRows, 0);
 
@@ -145,6 +159,6 @@ test("a disposable database archives a confirmed listing and rolls back only the
   assert.equal(bookmarkRemoval("ada", undefined), null);
   await db.query(`DELETE FROM public."Bookmark" WHERE "userId" = $1 AND "jobId" = $2`, [removal!.userId, removal!.jobId]);
   const left = await db.query<{ id: string }>(`SELECT id FROM public."Bookmark" ORDER BY id`);
-  assert.deepEqual(left.rows.map(item => item.id), ["save-2", "save-ada-2"]);
+  assert.deepEqual(left.rows.map(item => item.id), ["save-2", "save-ada-2", "save-late", "save-same"]);
   await db.close();
 });
