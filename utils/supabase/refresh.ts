@@ -16,9 +16,10 @@ export function keepRefusedSession(cookieName: string, getAll: () => { name: str
   const answerIfChanged = async (refreshToken: string) => {
     const cookies = getAll();
     const saved = await combineChunks(cookieName, name => cookies.find(cookie => cookie.name === name)?.value);
-    if (!saved) return new Response('{"error_code":"refresh_token_not_found","msg":"Signed out"}', { status: 400 });
+    // A nonretryable error would make supabase-js remove whatever is saved by now: a newer session, or the code verifier
+    // of a Google sign-in begun since. So a signed-out tab is told to wait, and a newer session is its answer.
+    if (!saved) return new Response(null, { status: 503 });
     const session = saved.startsWith("base64-") ? stringFromBase64URL(saved.slice("base64-".length)) : saved;
-    // supabase-js takes the newer session as its own. Any error here would make it remove that session.
     return JSON.parse(session).refresh_token === refreshToken ? null : new Response(session);
   };
 
