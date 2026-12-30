@@ -327,3 +327,16 @@ test("robots rules written in plain letters match encoded addresses", () => {
   assert.equal(robotsAllows("User-agent: *\nDisallow: /carri\u00e8res/", "/carri%C3%A8res/1"), false);
   assert.equal(robotsAllows("User-agent: *\nDisallow: /carri%c3%a8res/", "/carri\u00e8res/1"), false);
 });
+
+// Bug found on live listings: job data labelled a monthly intern rate as yearly pay.
+test("pay is left out when the page states another period than its job data", () => {
+  const link = "https://www.ycombinator.com/companies/revyl/jobs/d5wDFIK-gtm-intern";
+  const listed = fixture("yc-intern-page.html");
+  for (const says of ["/ monthly", "per month", "a week"]) {
+    assert.equal(page(listed.replace("/ monthly", says), link).cash, undefined, says);
+  }
+  const yearly = { min: "5000", max: "10000", currency: "USD", period: "YEAR" };
+  for (const says of ["/ year", "annually", ""]) {
+    assert.deepEqual(page(listed.replace("/ monthly", says), link).cash, yearly, says);
+  }
+});

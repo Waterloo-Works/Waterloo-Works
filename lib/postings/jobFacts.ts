@@ -84,3 +84,14 @@ export function notBasePay(title: string, text: string) {
   const relevant = sales ? text : text.split(/(?<=[.!?])\s+/).filter(s => !/\bfor sales (?:roles|positions)\b/i.test(s)).join(" ");
   return /\bOTE\b|on[- ]target|total (?:target )?(?:cash |annual )?compensation|total rewards? range|includ\w{1,8} (?:commission|bonus)/i.test(relevant);
 }
+
+const statedPay = /[$€£]\s?([\d.,]{1,12})\s?(k?)(?:\s?(?:-|–|—|to)\s?[A-Z]{0,3}[$€£]?\s?([\d.,]{1,12})\s?(k?))?(?:\s?(?:CAD|USD))?\s?(?:(?:\/|per |a |an |each )\s?(hour(?:ly)?|hr|day|week(?:ly)?|wk|month(?:ly)?|mo|year(?:ly)?|yr|annum)|(hourly|daily|weekly|biweekly|monthly|annually|yearly))\b/gi;
+
+// Job data can call a monthly figure yearly while the page itself says monthly; neither is then safe to suggest.
+export function periodContradicted(cash: Cash, shown: string) {
+  const amounts = [cash.min, cash.max].filter(Boolean).map(Number);
+  const agrees = cash.period === "HOUR" ? /^(?:hour|hourly|hr)$/i : /^(?:year|yearly|yr|annum|annually)$/i;
+  return Array.from(shown.matchAll(statedPay)).some(([, first, firstK, second, secondK, unit, adverb]) =>
+    [[first, firstK], [second, secondK]].some(([figure, k]) =>
+      figure && amounts.includes(Number(figure.replaceAll(",", "")) * (k ? 1000 : 1))) && !agrees.test(unit ?? adverb));
+}

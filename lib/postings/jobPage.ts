@@ -4,7 +4,9 @@ import {
   attribute, decodeEntities, descriptionMarkdown, elements, jobPostings, markdown, parsePage,
   visible, visibleText, type Posting,
 } from "./parse.ts";
-import { cashFrom, employment, fold, ImportError, notBasePay, plain, type JobFacts, type Method } from "./jobFacts.ts";
+import {
+  cashFrom, employment, fold, ImportError, notBasePay, periodContradicted, plain, type JobFacts, type Method,
+} from "./jobFacts.ts";
 import { checkLink, roleKey } from "./jobLink.ts";
 
 const closed = /this (?:job|position|role|posting|listing|opportunity) (?:is|has been)(?: now)? closed|no longer accepting applications|applications? (?:are|is) (?:now )?closed|(?:position|job|role) (?:has been|is now) (?:filled|closed)|(?:this|the) (?:job|position|role|posting|listing|opportunity) (?:has expired|is no longer (?:available|open|active))/i;
@@ -88,12 +90,13 @@ export function readPage(html: string, url: URL, listed?: string, now = Date.now
     let source = typeof posting.description === "string" ? posting.description : "";
     if (!/<[a-z]/i.test(source) && /&lt;/i.test(source)) source = decodeEntities(source);
     const description = descriptionMarkdown(source, true) || undefined;
+    const cash = salary(posting.baseSalary);
     return { method: "structured-data", job: {
       title, company, description, applyUrl: url.href,
       companyUrl: homepage(company, organization),
       location: location(posting),
       employmentType: employment(posting.employmentType),
-      cash: notBasePay(title, description ?? "") ? undefined : salary(posting.baseSalary),
+      cash: !cash || notBasePay(title, description ?? "") || periodContradicted(cash, shown) ? undefined : cash,
     } };
   }
 
