@@ -26,11 +26,11 @@ export default async function DraftPage({ path }: { path: string }) {
     <div className="mt-5"><DraftCopy /></div>
     {"employers" in access
       // A session refresh keeps client state. The key drops the draft and inbox when the account or its scope changes.
-      ? <DraftEditor key={JSON.stringify([access.account, employer])} employer={employer} />
+      ? <DraftEditor key={JSON.stringify([access.account, employer])} />
       : <section className="mt-7 space-y-3 border-t py-6">
           <p className="text-pretty text-sm text-muted-foreground">
             {access.role === "denied"
-              ? "We couldn’t match this account to a listed company. Switch to a verified work account for that employer or ask a Waterloo admin."
+              ? "No listed company matches this email. Use your work account or ask a Waterloo admin."
               : "Use a verified email at your company’s domain."}
           </p>
           <Link href={"/login?next=" + path} prefetch={false}
