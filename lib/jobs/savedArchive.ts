@@ -4,53 +4,83 @@ import { getFaviconUrl } from "@/lib/favicon";
 import { companyWebsites } from "@/lib/publicListings";
 import { adminArchiveRows, privateArchiveSummary, type ArchiveSummary } from "@/lib/jobs/archive";
 
-export async function privateArchivedBookmarks(): Promise<ArchiveSummary[]> {
+export type ArchiveRead<T> = { ok: true; jobs: T[] } | { ok: false };
+
+export async function privateArchivedBookmarks(): Promise<ArchiveRead<ArchiveSummary>> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return [];
-  const bookmarks = await prisma.bookmark.findMany({
-    where: { userId: user.id },
-    select: { jobId: true, createdAt: true },
-  });
-  if (!bookmarks.length) return [];
-  const [jobs, websites] = await Promise.all([
-    prisma.job.findMany({
-      where: { id: { in: bookmarks.map(row => row.jobId) }, status: "ARCHIVED" },
-      select: { id: true, position: true, company: true, companyUrl: true, location: true, archivedAt: true },
-    }),
-    companyWebsites(),
-  ]);
-  const savedAt = new Map(bookmarks.map(row => [row.jobId, row.createdAt]));
-  return jobs.flatMap(job => {
-    const bookmarkedAt = savedAt.get(job.id);
-    if (!bookmarkedAt) return [];
-    const summary = privateArchiveSummary({
-      bookmarkUserId: user.id,
-      bookmarkedAt,
-      archivedAt: job.archivedAt,
-      status: "ARCHIVED",
-      job: {
+  if (!user) return { ok: true, jobs: [] };
+  try {
+    const bookmarks = await prisma.bookmark.findMany({
+      where: { userId: user.id },
+      select: { jobId: true, createdAt: true },
+    });
+    if (!bookmarks.length) return { ok: true, jobs: [] };
+    const [jobs, websites] = await Promise.all([
+      prisma.job.findMany({
+        where: { id: { in: bookmarks.map(row => row.jobId) }, status: "ARCHIVED" },
+        select: { id: true, position: true, company: true, companyUrl: true, location: true, archivedAt: true },
+      }),
+      companyWebsites(),
+    ]);
+    const savedAt = new Map(bookmarks.map(row => [row.jobId, row.createdAt]));
+    const summaries = jobs.flatMap(job => {
+      const bookmarkedAt = savedAt.get(job.id);
+      if (!bookmarkedAt) return [];
+      const summary = privateArchiveSummary({
+        bookmarkUserId: user.id,
+        bookmarkedAt,
+        archivedAt: job.archivedAt,
+        status: "ARCHIVED",
+        job: {
+          id: job.id,
+          position: job.position,
+          company: job.company,
+          location: job.location,
+          companyImageUrl: getFaviconUrl(websites.get(job.company) ?? job.companyUrl),
+        },
+      }, user.id);
+      return summary ? [summary] : [];
+    }).sort((a, b) => (a.archivedAt < b.archivedAt ? 1 : -1));
+    return { ok: true, jobs: summaries };
+  } catch {
+    return { ok: false };
+  }
+}
+
+export async function archivedJobsForAdmin(): Promise<ArchiveRead<{ id: string; position: string; company: string; archivedAt: string; archiveReason: string }>> {
+  try {
+    const rows = await prisma.job.findMany({
+      where: { status: "ARCHIVED" },
+      select: { id: true, position: true, company: true, status: true, archivedAt: true, archiveReason: true },
+    });
+    return {
+      ok: true,
+      jobs: adminArchiveRows(rows).map(job => ({
         id: job.id,
         position: job.position,
         company: job.company,
-        location: job.location,
-        companyImageUrl: getFaviconUrl(websites.get(job.company) ?? job.companyUrl),
-      },
-    }, user.id);
-    return summary ? [summary] : [];
-  }).sort((a, b) => (a.archivedAt < b.archivedAt ? 1 : -1));
+        archivedAt: job.archivedAt!.toISOString(),
+        archiveReason: job.archiveReason!.trim(),
+      })),
+    };
+  } catch {
+    return { ok: false };
+  }
 }
 
-export async function archivedJobsForAdmin() {
-  const rows = await prisma.job.findMany({
-    where: { status: "ARCHIVED" },
-    select: { id: true, position: true, company: true, status: true, archivedAt: true, archiveReason: true },
-  });
-  return adminArchiveRows(rows).map(job => ({
-    id: job.id,
-    position: job.position,
-    company: job.company,
-    archivedAt: job.archivedAt!.toISOString(),
-    archiveReason: job.archiveReason!.trim(),
-  }));
+export async function archivedJobExists(): Promise<{ ok: true; exists: boolean } | { ok: false }> {
+  try {
+    const rows = await prisma.$queryRaw<Array<{ id: string }>>`
+      SELECT id FROM public."Job"
+      WHERE status = 'ARCHIVED'
+        AND "archivedAt" IS NOT NULL
+        AND "archiveReason" IS NOT NULL
+        AND length(btrim("archiveReason")) > 0
+      LIMIT 1
+    `;
+    return { ok: true, exists: rows.length > 0 };
+  } catch {
+    return { ok: false };
+  }
 }

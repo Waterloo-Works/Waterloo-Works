@@ -239,6 +239,28 @@ function DraftSkeleton() {
 
 // The loading view for whichever page is on its way. The app router has already moved to the new
 // address when a loading view mounts, so the path names the page that is loading.
+function ArchivedJobsSkeleton() {
+  return (
+    <div data-skeleton role="status" className="mx-auto w-full min-w-0 max-w-6xl px-6 py-12">
+      <Loading label="Loading archived jobs" />
+      <div aria-hidden>
+        <h1 className="font-header text-h3 tracking-tight-02">Archived jobs</h1>
+        <div className="mt-6 divide-y divide-border border-t border-border">
+          {[0, 1, 2].map(row => (
+            <div key={row} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-3 sm:grid-cols-[minmax(0,1fr)_8rem_1rem]">
+              <div className="space-y-2">
+                <Skeleton className="h-5 w-48" />
+                <Skeleton className="h-4 w-28" />
+              </div>
+              <Skeleton className="h-4 w-24" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function RouteSkeleton() {
   const path = usePathname();
   if (path === "/explore") return <ExploreSkeleton />;
@@ -247,6 +269,7 @@ export function RouteSkeleton() {
   if (path === "/companies") return <CompaniesSkeleton />;
   if (companyPage.test(path)) return <CompanySkeleton />;
   if (path === "/agents") return <AgentsSkeleton />;
+  if (path === "/admin/archived") return <ArchivedJobsSkeleton />;
   // /post-job is the draft page only on preview; elsewhere it is the posting form.
   const page = path.replace(/\/$/, "");
   if (page === "/draft-job" || (page === "/post-job" && process.env.NEXT_PUBLIC_IS_PREVIEW === "1")) return <DraftSkeleton />;

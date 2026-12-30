@@ -83,6 +83,11 @@ function hasTerm(job: Listing, text: string, term: string) {
   return startsWord(text, term) || expansions(term).some(long => startsWord(text, long));
 }
 
+export function queryMatches(job: Pick<Listing, "location" | "tags">, text: string, q: string) {
+  const listing = { ...job, id: "", company: "", position: "", employmentType: "" };
+  return searchTerms(q).every(term => hasTerm(listing, text, term));
+}
+
 // Splits text into pieces, marking those a search term (or its spelled-out form) starts.
 export function markMatches(text: string, q: string) {
   const words = searchTerms(q).flatMap(t => t === "sf" ? [] : [t, ...expansions(t)]);
@@ -100,7 +105,6 @@ export function markMatches(text: string, q: string) {
 }
 
 export function filterDirectory<T extends Listing>(jobs: T[], f: ReturnType<typeof filtersFrom>) {
-  const terms = searchTerms(f.q);
   return jobs.filter(job => {
     if (f.type.size && !f.type.has(job.employmentType)) return false;
     if (f.loc.size && ![...f.loc].some(token => atLocation(job, token))) return false;
@@ -108,8 +112,7 @@ export function filterDirectory<T extends Listing>(jobs: T[], f: ReturnType<type
       const cluster = tagCluster(tag);
       return cluster !== null && f.tags.has(cluster);
     })) return false;
-    const text = textOf(job);
-    return terms.every(term => hasTerm(job, text, term));
+    return queryMatches(job, textOf(job), f.q);
   });
 }
 

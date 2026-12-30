@@ -54,13 +54,15 @@ export default async function MyJobsPage() {
             <span>{job.location}</span>
             <span>{formatEmploymentType(job.employmentType)}</span>
             {payText(job) && <span>{payText(job)}</span>}
-            <span>
-              Contact: {view.contactUrl ? (
-                <a href={view.contactUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
-                  {job.contact}
-                </a>
-              ) : job.contact}
-            </span>
+            {view.showContact && (
+              <span>
+                Contact: {view.contactUrl ? (
+                  <a href={view.contactUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
+                    {job.contact}
+                  </a>
+                ) : job.contact}
+              </span>
+            )}
           </div>
           {job.notes && <p className="mt-5 whitespace-pre-wrap text-sm leading-relaxed">{job.notes}</p>}
           <JobAttachmentLinks files={visibleAttachments(job.attachments, process.env.SUPABASE_SECRET_KEY)} />

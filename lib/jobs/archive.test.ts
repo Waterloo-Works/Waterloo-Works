@@ -1,38 +1,48 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { conversionEntry, preparedStatements } from "../../scripts/archive-closed-mecka.ts";
+import { conversionFromStdin } from "../../scripts/archive-closed-mecka.ts";
 import {
-  CLOSURE_EVIDENCE, EXCLUDED_TITLE, MECKA_COMPANY, MECKA_TARGETS, ORIGINAL_REJECTION, TAKEDOWN_TIMESTAMP,
-  adminArchiveRows, applicationUrls, archiveWrite, canCreateBookmark, closureIsDirect, conversionWriteAllowed,
-  decideArchive, formatArchiveDate, isPublicListing, planConversion, posterListing, privateArchiveSummary,
-  RECENT_DECISION_STATUSES, savedListShape, showArchivedLink, type ConversionRow, type ClosureReading,
+  adminArchiveRows, archiveWrite, canCreateBookmark, decideArchive, formatArchiveDate, hideArchiveReason,
+  matchingArchives, posterListing, privateArchiveSummary, publicJobFilter, RECENT_DECISION_STATUSES, savedListShape, showArchivedLink,
 } from "./archive.ts";
+import { closureIsDirect, planConversion, type ClosureReading, type ConversionRow } from "./archiveConversion.ts";
 
-// Approved archive plan: a separate archived status, private saved summaries, and a guarded
-// conversion of the two closed Mecka AI listings only.
+// Approved archive plan: admin-only archive, private saved summaries, and a guarded conversion
+// of the two closed Mecka AI listings. Expected ids are pinned here, not read from the planner.
 
+const IT_ID = "mecka-20c9c82d-6e5b-48bd-9883-4c14338bddbf";
+const ELECTRONICS_ID = "mecka-49a29226-4dc9-488e-8b50-ff8136f634d2";
+const IT_URL = "https://jobs.ashbyhq.com/mecka.ai/20c9c82d-6e5b-48bd-9883-4c14338bddbf";
+const ELECTRONICS_URL = "https://jobs.ashbyhq.com/mecka.ai/49a29226-4dc9-488e-8b50-ff8136f634d2";
+const TAKEDOWN = "2026-12-30 05:09:05.541";
+const CONVERTED = "2026-12-30 06:00:00.000";
+const ROLLED_BACK = "2026-12-30 07:00:00.000";
+const REJECTION = "Mecka AI's application link says \"Job not found\".";
 const revision = "2026-12-29T17:00:00.000Z";
 const evidence = "Ashby showed Job not found on the application page.";
+const versions = { convertedAt: CONVERTED, rolledBackAt: ROLLED_BACK };
 const admin = {
-  preview: false, signedIn: true, isAdmin: true, status: "APPROVED",
-  revision, currentRevision: revision, evidence, confirmed: true,
+  preview: false, signedIn: true, isAdmin: true, status: "APPROVED", position: "IT Manager",
+  revision, currentRevision: revision, evidence, confirmation: "IT Manager",
 };
 
-function row(target: typeof MECKA_TARGETS[number], patch: Partial<ConversionRow> = {}): ConversionRow {
+function row(id: string, position: string, url: string, createdAt: string, patch: Partial<ConversionRow> = {}): ConversionRow {
   return {
-    id: target.id, company: MECKA_COMPANY, position: target.title,
-    createdAt: target.createdAt, updatedAt: TAKEDOWN_TIMESTAMP,
-    contactUrl: applicationUrls(target.ashbyId)[0], status: "REJECTED",
-    reviewedBy: null, rejectionReason: ORIGINAL_REJECTION, ...patch,
+    id, company: "Mecka AI", position, createdAt, updatedAt: TAKEDOWN, contactUrl: url,
+    status: "REJECTED", reviewedBy: null, rejectionReason: REJECTION, ...patch,
   };
 }
 
-function closed(target: typeof MECKA_TARGETS[number], patch: Partial<ClosureReading> = {}): ClosureReading {
-  return { url: applicationUrls(target.ashbyId)[0], body: "Job not found", redirected: false, error: false, ...patch };
+function closed(url: string, patch: Partial<ClosureReading> = {}): ClosureReading {
+  return { url, body: "Job not found", redirected: false, error: false, ...patch };
 }
 
-test("an admin can archive only a published listing, and a stale or preview request writes nothing", () => {
+function closedPair(url: string, patch: Partial<ClosureReading> = {}) {
+  return [closed(url, patch), closed(url + "?ref=waterloo.app", patch)];
+}
+
+test("an admin can archive only a published listing, and a stale or unconfirmed request writes nothing", () => {
   assert.deepEqual(decideArchive(admin), { ok: true });
   assert.equal(decideArchive({ ...admin, preview: true }).ok, false);
   assert.equal(decideArchive({ ...admin, signedIn: false }).ok, false);
@@ -41,20 +51,21 @@ test("an admin can archive only a published listing, and a stale or preview requ
   assert.equal(decideArchive({ ...admin, status: "REJECTED" }).ok, false);
   assert.equal(decideArchive({ ...admin, status: "ARCHIVED" }).ok, false);
   assert.equal(decideArchive({ ...admin, currentRevision: "2026-12-29T18:00:00.000Z" }).ok, false);
-  assert.equal(decideArchive({ ...admin, confirmed: false }).ok, false);
-  assert.equal(decideArchive({ ...admin, evidence: "closed" }).ok, false);
+  assert.equal(decideArchive({ ...admin, confirmation: true }).ok, false);
+  assert.equal(decideArchive({ ...admin, confirmation: "Electronics Engineer" }).ok, false);
+  assert.equal(decideArchive({ ...admin, evidence: "   short   " }).ok, false);
+  assert.equal(decideArchive({ ...admin, evidence: "x".repeat(2001) }).ok, false);
   const write = archiveWrite(evidence, new Date("2026-12-30T05:09:05.541Z"));
-  assert.deepEqual(Object.keys(write).sort(), ["archiveReason", "archivedAt", "rejectionReason", "reviewedBy", "status"]);
   assert.equal(write.status, "ARCHIVED");
   assert.equal(write.rejectionReason, null);
   assert.equal(write.reviewedBy, null);
+  assert.equal("archiveReason" in hideArchiveReason({ archiveReason: write.archiveReason, position: "IT Manager" }), false);
 });
 
 test("recent decisions stay approved or rejected, and the archive link appears only when populated", () => {
   assert.deepEqual([...RECENT_DECISION_STATUSES], ["APPROVED", "REJECTED"]);
-  assert.equal(RECENT_DECISION_STATUSES.includes("ARCHIVED" as "APPROVED"), false);
   assert.equal(showArchivedLink(0), false);
-  assert.equal(showArchivedLink(2), true);
+  assert.equal(showArchivedLink(1), true);
   const older = new Date("2026-12-28T12:00:00.000Z");
   const newer = new Date("2026-12-30T05:09:05.541Z");
   const rows = adminArchiveRows([
@@ -68,21 +79,20 @@ test("recent decisions stay approved or rejected, and the archive link appears o
 });
 
 test("public results stay approved, and an archive summary has no contact or application link", () => {
-  for (const status of ["PENDING", "REJECTED", "ARCHIVED"]) assert.equal(isPublicListing(status), false);
-  assert.equal(isPublicListing("APPROVED"), true);
+  assert.equal(publicJobFilter.status, "APPROVED");
   const summary = privateArchiveSummary({
     bookmarkUserId: "ada", bookmarkedAt: new Date("2026-12-01T00:00:00.000Z"),
     archivedAt: new Date("2026-12-30T05:09:05.541Z"), status: "ARCHIVED",
-    job: { id: MECKA_TARGETS[0].id, position: "IT Manager", company: "Mecka AI", location: "Canada, USA", companyImageUrl: "/company-icons/mecka.png" },
+    job: { id: IT_ID, position: "IT Manager", company: "Mecka AI", location: "Canada, USA", companyImageUrl: "/company-icons/mecka.png" },
   }, "ada");
   assert.equal(summary?.label, "Archived Dec 29, 2026");
   assert.equal(formatArchiveDate(new Date("2026-12-30T05:09:05.541Z")), "Dec 29, 2026");
-  assert.equal("contact" in (summary ?? {}), false);
-  assert.equal("contactUrl" in (summary ?? {}), false);
-  assert.equal("archiveReason" in (summary ?? {}), false);
+  assert.equal(summary && "contact" in summary, false);
+  assert.equal(summary && "contactUrl" in summary, false);
+  assert.equal(summary && "archiveReason" in summary, false);
 });
 
-test("only the viewer's bookmark from before the archive is shown, and a new save is refused", () => {
+test("only the viewer's bookmark from before the archive is shown, and a new save needs an approved job", () => {
   const archivedAt = new Date("2026-12-30T05:09:05.541Z");
   const job = { id: "job", position: "IT Manager", company: "Mecka AI", location: "Canada, USA", companyImageUrl: null };
   const before = privateArchiveSummary({
@@ -95,86 +105,87 @@ test("only the viewer's bookmark from before the archive is shown, and a new sav
   assert.equal(privateArchiveSummary({
     bookmarkUserId: "ada", bookmarkedAt: new Date("2026-12-20T00:00:00.000Z"), archivedAt, status: "ARCHIVED", job,
   }, "bao"), null);
-  assert.equal(privateArchiveSummary({
-    bookmarkUserId: "ada", bookmarkedAt: new Date("2026-12-20T00:00:00.000Z"), archivedAt, status: "REJECTED", job,
-  }, "ada"), null);
-  assert.equal(canCreateBookmark("ARCHIVED"), false);
   assert.equal(canCreateBookmark("APPROVED"), true);
-  assert.equal(canCreateBookmark(null), true);
+  for (const status of ["ARCHIVED", "PENDING", "REJECTED", null]) assert.equal(canCreateBookmark(status), false);
 });
 
-test("the poster sees Archived without a reviewer or application link, and a rejection stays a rejection", () => {
+test("the poster sees Archived without a reviewer or contact, and a rejection stays a rejection", () => {
   const archived = posterListing({
-    status: "ARCHIVED", reviewerName: "Eden", rejectionReason: ORIGINAL_REJECTION, contactUrl: "https://jobs.ashbyhq.com/mecka.ai/job",
+    status: "ARCHIVED", reviewerName: "Eden", rejectionReason: REJECTION, contactUrl: IT_URL,
   });
   assert.equal(archived.label, "Archived");
   assert.equal(archived.reviewer, null);
   assert.equal(archived.rejectionReason, null);
   assert.equal(archived.contactUrl, null);
-  assert.equal(archived.apply, false);
+  assert.equal(archived.showContact, false);
   const rejected = posterListing({
     status: "REJECTED", reviewerName: "Eden", rejectionReason: "Duplicate", contactUrl: "https://example.com/apply",
   });
   assert.equal(rejected.label, "Rejected");
-  assert.equal(rejected.reviewer, "Eden");
+  assert.equal(rejected.showContact, true);
   assert.equal(rejected.rejectionReason, "Duplicate");
 });
 
 test("zero archived jobs add no filler, and a mixed saved list keeps both sections", () => {
-  assert.deepEqual(savedListShape(0, 0), { showApproved: false, showArchived: false, showEmpty: true, showArchiveFiller: false });
-  assert.deepEqual(savedListShape(0, 2), { showApproved: false, showArchived: true, showEmpty: false, showArchiveFiller: false });
-  assert.deepEqual(savedListShape(3, 2).showApproved, true);
-  assert.equal(savedListShape(3, 2).showArchiveFiller, false);
+  assert.deepEqual(savedListShape(0, 0), { showApproved: false, showArchived: false, showEmpty: true });
+  assert.deepEqual(savedListShape(0, 2), { showApproved: false, showArchived: true, showEmpty: false });
+  assert.equal(savedListShape(3, 2).showApproved, true);
+  assert.equal(savedListShape(3, 0).showArchived, false);
 });
 
-test("conversion selects only the two exact Mecka rows after direct closure evidence", () => {
-  const [it, electronics] = MECKA_TARGETS;
-  const mechanical: ConversionRow = {
-    id: "mecka-mechanical-engineer", company: MECKA_COMPANY, position: EXCLUDED_TITLE,
-    createdAt: "2026-10-01 00:00:00.000", updatedAt: TAKEDOWN_TIMESTAMP,
-    contactUrl: "https://jobs.ashbyhq.com/mecka.ai/mechanical", status: "APPROVED",
-    reviewedBy: null, rejectionReason: null,
-  };
-  const planned = planConversion([
-    row(it),
-    row(electronics, { updatedAt: "2026-12-30 06:00:00.000" }),
-    mechanical,
-  ], [closed(it), closed(electronics)]);
-  assert.deepEqual(planned.convert.map(item => item.title), ["IT Manager"]);
+test("saved search uses the same query, filters and shortlist without opening a public result", () => {
+  const rows = [
+    { id: IT_ID, position: "IT Manager", company: "Mecka AI", location: "Canada, USA", companyImageUrl: null, archivedAt: "2026-12-30T05:09:05.541Z", label: "Archived Dec 29, 2026" },
+    { id: ELECTRONICS_ID, position: "Electronics Engineer", company: "Mecka AI", location: "Toronto, New York", companyImageUrl: null, archivedAt: "2026-12-30T05:09:05.541Z", label: "Archived Dec 29, 2026" },
+  ];
+  const open = { q: "", loc: new Set<string>(), type: new Set<string>(), tags: new Set<string>(), focus: new Set<string>(), shortlist: null };
+  assert.deepEqual(matchingArchives(rows, { ...open, q: "electronics" }).map(item => item.id), [ELECTRONICS_ID]);
+  assert.equal(matchingArchives(rows, { ...open, type: new Set(["FULL_TIME"]) }).length, 0);
+  assert.deepEqual(matchingArchives(rows, { ...open, shortlist: [IT_ID] }).map(item => item.id), [IT_ID]);
+  assert.equal(matchingArchives(rows, open).some(item => "contactUrl" in item), false);
+});
+
+test("conversion selects only the two exact Mecka rows after every reading shows the closure page", () => {
+  const it = row(IT_ID, "IT Manager", IT_URL, "2026-12-01 02:02:55.417");
+  const electronics = row(ELECTRONICS_ID, "Electronics Engineer", ELECTRONICS_URL, "2026-10-07 16:49:14.370", { updatedAt: "2026-12-30 06:00:00.000" });
+  const mechanical = row("mecka-mechanical-engineer", "Mechanical Engineer", "https://jobs.ashbyhq.com/mecka.ai/mechanical", "2026-10-01 00:00:00.000", {
+    status: "APPROVED", rejectionReason: null, contactUrl: "https://jobs.ashbyhq.com/mecka.ai/mechanical",
+  });
+  const planned = planConversion([it, electronics, mechanical], [...closedPair(IT_URL), ...closedPair(ELECTRONICS_URL)], versions);
+  assert.deepEqual(planned.convert.map(item => item.id), [IT_ID]);
+  assert.equal(planned.convert[0].sql.includes(CONVERTED), true);
+  assert.equal(planned.convert[0].sql.includes(TAKEDOWN), true);
+  assert.equal(planned.convert[0].rollback.includes(CONVERTED), true);
+  assert.equal(planned.convert[0].rollback.includes(ROLLED_BACK), true);
   assert.equal(planned.convert.some(item => item.id === mechanical.id), false);
-  assert.equal(planned.convert[0].sql.includes(electronics.id), false);
-  assert.equal(planned.convert[0].sql.includes(TAKEDOWN_TIMESTAMP), true);
-  assert.equal(planned.convert[0].sql.includes(CLOSURE_EVIDENCE.replaceAll("'", "''")), true);
-  assert.equal(planned.convert[0].rollback.includes("status = 'REJECTED'"), true);
-  assert.equal(planned.convert[0].rollback.includes(it.id), true);
-  assert.equal(planned.skipped.find(item => item.id === electronics.id)?.reason, "version");
+  assert.equal(planned.skipped.find(item => item.id === ELECTRONICS_ID)?.reason, "version");
   assert.equal(planned.skipped.find(item => item.id === mechanical.id)?.reason, "excluded");
 
-  const missingClosure = planConversion([row(it)], [closed(it, { body: "This job is unlisted", redirected: false })]);
-  assert.equal(missingClosure.convert.length, 0);
-  assert.equal(missingClosure.skipped.find(item => item.id === it.id)?.reason, "closure");
-  assert.equal(closureIsDirect(closed(it, { redirected: true }), it.ashbyId), false);
-  assert.equal(closureIsDirect(closed(it, { error: true, body: "Job not found" }), it.ashbyId), false);
-  assert.equal(closureIsDirect(closed(it, { url: "https://example.com/other" }), it.ashbyId), false);
+  const conflict = planConversion([it], [...closedPair(IT_URL), closed(IT_URL, { body: "Job not found\nApply now" })], versions);
+  assert.equal(conflict.convert.length, 0);
+  assert.equal(closureIsDirect(closedPair(IT_URL, { body: "See also Job not found" }), "20c9c82d-6e5b-48bd-9883-4c14338bddbf"), false);
+  assert.equal(closureIsDirect([closed(IT_URL)], "20c9c82d-6e5b-48bd-9883-4c14338bddbf"), false);
+  assert.equal(closureIsDirect(closedPair(IT_URL, { redirected: true }), "20c9c82d-6e5b-48bd-9883-4c14338bddbf"), false);
 });
 
-test("the migration adds columns only, and the conversion entry refuses a write without consent", () => {
+test("the migration adds columns only, and preparation prints only a verified match", () => {
   const migration = readFileSync(new URL("../../prisma/migrations/manual_job_archive.sql", import.meta.url), "utf8");
   const check = readFileSync(new URL("../../prisma/migrations/manual_job_archive_check.sql", import.meta.url), "utf8");
-  for (const sql of [migration, check]) {
-    assert.equal(/\b(UPDATE|DELETE|DROP)\b/i.test(sql), false);
-  }
+  for (const sql of [migration, check]) assert.equal(/\b(UPDATE|DELETE|DROP)\b/i.test(sql), false);
   assert.match(migration, /ADD VALUE 'ARCHIVED'/);
   assert.match(migration, /ADD COLUMN "archivedAt"/);
-  assert.equal(conversionWriteAllowed({ readersReady: false, liveWrite: true }), false);
-  assert.equal(conversionWriteAllowed({ readersReady: true, liveWrite: false }), false);
-  assert.equal(conversionWriteAllowed({ readersReady: true, liveWrite: true }), true);
-  assert.deepEqual(conversionEntry({}), { wrote: false, reason: "consent" });
-  assert.deepEqual(conversionEntry({
-    ARCHIVE_READERS_READY: "1", ARCHIVE_LIVE_CONSENT: "1", ARCHIVE_DATABASE_URL: "postgres://isolated/unused",
-  }), { wrote: false, reason: "not run from this entry" });
-  const prepared = preparedStatements();
-  assert.deepEqual(prepared.map(item => item.title), ["IT Manager", "Electronics Engineer"]);
-  assert.equal(prepared.some(item => item.sql.includes("Mechanical Engineer")), false);
-  assert.equal(prepared.every(item => item.rollback.includes(item.id)), true);
+  const input = {
+    rows: [row(IT_ID, "IT Manager", IT_URL, "2026-12-01 02:02:55.417")],
+    readings: closedPair(IT_URL),
+    convertedAt: CONVERTED,
+    rolledBackAt: ROLLED_BACK,
+  };
+  const ready = conversionFromStdin(JSON.stringify(input));
+  assert.equal(ready.error, undefined);
+  assert.deepEqual(ready.statements.map(item => item.id), [IT_ID]);
+  assert.equal(ready.statements.some(item => item.sql.includes("Mechanical Engineer")), false);
+  assert.deepEqual(conversionFromStdin("{"), { statements: [], skipped: [], error: "input" });
+  const missed = conversionFromStdin(JSON.stringify({ ...input, readings: closedPair(IT_URL, { body: "This job is unlisted" }) }));
+  assert.equal(missed.statements.length, 0);
+  assert.equal(missed.skipped.find(item => item.id === IT_ID)?.reason, "closure");
 });

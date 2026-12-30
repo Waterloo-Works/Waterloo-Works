@@ -1,3 +1,6 @@
+import { atLocation, queryMatches } from "../search/directory.ts";
+import { classify, roles } from "../search/rolePresets.ts";
+
 // Archive date is the Pacific calendar date. The server has no viewer zone, and the approved
 // takedown date is December 29, 2026 in America/Los_Angeles.
 const archiveDate = new Intl.DateTimeFormat("en-US", {
@@ -33,15 +36,14 @@ export type ArchiveDecisionInput = {
   signedIn: boolean;
   isAdmin: boolean;
   status: string;
+  position: string;
   revision: string;
   currentRevision: string;
-  evidence: string;
-  confirmed: boolean;
+  evidence: unknown;
+  confirmation: unknown;
 };
 
-export function isPublicListing(status: string) {
-  return status === PUBLIC_STATUS;
-}
+export const publicJobFilter = { status: PUBLIC_STATUS } as const;
 
 export function showArchivedLink(count: number) {
   return count > 0;
@@ -64,9 +66,13 @@ export function decideArchive(input: ArchiveDecisionInput):
   if (!input.revision || input.revision !== input.currentRevision || Number.isNaN(Date.parse(input.revision))) {
     return { ok: false, error: "This listing changed. Reload it." };
   }
-  if (!input.confirmed) return { ok: false, error: "Confirm the application is closed." };
-  const evidence = input.evidence.trim();
-  if (evidence.length < 12 || evidence.length > 2000) return { ok: false, error: "Add what showed it was closed." };
+  if (typeof input.confirmation !== "string" || input.confirmation !== input.position) {
+    return { ok: false, error: "Confirm this role is closed." };
+  }
+  if (typeof input.evidence !== "string" || input.evidence.length < 12 || input.evidence.length > 2000) {
+    return { ok: false, error: "Add what showed it was closed." };
+  }
+  if (input.evidence.trim().length < 12) return { ok: false, error: "Add what showed it was closed." };
   return { ok: true };
 }
 
@@ -81,7 +87,12 @@ export function archiveWrite(evidence: string, at: Date) {
 }
 
 export function canCreateBookmark(status: string | null | undefined) {
-  return status !== "ARCHIVED";
+  return status === "APPROVED";
+}
+
+export function hideArchiveReason<T extends { archiveReason?: string | null }>(job: T) {
+  const { archiveReason: _reason, ...rest } = job;
+  return rest;
 }
 
 export type ArchiveSummary = {
@@ -146,7 +157,7 @@ export function posterListing(job: {
   contactUrl: string | null;
 }) {
   if (job.status === "ARCHIVED") {
-    return { label: "Archived", reviewer: null, rejectionReason: null, contactUrl: null, apply: false };
+    return { label: "Archived", reviewer: null, rejectionReason: null, contactUrl: null, showContact: false };
   }
   if (job.status === "REJECTED") {
     return {
@@ -154,7 +165,7 @@ export function posterListing(job: {
       reviewer: job.reviewerName,
       rejectionReason: job.rejectionReason,
       contactUrl: job.contactUrl,
-      apply: false,
+      showContact: true,
     };
   }
   const label = job.status === "APPROVED" ? "Approved" : "In review";
@@ -163,20 +174,41 @@ export function posterListing(job: {
     reviewer: job.status === "PENDING" ? null : job.reviewerName,
     rejectionReason: null,
     contactUrl: job.contactUrl,
-    apply: false,
+    showContact: true,
   };
 }
 
 export {
-  applicationUrls, closureIsDirect, conversionSql, conversionWriteAllowed, planConversion, rollbackSql,
+  applicationUrls, closureIsDirect, conversionSql, planConversion, prepareConversion, rollbackSql,
 } from "./archiveConversion.ts";
-export type { ClosureReading, ConversionRow, PlannedConversion } from "./archiveConversion.ts";
+export type { ClosureReading, ConversionInput, ConversionRow, ConversionVersions, PlannedConversion } from "./archiveConversion.ts";
 
 export function savedListShape(approved: number, archived: number) {
   return {
     showApproved: approved > 0,
     showArchived: archived > 0,
     showEmpty: approved === 0 && archived === 0,
-    showArchiveFiller: false,
   };
+}
+
+export function matchingArchives(rows: ArchiveSummary[], search: {
+  q: string;
+  loc: ReadonlySet<string>;
+  type: ReadonlySet<string>;
+  tags: ReadonlySet<string>;
+  focus: ReadonlySet<string>;
+  shortlist: readonly string[] | null;
+}) {
+  const allowed = search.shortlist ? new Set(search.shortlist) : null;
+  return rows.filter(row => {
+    if (allowed && !allowed.has(row.id)) return false;
+    if (search.type.size || search.tags.size) return false;
+    if (search.loc.size && ![...search.loc].some(token => atLocation({ location: row.location, tags: [] }, token))) return false;
+    if (search.focus.size) {
+      const matches = classify({ position: row.position, tags: [] });
+      if (!roles.some(role => search.focus.has(role) && matches[role])) return false;
+    }
+    const text = [row.position, row.company, row.location].join(" ").toLowerCase();
+    return queryMatches({ location: row.location, tags: [] }, text, search.q);
+  });
 }

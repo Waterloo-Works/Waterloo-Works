@@ -299,6 +299,9 @@ importers:
       '@content-collections/next':
         specifier: ^0.2.13
         version: 0.2.13(@content-collections/core@0.15.6(typescript@5.9.3))(next@15.5.31(@opentelemetry/api@1.9.1)(@types/node@20.19.19)(react-dom@19.1.10(react@19.1.10))(react@19.1.10))
+      '@electric-sql/pglite':
+        specifier: ^0.6.4
+        version: 0.6.4
       '@eslint/eslintrc':
         specifier: ^3.3.1
         version: 3.3.1
@@ -697,6 +700,9 @@ packages:
 
   '@dotenvx/tooling@1.0.6':
     resolution: {integrity: sha512-d1AhKqlprzjR7+/7YTYbf9lTjeIUxr2WN+gYL5jf9O25wymlVWzuwOujq9IWJOt33sGWcLjr1eswSOmqm4SRMg==}
+
+  '@electric-sql/pglite@0.6.4':
+    resolution: {integrity: sha512-iRuBmkwJ0/vjJ9YQDJC1kk5s1eZI+hiNE9bvLXF7FaO0nvLyYc31l4sek+oDmBkBYz8rJp/XK6gg3SnTdNs0vQ==}
 
   '@emnapi/core@1.5.0':
     resolution: {integrity: sha512-sbP8GzB1WDzacS8fgNPpHlp6C9VZe+SJP3F90W9rLemaQj2PzIuTEl1qDOYQf58YIpyjViI24y9aPWCjEzY2cg==}
@@ -6117,6 +6123,8 @@ snapshots:
       '@dotenvx/tooling': 1.0.6
 
   '@dotenvx/tooling@1.0.6': {}
+
+  '@electric-sql/pglite@0.6.4': {}
 
   '@emnapi/core@1.5.0':
     dependencies:

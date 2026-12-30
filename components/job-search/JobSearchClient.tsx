@@ -17,10 +17,13 @@ import { JobDirectory, type Job } from "./JobDirectory";
 import { JobDetail, type Team } from "./JobDetail";
 import { JobPanesSkeleton } from "./JobSearchSkeleton";
 import { useBookmarkedIds } from "@/hooks/useBookmarks";
+import { ArchiveReadRetry } from "@/components/ArchiveReadRetry";
 import { ArchivedSavedCard } from "@/components/ArchivedSavedCard";
-import type { ArchiveSummary } from "@/lib/jobs/archive";
+import { matchingArchives, type ArchiveSummary } from "@/lib/jobs/archive";
 
-export default function JobSearchClient({ jobs, teams, archived = [] }: { teams: Team[]; jobs: Job[]; archived?: ArchiveSummary[] }) {
+export default function JobSearchClient({ jobs, teams, archived = [], archiveFailed = false }: {
+  teams: Team[]; jobs: Job[]; archived?: ArchiveSummary[]; archiveFailed?: boolean;
+}) {
   const sp = useSearchParams();
   const [isMobile, setIsMobile] = useState<boolean>();
   useEffect(() => {
@@ -151,8 +154,11 @@ export default function JobSearchClient({ jobs, teams, archived = [] }: { teams:
   const detail = displayJob && detailFor(displayJob);
   const filtersActive = !!(filters.type.size || filters.focus.size || filters.loc.size || filters.tags.size);
   const directoryKey = JSON.stringify([tab, shortlist, query, [...filters.focus], [...filters.loc], [...filters.tags], [...filters.type]]);
-  const savedArchive = tab === "saved" ? archived : [];
-  const hideEmptyDirectory = tab === "saved" && !folders.length && savedArchive.length > 0 && !filtersActive && !query;
+  const savedArchive = tab === "saved" ? matchingArchives(archived, {
+    q: query, loc: filters.loc, type: filters.type, tags: filters.tags, focus: filters.focus,
+    shortlist: shortlist === null ? null : parseJobShortlist(shortlist),
+  }) : [];
+  const hideEmptyDirectory = tab === "saved" && !folders.length && savedArchive.length > 0;
   const directory = hideEmptyDirectory ? null : <JobDirectory key={directoryKey}
     folders={folders} bookmarkedIds={bookmarkedIds} selectedId={displayJob?.id}
     onSelect={onListSelect} onClear={clearFilters} onClearQuery={clearQuery}
@@ -160,12 +166,13 @@ export default function JobSearchClient({ jobs, teams, archived = [] }: { teams:
   const archivedList = savedArchive.length > 0 && <div className="grid grid-cols-1 gap-3 px-3 py-3 sm:grid-cols-2">
     {savedArchive.map(job => <ArchivedSavedCard key={job.id} job={job} />)}
   </div>;
+  const companies = new Set([...folders.flat().map(job => job.company), ...savedArchive.map(job => job.company)]);
 
   return (
     <div className="flex h-[calc(100svh-3.5rem)] flex-col lg:h-svh">
       <SearchHeader filters={filters} counts={counts} options={options} availableTags={availableTags}
         onClear={clearFilters} onChange={onChange}
-        resultCount={results.length} companyCount={folders.length} tab={tab} />
+        resultCount={results.length + savedArchive.length} companyCount={companies.size} tab={tab} />
       {shortlist !== null && (
         <div className="flex items-center justify-between gap-4 border-b border-border px-4 py-2 text-sm">
           <span>Job shortlist</span>
@@ -173,14 +180,15 @@ export default function JobSearchClient({ jobs, teams, archived = [] }: { teams:
             onClick={() => onChange({ shortlist: "" })}>Show all jobs</button>
         </div>
       )}
+      {tab === "saved" && archiveFailed && <div className="border-b border-border px-4 py-2"><ArchiveReadRetry /></div>}
       {savedArchive.length > 0 && (
-        <div className={"overflow-y-auto " + (folders.length ? "max-h-72 shrink-0 border-b border-border" : "min-h-0 flex-1")}>{archivedList}</div>
+        <div className="max-h-[min(12rem,35svh)] min-h-0 shrink overflow-y-auto border-b border-border">{archivedList}</div>
       )}
-      {!hideEmptyDirectory && (isMobile !== false || !folders.length) && <div className={"min-h-0 flex-1" + (folders.length ? " md:hidden" : "")}>{directory}</div>}
+      {!hideEmptyDirectory && (isMobile !== false || !folders.length) && <div className={"min-h-32 min-w-0 flex-1" + (folders.length ? " md:hidden" : "")}>{directory}</div>}
       {/* Until hydration tells the layouts apart, a wide screen shows the panes' placeholders, not an empty body. */}
       {isMobile === undefined && folders.length > 0 && <JobPanesSkeleton className="max-md:hidden" />}
       {isMobile === false && folders.length > 0 && (
-        <ResizablePanelGroup direction="horizontal" className="min-h-0 flex-1 bg-background">
+        <ResizablePanelGroup direction="horizontal" className="min-h-32 flex-1 bg-background">
           <ResizablePanel defaultSize={36} minSize={28} maxSize={50} className="min-w-[220px] border-r border-border">
             {directory}
           </ResizablePanel>

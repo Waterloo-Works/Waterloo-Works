@@ -14,10 +14,26 @@ export type ClosureReading = {
   error: boolean;
 };
 
-export function closureIsDirect(reading: ClosureReading, ashbyId: string) {
-  if (reading.error || reading.redirected || reading.body == null) return false;
-  if (!applicationUrls(ashbyId).includes(reading.url)) return false;
-  return reading.body.includes("Job not found");
+const OPEN_LISTING = /<form\b|<input\b|\bapply now\b|\bsubmit application\b/i;
+
+function closurePage(body: string) {
+  if (OPEN_LISTING.test(body)) return false;
+  const line = body.split("\n").map(part => part.trim()).find(Boolean) ?? "";
+  return /^Job not found[.!]?$/i.test(line);
+}
+
+// Every reading of the exact application must be that closure page. One open form, a redirect,
+// an error, or the phrase buried in other text rejects the set.
+export function closureIsDirect(readings: ClosureReading[], ashbyId: string) {
+  const urls = applicationUrls(ashbyId);
+  return urls.every(url => {
+    const relevant = readings.filter(reading => reading.url === url);
+    if (!relevant.length) return false;
+    return relevant.every(reading => {
+      if (reading.error || reading.redirected || reading.body == null) return false;
+      return closurePage(reading.body);
+    });
+  });
 }
 
 export type ConversionRow = {
@@ -39,6 +55,19 @@ export type PlannedConversion = {
   rollback: string;
 };
 
+export type ConversionVersions = {
+  convertedAt: string;
+  rolledBackAt: string;
+};
+
+const STAMP = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}$/;
+
+export function conversionVersions(versions: ConversionVersions) {
+  if (!STAMP.test(versions.convertedAt) || !STAMP.test(versions.rolledBackAt)) return false;
+  if (versions.convertedAt === TAKEDOWN_TIMESTAMP || versions.convertedAt === versions.rolledBackAt) return false;
+  return true;
+}
+
 function sqlString(value: string) {
   return "'" + value.replaceAll("'", "''") + "'";
 }
@@ -56,9 +85,10 @@ WHERE j.id = ${sqlString(target.id)}
 RETURNING j.id, j.position, j.status, j."archivedAt", j."updatedAt";`;
 }
 
-export function conversionSql(target: typeof MECKA_TARGETS[number]) {
+export function conversionSql(target: typeof MECKA_TARGETS[number], versions: ConversionVersions) {
   return targetSql(target, `status = 'ARCHIVED',
     "archivedAt" = timestamp ${sqlString(TAKEDOWN_TIMESTAMP)},
+    "updatedAt" = timestamp ${sqlString(versions.convertedAt)},
     "archiveReason" = ${sqlString(CLOSURE_EVIDENCE)},
     "rejectionReason" = NULL,
     "reviewedBy" = NULL`, `AND j."updatedAt" = timestamp ${sqlString(TAKEDOWN_TIMESTAMP)}
@@ -69,12 +99,14 @@ export function conversionSql(target: typeof MECKA_TARGETS[number]) {
   AND j."archiveReason" IS NULL`);
 }
 
-export function rollbackSql(target: typeof MECKA_TARGETS[number]) {
+export function rollbackSql(target: typeof MECKA_TARGETS[number], versions: ConversionVersions) {
   return targetSql(target, `status = 'REJECTED',
     "rejectionReason" = ${sqlString(ORIGINAL_REJECTION)},
     "reviewedBy" = NULL,
     "archivedAt" = NULL,
-    "archiveReason" = NULL`, `AND j.status = 'ARCHIVED'
+    "archiveReason" = NULL,
+    "updatedAt" = timestamp ${sqlString(versions.rolledBackAt)}`, `AND j.status = 'ARCHIVED'
+  AND j."updatedAt" = timestamp ${sqlString(versions.convertedAt)}
   AND j."archivedAt" = timestamp ${sqlString(TAKEDOWN_TIMESTAMP)}
   AND j."archiveReason" = ${sqlString(CLOSURE_EVIDENCE)}
   AND j."rejectionReason" IS NULL
@@ -94,13 +126,17 @@ function mismatch(row: ConversionRow, target: typeof MECKA_TARGETS[number]) {
   return null;
 }
 
-export function planConversion(rows: ConversionRow[], readings: ClosureReading[]) {
+export function planConversion(rows: ConversionRow[], readings: ClosureReading[], versions: ConversionVersions) {
   const convert: PlannedConversion[] = [];
   const skipped: { id: string; reason: string }[] = [];
   for (const row of rows) {
     if (!MECKA_TARGETS.some(target => target.id === row.id)) {
       skipped.push({ id: row.id, reason: row.position === EXCLUDED_TITLE ? "excluded" : "not a target" });
     }
+  }
+  if (!conversionVersions(versions)) {
+    for (const target of MECKA_TARGETS) skipped.push({ id: target.id, reason: "version" });
+    return { convert, skipped };
   }
   for (const target of MECKA_TARGETS) {
     const row = rows.find(item => item.id === target.id);
@@ -113,16 +149,28 @@ export function planConversion(rows: ConversionRow[], readings: ClosureReading[]
       skipped.push({ id: target.id, reason });
       continue;
     }
-    const reading = readings.find(item => applicationUrls(target.ashbyId).includes(item.url));
-    if (!reading || !closureIsDirect(reading, target.ashbyId)) {
+    if (!closureIsDirect(readings, target.ashbyId)) {
       skipped.push({ id: target.id, reason: "closure" });
       continue;
     }
-    convert.push({ id: target.id, title: target.title, sql: conversionSql(target), rollback: rollbackSql(target) });
+    convert.push({
+      id: target.id, title: target.title,
+      sql: conversionSql(target, versions), rollback: rollbackSql(target, versions),
+    });
   }
   return { convert, skipped };
 }
 
-export function conversionWriteAllowed(consent: { readersReady: boolean; liveWrite: boolean }) {
-  return consent.readersReady === true && consent.liveWrite === true;
+export type ConversionInput = {
+  rows: ConversionRow[];
+  readings: ClosureReading[];
+  convertedAt: string;
+  rolledBackAt: string;
+};
+
+export function prepareConversion(input: ConversionInput) {
+  const plan = planConversion(input.rows, input.readings, {
+    convertedAt: input.convertedAt, rolledBackAt: input.rolledBackAt,
+  });
+  return { statements: plan.convert, skipped: plan.skipped };
 }

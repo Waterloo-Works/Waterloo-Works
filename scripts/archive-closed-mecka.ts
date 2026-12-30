@@ -1,34 +1,30 @@
-import { MECKA_TARGETS } from "../lib/jobs/archive.ts";
-import { conversionSql, conversionWriteAllowed, planConversion, rollbackSql, type ClosureReading, type ConversionRow } from "../lib/jobs/archiveConversion.ts";
+import { readFileSync } from "node:fs";
+import { prepareConversion, type ConversionInput } from "../lib/jobs/archiveConversion.ts";
 
-// Prepared conversion for the two closed Mecka AI listings. It never reads DATABASE_URL.
-// A write needs readers on both sites and a separate live consent, then an explicit database
-// address passed by the operator. This file does not open a connection.
+// Read-only preparation for the two closed Mecka AI listings. It reads JSON from stdin and
+// prints statements only for rows that still match and whose application readings all show
+// "Job not found". It never opens a database connection. A mismatch is reported and omitted.
+// Run a printed statement only after both sites can read ARCHIVED, and keep its returned
+// updatedAt for the paired rollback.
 
-export function conversionEntry(env: Record<string, string | undefined>) {
-  const allowed = conversionWriteAllowed({
-    readersReady: env.ARCHIVE_READERS_READY === "1",
-    liveWrite: env.ARCHIVE_LIVE_CONSENT === "1",
-  });
-  if (!allowed) return { wrote: false as const, reason: "consent" };
-  if (!env.ARCHIVE_DATABASE_URL) return { wrote: false as const, reason: "database" };
-  return { wrote: false as const, reason: "not run from this entry" };
+function isInput(value: unknown): value is ConversionInput {
+  if (!value || typeof value !== "object") return false;
+  const input = value as ConversionInput;
+  return Array.isArray(input.rows) && Array.isArray(input.readings)
+    && typeof input.convertedAt === "string" && typeof input.rolledBackAt === "string";
 }
 
-export function describePlan(rows: ConversionRow[], readings: ClosureReading[]) {
-  return planConversion(rows, readings);
-}
-
-export function preparedStatements() {
-  return MECKA_TARGETS.map(target => ({
-    id: target.id,
-    title: target.title,
-    sql: conversionSql(target),
-    rollback: rollbackSql(target),
-  }));
+export function conversionFromStdin(text: string) {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return { statements: [], skipped: [], error: "input" };
+  }
+  if (!isInput(parsed)) return { statements: [], skipped: [], error: "input" };
+  return { ...prepareConversion(parsed), error: undefined };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const result = conversionEntry(process.env);
-  console.log(result.wrote ? "Wrote archived values." : "No write. " + result.reason + ".");
+  process.stdout.write(JSON.stringify(conversionFromStdin(readFileSync(0, "utf8"))) + "\n");
 }

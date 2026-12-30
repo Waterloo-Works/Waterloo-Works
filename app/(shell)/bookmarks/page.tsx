@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { getSavedJobIds } from "@/app/actions/bookmarks";
 import { getJobs } from "@/app/actions/jobs";
+import { ArchiveReadRetry } from "@/components/ArchiveReadRetry";
 import { ArchivedSavedCard } from "@/components/ArchivedSavedCard";
 import FaviconImage from "@/components/FaviconImage";
 import { SavedListSkeleton } from "@/components/PageSkeletons";
@@ -30,12 +31,13 @@ async function SavedList() {
   if (!ids) return <SavedSignedOut />;
   const [all, archived] = await Promise.all([
     ids.size ? getJobs() : Promise.resolve([]),
-    privateArchivedBookmarks().catch(() => []),
+    privateArchivedBookmarks(),
   ]);
   const jobs = all.filter((j) => ids.has(j.id));
-  const shape = savedListShape(jobs.length, archived.length);
+  const archivedJobs = archived.ok ? archived.jobs : [];
+  const shape = savedListShape(jobs.length, archivedJobs.length);
 
-  if (shape.showEmpty) {
+  if (archived.ok && shape.showEmpty) {
     return (
       <div className="text-center py-20">
         <h3 className="font-header text-xl text-foreground mb-2">No saved jobs yet</h3>
@@ -48,10 +50,12 @@ async function SavedList() {
   }
 
   return (
-    // grid-cols-1 lets the phone column shrink below the longest company name, which truncates.
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 xl:gap-4">
-      {jobs.map(job => <SavedJobCard key={job.id} job={job} />)}
-      {archived.map(job => <ArchivedSavedCard key={job.id} job={job} />)}
+    <div className="space-y-4">
+      {!archived.ok && <ArchiveReadRetry />}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 xl:gap-4">
+        {shape.showApproved && jobs.map(job => <SavedJobCard key={job.id} job={job} />)}
+        {shape.showArchived && archivedJobs.map(job => <ArchivedSavedCard key={job.id} job={job} />)}
+      </div>
     </div>
   );
 }

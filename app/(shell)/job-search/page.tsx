@@ -38,8 +38,8 @@ async function JobSearchContent({ searchParams }: { searchParams: Props["searchP
   const [jobs, teams, archived] = await Promise.all([
     searchDirectory().catch(() => null),
     publicCompanies().catch(() => []),
-    savedTab(params.tab) ? privateArchivedBookmarks().catch(() => []) : Promise.resolve([]),
+    savedTab(params.tab) ? privateArchivedBookmarks() : Promise.resolve({ ok: true as const, jobs: [] }),
   ]);
   if (!jobs) return <p role="alert" className="p-8">Jobs are temporarily unavailable. Please refresh in a moment.</p>;
-  return <JobSearchClient teams={teams.map(({name, summary, slug}) => ({name, summary, slug}))} jobs={jobs} archived={archived} />;
+  return <JobSearchClient teams={teams.map(({name, summary, slug}) => ({name, summary, slug}))} jobs={jobs} archived={archived.ok ? archived.jobs : []} archiveFailed={!archived.ok} />;
 }

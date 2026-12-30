@@ -2,6 +2,7 @@
 
 import { prisma } from "@/utils/prisma";
 import { createClient } from "@/utils/supabase/server";
+import { Prisma } from "@prisma/client";
 import { canCreateBookmark } from "@/lib/jobs/archive";
 
 type BookmarkModel = {
@@ -10,6 +11,33 @@ type BookmarkModel = {
   create(args: { data: { userId: string; jobId: string } }): Promise<unknown>;
   findMany(args: { where: { userId: string }; select: { jobId: true } }): Promise<{ jobId: string }[]>;
 };
+
+async function saveApprovedBookmark(userId: string, jobId: string) {
+  try {
+    await prisma.$transaction(async (tx) => {
+      const locked = await tx.$queryRaw<Array<{ status: string }>>`
+        SELECT status::text AS status FROM public."Job" WHERE id = ${jobId} FOR UPDATE
+      `;
+      if (!canCreateBookmark(locked.length === 1 ? locked[0].status : null)) throw new Error("unavailable");
+      await tx.bookmark.create({ data: { userId, jobId } });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function removeBookmark(jobId: string) {
+  try {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return { success: false, error: "Not authenticated" } as const;
+    await prisma.bookmark.deleteMany({ where: { userId: user.id, jobId } });
+    return { success: true, bookmarked: false } as const;
+  } catch {
+    return { success: false, error: "Could not update bookmark" } as const;
+  }
+}
 
 export async function toggleBookmark(jobId: string) {
   try {
@@ -31,9 +59,8 @@ export async function toggleBookmark(jobId: string) {
       await models.bookmark.delete({ where: { id: existing.id } });
       return { success: true, bookmarked: false } as const;
     }
-    const job = await prisma.job.findUnique({ where: { id: jobId }, select: { status: true } });
-    if (!canCreateBookmark(job?.status)) return { success: false, error: "Could not save this job." } as const;
-    await models.bookmark.create({ data: { userId: user.id, jobId } });
+    const saved = await saveApprovedBookmark(user.id, jobId);
+    if (!saved) return { success: false, error: "Could not save this job." } as const;
     return { success: true, bookmarked: true } as const;
   } catch (e: unknown) {
     return { success: false, error: "Server error updating bookmark" } as const;
