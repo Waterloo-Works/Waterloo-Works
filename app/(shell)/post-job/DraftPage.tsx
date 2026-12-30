@@ -30,7 +30,7 @@ export default async function DraftPage({ path }: { path: string }) {
       : <section className="mt-8 space-y-3">
           <p className="text-pretty text-sm text-muted-foreground">
             {access.role === "denied"
-              ? "No listed company matches this email. Use your work account or ask a Waterloo admin."
+              ? "Use a verified work account, or ask a Waterloo admin."
               : "Use a verified email at your company’s domain."}
           </p>
           <Link href={"/login?next=" + path} prefetch={false}
