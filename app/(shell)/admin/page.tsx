@@ -9,6 +9,7 @@ import ApprovalButtons from "./ApprovalButtons";
 import { visibleAttachments } from "@/lib/postings/attachments";
 import { formatEmploymentType } from "@/lib/formatEmploymentType";
 import { timeAgo } from "@/lib/timeAgo";
+import { paySelect, payReview, payText, publicPay } from "@/lib/postings/pay";
 
 export default async function AdminPage() {
   const supabase = await createClient();
@@ -27,7 +28,7 @@ export default async function AdminPage() {
     select: {
       id: true, position: true, company: true, companyUrl: true,
       contact: true, contactUrl: true, location: true, employmentType: true,
-      salaryMin: true, salaryMax: true, notes: true, voiceNoteUrl: true,
+      ...paySelect, notes: true, voiceNoteUrl: true,
       createdAt: true, updatedAt: true,
       attachments: { select: { id: true, name: true }, orderBy: { name: "asc" } },
       poster: { select: { fullName: true, email: true } },
@@ -45,7 +46,7 @@ export default async function AdminPage() {
         <div>
           <h2 className="text-xl font-header font-semibold text-foreground mb-4">Pending Submissions ({pendingJobs.length})</h2>
           <div className="space-y-4">
-            {pendingJobs.map((job) => (
+            {pendingJobs.map(publicPay).map((job) => (
               <div key={job.id} className="rounded-2xl bg-card p-6 ring-1 ring-border shadow-sm">
                 <div className="space-y-4">
                   <div className="flex flex-col items-start gap-2 sm:flex-row sm:justify-between sm:gap-4">
@@ -91,22 +92,15 @@ export default async function AdminPage() {
                       <div className="text-foreground">{formatEmploymentType(job.employmentType)}</div>
                     </div>
 
-                    {(job.salaryMin || job.salaryMax) && (
+                    {payText(job) && (
                       <div>
-                        <div className="text-sm text-muted-foreground mb-1">Salary Range</div>
-                        <div className="text-foreground">
-                          {job.salaryMin && job.salaryMax
-                            ? `${job.salaryMin} - ${job.salaryMax}`
-                            : job.salaryMin
-                            ? `${job.salaryMin}+`
-                            : job.salaryMax
-                            ? `Up to ${job.salaryMax}`
-                            : null}
-                        </div>
+                        <div className="text-sm text-muted-foreground mb-1">Pay</div>
+                        <div className="break-words text-foreground">{payText(job)}</div>
                       </div>
                     )}
                   </div>
 
+                    {payReview(job) && <p className="text-sm font-medium text-amber-900 dark:text-amber-200">{payReview(job)}</p>}
                     {job.notes && <p className="whitespace-pre-wrap text-sm">{job.notes}</p>}
                     <JobAttachmentLinks files={visibleAttachments(job.attachments, process.env.SUPABASE_SECRET_KEY)} />
                     {job.voiceNoteUrl && (

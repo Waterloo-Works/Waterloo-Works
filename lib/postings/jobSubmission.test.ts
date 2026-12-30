@@ -8,7 +8,8 @@ import { readJobSubmission } from "./jobSubmission.ts";
 const fields = {
   company: "Maple Studio", companyUrl: "https://studio.example", position: "Product Designer",
   contact: "Design team", contactUrl: "mailto:design@studio.example", location: "Waterloo, ON",
-  employmentType: "FULL_TIME", salaryMin: "", salaryMax: "", notes: "Design tools for students.",
+  employmentType: "FULL_TIME", salaryMin: "", salaryMax: "", cash: null, equity: null,
+  notes: "Design tools for students.",
 };
 const logo = new File([readFileSync("public/gooselogo.png")], "Logo.png", { type: "image/png" });
 const banner = new File([readFileSync("public/banner.png")], "Studio banner.png", { type: "image/png" });

@@ -1,5 +1,6 @@
 import { systemEvidence, type CorePick } from "./core.ts";
 import { cleanText } from "./parse.ts";
+import { payText, type Pay } from "./pay.ts";
 import { production, markdownUrl } from "./links.ts";
 import { formatEmploymentType } from "../formatEmploymentType.ts";
 import { referred } from "../referral.ts";
@@ -7,8 +8,8 @@ import { jobIdPattern } from "../mcp/jobLinks.ts";
 
 export type PublicJob = {
   id: string; position: string; company: string; employmentType: string; tags: string[];
-  createdAt: Date; location: string; salaryMin: string | null; salaryMax: string | null;
-};
+  createdAt: Date; location: string;
+} & Pay;
 type Description = { body: string; fetched?: string; source?: string };
 import { startsWord } from "../search/words.ts";
 const normal = (s: string) => s.normalize("NFKC").toLowerCase().replace(/\s+/gu, " ").trim();
@@ -28,7 +29,9 @@ export function renderJob(job: PublicJob, doc: Description) {
     ["Company", company], ["Location", cleanText(job.location)],
     ["Type", cleanText(formatEmploymentType(job.employmentType))],
     ["Tags", job.tags.map(cleanText).filter(Boolean).join(", ")],
-    ["Salary minimum", cleanText(job.salaryMin || "")], ["Salary maximum", cleanText(job.salaryMax || "")],
+    ...(job.cash || job.equity ? [["Pay", cleanText(payText(job)!)]] : [
+      ["Salary minimum", cleanText(job.salaryMin || "")], ["Salary maximum", cleanText(job.salaryMax || "")],
+    ]),
     ["Listed on Waterloo", job.createdAt.toISOString().slice(0, 10)],
     ["Source retrieved", doc.fetched?.slice(0, 10)], ["Job ID", job.id],
   ];

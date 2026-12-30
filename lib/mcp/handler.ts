@@ -1,4 +1,5 @@
 import { markdownUrl } from "../postings/links.ts";
+import { payText } from "../postings/pay.ts";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { CfWorkerJsonSchemaValidator } from "@modelcontextprotocol/server/validators/cf-worker";
 import { z } from "zod";
@@ -115,6 +116,9 @@ function listing(baseUrl: string, job: CatalogJob) {
     employmentType: job.employmentType,
     salaryMin: job.salaryMin,
     salaryMax: job.salaryMax,
+    pay: payText(job),
+    cash: job.cash ?? null,
+    equity: job.equity ?? null,
     tags: job.tags,
     postedAt: job.createdAt.toISOString(),
     url: jobSearchUrl(baseUrl, "selected", job.id), markdownUrl: markdownUrl(job.id),
