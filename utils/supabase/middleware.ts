@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { readSupabasePublicEnv, authCookieOptions } from '@/utils/supabase/env'
+import { visitorAuth } from '@/utils/supabase/visitorAuth'
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
@@ -14,14 +15,17 @@ export async function updateSession(request: NextRequest) {
     return supabaseResponse
   }
 
+  const visitor = visitorAuth(request.headers.get('cf-connecting-ip'))
+
   // With Fluid compute, don't put this client in a global environment
   // variable. Always create a new one on each request.
   const supabase = createServerClient(
     supabaseEnv.url,
     supabaseEnv.anonKey,
     {
+      global: { fetch: visitor.fetch },
       cookieOptions: authCookieOptions(supabaseEnv.url),
-      cookies: {
+      cookies: visitor.cookies({
         getAll() {
           return request.cookies.getAll()
         },
@@ -34,7 +38,7 @@ export async function updateSession(request: NextRequest) {
             supabaseResponse.cookies.set(name, value, options)
           )
         },
-      },
+      }),
     }
   )
 
