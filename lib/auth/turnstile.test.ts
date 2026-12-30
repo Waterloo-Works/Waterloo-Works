@@ -2,8 +2,9 @@ import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { appCheckSecret, tokenPasses } from "./turnstile.ts";
 
-// Source: a stranger's sign-in code requests must not use up a limit everyone shares, so the app refuses a request
-// without a solved Turnstile check itself. The replies are siteverify's own, read with Cloudflare's test secrets.
+// Source: a stranger's sign-in code requests must not use up a limit everyone shares, so an app holding both
+// secrets refuses a request without a solved check itself. The replies are siteverify's own, read with Cloudflare's
+// test secrets.
 const accepted = '{"challenge_ts":"2026-12-29T18:22:21.241Z","error-codes":[],"hostname":"example.com","metadata":{"result_with_testing_key":true},"success":true}';
 const refused = '{"error-codes":["invalid-input-response"],"success":false,"messages":[],"metadata":{"result_with_testing_key":true}}';
 const spent = '{"error-codes":["timeout-or-duplicate"],"success":false,"messages":[],"metadata":{"result_with_testing_key":true}}';
@@ -49,8 +50,9 @@ test("a wrong widget secret is logged, since it refuses everyone", async t => {
   assert.doesNotMatch(String(log.mock.calls[0].arguments), /old-widget-secret/);
 });
 
-// A secret key makes Supabase Auth skip its captcha. If the app sent with one but checked nothing, anyone could
-// send codes without a check; if it checked and then sent with the public key, the spent token would refuse everyone.
+// With both keys the app checks the token and then calls as the secret key, so Supabase Auth skips its own check
+// (signInCall.ts). A check without the Supabase key would spend the token before a call as the public key, which
+// would refuse everyone once Supabase's captcha is on.
 test("the app checks tokens only when it also holds the Supabase secret key", () => {
   const both = { SUPABASE_SECRET_KEY: "sb_secret_example", TURNSTILE_SECRET_KEY: "widget-secret" };
   assert.equal(appCheckSecret(both), "widget-secret");
