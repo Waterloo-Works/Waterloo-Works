@@ -7,19 +7,28 @@ import { saveOrSignOut } from "@/lib/auth/account";
 import { chargeCodeRequest } from "@/lib/auth/codeLimits";
 import { chargeOutcome } from "@/lib/auth/codeRequest";
 import { requesterOf } from "@/lib/auth/requester";
+import { createSignInClient } from "@/lib/auth/signInClient";
+import { appCheckSecret, tokenPasses } from "@/lib/auth/turnstile";
 import { prisma } from "@/utils/prisma";
 import { createClient } from "@/utils/supabase/server";
+
+async function currentRequester() {
+  return requesterOf((await headers()).get("cf-connecting-ip"));
+}
 
 export async function requestLoginCode(address: string, captchaToken: string | undefined): Promise<"sent" | "limited" | "failed"> {
   const parsed = z.string().trim().email().max(254).safeParse(address);
   if (!parsed.success || !z.string().min(1).max(2048).optional().safeParse(captchaToken).success) return "failed";
-  const requester = requesterOf((await headers()).get("cf-connecting-ip"));
+  const requester = await currentRequester();
+  const checkSecret = appCheckSecret(process.env);
+  // Before any charge, so a request without a solved check uses up nobody's limit, here or at Supabase Auth.
+  if (checkSecret && !(await tokenPasses(checkSecret, captchaToken))) return "failed";
   try {
     await prisma.$transaction(tx => chargeCodeRequest(tx, requester, parsed.data));
   } catch (err) {
     return chargeOutcome(err);
   }
-  const client = await createClient();
+  const client = checkSecret ? await createSignInClient(requester) : await createClient();
   const { error } = await client.auth.signInWithOtp({ email: parsed.data, options: { captchaToken } });
   if (!error) return "sent";
   // Supabase Auth answers 429 for its own email limits and for the mail hook's limit.
@@ -28,7 +37,7 @@ export async function requestLoginCode(address: string, captchaToken: string | u
 
 export async function confirmLoginCode(address: string, code: string): Promise<"signed-in" | "wrong" | "failed"> {
   if (!z.string().trim().email().max(254).safeParse(address).success || !/^\d{8}$/.test(code)) return "wrong";
-  const client = await createClient();
+  const client = await createSignInClient(await currentRequester());
   const { data, error } = await client.auth.verifyOtp({ email: address.trim(), token: code, type: "email" });
   // A lost reply, a rate limit or a server error leaves the outcome unknown and says nothing about the digits, so they
   // stay for another try; Supabase Auth still decides whether that try is accepted.

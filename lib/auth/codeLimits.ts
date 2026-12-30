@@ -3,8 +3,8 @@ import type { Prisma } from "@prisma/client";
 import { codeBuckets } from "@/lib/auth/codeRequest";
 import { charge, hash } from "@/lib/directory/server";
 
-// The sign-in page limits codes per requester before asking Supabase for one. The mail hook cannot:
-// Supabase reports its own caller's address, which for the sign-in page is the Worker, shared by everyone.
+// The sign-in page limits codes per requester before asking Supabase for one. The mail hook cannot be relied on to:
+// Supabase reports the visitor's address only while the Worker forwards it (signInClient.ts), and otherwise the Worker's, shared by everyone.
 // A pass lets the hook send that code without drawing on the budget for mail nobody asked for through the page.
 export async function chargeCodeRequest(tx: Prisma.TransactionClient, requester: string, address: string) {
   const to = address.toLowerCase();

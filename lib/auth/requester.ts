@@ -13,3 +13,8 @@ export function requesterOf(ip: string | null): string {
     : [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right];
   return groups.slice(0, 4).map(g => g.replace(/^0+(?=.)/, "")).join(":") + "::/64";
 }
+
+/** A requester as a plain IP address, its /64's first address for IPv6; nothing when the address is not known. */
+export function requesterAddress(requester: string): string | undefined {
+  return requester === "unknown" ? undefined : requester.replace(/\/64$/, "");
+}
