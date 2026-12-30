@@ -150,10 +150,11 @@ function ashby(board: string, id: string): Provider {
       const jobs = record(data).jobs;
       if (!Array.isArray(jobs)) throw new ImportError("unreadable");
       const matches = list(jobs).filter(row => row.id === id);
-      if (!matches.length) throw new ImportError("closed");
+      // The public board leaves out roles that still take applications by link, so missing or unlisted is not closed.
+      if (!matches.length) throw new ImportError("unlisted");
       const [job] = matches;
       if (matches.length > 1 || job.jobUrl !== page) throw new ImportError("mismatch");
-      if (job.isListed !== true) throw new ImportError("closed");
+      if (job.isListed !== true) throw new ImportError("unlisted");
       const name = title(job.title);
       const description = descriptionMarkdown(string(job.descriptionHtml), true) || undefined;
       return {

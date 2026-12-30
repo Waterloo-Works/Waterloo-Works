@@ -12,7 +12,7 @@ const url = "https://jobs.ashbyhq.com/board/" + id;
 const row = {
   id, company: "Example", position: "Hardware Intern", contactUrl: url, notes: null,
   location: "Toronto", employmentType: "INTERNSHIP", tags: ["Sensing"],
-  salaryMin: null, salaryMax: null, createdAt: new Date("2026-10-01"),
+  reviewedBy: null, salaryMin: null, salaryMax: null, createdAt: new Date("2026-10-01"),
   postedBy: "private-user", contact: "not for bots", voiceNoteUrl: "private-voice",
 };
 
@@ -83,6 +83,17 @@ test("cached descriptions never supply a new job, a changed source or a confirme
   assert.equal((await readDescriptions([row],cache,absent,now+90_000_000))[0].body,"");
   const local = {...row,contactUrl:null,notes:"<h3>Requirements</h3><p>Linux</p>"};
   assert.equal((await readDescriptions([local],cache,absent,now))[0].body, "## Requirements\n\nLinux");
+});
+
+// Intent: the reviewed description is what the public reads. A form import links the role's board page.
+test("board text never replaces notes a reviewer approved, edited or cleared", async () => {
+  const board = async () => ({ docs: { [id]: { source:url, title:row.position, company:row.company, body:"Board text", fetched:new Date().toISOString() } }, failed:new Set<string>() });
+  assert.equal((await readDescriptions([{...row,notes:"Reviewed words",reviewedBy:"admin-1"}],{},board))[0].body, "Reviewed words");
+  assert.equal((await readDescriptions([{...row,notes:"",reviewedBy:"admin-1"}],{},board))[0].body, "");
+  // Catalog rows have no reviewer, and token submissions no notes.
+  for (const other of [{notes:"Catalog words"}, {notes:null,reviewedBy:"admin-1"}]) {
+    assert.equal((await readDescriptions([{...row,...other}],{},board))[0].body, "Board text");
+  }
 });
 
 test("keywords use real word boundaries and descriptions participate in multi-term searches", () => {

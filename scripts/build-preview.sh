@@ -23,6 +23,17 @@ export NEXT_PUBLIC_TURNSTILE_SITE_KEY=0x4AAAAAAHGV5UVI5Zp1_DLN
 export DATABASE_URL=postgresql://localhost:1/unused
 export DIRECT_URL=postgresql://localhost:1/unused
 
+# next.config.ts stamps asset URLs with dpl=<release>. Builds started from a
+# deploy hook or by hand get the branch name in WORKERS_CI_COMMIT_SHA, so take
+# the commit from the clone instead; push builds already carry a full SHA.
+if [ -z "${WATERLOO_RELEASE:-}" ] && ! [[ "${WORKERS_CI_COMMIT_SHA:-}" =~ ^[0-9a-f]{40}$ ]]; then
+  if release="$(git rev-parse HEAD 2>/dev/null)"; then
+    export WATERLOO_RELEASE="$release"
+  else
+    echo "build-preview: no commit SHA available; assets carry dpl=${WORKERS_CI_COMMIT_SHA:-none}." >&2
+  fi
+fi
+
 pnpm exec opennextjs-cloudflare build --config wrangler.preview.jsonc
 # The flag lets a Node 22 older than 22.18 import the TypeScript draft settings.
 node --experimental-strip-types scripts/preview-draft-docs.mjs

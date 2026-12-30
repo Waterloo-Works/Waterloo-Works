@@ -18,7 +18,7 @@ type Props = {
   equity: boolean;
   onEquity: (offered: boolean) => void;
   // Called after the slider writes into an input, which raises no input event there.
-  onSlide: () => void;
+  onSlide: (name: keyof JobValues) => void;
   // Spread onto the example amounts so the first focus selects them.
   example: (name: "salaryMin" | "salaryMax") => React.ComponentProps<"input">;
 };
@@ -43,7 +43,7 @@ export function PayFields(props: Props) {
 
   function write(name: keyof JobValues, text: string) {
     element(`[name="${name}"]`)!.value = text;
-    onSlide();
+    onSlide(name);
   }
   const period = values.period === "HOUR" ? "HOUR" : "YEAR";
 

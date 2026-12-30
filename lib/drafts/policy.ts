@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { kinds } from "../listings.ts";
+import { cashSchema, equitySchema } from "../postings/pay.ts";
 
 export type Employer = { name: string; website: string; careersUrl: string | null };
 type Identity = { email?: string; email_confirmed_at?: string | null; is_anonymous?: boolean };
@@ -39,6 +40,7 @@ const link = z.string().trim().max(500).regex(/^https:\/\/[a-z\d.-]+(?:\/[a-z\d.
 const base = z.strictObject({
   company: plain(2, 90), companyUrl: link, position: plain(4, 100), employmentType: z.enum(kinds),
   location: plain(2, 100), applyUrl: link.optional(), applyByEmail: z.literal(true).optional(), responsibility: detail, requirement: detail,
+  cash: cashSchema.optional(), equity: equitySchema.optional(),
 });
 const shape = base.refine(d => Boolean(d.applyUrl) !== Boolean(d.applyByEmail), { path: ["applyUrl"] });
 export type Draft = z.infer<typeof shape>;
@@ -47,6 +49,15 @@ export function validInbox(email: string, website: string) {
   const domain = websiteDomain(website);
   return !!domain && email.length <= 254 && z.email().safeParse(email).success &&
     email.split("@")[1].toLowerCase() === domain;
+}
+
+// A reply sets the object in a code block among prose. Only the object is read, so the rest never leaves the tab.
+export function readReply(reply: string): unknown {
+  const blocks = [...reply.matchAll(/```[^\n]*\n([\s\S]*?)```/g)];
+  if (blocks.length === 1) return JSON.parse(blocks[0][1]);
+  // Whole first: cutting at the braces would unwrap a list of drafts into one.
+  try { return JSON.parse(reply); }
+  catch { return JSON.parse(reply.slice(reply.indexOf("{"), reply.lastIndexOf("}") + 1)); }
 }
 
 // An address belongs only in the local file. Strip it before validating a reimport.
@@ -67,6 +78,8 @@ const tips: Record<keyof Draft, string> = {
   applyByEmail: "For email applications, set applyByEmail to true and omit applyUrl.",
   responsibility: "Describe one concrete task in at least five words. Remove filler and contact details.",
   requirement: "Give one specific qualification from the source in at least five words. Remove filler and contact details.",
+  cash: "For cash, use CAD or USD, YEAR or HOUR, and min, max or both, max at least min. Write amounts as strings above 0 up to 9999999.99, at most two decimals, no commas, symbols or trailing zeros after a decimal point (\"32.5\", not \"32.50\"). Otherwise leave cash out.",
+  equity: "For equity, set offered to true, with minPct and maxPct optional, max at least min. Write each as a string above 0 up to 100, at most four decimals, no trailing zeros after a decimal point (\"0.5\", not \"0.50\"). Leave equity out if the role doesn’t get it.",
 };
 const clean = (text: string) => text.trim().toLowerCase().replace(/\s+/g," ");
 
@@ -83,9 +96,10 @@ function roleLink(url: URL, domain: string, employer?: Employer) {
   } catch { return false; }
 }
 
-type Check = { errors: string[] } | { draft: Draft };
+// `refused` marks a rule about the request or account, which a corrected job cannot satisfy.
+type Check = { errors: string[]; refused?: true } | { draft: Draft };
 export function checkDraft(input: unknown, access: Access): Check {
-  if (!("employers" in access)) return { errors: ["Use a verified employer account."] };
+  if (!("employers" in access)) return { errors: ["Use a verified employer account."], refused: true };
   const parsed = parseDraft(input);
   if ("errors" in parsed) return parsed;
   return checkEmployer(parsed.draft, access);
@@ -94,7 +108,7 @@ export function checkDraft(input: unknown, access: Access): Check {
 export function parseDraft(input: unknown): Check {
   // Files downloaded while general hiring contacts existed still arrive here, so say why.
   if (input && typeof input === "object" && "kind" in input && input.kind === "CONTACT") {
-    return { errors: ["Waterloo no longer checks general hiring contacts. Paste a job draft instead."] };
+    return { errors: ["Waterloo no longer checks general hiring contacts. Paste a job draft instead."], refused: true };
   }
   const parsed = shape.safeParse(input);
   if (!parsed.success) {
@@ -108,7 +122,7 @@ function checkEmployer(d: Draft, access: Extract<Access, { employers: Employer[]
   const domain = websiteDomain(d.companyUrl);
   const employer = access.employers.find(c => clean(c.name) === clean(d.company));
   if ((!employer && access.role !== "admin") || !domain || (employer && domain !== websiteDomain(employer.website))) {
-    return { errors: ["The company and website must match your verified employer."] };
+    return { errors: ["The company and website must match your verified employer."], refused: true };
   }
   const errors: string[] = [];
   if (new URL(d.companyUrl).pathname !== "/") errors.push(tips.companyUrl);

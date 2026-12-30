@@ -9,9 +9,11 @@ import { formatEmploymentType } from "@/lib/formatEmploymentType";
 import { kinds } from "@/lib/listings";
 import { adoptedSaved, jobSubmission, openedSaved, type JobAttachment, type SavedJob } from "@/lib/postings/attachments";
 import { examplePosting } from "@/lib/postings/examplePosting";
+import { formFill, type Suggestion } from "@/lib/postings/formFill";
 import { checkJobForm, keepsPay, type JobErrors, type JobValues } from "@/lib/postings/jobForm";
 import { groupAmount, legacyPay, type Cash, type Equity } from "@/lib/postings/pay";
-import { control, Field, field, GrowingTextarea, urlArea } from "./job-form/fields";
+import { control, Field, field, GrowingTextarea, lineArea, SignInLink, urlArea } from "./job-form/fields";
+import { ImportPanel } from "./job-form/ImportPanel";
 import { PayFields } from "./job-form/PayFields";
 import { JobAttachments } from "./JobAttachments";
 
@@ -54,7 +56,9 @@ const payNames = ["currency", "period", "salaryMin", "salaryMax", "minPct", "max
 // What scrolls to the top for a focused error. The first row and the amounts would otherwise leave
 // the page heading or the currency selects half under the fixed phone header.
 function errorAnchor(form: HTMLFormElement, invalid: HTMLInputElement | null) {
-  if (invalid?.name === "company" || invalid?.name === "companyUrl") return form.previousElementSibling;
+  // An open import panel sits between the heading and the first row, and would push that row under the keyboard.
+  const first = invalid?.name === "company" || invalid?.name === "companyUrl";
+  if (first && !form.querySelector("[data-import-open]")) return form.previousElementSibling;
   if (invalid?.name === "salaryMin" || invalid?.name === "salaryMax") return invalid.closest("[data-pay]");
   return invalid?.closest("[data-field]");
 }
@@ -88,6 +92,21 @@ export default function JobForm({ mode, initialData, attachmentsOffered }: JobFo
   const [visited, setVisited] = useState<string[]>([]);
   const errors: JobErrors = tried ? checkJobForm(values, { create: mode === "create", equity }).errors : Object.fromEntries(
     Object.entries(checkJobForm(values, { create: false, equity }).errors).filter(([name]) => visited.includes(name)));
+  // Fields the person has changed, which no later fill may overwrite.
+  const touched = useRef(new Set<string>());
+  const touch = (...names: string[]) => names.forEach(name => name && touched.current.add(name));
+  function applyFill(job: Suggestion) {
+    const form = formRef.current;
+    if (!form) return;
+    const fill = formFill(job, touched.current);
+    // The equity inputs must exist before their values are written.
+    if (fill.equity !== null) flushSync(() => setEquity(fill.equity!));
+    for (const [name, value] of Object.entries(fill.values)) {
+      const input = form.elements.namedItem(name) as HTMLInputElement | null;
+      if (input) input.value = value;
+    }
+    setValues({ ...values, ...readValues(form) });
+  }
   // The inputs stay uncontrolled. This copy drives the errors, the sliders and Clear pay.
   function refresh() {
     if (formRef.current) setValues({ ...values, ...readValues(formRef.current) });
@@ -143,7 +162,8 @@ export default function JobForm({ mode, initialData, attachmentsOffered }: JobFo
         body: jobSubmission({ ...details, cash, equity: entry.equity }, files, opened),
       });
       if (response.status === 401) {
-        router.push("/login?next=/post-job");
+        setError("signed-out");
+        setSubmitting(false);
         return;
       }
       const result = await response.json();
@@ -177,31 +197,37 @@ export default function JobForm({ mode, initialData, attachmentsOffered }: JobFo
         method="post"
         noValidate
         onSubmit={handleSubmit}
-        onInput={refresh}
+        onInput={event => {
+          touch((event.target as unknown as HTMLInputElement).name);
+          refresh();
+        }}
         onBlur={event => {
           const { name } = event.target as unknown as HTMLInputElement;
           if (!payNames.includes(name) || visited.includes(name)) return;
           setVisited([...visited, name]);
           refresh();
         }}
-        className="space-y-5"
+        // Everything here is unpublished: keep the form out of session replay and autocapture.
+        className="ph-no-capture space-y-5"
       >
+        {mode === "create" && <ImportPanel disabled={submitting} onFill={applyFill} />}
         <fieldset disabled={submitting} className="grid min-w-0 items-start gap-4 text-sm font-medium text-muted-foreground sm:grid-cols-2">
           <Field name="company" label="Company *" error={errors.company}>
-            {props => <input {...props} required maxLength={300} className={field} {...exampleField("company", initialData?.company)} />}
+            {props => <GrowingTextarea {...props} {...lineArea} required maxLength={300} className={`${field} resize-none overflow-hidden break-words`} {...exampleField("company", initialData?.company)} />}
           </Field>
           <Field name="companyUrl" label="Company website" error={errors.companyUrl}>
             {props => <GrowingTextarea {...props} {...urlArea} maxLength={2048} className={`${field} resize-none overflow-hidden break-all`} {...exampleField("companyUrl", initialData?.companyUrl)} />}
           </Field>
           <Field name="position" label="Position *" error={errors.position} className="sm:col-span-2">
-            {props => <input {...props} required maxLength={300} className={field} {...exampleField("position", initialData?.position)} />}
+            {props => <GrowingTextarea {...props} {...lineArea} required maxLength={300} className={`${field} resize-none overflow-hidden break-words`} {...exampleField("position", initialData?.position)} />}
           </Field>
           <Field name="location" label="Location *" error={errors.location}>
-            {props => <input {...props} required maxLength={300} className={field} {...exampleField("location", initialData?.location)} />}
+            {props => <GrowingTextarea {...props} {...lineArea} required maxLength={300} className={`${field} resize-none overflow-hidden break-words`} {...exampleField("location", initialData?.location)} />}
           </Field>
-          <Field name="employmentType" label="Employment type *">
+          <Field name="employmentType" label="Employment type *" error={errors.employmentType}>
             {props => (
               <select {...props} defaultValue={initialData?.employmentType ?? examplePosting.employmentType} required className={control}>
+                {mode === "create" && <option value="">Choose</option>}
                 {kinds.map(type => <option key={type} value={type}>{formatEmploymentType(type)}</option>)}
               </select>
             )}
@@ -222,15 +248,20 @@ export default function JobForm({ mode, initialData, attachmentsOffered }: JobFo
               const inputs = formRef.current?.elements;
               for (const name of ["salaryMin", "salaryMax"]) (inputs?.namedItem(name) as HTMLInputElement).value = "";
               setCleared(true);
+              touch("salaryMin", "salaryMax");
               refresh();
             }}
             equity={equity}
             onEquity={offered => {
               // Focus must follow inside the same tap, so the inputs have to exist on return.
               flushSync(() => setEquity(offered));
+              touch("equity");
               refresh();
             }}
-            onSlide={refresh}
+            onSlide={name => {
+              touch(name);
+              refresh();
+            }}
             example={name => mode === "create" ? exampleField(name) : { defaultValue: savedPay[name] }}
           />
           <Field name="notes" label="Job description" error={errors.notes} className="sm:col-span-2">
@@ -238,7 +269,12 @@ export default function JobForm({ mode, initialData, attachmentsOffered }: JobFo
           </Field>
         </fieldset>
         {attachmentsOffered && <JobAttachments files={files} disabled={submitting || checking} onChange={setFiles} onChecking={setChecking} />}
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        {/* --destructive is a fill red and reads below 4.5:1 as text on the page in both themes. */}
+        {error && (
+          <p role="alert" className="text-sm text-red-700 dark:text-red-300">
+            {error === "signed-out" ? <SignInLink>Sign in to submit</SignInLink> : error}
+          </p>
+        )}
         <button
           type="submit"
           disabled={submitting || checking}

@@ -82,9 +82,13 @@ test("only the Ashby board vouches for an Ashby role, however the link arrives",
     assert.equal(result.ok, false);
     assert.deepEqual(asked, [ashbyApi]);
   }
+  // A board that is gone leaves the role unverified, not closed.
+  const { asked, result } = await read(ashbyUrl(engineer), { [ashbyApi]: status(404), [ashbyUrl(engineer)]: rolePage });
+  assert.equal(result.ok ? "read" : result.reason, "unreadable");
+  assert.deepEqual(asked, [ashbyApi]);
   const short = "https://stripe.com/a";
   const redirected = { [short]: status(302, { location: ashbyUrl(engineer) }), [ashbyUrl(engineer)]: rolePage };
-  assert.equal(await reason(short, { ...redirected, [ashbyApi]: json({ jobs: [] }) }), "closed");
+  assert.equal(await reason(short, { ...redirected, [ashbyApi]: json({ jobs: [] }) }), "unlisted");
   assert.equal(await reason("https://jobs.ashbyhq.com/ramp", { "https://jobs.ashbyhq.com/ramp": rolePage }), "not-one-job");
 });
 
@@ -268,7 +272,7 @@ test("the first redirect to a provider's role is answered by its API, wherever t
   const hop = (to: string) => status(302, { location: to });
   const own = "https://careers.example.com/openings";
   const roles = [[leverUrl, leverApi, status(403), "denied"], [greenhouseUrl, greenhouseApi, status(404), "closed"],
-    [ashbyUrl(engineer), ashbyApi, json({ jobs: [] }), "closed"]] as const;
+    [ashbyUrl(engineer), ashbyApi, json({ jobs: [] }), "unlisted"]] as const;
   for (const [role, api, answer, expected] of roles) {
     const routes = { [short]: hop(role), [role]: hop(own), [own]: html(stripe), [api]: answer };
     const { asked, result } = await read(short, routes);

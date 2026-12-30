@@ -1,6 +1,6 @@
 import test from "node:test";
 import { strict as assert } from "node:assert";
-import { authorize, checkDraft, isDuplicate, type Access } from "./policy.ts";
+import { authorize, checkDraft, isDuplicate, readReply, type Access } from "./policy.ts";
 import { validateRequest } from "./handler.ts";
 import { draftGuide, draftPrompt } from "./guide.ts";
 import { draftURL } from "./config.ts";
@@ -48,6 +48,18 @@ test("admins bypass the domain match only and still need a source", () => {
   invalid({ companyUrl: "https://different.org" }, admin);
   invalid({ applyUrl: "https://example.org/jobs" }, admin);
   invalid({ requirement: "TBD" }, admin);
+});
+// A corrected reply cannot change the signed-in account or its employer, so those refusals are never offered to the AI.
+test("refusals about the account or employer are marked apart from fixable fields", () => {
+  const refused = (input: object, access: Access) => {
+    const result = checkDraft(input, access);
+    assert.ok("errors" in result);
+    return result.refused === true;
+  };
+  assert.ok(refused(otherDraft, employer));
+  assert.ok(refused(draft, { role: "denied" }));
+  assert.ok(!refused({ ...draft, requirement: "TBD" }, employer));
+  assert.ok(!refused({ ...draft, applyUrl: "https://example.org/careers" }, employer));
 });
 test("reject unrelated links, untrusted board tenants, credentials, fragments and tracking", () => {
   for (const applyUrl of ["https://example.org.evil.net/role-123","https://jobs.ashbyhq.com/other/123",
@@ -136,32 +148,41 @@ test("preview blocks legacy job mutations and never writes through the draft han
 
 test("a saved hiring contact is refused with the reason, and the instructions no longer offer one", async () => {
   const contact = { kind: "CONTACT", company: "Example Labs", companyUrl: "https://example.org" };
-  const reason = { errors: ["Waterloo no longer checks general hiring contacts. Paste a job draft instead."] };
+  const reason = { errors: ["Waterloo no longer checks general hiring contacts. Paste a job draft instead."], refused: true };
   for (const actor of [employer, admin]) assert.deepEqual(checkDraft(contact, actor), reason);
   const response = await validateRequest(request(contact), async () => employer, async () => false);
   assert.equal(response.status, 422);
   assert.deepEqual(await response.json(), reason);
   assert.doesNotMatch(draftPrompt + agentMarkdown(), /CONTACT|hiring contact/);
 });
-test("draft links follow the deployment's settings and ignore request headers", async () => {
-  const names = ["NEXT_PUBLIC_IS_PREVIEW", "NEXT_PUBLIC_APP_URL", "DRAFT_SERVICE_URL"] as const;
+test("each site's approved draft address comes from its shipped settings, never from request headers", async () => {
+  const names = ["NEXT_PUBLIC_IS_PREVIEW", "NEXT_PUBLIC_APP_URL", "DRAFT_JOB_PAGE"] as const;
   const saved = names.map(name => process.env[name]);
+  const use = (vars: Record<string, string>) => names.forEach(name => {
+    if (name in vars) process.env[name] = vars[name]; else delete process.env[name];
+  });
+  const shipped = (file: string) =>
+    JSON.parse(readFileSync(file, "utf8").replace(/^\s*\/\/.*$/gm, "")).vars as Record<string, string>;
   const forged = () => draftGuide(new Request("https://evil.example/post-job", {
     headers: { host: "evil.example", "x-forwarded-host": "evil.example" },
-  })).text();
+  }));
   try {
-    process.env.NEXT_PUBLIC_IS_PREVIEW = "1";
-    process.env.NEXT_PUBLIC_APP_URL = "https://drafts.example.org";
-    delete process.env.DRAFT_SERVICE_URL;
-    assert.equal(draftURL(), "https://drafts.example.org/post-job");
-    assert.match(await forged(), /Open https:\/\/drafts\.example\.org\/post-job\?format=html /);
-    assert.doesNotMatch(await forged(), /evil\.example/);
-    // A build without drafts serves the posting form at /post-job.
-    delete process.env.NEXT_PUBLIC_IS_PREVIEW;
-    process.env.NEXT_PUBLIC_APP_URL = "https://waterloo.app";
-    process.env.DRAFT_SERVICE_URL = "https://service.example.org/draft";
-    assert.ok(agentMarkdown().includes("(https://service.example.org/draft?format=md&ref=waterloo.app)"));
-    assert.doesNotMatch(agentMarkdown(), /waterloo\.app\/post-job/);
+    for (const [file, url, path] of [
+      ["wrangler.jsonc", "https://waterloo.app/draft-job", "/draft-job"],
+      ["wrangler.preview.jsonc", "https://preview.waterloo.app/post-job", "/post-job"],
+    ]) {
+      use(shipped(file));
+      const guide = forged();
+      const text = await guide.text();
+      assert.equal(draftURL(), url);
+      assert.ok(text.includes("Open " + url + "?format=html "));
+      assert.doesNotMatch(text, /evil\.example/);
+      assert.equal(guide.headers.get("link"), "<" + path + '?format=html>; rel="alternate"; type="text/html"');
+      assert.ok(agentMarkdown().includes("(" + url + "?format=md&ref=waterloo.app)"));
+    }
+    // A build with neither setting has no draft page of its own.
+    use({ NEXT_PUBLIC_APP_URL: "http://localhost:3000" });
+    assert.equal(draftURL(), "https://preview.waterloo.app/post-job");
   } finally {
     names.forEach((name, i) => { if (saved[i] === undefined) delete process.env[name]; else process.env[name] = saved[i]; });
   }
@@ -183,4 +204,65 @@ test("email-only applications need role facts and cannot include contact informa
   assert.ok(isDuplicate(byEmail,[{...draft,contactUrl:null}]));
   const response=await validateRequest(request(byEmail),async()=>employer,async()=>true);
   assert.equal(response.status,409);
+});
+
+const cash = { min: "80000", max: "95000", currency: "CAD", period: "YEAR" };
+
+test("a draft keeps the stated pay and equity exactly, and drafts without pay stay valid", async () => {
+  const stated = [
+    { cash, equity: { offered: true, minPct: "0.1", maxPct: "0.25" } },
+    { cash: { min: "32.5", max: "32.5", currency: "USD", period: "HOUR" } },
+    { cash: { max: "9999999.99", currency: "CAD", period: "YEAR" }, equity: { offered: true } },
+    { equity: { offered: true, minPct: "100" } },
+    {},
+  ];
+  for (const pay of stated) {
+    const sent = { ...draft, ...pay };
+    const response = await validateRequest(request(sent), async () => employer, async () => false);
+    const checked = (await response.json()).draft;
+    assert.deepEqual(checked, sent);
+    // The download is this object as JSON; reimporting it must give the same draft.
+    assert.deepEqual(checkDraft(JSON.parse(JSON.stringify(checked)), employer), { draft: sent });
+  }
+});
+
+test("unclear pay or equity is refused with the field to fix, before jobs are read", async () => {
+  const bad = {
+    cash: [null, {}, { currency: "CAD", period: "YEAR" }, { ...cash, min: "95000", max: "80000" },
+      { ...cash, min: "0" }, { ...cash, min: "80,000" }, { ...cash, min: "$80k" }, { ...cash, min: 80000 },
+      { ...cash, max: "95000.999" }, { ...cash, max: "10000000" }, { ...cash, currency: "EUR" },
+      { ...cash, period: "MONTH" }, { min: "80000", currency: "CAD" }, { ...cash, bonus: "5000" }],
+    equity: [null, { offered: false }, { minPct: "1" }, { offered: true, minPct: "0" },
+      { offered: true, minPct: "101" }, { offered: true, minPct: "2", maxPct: "1" },
+      { offered: true, maxPct: "0.00001" }, { offered: true, shares: "4000" }],
+  };
+  let reads = 0;
+  for (const [field, values] of Object.entries(bad)) {
+    for (const value of values) {
+      const response = await validateRequest(request({ ...draft, [field]: value }),
+        async () => employer, async () => { reads++; return false; });
+      assert.equal(response.status, 422, JSON.stringify(value));
+      const { errors } = await response.json();
+      assert.equal(errors.length, 1, JSON.stringify(value));
+      assert.match(errors[0], new RegExp("^For " + field + ","), JSON.stringify(value));
+    }
+  }
+  assert.equal(reads, 0);
+});
+
+test("the pay examples an agent is given are ones the checker accepts", async () => {
+  const guide = await draftGuide(new Request(origin + "/post-job")).text();
+  const examples = guide.match(/\{.*?\}/g)!.map(example => JSON.parse(example));
+  assert.equal(examples.length, 2);
+  const [exampleCash, exampleEquity] = examples;
+  assert.ok("draft" in checkDraft({ ...draft, cash: exampleCash, equity: exampleEquity }, employer));
+});
+
+test("a whole AI reply gives the draft and leaves the words around it behind", () => {
+  const reply = "Here is your draft:\n\n```json\n" + JSON.stringify(draft, null, 2) + "\n```\n\nCheck the pay before posting.";
+  assert.deepEqual(readReply(reply), draft);
+  assert.deepEqual(readReply(reply + " I omitted {salary}."), draft);
+  assert.deepEqual(readReply("Your draft: " + JSON.stringify(draft)), draft);
+  assert.deepEqual(readReply(JSON.stringify([draft])), [draft]);
+  assert.throws(() => readReply("Sorry, that posting is closed."));
 });

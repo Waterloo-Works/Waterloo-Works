@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { CampusGoose } from "@/components/CampusGoose";
+import { DraftStep } from "@/app/(shell)/post-job/DraftStep";
 import { Skeleton, SkeletonLine as Line } from "@/components/ui/skeleton";
 import ExploreHeader from "@/components/ExploreHeader";
 import ExploreQuickSearches from "@/components/ExploreQuickSearches";
@@ -217,6 +218,25 @@ function AgentsSkeleton() {
   );
 }
 
+// The title, goose and two steps are on every draft page, whoever is signed in.
+function DraftSkeleton() {
+  return (
+    <div data-skeleton role="status" className="mx-auto w-full min-w-0 max-w-3xl px-5 py-7 leading-relaxed sm:px-10 sm:py-10">
+      <Loading label="Loading…" />
+      <div aria-hidden>
+        <header className="grid grid-cols-[1fr_33%] items-center gap-x-4">
+          <h1 className="font-header text-4xl tracking-tight-04 sm:text-h2">Draft a job</h1>
+          <CampusGoose scene="labs" className="w-full" />
+        </header>
+        <div className="mt-8 space-y-3">
+          <DraftStep n={1}><Skeleton className="h-11 w-60 rounded-full" /></DraftStep>
+          <DraftStep n={2}><Skeleton className="h-11 w-60 rounded-full" /></DraftStep>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // The loading view for whichever page is on its way. The app router has already moved to the new
 // address when a loading view mounts, so the path names the page that is loading.
 export function RouteSkeleton() {
@@ -227,5 +247,8 @@ export function RouteSkeleton() {
   if (path === "/companies") return <CompaniesSkeleton />;
   if (companyPage.test(path)) return <CompanySkeleton />;
   if (path === "/agents") return <AgentsSkeleton />;
+  // /post-job is the draft page only on preview; elsewhere it is the posting form.
+  const page = path.replace(/\/$/, "");
+  if (page === "/draft-job" || (page === "/post-job" && process.env.NEXT_PUBLIC_IS_PREVIEW === "1")) return <DraftSkeleton />;
   return <PageSkeleton />;
 }

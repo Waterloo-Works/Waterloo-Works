@@ -53,11 +53,11 @@ Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/bui
 
 Before deploying, apply `prisma/migrations/manual_job_attachments.sql` once to the Supabase database used by the app, then regenerate the Prisma client. The migration adds the job attachment table and a private `job-attachments` bucket. Keep the bucket private with no direct client access, including through existing storage policies.
 
-Set `SUPABASE_SECRET_KEY` as a server-only runtime secret for the same project as `NEXT_PUBLIC_SUPABASE_URL`. Never expose it through a public variable. The server uses it only for this bucket. Uploads and downloads need this secret, not ordinary job submissions.
+Set `SUPABASE_SECRET_KEY` as a server-only runtime secret for the same project as `NEXT_PUBLIC_SUPABASE_URL`. Never expose it through a public variable. The server uses it for this bucket and to count Supabase's sign-in limits per visitor (see Security & Configuration Tips in `AGENTS.md`). Uploads and downloads need this secret, not ordinary job submissions.
 
 Without the secret, the attachment field on Post a job and Edit job stays hidden, saved files get no links on any page, and job submissions and edits still save without files. Setting the secret brings the field and the links back with no code change. The migration is still needed before the secret is set.
 
-Posters can attach up to three PDFs, Word documents, JPEGs or PNGs (5 MB each). Files upload to Supabase Storage on submit, not selection. Posters can download their saved files from My job submissions or the editor. Only the poster and admins can download them until approval. Editing returns the listing and its files to review. The separate preview draft editor does not submit jobs.
+Posters can attach up to three PDFs, Word documents, JPEGs or PNGs (5 MB each). Files upload to Supabase Storage on submit, not selection. Posters can download their saved files from My job submissions or the editor. Only the poster and admins can download them until approval. Editing returns the listing and its files to review. The separate draft editor (`/draft-job` on waterloo.app, `/post-job` on preview) does not submit jobs.
 
 ## Job pay and equity
 
@@ -107,3 +107,5 @@ Base pay is optional on the posting form. Admin review flags a job with no base 
 ## Job link import
 
 `lib/postings/importJob.server.ts` reads one public job link into suggestions for the posting form. It fetches only from a deployed Cloudflare Worker that has the secret `JOB_IMPORT_EGRESS` set to `cloudflare-public`; everywhere else it answers `unavailable-here`. Set it once on a deployed Worker with `npx wrangler secret put JOB_IMPORT_EGRESS --config <the Worker's config>`. Never set it in `.dev.vars` or another local environment: local Workers can reach private network addresses.
+
+Post a job shows this as **Fill from a link**, through `POST /api/jobs/import`. The route takes only the address, from a signed-in same-origin poster, and is off on preview. Each hour it allows 20 reads per account, 40 per client IP and 200 per site the reader contacts, redirects and board APIs included, counted as hashes in `MailLimit`. Pasted job text is read in the browser and never sent. A fill changes only fields the poster has not touched and saves nothing.

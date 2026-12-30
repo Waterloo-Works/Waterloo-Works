@@ -3,6 +3,7 @@
 import React, { useEffect } from "react"
 import posthog from "posthog-js"
 import { PostHogProvider as PHProvider } from "posthog-js/react"
+import { maskJobRequests } from "@/lib/replay"
 
 export function PostHogProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
@@ -19,6 +20,7 @@ export function PostHogProvider({ children }: { children: React.ReactNode }) {
         // Keep debug off to avoid noisy console errors when blockers are active
         debug: false,
         persistence: "memory",
+        session_recording: { maskCapturedNetworkRequestFn: maskJobRequests },
       });
     } catch {
       // If a content blocker interferes, gracefully disable capturing

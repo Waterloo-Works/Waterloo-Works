@@ -1,4 +1,5 @@
 import posthog from "posthog-js"
+import { maskJobRequests } from "@/lib/replay";
 
 const posthogKey = process.env.NEXT_PUBLIC_POSTHOG_KEY?.trim()
 if (posthogKey) posthog.init(posthogKey, {
@@ -8,4 +9,5 @@ if (posthogKey) posthog.init(posthogKey, {
   capture_exceptions: true, // This enables capturing exceptions using Error Tracking, set to false if you don't want this
   debug: false,
   persistence: "memory",
+  session_recording: { maskCapturedNetworkRequestFn: maskJobRequests },
 });

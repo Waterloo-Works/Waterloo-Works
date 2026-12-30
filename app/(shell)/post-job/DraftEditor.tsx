@@ -1,9 +1,16 @@
 "use client";
 
-import { useState } from "react";
-import { ArrowUpRight, Download } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowUpRight, ClipboardPaste, Download } from "lucide-react";
+import { CopyButton } from "@/components/CopyButton";
 import { formatEmploymentType } from "@/lib/formatEmploymentType";
-import { parseDraft, readLocal, validInbox, type Draft } from "@/lib/drafts/policy";
+import { payText } from "@/lib/postings/pay";
+import { parseDraft, readLocal, readReply, validInbox, type Draft } from "@/lib/drafts/policy";
+import { DraftCopy } from "./DraftCopy";
+import { DraftStep } from "./DraftStep";
+
+// Far above the 8 KB the server takes, to leave room for the prose around a draft.
+const maxInput = 65536;
 
 function download(draft: Draft, email: string) {
   const file = email ? { ...draft, contactEmail: email } : draft;
@@ -15,77 +22,138 @@ function download(draft: Draft, email: string) {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
-export function DraftEditor({ employer }: { employer: string | null }) {
-  const [text, setText] = useState("");
+export function DraftEditor() {
   const [email, setEmail] = useState("");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
+  // Only what the checker said about a draft is worth sending back to the AI.
+  const [fixable, setFixable] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [blocked, setBlocked] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
+  const reading = useRef(false);
+  const title = useRef<HTMLHeadingElement>(null);
 
-  function edit(value: string) {
-    setText(value);
+  // A successful check removes the focused button, so screen readers are moved to the result.
+  useEffect(() => { if (draft) title.current?.focus(); }, [draft]);
+
+  function reset() {
     setEmail("");
     setErrors([]);
+    setFixable(false);
     setConfirmed(false);
     setDraft(null);
   }
 
-  async function check() {
+  function refuse(found: string[], sendBack = true) {
+    setErrors(found);
+    setFixable(sendBack);
+  }
+
+  // One read and its check at a time, so a slow one cannot replace a draft already confirmed.
+  async function load(read: () => Promise<void>) {
+    if (reading.current) return;
+    reading.current = true;
     setBusy(true);
-    setErrors([]);
+    reset();
+    try { await read(); }
+    finally { reading.current = false; setBusy(false); }
+  }
+
+  async function check(text: string, parse: (text: string) => unknown, miss: string) {
     try {
       let input: unknown;
-      try { input = JSON.parse(text.trim().replace(/^```(?:json)?\s*|\s*```$/gi, "")); }
-      catch { setErrors(["Paste the JSON object from your AI, without commentary."]); return; }
+      try { input = parse(text); }
+      catch { refuse([miss], false); return; }
       // Check the shape locally before any draft content leaves this tab.
       const local = readLocal(input);
       const parsed = parseDraft(local.fields);
-      if ("errors" in parsed) { setErrors(parsed.errors); return; }
+      if ("errors" in parsed) { refuse(parsed.errors, !parsed.refused); return; }
       const response = await fetch("/api/job-drafts", {
         method: "POST", headers: { "Content-Type": "application/json" },
         cache: "no-store", redirect: "error", credentials: "same-origin", body: JSON.stringify(parsed.draft),
       });
       const result = await response.json();
-      if (!response.ok) { setErrors(result.errors ?? ["Sign in again to check a draft."]); return; }
+      if (!response.ok) { refuse(result.errors ?? ["Sign in again to check a draft."], response.status === 422 && !result.refused); return; }
       if (result.status !== "draft") throw new Error();
-      setText(JSON.stringify(parsed.draft, null, 2));
       setEmail(local.email);
       setDraft(result.draft);
-    } catch { setErrors(["The check did not finish. Your text is still here."]); }
-    finally { setBusy(false); }
+    } catch { refuse(["The check did not finish. Try again."], false); }
   }
 
+  async function takeReply(reply: string) {
+    if (reply.length > maxInput) return refuse(["That’s too long for one draft. Copy only your AI’s reply."], false);
+    await check(reply, readReply, "No job draft found. Copy your AI’s whole reply, then paste.");
+  }
+
+  const paste = () => load(async () => {
+    let reply: string;
+    // A browser may refuse to hand over the clipboard; a box to paste into still works then.
+    try { reply = await navigator.clipboard.readText(); }
+    catch { setBlocked(true); return; }
+    await takeReply(reply);
+  });
+
+  const openFile = (file: File) => load(async () => {
+    if (file.size > maxInput) return refuse(["That file is too big to be a draft."], false);
+    let text: string;
+    try { text = await file.text(); }
+    catch { return refuse(["Couldn’t open that file. Choose it again."], false); }
+    await check(text, JSON.parse, "That file isn’t a saved draft.");
+  });
+
+  // The pay rules are written for the AI and run long, so they stay folded until asked for.
+  const long = errors.some(error => error.length > 150);
+  const list = <ul className="list-disc space-y-1 pl-5 text-red-800 dark:text-red-300">
+    {errors.map(error => <li key={error}>{error}</li>)}
+  </ul>;
   const byEmail = draft?.applyByEmail === true;
   const ready = !!draft && (!byEmail || validInbox(email, draft.companyUrl));
-  return <section className="mt-7 space-y-3 border-t pt-6" aria-labelledby="review">
-    <h2 id="review" className="font-header text-2xl">{employer ? "Draft for " + employer : "Check a draft"}</h2>
+  return <section className="ph-no-capture ph-mask mt-8 space-y-3" aria-label="Job details" data-private>
     {!draft ? <>
-      <label className="block text-sm" htmlFor="draft">Paste the JSON from your AI or a previously downloaded draft.</label>
-      <textarea id="draft" spellCheck={false} autoComplete="off" autoCapitalize="off" maxLength={8192}
-        className="block w-full rounded-2xl border bg-card p-4 font-mono text-sm leading-relaxed focus-visible:outline-offset-2"
-        placeholder="Paste one job draft here" rows={7} value={text} readOnly={busy}
-        onChange={e => edit(e.target.value)} />
-      {errors.length > 0 && <ul role="alert" className="list-disc space-y-1 pl-5 text-sm text-red-800 dark:text-red-300">
-        {errors.map(error => <li key={error}>{error}</li>)}
-      </ul>}
-      <div className="flex items-center gap-5">
-        <button type="button" disabled={busy || !text.trim()} onClick={check}
-          className="min-h-11 rounded-full bg-primary px-5 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">
-          {busy ? "Checking…" : "Check draft"}
+      <DraftCopy />
+      <DraftStep n={2}>
+        <button type="button" disabled={busy} onClick={paste}
+          className="inline-flex min-h-11 w-60 items-center justify-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">
+          <ClipboardPaste size={16} aria-hidden />{busy ? "Checking…" : "Paste AI reply"}
         </button>
-        {text && <button type="button" disabled={busy} className="min-h-11 text-sm underline underline-offset-4" onClick={() => edit("")}>Clear</button>}
-      </div>
+      </DraftStep>
+      {blocked && <div className="pl-6"><textarea aria-label="Your AI’s reply" placeholder="Paste your AI’s reply here" rows={2} readOnly={busy}
+        spellCheck={false} autoComplete="off" autoCapitalize="off" value=""
+        className="block w-full resize-none rounded-2xl border bg-card p-4 placeholder:text-muted-foreground focus-visible:outline-offset-2"
+        onChange={e => load(() => takeReply(e.target.value))} /></div>}
+      <label className="ml-6 flex min-h-11 w-60 cursor-pointer items-center justify-center rounded-full text-sm text-muted-foreground underline underline-offset-4 focus-within:ring-2 focus-within:ring-ring">
+        Open a saved draft
+        <input type="file" accept=".json,application/json" disabled={busy} className="sr-only"
+          onChange={e => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            if (file) openFile(file);
+          }} />
+      </label>
+      {errors.length > 0 && <div role="alert" className="space-y-1 text-sm">
+        {long ? <>
+          <p>Your AI’s reply needs a fix.</p>
+          <details>
+            <summary className="min-h-11 cursor-pointer py-3 underline underline-offset-4">What’s wrong</summary>
+            {list}
+          </details>
+        </> : list}
+        {fixable && <CopyButton label="Copy fixes for your AI" className="-ml-3 size-auto min-h-11 px-3 font-medium"
+          value={() => "Fix the job draft and reply with the whole JSON object in one code block.\n- " + errors.join("\n- ")}>
+          Fixes for your AI
+        </CopyButton>}
+      </div>}
     </> : <>
       <article className="space-y-3 rounded-2xl border bg-card p-5 text-sm">
-        <div role="status" className="text-muted-foreground">Draft only · Nothing submitted</div>
-        <h3 className="break-words font-header text-2xl">{draft.position}</h3>
+        <h2 ref={title} tabIndex={-1} className="break-words font-header text-2xl">{draft.position}</h2>
         <p className="break-words">{draft.company} · {draft.location} · {formatEmploymentType(draft.employmentType)}</p>
+        {payText(draft) && <p className="break-words font-medium">{payText(draft)}</p>}
         <p className="break-words border-t pt-3"><strong className="block">What you’ll do</strong>{draft.responsibility}</p>
         <p className="break-words"><strong className="block">What you’ll need</strong>{draft.requirement}</p>
         {draft.applyUrl && <a href={draft.applyUrl + "?ref=waterloo.app"} rel="noreferrer noopener" target="_blank"
           className="inline-flex min-h-11 max-w-full items-center gap-1 underline underline-offset-4">
-          <span className="break-all">Check source on {new URL(draft.applyUrl).hostname}</span><ArrowUpRight size={16} aria-hidden />
+          <span className="break-all">Posting on {new URL(draft.applyUrl).hostname}</span><ArrowUpRight size={16} aria-hidden />
         </a>}
       </article>
       {byEmail && <div className="space-y-2">
@@ -93,22 +161,20 @@ export function DraftEditor({ employer }: { employer: string | null }) {
         <input id="inbox" type="email" autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={254}
           className="w-full rounded-xl border bg-card px-4 py-3" value={email} aria-describedby="info"
           onChange={e => { setEmail(e.target.value.trim()); setConfirmed(false); }} />
-        <p id="info" className="text-sm text-muted-foreground">Use a hiring inbox at {new URL(draft.companyUrl).hostname.replace(/^www\./, "")}. The address stays in this tab and your private download.</p>
+        <p id="info" className="text-sm text-muted-foreground">At {new URL(draft.companyUrl).hostname.replace(/^www\./, "")}. It stays in this tab and your downloaded file.</p>
         {email && !ready && <p role="alert" className="text-sm text-red-700 dark:text-red-300">Use a valid email on the employer’s domain.</p>}
       </div>}
       <label className="flex cursor-pointer items-start gap-3 py-2 text-sm">
         <input className="mt-1 size-4 shrink-0" type="checkbox" disabled={!ready} checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />
-        {byEmail ? "The employer confirmed this role is open and accepts applications at this inbox." :
-          "I checked the original posting. The role is open and these details match."}
+        {byEmail ? "The employer confirmed the open role, these details and this inbox." : "The role is open and matches the posting."}
       </label>
       <div className="flex flex-wrap items-center gap-5">
         <button type="button" disabled={!ready || !confirmed} onClick={() => download(draft, byEmail ? email : "")}
           className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">
-          <Download size={16} aria-hidden />Download draft
+          <Download size={16} aria-hidden />Download
         </button>
-        <button type="button" className="min-h-11 text-sm underline underline-offset-4" onClick={() => edit(text)}>Edit draft</button>
+        <button type="button" className="min-h-11 text-sm underline underline-offset-4" onClick={reset}>Start over</button>
       </div>
     </>}
-    <p className="text-xs text-muted-foreground">Waterloo checks the draft without saving it. Download a copy before leaving this page.</p>
   </section>;
 }

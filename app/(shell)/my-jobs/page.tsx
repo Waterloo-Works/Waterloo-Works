@@ -21,8 +21,9 @@ export default async function MyJobsPage() {
           Post a job
         </Link>
       </header>
+      {/* A listing can be unpublished: keep it out of session replay and autocapture. */}
       {jobs.map(job => (
-        <article key={job.id} className="ds-card break-words">
+        <article key={job.id} className="ph-no-capture ds-card break-words">
           <header className="flex flex-wrap items-start justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
               <FaviconImage src={job.companyImageUrl} company={job.company} alt="" />

@@ -51,6 +51,9 @@ function hidden(el: Tree.Element) {
     (name === "class" && /(?:^|\s)(?:sr-only|hidden|visually-hidden)(?:\s|$)/i.test(value)));
 }
 
+// Markup past the parser's limits reads as nothing, which a caller must tell apart from empty text.
+export const parses = (input: string) => !/<\/?[a-z]/i.test(input) || !!parseBounded(input, true);
+
 // `bounded` is for text read from a pasted link; saved listings keep every line they had.
 export function descriptionMarkdown(input: string, bounded = false) {
   if (!input || input.length > 160_000) return "";

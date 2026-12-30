@@ -23,7 +23,7 @@ Example: `pnpm dev` then open http://localhost:3000.
 - preview.waterloo.app is the Cloudflare Worker `waterloo-labs-preview` (`wrangler.preview.jsonc`). Cloudflare Workers Builds redeploys it on every push to the `preview` branch; other branches do not build.
 - Build command: `bash scripts/build-preview.sh` (public preview settings, then the OpenNext build and `scripts/preview-draft-docs.mjs`). Deploy command: `npx wrangler deploy --config wrangler.preview.jsonc`. Keep `--config`: without it Workers Builds would deploy the production config under the preview Worker's name.
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY` is a Workers Builds build secret. Change public build settings in `scripts/build-preview.sh`, build settings in the Cloudflare dashboard (Worker → Settings → Build).
-- Each deploy's asset URLs carry `dpl=<commit SHA>` (`next.config.ts` reads `WORKERS_CI_COMMIT_SHA`), so you can check which commit preview.waterloo.app serves.
+- Each deploy's asset URLs carry `dpl=<commit SHA>` (`next.config.ts` reads `WATERLOO_RELEASE`, then `WORKERS_CI_COMMIT_SHA`), so you can check which commit preview.waterloo.app serves. Deploy-hook and manual builds pass the branch name in `WORKERS_CI_COMMIT_SHA`, so `scripts/build-preview.sh` then sets `WATERLOO_RELEASE` from `git rev-parse HEAD`.
 - Production (`waterloo-works`, `wrangler.jsonc`) is not connected and is deployed by hand.
 
 ## Coding Style & Naming Conventions
@@ -50,12 +50,18 @@ Example: `pnpm dev` then open http://localhost:3000.
 - Group related changes; avoid noisy refactors in feature PRs.
 - PRs must include: what/why, screenshots for UI, and any env/config notes. Link issues with `Closes #123`.
 - Keep PRs small and focused; add checklists for follow‑ups when needed.
+- Open every PR into `preview`, urgent fixes included. `main` takes only releases: a PR from `preview`, merged with a merge commit, never squashed.
 
 ## Security & Configuration Tips
 - Secrets in `/.env.local` (not committed). Prisma expects `DATABASE_URL` and `DIRECT_URL` when used.
 - Use test credentials and Bitcoin Testnet keys in development only.
 - Validate and sanitize all API inputs in `app/api/*`.
 - Sign-in code requests carry a Cloudflare Turnstile token when `NEXT_PUBLIC_TURNSTILE_SITE_KEY` is set at build time. Supabase Auth's captcha protection holds the Turnstile secret; once it is on, Supabase refuses code requests without a valid token, so every deployed build needs the site key first. A build without the key shows no check. The key belongs to the Turnstile widget "Waterloo sign-in" (hostnames waterloo.app and preview.waterloo.app); `scripts/build-preview.sh` sets it for preview, and the hand-deployed production build needs it in its environment.
+- Supabase Auth limits session refreshes and Google sign-in exchanges (150 per 5 minutes together), checks of emailed codes and links (30 per 5 minutes) and code requests per calling address, and it counts a request before its captcha check. The Worker calls it for everyone, so the Worker secret `SUPABASE_SECRET_KEY` (the project's `sb_secret_` key) lets the sign-in actions and the cookie-based server clients (`utils/supabase/visitorAuth.ts`) forward the visitor's address in `Sb-Forwarded-For`, and those limits then count per visitor. Supabase believes the address only while Authentication → Rate Limits → IP address forwarding is on. Without the key nothing is forwarded.
+- Supabase skips its captcha for a call made as the secret key, so a code request the app has not checked itself sends that key only as the API key and keeps the public key as the caller (`lib/auth/signInCall.ts`). Supabase's captcha switch then decides, with nothing to change here. This needs the project's `anon` key, a JWT: with an `sb_publishable_` key in `NEXT_PUBLIC_SUPABASE_ANON_KEY`, these requests are not forwarded and share one limit again.
+- The sign-in page charges `MailLimit` before calling Supabase, which counts email before the mail hook runs. Across sites sharing the database, the page allows 200 requests plus one every 90 seconds. Each IPv6 /48 also shares 60 requests plus one every five minutes. The page counts these from the first request but enforces the /48 limit only when less than half the site allowance remains.
+- `TURNSTILE_RESERVE_SECRET_KEY` is the widget secret for overflow only. With `SUPABASE_SECRET_KEY` it lets a request that passes Turnstile use a separate 60 plus one every three minutes when either limit above stops it. Leave `TURNSTILE_SECRET_KEY` unset to keep the check optional for ordinary sign-in. Without a server-side check the reserve stays closed. Neither pool bypasses per-network or address limits. Together they allow at most 320 requests per hour and 1,700 per 24 hours. Direct Supabase calls do not pass through this gate.
+- `TURNSTILE_SECRET_KEY` (the same widget's secret) is optional. Beside `SUPABASE_SECRET_KEY` it makes the app require the check itself, whatever Supabase's captcha switch says: a code request without a passed check is refused before any limit is charged. One that passed is made as the secret key, so it is forwarded with either kind of public key. Set it only on a Worker whose build has the site key, or every code request is refused.
 
 ## Design System — Tailwind‑First (Classes Only)
 
