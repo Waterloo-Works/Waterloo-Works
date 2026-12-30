@@ -231,7 +231,7 @@ function DraftSkeleton() {
           <p className="min-w-0 flex-1 text-pretty">Paste this into your AI chat with the job details.</p>
           <Skeleton className="size-11 shrink-0 rounded-full" />
         </div>
-        <div className="mt-7 space-y-3 border-t py-6">
+        <div className="mt-8 space-y-3">
           <Line box="h-[23px]" bar="h-3.5 w-full max-w-xs" />
           <Skeleton className="h-11 w-60 rounded-full" />
         </div>

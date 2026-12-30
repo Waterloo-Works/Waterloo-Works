@@ -27,7 +27,7 @@ export default async function DraftPage({ path }: { path: string }) {
     {"employers" in access
       // A session refresh keeps client state. The key drops the draft and inbox when the account or its scope changes.
       ? <DraftEditor key={JSON.stringify([access.account, employer])} />
-      : <section className="mt-7 space-y-3 border-t py-6">
+      : <section className="mt-8 space-y-3">
           <p className="text-pretty text-sm text-muted-foreground">
             {access.role === "denied"
               ? "No listed company matches this email. Use your work account or ask a Waterloo admin."
