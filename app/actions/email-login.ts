@@ -1,10 +1,10 @@
 "use server";
 
 import { isAuthRetryableFetchError } from "@supabase/supabase-js";
-import { cookies, headers } from "next/headers";
+import { headers } from "next/headers";
 import { z } from "zod";
 import { saveOrSignOut } from "@/lib/auth/account";
-import { chargeCodeRequest, issueReceipt, receiptCookie, receiptSeconds } from "@/lib/auth/codeLimits";
+import { chargeCodeRequest, ReserveRequired } from "@/lib/auth/codeLimits";
 import { chargeOutcome } from "@/lib/auth/codeRequest";
 import { requesterOf } from "@/lib/auth/requester";
 import { createSignInClient } from "@/lib/auth/signInClient";
@@ -22,14 +22,28 @@ export async function requestLoginCode(address: string, captchaToken: string | u
   const checkSecret = appCheckSecret(process.env);
   // Before any charge, so a request without a solved check uses up nobody's limit, here or at Supabase Auth.
   if (checkSecret && !(await tokenPasses(checkSecret, captchaToken))) return "failed";
+  const charge = (pool: "public" | "checked") =>
+    prisma.$transaction(tx => chargeCodeRequest(tx, requester, parsed.data, pool));
+  let checked = Boolean(checkSecret);
   try {
-    const receipt = (await cookies()).get(receiptCookie)?.value;
-    await prisma.$transaction(tx => chargeCodeRequest(tx, requester, parsed.data, receipt));
+    await charge("public");
   } catch (err) {
-    return chargeOutcome(err);
+    if (!(err instanceof ReserveRequired)) return chargeOutcome(err);
+    // The first transaction rolled back. Never hold its locks across Siteverify,
+    // and never spend a token twice when the site already requires the check.
+    if (!checked) {
+      const reserveSecret = appCheckSecret(process.env, "reserve");
+      if (!reserveSecret || !(await tokenPasses(reserveSecret, captchaToken))) return "limited";
+      checked = true;
+    }
+    try {
+      await charge("checked");
+    } catch (reserveError) {
+      return chargeOutcome(reserveError);
+    }
   }
   // A token works once: after the app has spent it, Supabase Auth has to skip its own check.
-  const client = await createSignInClient(requester, checkSecret ? "secret" : "public");
+  const client = await createSignInClient(requester, checked ? "secret" : "public");
   const { error } = await client.auth.signInWithOtp({ email: parsed.data, options: { captchaToken } });
   if (!error) return "sent";
   // Supabase Auth answers 429 for its own email limits and for the mail hook's limit.
@@ -44,17 +58,5 @@ export async function confirmLoginCode(address: string, code: string): Promise<"
   // stay for another try; Supabase Auth still decides whether that try is accepted.
   if (error && (isAuthRetryableFetchError(error) || error.status === 429 || (error.status ?? 0) >= 500)) return "failed";
   if (error || !data.user || !data.session) return "wrong";
-  if (!(await saveOrSignOut(client, data.user, "Sign-in code"))) return "wrong";
-  if (data.user.email) {
-    try {
-      const receipt = await issueReceipt(prisma, data.user.email);
-      (await cookies()).set(receiptCookie, receipt, {
-        httpOnly: true, secure: true, sameSite: "strict", path: "/", maxAge: receiptSeconds,
-      });
-    } catch (err) {
-      // Failing to reserve a future email must not undo a successful sign-in.
-      console.error("Could not save sign-in receipt", err instanceof Error ? err.name : "unknown");
-    }
-  }
-  return "signed-in";
+  return (await saveOrSignOut(client, data.user, "Sign-in code")) ? "signed-in" : "wrong";
 }
