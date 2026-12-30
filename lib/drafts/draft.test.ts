@@ -1,6 +1,6 @@
 import test from "node:test";
 import { strict as assert } from "node:assert";
-import { authorize, checkDraft, isDuplicate, type Access } from "./policy.ts";
+import { authorize, checkDraft, isDuplicate, readReply, type Access } from "./policy.ts";
 import { validateRequest } from "./handler.ts";
 import { draftGuide, draftPrompt } from "./guide.ts";
 import { draftURL } from "./config.ts";
@@ -235,4 +235,10 @@ test("the pay examples an agent is given are ones the checker accepts", async ()
   assert.equal(examples.length, 2);
   const [exampleCash, exampleEquity] = examples;
   assert.ok("draft" in checkDraft({ ...draft, cash: exampleCash, equity: exampleEquity }, employer));
+});
+
+test("a whole AI reply gives the draft and leaves the words around it behind", () => {
+  const reply = "Here is your draft:\n\n```json\n" + JSON.stringify(draft, null, 2) + "\n```\n\nCheck the pay before posting.";
+  assert.deepEqual(readReply(reply), draft);
+  assert.throws(() => readReply("Sorry, that posting is closed."));
 });

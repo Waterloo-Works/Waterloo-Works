@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowUpRight, Download } from "lucide-react";
+import { ArrowUpRight, ClipboardPaste, Download } from "lucide-react";
+import { CopyButton } from "@/components/CopyButton";
 import { formatEmploymentType } from "@/lib/formatEmploymentType";
 import { payText } from "@/lib/postings/pay";
-import { parseDraft, readLocal, validInbox, type Draft } from "@/lib/drafts/policy";
+import { parseDraft, readLocal, readReply, validInbox, type Draft } from "@/lib/drafts/policy";
 
 function download(draft: Draft, email: string) {
   const file = email ? { ...draft, contactEmail: email } : draft;
@@ -17,44 +18,58 @@ function download(draft: Draft, email: string) {
 }
 
 export function DraftEditor({ employer }: { employer: string | null }) {
-  const [text, setText] = useState("");
   const [email, setEmail] = useState("");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
+  // Only what the checker said about a draft is worth sending back to the AI.
+  const [fixable, setFixable] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [blocked, setBlocked] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
 
-  function edit(value: string) {
-    setText(value);
+  function reset() {
     setEmail("");
     setErrors([]);
+    setFixable(false);
     setConfirmed(false);
     setDraft(null);
   }
 
-  async function check() {
+  function refuse(found: string[], sendBack = true) {
+    setErrors(found);
+    setFixable(sendBack);
+  }
+
+  async function check(reply: string) {
+    reset();
     setBusy(true);
-    setErrors([]);
     try {
       let input: unknown;
-      try { input = JSON.parse(text.trim().replace(/^```(?:json)?\s*|\s*```$/gi, "")); }
-      catch { setErrors(["Paste the JSON object from your AI, without commentary."]); return; }
+      try { input = readReply(reply); }
+      catch { refuse(["No job draft found. Copy your AI’s whole reply, then paste."], false); return; }
       // Check the shape locally before any draft content leaves this tab.
       const local = readLocal(input);
       const parsed = parseDraft(local.fields);
-      if ("errors" in parsed) { setErrors(parsed.errors); return; }
+      if ("errors" in parsed) { refuse(parsed.errors); return; }
       const response = await fetch("/api/job-drafts", {
         method: "POST", headers: { "Content-Type": "application/json" },
         cache: "no-store", redirect: "error", credentials: "same-origin", body: JSON.stringify(parsed.draft),
       });
       const result = await response.json();
-      if (!response.ok) { setErrors(result.errors ?? ["Sign in again to check a draft."]); return; }
+      if (!response.ok) { refuse(result.errors ?? ["Sign in again to check a draft."], response.status === 422); return; }
       if (result.status !== "draft") throw new Error();
-      setText(JSON.stringify(parsed.draft, null, 2));
       setEmail(local.email);
       setDraft(result.draft);
-    } catch { setErrors(["The check did not finish. Your text is still here."]); }
+    } catch { refuse(["The check did not finish. Paste again."], false); }
     finally { setBusy(false); }
+  }
+
+  async function paste() {
+    let reply: string;
+    // A browser may refuse to hand over the clipboard; a box to paste into still works then.
+    try { reply = await navigator.clipboard.readText(); }
+    catch { setBlocked(true); return; }
+    await check(reply);
   }
 
   const byEmail = draft?.applyByEmail === true;
@@ -62,21 +77,34 @@ export function DraftEditor({ employer }: { employer: string | null }) {
   return <section className="ph-no-capture ph-mask mt-7 space-y-3 border-t pt-6" aria-labelledby="review" data-private>
     <h2 id="review" className="font-header text-2xl">{employer ? "Draft for " + employer : "Check a draft"}</h2>
     {!draft ? <>
-      <label className="block text-sm" htmlFor="draft">Paste the JSON from your AI or a previously downloaded draft.</label>
-      <textarea id="draft" spellCheck={false} autoComplete="off" autoCapitalize="off" maxLength={8192}
-        className="block w-full rounded-2xl border bg-card p-4 font-mono text-sm leading-relaxed focus-visible:outline-offset-2"
-        placeholder="Paste one job draft here" rows={7} value={text} readOnly={busy}
-        onChange={e => edit(e.target.value)} />
-      {errors.length > 0 && <ul role="alert" className="list-disc space-y-1 pl-5 text-sm text-red-800 dark:text-red-300">
-        {errors.map(error => <li key={error}>{error}</li>)}
-      </ul>}
-      <div className="flex items-center gap-5">
-        <button type="button" disabled={busy || !text.trim()} onClick={check}
-          className="min-h-11 rounded-full bg-primary px-5 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">
-          {busy ? "Checking…" : "Check draft"}
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+        <button type="button" disabled={busy} onClick={paste}
+          className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">
+          <ClipboardPaste size={16} aria-hidden />{busy ? "Checking…" : "Paste AI reply"}
         </button>
-        {text && <button type="button" disabled={busy} className="min-h-11 text-sm underline underline-offset-4" onClick={() => edit("")}>Clear</button>}
+        <label className="inline-flex min-h-11 cursor-pointer items-center rounded text-sm underline underline-offset-4 focus-within:ring-2 focus-within:ring-ring">
+          Open a saved draft
+          <input type="file" accept=".json,application/json" disabled={busy} className="sr-only"
+            onChange={async e => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (file) await check(await file.text());
+            }} />
+        </label>
       </div>
+      {blocked && <textarea aria-label="Your AI’s reply" placeholder="Paste your AI’s reply here" rows={2} readOnly={busy}
+        spellCheck={false} autoComplete="off" autoCapitalize="off" value=""
+        className="block w-full resize-none rounded-2xl border bg-card p-4 focus-visible:outline-offset-2"
+        onChange={e => check(e.target.value)} />}
+      {errors.length > 0 && <div className="space-y-1">
+        <ul role="alert" className="list-disc space-y-1 pl-5 text-sm text-red-800 dark:text-red-300">
+          {errors.map(error => <li key={error}>{error}</li>)}
+        </ul>
+        {fixable && <CopyButton label="Copy fixes for your AI" className="size-auto min-h-11 px-4 text-sm font-medium"
+          value={() => "Fix the job draft and reply with the whole JSON object in one code block.\n- " + errors.join("\n- ")}>
+          Fixes for your AI
+        </CopyButton>}
+      </div>}
     </> : <>
       <article className="space-y-3 rounded-2xl border bg-card p-5 text-sm">
         <div role="status" className="text-muted-foreground">Draft only · Nothing submitted</div>
@@ -108,9 +136,9 @@ export function DraftEditor({ employer }: { employer: string | null }) {
           className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">
           <Download size={16} aria-hidden />Download draft
         </button>
-        <button type="button" className="min-h-11 text-sm underline underline-offset-4" onClick={() => edit(text)}>Edit draft</button>
+        <button type="button" className="min-h-11 text-sm underline underline-offset-4" onClick={reset}>Start over</button>
       </div>
+      <p className="text-xs text-muted-foreground">Nothing is saved. Download a copy before you leave.</p>
     </>}
-    <p className="text-xs text-muted-foreground">Waterloo checks the draft without saving it. Download a copy before leaving this page.</p>
   </section>;
 }

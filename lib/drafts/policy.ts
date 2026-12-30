@@ -51,6 +51,11 @@ export function validInbox(email: string, website: string) {
     email.split("@")[1].toLowerCase() === domain;
 }
 
+// An AI reply wraps the object in prose or a code fence. Only the object is read, so the rest never leaves the tab.
+export function readReply(reply: string): unknown {
+  return JSON.parse(reply.slice(reply.indexOf("{"), reply.lastIndexOf("}") + 1));
+}
+
 // An address belongs only in the local file. Strip it before validating a reimport.
 export function readLocal(input: unknown) {
   if (input && typeof input === "object" && "contactEmail" in input) {
