@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { JobAttachmentLinks } from "@/components/JobAttachmentLinks";
 import { getFaviconUrl } from "@/lib/favicon";
 import { createClient } from "@/utils/supabase/server";
@@ -33,14 +34,16 @@ export default async function AdminPage() {
     },
   });
 
+  // Resolve the replacement list before returning the page so the last decision swaps out the whole queue.
+  const recentJobs = pendingJobs.length === 0 ? await getRecentlyUpdatedJobs() : null;
+
   return (
     <main className="mx-auto max-w-6xl px-6 py-12">
       <h1 className="font-header text-3xl md:text-4xl font-semibold tracking-tight text-foreground mb-8">Admin Dashboard</h1>
 
-      <div>
-        <h2 className="text-xl font-header font-semibold text-foreground mb-4">Pending Submissions ({pendingJobs.length})</h2>
-
-        {pendingJobs.length > 0 && (
+      {recentJobs !== null ? <RecentlyUpdated jobs={recentJobs} /> : (
+        <div>
+          <h2 className="text-xl font-header font-semibold text-foreground mb-4">Pending Submissions ({pendingJobs.length})</h2>
           <div className="space-y-4">
             {pendingJobs.map((job) => (
               <div key={job.id} className="rounded-2xl bg-card p-6 ring-1 ring-border shadow-sm">
@@ -123,8 +126,77 @@ export default async function AdminPage() {
               </div>
             ))}
           </div>
+        </div>
+      )}
+    </main>
+  );
+}
+
+function getRecentlyUpdatedJobs() {
+  return prisma.job.findMany({
+    where: { status: { in: ["APPROVED", "REJECTED"] } },
+    orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+    take: 10,
+    select: {
+      id: true, position: true, company: true, status: true, updatedAt: true,
+      reviewer: { select: { fullName: true, email: true } },
+    },
+  });
+}
+
+function RecentlyUpdated({ jobs }: { jobs: Awaited<ReturnType<typeof getRecentlyUpdatedJobs>> }) {
+  if (!jobs.length) {
+    // Preview serves the draft editor instead of the posting form at /post-job.
+    const preview = process.env.NEXT_PUBLIC_IS_PREVIEW === "1";
+    return (
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm font-medium">
+        <Link href="/post-job" className="inline-flex min-h-11 items-center rounded-full bg-primary px-5 text-primary-foreground hover:bg-primary/90">
+          {preview ? "Draft the first job with AI" : "Post the first job"}
+        </Link>
+        {!preview && (
+          <Link href="/agents/api" className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-muted-foreground">
+            Submit with AI
+          </Link>
         )}
       </div>
-    </main>
+    );
+  }
+
+  return (
+    <section>
+      <h2 id="recently-updated" className="mb-4 font-header text-xl font-semibold">Recently updated</h2>
+      <ol aria-labelledby="recently-updated">
+        {jobs.map((job) => {
+          const reviewer = job.reviewer?.fullName?.trim() || job.reviewer?.email.split("@")[0];
+          return (
+            <li
+              key={job.id}
+              itemScope
+              className="ds-divider grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 py-4 text-sm [overflow-wrap:anywhere] sm:grid-cols-[1fr_8rem_12rem] sm:gap-x-6 sm:py-3"
+            >
+              <div>
+                <p itemProp="position" className="text-base font-semibold">{job.position}</p>
+                <p itemProp="company" className="text-muted-foreground">{job.company}</p>
+              </div>
+              <div className="font-semibold sm:text-center">
+                {job.status === "APPROVED" ? (
+                  <span itemProp="decision" className="text-emerald-700 dark:text-emerald-300">Approved</span>
+                ) : (
+                  <span itemProp="decision" className="text-red-700 dark:text-red-300">Rejected</span>
+                )}
+              </div>
+              <div className="col-span-2 flex flex-wrap gap-x-4 sm:col-span-1 sm:block sm:text-right">
+                {reviewer && (
+                  <p><span className="sr-only">Reviewed by </span><span itemProp="reviewer">{reviewer}</span></p>
+                )}
+                <p className="ml-auto text-muted-foreground">
+                  Updated <time itemProp="updatedAt" dateTime={job.updatedAt.toISOString()}>{timeAgo(job.updatedAt)}</time>
+                </p>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
   );
 }
