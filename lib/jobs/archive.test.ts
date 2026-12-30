@@ -202,6 +202,8 @@ test("conversion selects only the two exact Mecka rows after every reading shows
   assert.equal(planConversion([it], closedSet(IT_URL), { convertedAt: ROLLED_BACK, rolledBackAt: CONVERTED }).convert.length, 0);
   assert.equal(conversionVersions({ convertedAt: CONVERTED, rolledBackAt: "2026-12-32 00:00:00.000" }), false);
   assert.equal(conversionVersions({ convertedAt: CONVERTED, rolledBackAt: "2026-12-30 24:00:00.000" }), false);
+  assert.equal(conversionVersions({ convertedAt: CONVERTED, rolledBackAt: "2026-12-30 06:00:59.999" }), true);
+  assert.equal(conversionVersions({ convertedAt: CONVERTED, rolledBackAt: "2026-12-30 06:00:60.000" }), false);
 });
 
 test("the migration adds columns only, and preparation prints only a verified match", () => {

@@ -182,6 +182,23 @@ export default function JobSearchClient({ jobs, teams, archived = [], archiveFai
   const companyCount = tab === "saved"
     ? groupDirectory([...folders.flat(), ...savedArchive]).length
     : folders.length;
+  // Public search keeps this list as the scroll owner. Archives join it only inside the shared scroller below.
+  const savedResults = <>
+    {!hideEmptyDirectory && (isMobile !== false || !folders.length) && <div className={"min-h-32 min-w-0" + (savedArchive.length ? " shrink-0" : " flex-1") + (folders.length ? " md:hidden" : "")}>{directory}</div>}
+    {/* Until hydration tells the layouts apart, a wide screen shows the panes' placeholders, not an empty body. */}
+    {isMobile === undefined && folders.length > 0 && <JobPanesSkeleton className="max-md:hidden" />}
+    {isMobile === false && folders.length > 0 && (
+      <ResizablePanelGroup direction="horizontal" className="min-h-32 flex-1 bg-background">
+        <ResizablePanel defaultSize={36} minSize={28} maxSize={50} className="min-w-[220px] border-r border-border">
+          {directory}
+        </ResizablePanel>
+        <ResizableHandle withHandle />
+        <ResizablePanel defaultSize={64} minSize={40} className="min-w-0">
+          <div key={displayJob?.id} className="h-full overflow-y-auto">{detail}</div>
+        </ResizablePanel>
+      </ResizablePanelGroup>
+    )}
+  </>;
 
   return (
     <div className="flex h-[calc(100svh-3.5rem)] flex-col lg:h-svh">
@@ -196,27 +213,14 @@ export default function JobSearchClient({ jobs, teams, archived = [], archiveFai
         </div>
       )}
       {tab === "saved" && archiveFailed && <div className="border-b border-border px-4 py-2"><ArchiveReadRetry /></div>}
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:contents">
-      {savedArchive.length > 0 && (
-        <div className={folders.length
-          ? "shrink-0 border-b border-border md:max-h-[min(12rem,35svh)] md:min-h-0 md:shrink md:overflow-y-auto"
-          : "min-h-0 flex-1 overflow-y-auto"}>{archivedList}</div>
-      )}
-      {!hideEmptyDirectory && (isMobile !== false || !folders.length) && <div className={"min-h-32 min-w-0 shrink-0 md:min-h-0 md:flex-1" + (folders.length ? " md:hidden" : "")}>{directory}</div>}
-      </div>
-      {/* Until hydration tells the layouts apart, a wide screen shows the panes' placeholders, not an empty body. */}
-      {isMobile === undefined && folders.length > 0 && <JobPanesSkeleton className="max-md:hidden" />}
-      {isMobile === false && folders.length > 0 && (
-        <ResizablePanelGroup direction="horizontal" className="min-h-32 flex-1 bg-background">
-          <ResizablePanel defaultSize={36} minSize={28} maxSize={50} className="min-w-[220px] border-r border-border">
-            {directory}
-          </ResizablePanel>
-          <ResizableHandle withHandle />
-          <ResizablePanel defaultSize={64} minSize={40} className="min-w-0">
-            <div key={displayJob?.id} className="h-full overflow-y-auto">{detail}</div>
-          </ResizablePanel>
-        </ResizablePanelGroup>
-      )}
+      {savedArchive.length > 0 ? (
+        <div key={directoryKey} className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+          <div className={folders.length
+            ? "max-h-[min(12rem,35svh)] shrink-0 overflow-y-auto border-b border-border"
+            : "min-h-0 flex-1 overflow-y-auto"}>{archivedList}</div>
+          {savedResults}
+        </div>
+      ) : savedResults}
       {isMobile && (
         <Sheet aria-label={selectedJob?.position ?? "Job details"} closeButton open={!!selectedJob}
           onOpenChange={open => { if (!open) closeSheet(); }}>

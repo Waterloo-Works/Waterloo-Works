@@ -93,8 +93,9 @@ function canonicalStamp(value: string) {
   if (!STAMP.test(value)) return false;
   const [date, clock] = value.split(" ");
   const [year, month, day] = date.split("-").map(Number);
-  const [hour, minute, second] = clock.split(":").map(Number);
-  if (hour > 23 || minute > 59 || second > 59) return false;
+  const [hour, minute, seconds] = clock.split(":");
+  const second = Number(seconds.split(".")[0]);
+  if (Number(hour) > 23 || Number(minute) > 59 || second >= 60) return false;
   const parsed = new Date(Date.UTC(year, month - 1, day));
   return parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 && parsed.getUTCDate() === day;
 }
