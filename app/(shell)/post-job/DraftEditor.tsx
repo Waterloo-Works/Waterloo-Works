@@ -118,6 +118,10 @@ export function DraftEditor() {
           <ClipboardPaste size={16} aria-hidden />{busy ? "Checking…" : "Paste AI reply"}
         </button>
       </DraftStep>
+      {blocked && <div className="pl-6"><textarea aria-label="Your AI’s reply" placeholder="Paste your AI’s reply here" rows={2} readOnly={busy}
+        spellCheck={false} autoComplete="off" autoCapitalize="off" value=""
+        className="block w-full resize-none rounded-2xl border bg-card p-4 placeholder:text-muted-foreground focus-visible:outline-offset-2"
+        onChange={e => load(() => takeReply(e.target.value))} /></div>}
       <label className="ml-6 flex min-h-11 w-60 cursor-pointer items-center justify-center rounded-full text-sm text-muted-foreground underline underline-offset-4 focus-within:ring-2 focus-within:ring-ring">
         Open a saved draft
         <input type="file" accept=".json,application/json" disabled={busy} className="sr-only"
@@ -127,10 +131,6 @@ export function DraftEditor() {
             if (file) openFile(file);
           }} />
       </label>
-      {blocked && <textarea aria-label="Your AI’s reply" placeholder="Paste your AI’s reply here" rows={2} readOnly={busy}
-        spellCheck={false} autoComplete="off" autoCapitalize="off" value=""
-        className="block w-full resize-none rounded-2xl border bg-card p-4 placeholder:text-muted-foreground focus-visible:outline-offset-2"
-        onChange={e => load(() => takeReply(e.target.value))} />}
       {errors.length > 0 && <div role="alert" className="space-y-1 text-sm">
         {long ? <>
           <p>Your AI’s reply needs a fix.</p>
