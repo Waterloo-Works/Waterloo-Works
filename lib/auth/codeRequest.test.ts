@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { authAction, authMessages } from "./mail.ts";
-import { chargeOutcome, codeBuckets, refusalMessage, requestAfterCheck, signInPassCovers } from "./codeRequest.ts";
+import { chargeOutcome, codeBuckets, refusalMessage, requestAfterCheck, sharedAllowanceCovers, signInPassCovers } from "./codeRequest.ts";
 
 test("a delayed check starts the countdown at the send", async () => {
   const started = 1_700_000_000_000;
@@ -38,24 +38,26 @@ test("a limit and a charge fault are different errors", () => {
   assert.equal(refusalMessage("failed"), "Couldn't send a code. Try again.");
 });
 
-// Which mail may spend a sign-in pass. Charging the pass is a live check.
-test("signup and magic link are the mail that may spend a sign-in pass", () => {
+// A sign-in code needs a live page pass for its destination address. Only invitations, which need admin
+// credentials, stay on the allowance directory verification shares, so strangers cannot drain it.
+test("only signup and magic link may spend a sign-in pass, and only an invite the shared allowance", () => {
   const person = "person@example.org";
   const next = "next@example.org";
-  const cases: { data: Record<string, string>; covers: boolean }[] = [
-    { data: { email_action_type: "signup", token: "48213977" }, covers: true },
-    { data: { email_action_type: "magiclink", token: "48213977" }, covers: true },
-    { data: { email_action_type: "recovery", token_hash: "pkce_3f1c9a" }, covers: false },
-    { data: { email_action_type: "invite", token_hash: "pkce_3f1c9a" }, covers: false },
-    { data: { email_action_type: "reauthentication", token: "48213977" }, covers: false },
-    { data: { email_action_type: "email_change", token_hash: "new-hash", token_hash_new: "old-hash" }, covers: false },
-    { data: { email_action_type: "email_changed_notification" }, covers: false },
+  const cases: { data: Record<string, string>; covers: boolean; shared: boolean }[] = [
+    { data: { email_action_type: "signup", token: "48213977" }, covers: true, shared: false },
+    { data: { email_action_type: "magiclink", token: "48213977" }, covers: true, shared: false },
+    { data: { email_action_type: "recovery", token_hash: "pkce_3f1c9a" }, covers: false, shared: false },
+    { data: { email_action_type: "invite", token_hash: "pkce_3f1c9a" }, covers: false, shared: true },
+    { data: { email_action_type: "reauthentication", token: "48213977" }, covers: false, shared: false },
+    { data: { email_action_type: "email_change", token_hash: "new-hash", token_hash_new: "old-hash" }, covers: false, shared: false },
+    { data: { email_action_type: "email_changed_notification" }, covers: false, shared: false },
   ];
   for (const item of cases) {
     const input = { user: { email: person, new_email: next }, email_data: item.data };
     const [message] = authMessages(input);
     assert.equal(message.to, person);
     assert.equal(signInPassCovers(authAction(input)), item.covers, item.data.email_action_type);
+    assert.equal(sharedAllowanceCovers(authAction(input)), item.shared, item.data.email_action_type);
   }
 });
 

@@ -22,9 +22,15 @@ export function refusalMessage(result: "limited" | "failed") {
   return result === "limited" ? "Too many codes. Try again later." : "Couldn't send a code. Try again.";
 }
 
-// The pass exists so the sign-in code can skip the shared mail budget. Other mail must not spend it.
+// The sign-in page leaves a short-lived pass for the address it asks a code for, and the mail hook spends it.
+// It names an address, not one request. Other mail must not spend it.
 export function signInPassCovers(action: string) {
   return action === "signup" || action === "magiclink";
+}
+
+// An invitation needs admin credentials, so a stranger cannot use it to drain the shared allowance.
+export function sharedAllowanceCovers(action: string) {
+  return action === "invite";
 }
 
 export async function requestAfterCheck<T>(
