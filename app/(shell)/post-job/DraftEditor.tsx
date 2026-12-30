@@ -59,7 +59,7 @@ export function DraftEditor({ employer }: { employer: string | null }) {
 
   const byEmail = draft?.applyByEmail === true;
   const ready = !!draft && (!byEmail || validInbox(email, draft.companyUrl));
-  return <section className="mt-7 space-y-3 border-t pt-6" aria-labelledby="review">
+  return <section className="ph-no-capture ph-mask mt-7 space-y-3 border-t pt-6" aria-labelledby="review" data-private>
     <h2 id="review" className="font-header text-2xl">{employer ? "Draft for " + employer : "Check a draft"}</h2>
     {!draft ? <>
       <label className="block text-sm" htmlFor="draft">Paste the JSON from your AI or a previously downloaded draft.</label>
@@ -100,7 +100,7 @@ export function DraftEditor({ employer }: { employer: string | null }) {
       </div>}
       <label className="flex cursor-pointer items-start gap-3 py-2 text-sm">
         <input className="mt-1 size-4 shrink-0" type="checkbox" disabled={!ready} checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />
-        {byEmail ? "The employer confirmed this role is open and accepts applications at this inbox." :
+        {byEmail ? "The employer confirmed the role is open, these details match and applications go to this inbox." :
           "I checked the original posting. The role is open and these details match."}
       </label>
       <div className="flex flex-wrap items-center gap-5">

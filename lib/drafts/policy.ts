@@ -69,8 +69,8 @@ const tips: Record<keyof Draft, string> = {
   applyByEmail: "For email applications, set applyByEmail to true and omit applyUrl.",
   responsibility: "Describe one concrete task in at least five words. Remove filler and contact details.",
   requirement: "Give one specific qualification from the source in at least five words. Remove filler and contact details.",
-  cash: "For cash, use CAD or USD, YEAR or HOUR, and min, max or both as strings like \"80000\" or \"32.5\", min first. Leave cash out if the source doesn’t say all of this.",
-  equity: "For equity, set offered to true. Add minPct or maxPct only as strings above 0 up to 100, min first. Leave equity out if the source doesn’t offer it for this role.",
+  cash: "For cash, use CAD or USD, YEAR or HOUR, and min, max or both, max at least min. Write amounts as strings above 0 up to 9999999.99, at most two decimals, no commas, symbols or trailing zeros after a decimal point (\"32.5\", not \"32.50\"). Otherwise leave cash out.",
+  equity: "For equity, set offered to true, with minPct and maxPct optional, max at least min. Write each as a string above 0 up to 100, at most four decimals, no trailing zeros after a decimal point (\"0.5\", not \"0.50\"). Leave equity out if the role doesn’t get it.",
 };
 const clean = (text: string) => text.trim().toLowerCase().replace(/\s+/g," ");
 

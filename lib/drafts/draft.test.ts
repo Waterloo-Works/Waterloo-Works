@@ -185,7 +185,6 @@ test("email-only applications need role facts and cannot include contact informa
   assert.equal(response.status,409);
 });
 
-// Asked for the draft: minimum and maximum pay, and equity for startups, inferred from an existing posting.
 const cash = { min: "80000", max: "95000", currency: "CAD", period: "YEAR" };
 
 test("a draft keeps the stated pay and equity exactly, and drafts without pay stay valid", async () => {
