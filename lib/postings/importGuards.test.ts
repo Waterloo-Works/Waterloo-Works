@@ -354,7 +354,9 @@ test("a benefit label in another row does not excuse the pay above or below it",
   const monthly = "$5K - $10K / monthly";
   for (const says of [monthly + row("Phone allowance: $50/month"), monthly + row("Wellness budget of $50 a month"),
     monthly + row("Phone allowance included"), monthly + "<br>Phone allowance included", "Home office budget" + row(monthly),
-    "5,000 - 10,000 USD per month" + row("Phone allowance included"), "Housing stipend" + row("5,000 - 10,000 USD per month")]) {
+    "5,000 - 10,000 USD per month" + row("Phone allowance included"), "Housing stipend" + row("5,000 - 10,000 USD per month"),
+    "Monthly salary: $5,000 - $10,000" + row("Phone allowance included"), "Monthly salary: $5,000" + row("Phone allowance included"),
+    "Monthly salary: $5,000 - $10,000" + row("Monthly phone allowance included")]) {
     assert.equal(page(shownPay(says), intern).cash, undefined, says);
   }
 });
