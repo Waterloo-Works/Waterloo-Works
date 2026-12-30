@@ -58,3 +58,54 @@ Set `SUPABASE_SECRET_KEY` as a server-only runtime secret for the same project a
 Without the secret, the attachment field on Post a job and Edit job stays hidden, saved files get no links on any page, and job submissions and edits still save without files. Setting the secret brings the field and the links back with no code change. The migration is still needed before the secret is set.
 
 Posters can attach up to three PDFs, Word documents, JPEGs or PNGs (5 MB each). Files upload to Supabase Storage on submit, not selection. Posters can download their saved files from My job submissions or the editor. Only the poster and admins can download them until approval. Editing returns the listing and its files to review. The separate draft editor (`/draft-job` on waterloo.app, `/post-job` on preview) does not submit jobs.
+
+## Job pay and equity
+
+Before deploying, apply `prisma/migrations/manual_job_pay.sql` once to the Supabase database used by the app, then regenerate the Prisma client. Apply it before the new code serves traffic: listing pages read the new columns. It only adds columns and checks, so the previous code keeps working against the migrated table. Existing rows are not backfilled and keep showing their `salaryMin` and `salaryMax` text.
+
+To roll back, redeploy the previous code and leave the columns in place. Replaced pay stays readable as text in `salaryMin` and `salaryMax`, but equity is not shown until the new code is back. A pay edit made by the previous code changes only the text, so the steps below keep a copy of the text to find those edits.
+
+Both switches need job writes paused: no new submissions, edits, approvals or rejections, for example by taking the site offline, and no request still in flight. A write that lands between the SQL and the switch is missed.
+
+To switch to the previous code:
+
+1. Pause job writes and wait for requests in flight to finish.
+2. Record the pay text. The record holds unpublished pay, so create and lock it down in one transaction:
+
+   ```sql
+   BEGIN;
+   CREATE TABLE public."JobPayBaseline" AS SELECT id, "salaryMin", "salaryMax" FROM public."Job";
+   ALTER TABLE public."JobPayBaseline" ENABLE ROW LEVEL SECURITY;
+   REVOKE ALL ON public."JobPayBaseline" FROM PUBLIC, anon, authenticated, waterloo_worker;
+   COMMIT;
+   ```
+
+3. Deploy the previous code, and resume writes once only that version serves traffic.
+
+To switch back to the new code:
+
+1. Pause job writes and wait for requests in flight to finish.
+2. Clear the structured cash only where the text changed, then drop the record. Equity and unchanged jobs stay as they are:
+
+   ```sql
+   BEGIN;
+   UPDATE public."Job" AS j
+   SET "cashMin" = NULL, "cashMax" = NULL, "cashCurrency" = NULL, "cashPeriod" = NULL
+   FROM public."JobPayBaseline" AS b
+   WHERE j.id = b.id
+     AND (j."salaryMin" IS DISTINCT FROM b."salaryMin" OR j."salaryMax" IS DISTINCT FROM b."salaryMax");
+   DROP TABLE public."JobPayBaseline";
+   COMMIT;
+   ```
+
+3. Deploy the new code, and resume writes once only that version serves traffic.
+
+Dropping the pay columns loses the currency, period and equity of those jobs.
+
+Base pay is optional on the posting form. Admin review flags a job with no base pay or only one end of a range, so a reviewer can check local disclosure rules. `lib/postings/pay.ts` holds the accepted values and the display format.
+
+## Job link import
+
+`lib/postings/importJob.server.ts` reads one public job link into suggestions for the posting form. It fetches only from a deployed Cloudflare Worker that has the secret `JOB_IMPORT_EGRESS` set to `cloudflare-public`; everywhere else it answers `unavailable-here`. Set it once on a deployed Worker with `npx wrangler secret put JOB_IMPORT_EGRESS --config <the Worker's config>`. Never set it in `.dev.vars` or another local environment: local Workers can reach private network addresses.
+
+Post a job shows this as **Fill from a link**, through `POST /api/jobs/import`. The route takes only the address, from a signed-in same-origin poster, and is off on preview. Each hour it allows 20 reads per account, 40 per client IP and 200 per site the reader contacts, redirects and board APIs included, counted as hashes in `MailLimit`. Pasted job text is read in the browser and never sent. A fill changes only fields the poster has not touched and saves nothing.

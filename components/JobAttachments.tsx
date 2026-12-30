@@ -55,15 +55,15 @@ export function JobAttachments({ files, disabled, onChange, onChecking }: Props)
       {files.length > 0 && (
         <ul aria-label="Attachments" className="divide-y">
           {files.map((file, index) => (
-            <li key={"id" in file ? file.id : index} className="flex items-center justify-between gap-2">
+            <li key={"id" in file ? file.id : index} className="flex min-h-11 items-center justify-between gap-2">
               {"id" in file ? (
-                <a href={attachmentUrl(file.id)} download className="break-all underline underline-offset-2">{file.name}</a>
-              ) : <span className="break-all">{file.name}</span>}
+                <a href={attachmentUrl(file.id)} download className="inline-flex min-h-11 min-w-0 items-center break-all underline underline-offset-2">{file.name}</a>
+              ) : <span className="min-w-0 break-all">{file.name}</span>}
               <button
                 type="button"
                 aria-label={`Remove ${file.name}`}
                 disabled={disabled}
-                className="shrink-0 rounded-lg p-3 text-muted-foreground hover:bg-muted hover:text-foreground"
+                className="flex size-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
                 onClick={() => {
                   setProblem("");
                   onChange(files.filter((_, i) => i !== index));
@@ -76,7 +76,7 @@ export function JobAttachments({ files, disabled, onChange, onChecking }: Props)
         </ul>
       )}
       {files.length > 0 && <p className="text-xs text-muted-foreground">Files become public after approval.</p>}
-      {problem && <p role="alert" className="text-destructive">{problem}</p>}
+      {problem && <p role="alert" className="text-red-700 dark:text-red-300">{problem}</p>}
     </div>
   );
 }

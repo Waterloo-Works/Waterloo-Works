@@ -1,5 +1,6 @@
 import { searchPostings } from "@/lib/postings/catalog";
 import { markdownUrl } from "@/lib/postings/links";
+import { payText } from "@/lib/postings/pay";
 import { listingLink, referred } from "@/lib/referral";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/utils/prisma";
@@ -22,6 +23,7 @@ export async function GET(req: NextRequest) {
     location: row.location, tags: row.tags, mentions: row.mentions, core: row.core, createdAt: row.createdAt,
     companyUrl: row.companyUrl ? referred(row.companyUrl) : null,
     applyUrl: row.contactUrl?.startsWith("https://") ? referred(row.contactUrl) : null,
+    pay: payText(row), cash: row.cash, equity: row.equity,
     url: "https://waterloo.app" + listingLink(row.id), markdownUrl: markdownUrl(row.id),
   })), limit, offset));
 }

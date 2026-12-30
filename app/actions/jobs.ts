@@ -8,6 +8,7 @@ import { getFaviconUrl } from "@/lib/favicon";
 import { prisma as prismaClient } from "@/utils/prisma";
 import { provisionOAuthUser } from "@/lib/auth/provision-user";
 import { readJobSubmission, staleJob } from "@/lib/postings/jobSubmission";
+import { publicPay } from "@/lib/postings/pay";
 import { cleanUpAttachments, uploadAttachments } from "@/lib/postings/jobStorage";
 import { filesOffered, visibleAttachments } from "@/lib/postings/attachments";
 
@@ -225,7 +226,7 @@ export async function getMyJobs() {
     },
     orderBy: { createdAt: "desc" },
   });
-  return jobs.map(job => ({ ...job, attachments: visibleAttachments(job.attachments, process.env.SUPABASE_SECRET_KEY), companyImageUrl: getFaviconUrl(job.companyUrl) }));
+  return jobs.map(job => ({ ...publicPay(job), attachments: visibleAttachments(job.attachments, process.env.SUPABASE_SECRET_KEY), companyImageUrl: getFaviconUrl(job.companyUrl) }));
 }
 
 export async function getJobById(jobId: string) {
@@ -249,7 +250,7 @@ export async function getJobById(jobId: string) {
 			return null;
 		}
 
-		return { ...job, attachments: visibleAttachments(job.attachments, process.env.SUPABASE_SECRET_KEY), companyImageUrl: getFaviconUrl(job.companyUrl) };
+		return { ...publicPay(job), attachments: visibleAttachments(job.attachments, process.env.SUPABASE_SECRET_KEY), companyImageUrl: getFaviconUrl(job.companyUrl) };
 	} catch (error) {
 		console.error("Error fetching job:", error);
 		return null;
