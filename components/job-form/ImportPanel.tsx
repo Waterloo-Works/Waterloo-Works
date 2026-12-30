@@ -15,7 +15,7 @@ type Props = {
 
 const messages: Record<string, string> = {
   "invalid-link": "Use a public https job link.",
-  "not-one-job": "Paste the link to one job.",
+  "not-one-job": "Paste the link to one job, or paste its text.",
   closed: "This job is closed.",
   limited: "Too many links. Try again later.",
 };
@@ -125,7 +125,7 @@ export function ImportPanel({ disabled, onFill }: Props) {
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <button
               type="button" onClick={run} disabled={busy || !(pasting ? text : link).trim()}
-              className="min-h-11 rounded-full border border-border bg-card px-5 font-medium text-foreground hover:bg-accent disabled:opacity-50"
+              className="min-h-11 rounded-full border border-border bg-card px-5 font-medium text-foreground hover:border-foreground disabled:opacity-50 disabled:hover:border-border"
             >
               {busy ? "Reading…" : "Fill form"}
             </button>
@@ -138,11 +138,9 @@ export function ImportPanel({ disabled, onFill }: Props) {
               ? <Link href="/login?next=/post-job" className="inline-flex min-h-11 items-center underline underline-offset-4">Sign in to fill from a link</Link>
               : problem ? <p className="text-red-700 dark:text-red-300">{problem}</p>
               : source && (
-                <p>
-                  Filled from{" "}
-                  {source.url
-                    ? <a href={source.url} target="_blank" rel="noopener noreferrer" className="break-all underline underline-offset-4">{source.url.replace(/^https:\/\//, "")}</a>
-                    : "your text"}
+                <p className="flex min-h-11 flex-wrap items-center gap-x-1">
+                  {source.url ? "Filled from" : "Filled from your text"}
+                  {source.url && <a href={source.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center break-all underline underline-offset-4">{new URL(source.url).hostname}</a>}
                 </p>
               )}
           </div>
