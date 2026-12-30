@@ -89,8 +89,10 @@ export function notBasePay(title: string, text: string) {
 const statedPay = /(?:\b(hourly|daily|weekly|biweekly|monthly|annual|yearly) (?:base )?(?:salary|pay|rate|wage|stipend|compensation)(?: range)?(?: of| is|:)?\s*)?(?:\b(?:USD|CAD|CA|US|C)\s?)?[$€£]?\s?(?<!\d)([\d.,]{1,12})\s?(k?)(?:\s?(?:-|–|—|to)\s?(?:(?:USD|CAD|CA|US|C)\s?)?[$€£]?\s?([\d.,]{1,12})\s?(k?))?(?:\s?(?:USD|CAD))?(?:\s?(?:(?:\/|per |a |an |each )\s?(hour(?:ly)?|hr|day|week(?:ly)?|wk|month(?:ly)?|mo|year(?:ly)?|yr|annum)|(hourly|daily|weekly|biweekly|monthly|annually|yearly))\b)?/gi;
 // A benefit's own period says nothing about pay, even when its amount matches.
 const benefit = "(?:phone|internet|mobile|cell|wi-?fi|equipment|home office|wellness|fitness|gym|health|commuter|transit|parking|meal|lunch|food|learning|education|development|travel|housing|relocation) (?:allowance|stipend|reimbursement|budget|credit|benefit)";
-const benefitBefore = new RegExp(benefit + "\\s*(?:of|is|:|-|–|—)?\\s*(?:up to\\s*)?$", "i");
-const benefitAfter = new RegExp("^\\s*(?:for (?:a |your )?)?" + benefit, "i");
+// A rate belongs to a benefit only when the label leads into it, or follows it without a figure of its own. Page text
+// joins paragraphs with spaces, so a neighbouring row's label can sit right beside the pay.
+const benefitBefore = new RegExp(benefit + "\\s*(?:of|is|:|-|–|—|up to)\\s*(?:up to\\s*)?$", "i");
+const benefitAfter = new RegExp("^\\s*(?:for (?:a |your )?)?" + benefit + "(?![^.;!?]{0,30}?(?:[$€£]|USD|CAD))", "i");
 
 // Job data can call a monthly figure yearly while the page itself says monthly; neither is then safe to suggest.
 export function periodContradicted(cash: Cash, shown: string) {

@@ -349,6 +349,14 @@ test("a benefit paid on another period does not hide the stated pay", () => {
   }
 });
 
+test("a neighbouring benefit row does not excuse the pay above or below it", () => {
+  const row = (text: string) => `</span></div><p>${text}</p><div><span>`;
+  for (const says of ["$5K - $10K / monthly" + row("Phone allowance: $50/month"), "$5K - $10K / monthly" + row("Wellness budget of $50 a month"),
+    "Home office budget" + row("$5K - $10K / monthly")]) {
+    assert.equal(page(shownPay(says), intern).cash, undefined, says);
+  }
+});
+
 test("a provider page standing in for its API leaves contradicted pay out", async () => {
   const salary = { currency: "USD", value: { unitText: "YEAR", minValue: 5000, maxValue: 10000 } };
   const listed = fixture("lever-page.html").replace('"@type"', `"baseSalary": ${JSON.stringify(salary)}, "@type"`);
