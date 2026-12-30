@@ -4,7 +4,7 @@ import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { saveOrSignOut } from "@/lib/auth/account";
-import { chargeCodeRequest } from "@/lib/auth/codeLimits";
+import { chargeCodeRequest, ReserveRequired } from "@/lib/auth/codeLimits";
 import { chargeOutcome } from "@/lib/auth/codeRequest";
 import { requesterOf } from "@/lib/auth/requester";
 import { createSignInClient } from "@/lib/auth/signInClient";
@@ -22,13 +22,28 @@ export async function requestLoginCode(address: string, captchaToken: string | u
   const checkSecret = appCheckSecret(process.env);
   // Before any charge, so a request without a solved check uses up nobody's limit, here or at Supabase Auth.
   if (checkSecret && !(await tokenPasses(checkSecret, captchaToken))) return "failed";
+  const charge = (pool: "public" | "checked") =>
+    prisma.$transaction(tx => chargeCodeRequest(tx, requester, parsed.data, pool));
+  let checked = Boolean(checkSecret);
   try {
-    await prisma.$transaction(tx => chargeCodeRequest(tx, requester, parsed.data));
+    await charge("public");
   } catch (err) {
-    return chargeOutcome(err);
+    if (!(err instanceof ReserveRequired)) return chargeOutcome(err);
+    // The first transaction rolled back. Never hold its locks across Siteverify,
+    // and never spend a token twice when the site already requires the check.
+    if (!checked) {
+      const reserveSecret = appCheckSecret(process.env, "reserve");
+      if (!reserveSecret || !(await tokenPasses(reserveSecret, captchaToken))) return "limited";
+      checked = true;
+    }
+    try {
+      await charge("checked");
+    } catch (reserveError) {
+      return chargeOutcome(reserveError);
+    }
   }
   // A token works once: after the app has spent it, Supabase Auth has to skip its own check.
-  const client = await createSignInClient(requester, checkSecret ? "secret" : "public");
+  const client = await createSignInClient(requester, checked ? "secret" : "public");
   const { error } = await client.auth.signInWithOtp({ email: parsed.data, options: { captchaToken } });
   if (!error) return "sent";
   // Supabase Auth answers 429 for its own email limits and for the mail hook's limit.

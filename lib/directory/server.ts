@@ -1,5 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
+import { verificationEmailsPerDay } from "@/lib/auth/codeBudget";
 import { createClient } from "@/utils/supabase/server";
 import { prisma } from "@/utils/prisma";
 import { listedMembers, publicFields } from "./policy";
@@ -21,6 +22,16 @@ export async function searchPeople(q: string, offset = 0, limit = 20) {
     where: { ...listedMembers, ...(q ? { OR: [{ name: search }, { headline: search }, { organization: search }] } : {}) },
     select: publicFields, take: limit, skip: offset, orderBy: [{ name: "asc" }, { userId: "asc" }],
   });
+}
+
+export function chargeVerificationEmail(tx: Prisma.TransactionClient) {
+  return charge(tx, "site:verification", verificationEmailsPerDay, 86400);
+}
+
+// Use the same database clock as the charges. A Date parameter interpreted in the
+// connection's time zone can delete live limits, including the current send's own charge.
+export async function clearExpiredMailLimits(tx: Prisma.TransactionClient) {
+  await tx.$executeRaw`DELETE FROM public."MailLimit" WHERE expires < now()`;
 }
 
 // Charge one unit atomically, including when several Workers handle concurrent requests.
