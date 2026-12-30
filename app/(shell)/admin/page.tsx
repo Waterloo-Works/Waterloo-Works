@@ -1,4 +1,7 @@
+import { ArrowUpRight } from "lucide-react";
+import Link from "next/link";
 import { JobAttachmentLinks } from "@/components/JobAttachmentLinks";
+import { draftURL } from "@/lib/drafts/config";
 import { getFaviconUrl } from "@/lib/favicon";
 import { createClient } from "@/utils/supabase/server";
 import { redirect } from "next/navigation";
@@ -144,7 +147,22 @@ function getRecentlyUpdatedJobs() {
 }
 
 function RecentlyUpdated({ jobs }: { jobs: Awaited<ReturnType<typeof getRecentlyUpdatedJobs>> }) {
-  if (!jobs.length) return null;
+  if (!jobs.length) {
+    // Preview serves the draft editor instead of the posting form at /post-job.
+    const preview = process.env.NEXT_PUBLIC_IS_PREVIEW === "1";
+    return (
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm font-medium">
+        <Link href="/post-job" className="inline-flex min-h-11 items-center rounded-full bg-primary px-5 text-primary-foreground hover:bg-primary/90">
+          {preview ? "Draft the first job with AI" : "Post the first job"}
+        </Link>
+        {!preview && (
+          <a href={draftURL()} className="inline-flex min-h-11 items-center gap-1 underline underline-offset-4 hover:text-muted-foreground">
+            Draft with AI <ArrowUpRight size={15} aria-hidden />
+          </a>
+        )}
+      </div>
+    );
+  }
 
   return (
     <section>
