@@ -1,7 +1,5 @@
-import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import { JobAttachmentLinks } from "@/components/JobAttachmentLinks";
-import { draftURL } from "@/lib/drafts/config";
 import { getFaviconUrl } from "@/lib/favicon";
 import { createClient } from "@/utils/supabase/server";
 import { redirect } from "next/navigation";
@@ -156,9 +154,9 @@ function RecentlyUpdated({ jobs }: { jobs: Awaited<ReturnType<typeof getRecently
           {preview ? "Draft the first job with AI" : "Post the first job"}
         </Link>
         {!preview && (
-          <a href={draftURL()} className="inline-flex min-h-11 items-center gap-1 underline underline-offset-4 hover:text-muted-foreground">
-            Draft with AI <ArrowUpRight size={15} aria-hidden />
-          </a>
+          <Link href="/agents/api" className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-muted-foreground">
+            Submit with AI
+          </Link>
         )}
       </div>
     );
