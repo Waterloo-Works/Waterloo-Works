@@ -349,12 +349,20 @@ test("a benefit paid on another period does not hide the stated pay", () => {
   }
 });
 
-test("a neighbouring benefit row does not excuse the pay above or below it", () => {
+test("a benefit label in another row does not excuse the pay above or below it", () => {
   const row = (text: string) => `</span></div><p>${text}</p><div><span>`;
-  for (const says of ["$5K - $10K / monthly" + row("Phone allowance: $50/month"), "$5K - $10K / monthly" + row("Wellness budget of $50 a month"),
-    "Home office budget" + row("$5K - $10K / monthly")]) {
+  const monthly = "$5K - $10K / monthly";
+  for (const says of [monthly + row("Phone allowance: $50/month"), monthly + row("Wellness budget of $50 a month"),
+    monthly + row("Phone allowance included"), monthly + "<br>Phone allowance included", "Home office budget" + row(monthly),
+    "5,000 - 10,000 USD per month" + row("Phone allowance included"), "Housing stipend" + row("5,000 - 10,000 USD per month")]) {
     assert.equal(page(shownPay(says), intern).cash, undefined, says);
   }
+});
+
+test("an hourly wage survives a monthly allowance of the same amount in its own row", () => {
+  const hourly = shownPay("$25/hour</span></div><p>Phone allowance $25/month</p><div><span>")
+    .replace('"unitText": "YEAR", "minValue": 5000, "maxValue": 10000', '"unitText": "HOUR", "value": 25');
+  assert.deepEqual(page(hourly, intern).cash, { min: "25", max: "25", currency: "USD", period: "HOUR" });
 });
 
 test("a provider page standing in for its API leaves contradicted pay out", async () => {

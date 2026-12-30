@@ -189,19 +189,26 @@ export function visible(el: Tree.Element) {
   return true;
 }
 
-export function visibleText(node: Tree.ParentNode): string {
+// With `rows`, each block's text is on its own line, for readers that must not join one row to the next.
+export function visibleText(node: Tree.ParentNode, rows = false): string {
   const parts: string[] = [];
-  const stack: Tree.ChildNode[] = [...node.childNodes].reverse();
+  // A null closes the block opened before it. Parsed text holds no NUL, so NUL can mark where rows meet.
+  const stack: (Tree.ChildNode | null)[] = [...node.childNodes].reverse();
+  const edge = rows ? "\0" : " ";
   while (stack.length) {
-    const child = stack.pop()!;
-    if ("value" in child) parts.push(child.value);
+    const child = stack.pop();
+    if (!child) parts.push(edge);
+    else if ("value" in child) parts.push(child.value);
     else if ("tagName" in child && !hidden(child) &&
         !["script", "style", "template", "noscript", "svg"].includes(child.tagName)) {
-      if (block.test(child.tagName) || child.tagName === "br") parts.push(" ");
+      if (block.test(child.tagName) || child.tagName === "br") {
+        parts.push(edge);
+        if (rows) stack.push(null);
+      }
       for (let i = child.childNodes.length - 1; i >= 0; i--) stack.push(child.childNodes[i]);
     }
   }
-  return parts.join("").replace(/\s+/g, " ").trim();
+  return parts.join("").replace(/\s+/g, " ").replace(/ ?(?:\0 ?)+/g, "\n").trim();
 }
 
 // Character references in a JSON string or attribute, without reading it as markup.

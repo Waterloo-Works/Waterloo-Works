@@ -86,15 +86,15 @@ export function notBasePay(title: string, text: string) {
 }
 
 // A figure with its period on either side: "$5K - $10K / monthly", "USD 5,000 per month", "Monthly salary: $5,000".
-const statedPay = /(?:\b(hourly|daily|weekly|biweekly|monthly|annual|yearly) (?:base )?(?:salary|pay|rate|wage|stipend|compensation)(?: range)?(?: of| is|:)?\s*)?(?:\b(?:USD|CAD|CA|US|C)\s?)?[$€£]?\s?(?<!\d)([\d.,]{1,12})\s?(k?)(?:\s?(?:-|–|—|to)\s?(?:(?:USD|CAD|CA|US|C)\s?)?[$€£]?\s?([\d.,]{1,12})\s?(k?))?(?:\s?(?:USD|CAD))?(?:\s?(?:(?:\/|per |a |an |each )\s?(hour(?:ly)?|hr|day|week(?:ly)?|wk|month(?:ly)?|mo|year(?:ly)?|yr|annum)|(hourly|daily|weekly|biweekly|monthly|annually|yearly))\b)?/gi;
+const statedPay = /(?:\b(hourly|daily|weekly|biweekly|monthly|annual|yearly) (?:base )?(?:salary|pay|rate|wage|stipend|compensation)(?: range)?(?: of| is|:)?\s*)?(?:\b(?:USD|CAD|CA|US|C)\s?)?(?:[$€£]\s?)?(?<!\d)([\d.,]{1,12})\s?(k?)(?:\s?(?:-|–|—|to)\s?(?:(?:USD|CAD|CA|US|C)\s?)?[$€£]?\s?([\d.,]{1,12})\s?(k?))?(?:\s?(?:USD|CAD))?(?:\s?(?:(?:\/|per |a |an |each )\s?(hour(?:ly)?|hr|day|week(?:ly)?|wk|month(?:ly)?|mo|year(?:ly)?|yr|annum)|(hourly|daily|weekly|biweekly|monthly|annually|yearly))\b)?/gi;
 // A benefit's own period says nothing about pay, even when its amount matches.
 const benefit = "(?:phone|internet|mobile|cell|wi-?fi|equipment|home office|wellness|fitness|gym|health|commuter|transit|parking|meal|lunch|food|learning|education|development|travel|housing|relocation) (?:allowance|stipend|reimbursement|budget|credit|benefit)";
-// A rate belongs to a benefit only when the label leads into it, or follows it without a figure of its own. Page text
-// joins paragraphs with spaces, so a neighbouring row's label can sit right beside the pay.
-const benefitBefore = new RegExp(benefit + "\\s*(?:of|is|:|-|–|—|up to)\\s*(?:up to\\s*)?$", "i");
-const benefitAfter = new RegExp("^\\s*(?:for (?:a |your )?)?" + benefit + "(?![^.;!?]{0,30}?(?:[$€£]|USD|CAD))", "i");
+// A label excuses a rate only from the rate's own row: these match spaces, never the line break between rows.
+const benefitBefore = new RegExp(benefit + " ?(?:of|is|:|-|–|—)? ?(?:up to ?)?$", "i");
+const benefitAfter = new RegExp("^ ?(?:for (?:a |your )?)?" + benefit, "i");
 
 // Job data can call a monthly figure yearly while the page itself says monthly; neither is then safe to suggest.
+// `shown` holds one row per line.
 export function periodContradicted(cash: Cash, shown: string) {
   const amounts = [cash.min, cash.max].filter(Boolean).map(Number);
   const agrees = cash.period === "HOUR" ? /^(?:hour|hourly|hr)$/i : /^(?:year|yearly|yr|annum|annual|annually)$/i;
