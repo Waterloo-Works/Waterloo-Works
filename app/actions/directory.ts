@@ -5,7 +5,7 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/utils/prisma";
 import { mailbox, publicCard, eligible } from "@/lib/directory/policy";
-import { charge, hash, viewer } from "@/lib/directory/server";
+import { charge, chargeVerificationEmail, clearExpiredMailLimits, hash, viewer } from "@/lib/directory/server";
 
 type Result = { ok: boolean; message: string };
 type Sender = { send: (message: { from: string; to: string; subject: string; text: string }) => Promise<unknown> };
@@ -31,9 +31,9 @@ export async function sendProof(slot: string, address: string): Promise<Result> 
       await charge(tx, "cooldown:" + userId + slot, 1, 60);
       await charge(tx, "user:" + userId, 8, 3600);
       await charge(tx, "address:" + email, 4, 3600);
-      await charge(tx, "site:verification", 80, 86400);
+      await chargeVerificationEmail(tx);
       await tx.emailProof.deleteMany({ where: { expires: { lt: new Date() } } });
-      await tx.mailLimit.deleteMany({ where: { expires: { lt: new Date() } } });
+      await clearExpiredMailLimits(tx);
       await tx.emailProof.upsert({
         where: { userId_slot: { userId, slot } },
         create: { userId, slot, address: email, digest, expires },

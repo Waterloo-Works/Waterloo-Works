@@ -44,7 +44,9 @@ export default function PrivacyPolicyPage() {
             </li>
             <li>
               Cookies and Local Storage: We use cookies and similar technologies to keep you
-              signed in, remember preferences, and measure engagement.
+              signed in, remember preferences, and measure engagement. After you sign in by email,
+              a cookie helps reserve codes for the same address in this browser for 30 days,
+              even after you sign out. It cannot sign you in.
             </li>
             <li>
               Content You Provide: If you post or upload content (for example, job listings

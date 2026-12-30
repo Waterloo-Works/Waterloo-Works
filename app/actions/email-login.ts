@@ -1,10 +1,10 @@
 "use server";
 
 import { isAuthRetryableFetchError } from "@supabase/supabase-js";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { z } from "zod";
 import { saveOrSignOut } from "@/lib/auth/account";
-import { chargeCodeRequest } from "@/lib/auth/codeLimits";
+import { chargeCodeRequest, issueReceipt, receiptCookie, receiptSeconds } from "@/lib/auth/codeLimits";
 import { chargeOutcome } from "@/lib/auth/codeRequest";
 import { requesterOf } from "@/lib/auth/requester";
 import { createSignInClient } from "@/lib/auth/signInClient";
@@ -23,7 +23,8 @@ export async function requestLoginCode(address: string, captchaToken: string | u
   // Before any charge, so a request without a solved check uses up nobody's limit, here or at Supabase Auth.
   if (checkSecret && !(await tokenPasses(checkSecret, captchaToken))) return "failed";
   try {
-    await prisma.$transaction(tx => chargeCodeRequest(tx, requester, parsed.data));
+    const receipt = (await cookies()).get(receiptCookie)?.value;
+    await prisma.$transaction(tx => chargeCodeRequest(tx, requester, parsed.data, receipt));
   } catch (err) {
     return chargeOutcome(err);
   }
@@ -43,5 +44,17 @@ export async function confirmLoginCode(address: string, code: string): Promise<"
   // stay for another try; Supabase Auth still decides whether that try is accepted.
   if (error && (isAuthRetryableFetchError(error) || error.status === 429 || (error.status ?? 0) >= 500)) return "failed";
   if (error || !data.user || !data.session) return "wrong";
-  return (await saveOrSignOut(client, data.user, "Sign-in code")) ? "signed-in" : "wrong";
+  if (!(await saveOrSignOut(client, data.user, "Sign-in code"))) return "wrong";
+  if (data.user.email) {
+    try {
+      const receipt = await issueReceipt(prisma, data.user.email);
+      (await cookies()).set(receiptCookie, receipt, {
+        httpOnly: true, secure: true, sameSite: "strict", path: "/", maxAge: receiptSeconds,
+      });
+    } catch (err) {
+      // Failing to reserve a future email must not undo a successful sign-in.
+      console.error("Could not save sign-in receipt", err instanceof Error ? err.name : "unknown");
+    }
+  }
+  return "signed-in";
 }

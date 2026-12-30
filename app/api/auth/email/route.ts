@@ -4,7 +4,7 @@ import { redeemPass } from "@/lib/auth/codeLimits";
 import { signInPassCovers } from "@/lib/auth/codeRequest";
 import { authAction, authMessages } from "@/lib/auth/mail";
 import { prisma } from "@/utils/prisma";
-import { charge } from "@/lib/directory/server";
+import { charge, chargeVerificationEmail, clearExpiredMailLimits } from "@/lib/directory/server";
 
 type Mail = ReturnType<typeof authMessages>[number];
 type Bindings = {
@@ -32,9 +32,9 @@ export async function POST(request: Request) {
       for (const item of messages) {
         if (signInPassCovers(action) && await redeemPass(tx, item.to)) continue;
         await charge(tx, "auth:" + item.to.toLowerCase(), 5, 3600);
-        await charge(tx, "site:verification", 80, 86400);
+        await chargeVerificationEmail(tx);
       }
-      await tx.mailLimit.deleteMany({ where: { expires: { lt: new Date() } } });
+      await clearExpiredMailLimits(tx);
     });
     await Promise.all(messages.map(item => sender.send(item)));
     return Response.json({});
