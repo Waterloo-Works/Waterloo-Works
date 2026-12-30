@@ -10,7 +10,7 @@ import { Sheet } from "glisse";
 import { TourGate } from "@/components/TourGate";
 import { SearchHeader } from "./SearchHeader";
 import { filterByRole } from "@/lib/search/rolePresets";
-import { changeSearch, clearedFilters, didYouMean, filterDirectory, filtersFrom, groupDirectory, locationOptions, optionCounts, removals, type Changes } from "@/lib/search/directory";
+import { changeSearch, clearedFilters, didYouMean, filterDirectory, filtersFrom, groupDirectory, locationOptions, optionCounts, removals, savedTab, type Changes } from "@/lib/search/directory";
 import { rememberSearch } from "@/lib/search/lastSearch";
 import { tagCluster, tagClusters } from "@/lib/search/tagClusters";
 import { JobDirectory, type Job } from "./JobDirectory";
@@ -19,7 +19,7 @@ import { JobPanesSkeleton } from "./JobSearchSkeleton";
 import { useBookmarkedIds } from "@/hooks/useBookmarks";
 import { ArchiveReadRetry } from "@/components/ArchiveReadRetry";
 import { ArchivedSavedCard } from "@/components/ArchivedSavedCard";
-import { archiveListing, type ArchiveSummary } from "@/lib/jobs/archive";
+import type { ArchiveSummary } from "@/lib/jobs/archive";
 
 export default function JobSearchClient({ jobs, teams, archived = [], archiveFailed = false }: {
   teams: Team[]; jobs: Job[]; archived?: ArchiveSummary[]; archiveFailed?: boolean;
@@ -36,7 +36,7 @@ export default function JobSearchClient({ jobs, teams, archived = [], archiveFai
 
   useEffect(() => rememberSearch(window.location.search), []);
 
-  const tab = sp.get("tab") === "saved" ? "saved" : "search";
+  const tab = savedTab(sp.get("tab")) ? "saved" : "search";
   const shortlist = sp.get("shortlist");
   const [filters, setFilters] = useState(() => filtersFrom(sp));
   const [selectedId, setSelectedId] = useState(sp.get("selected"));
@@ -87,12 +87,9 @@ export default function JobSearchClient({ jobs, teams, archived = [], archiveFai
   }, [jobs, shortlist, tab, bookmarkedIds]);
   const archiveRows = useMemo(() => {
     if (tab !== "saved") return [];
-    let rows = archived.map(archiveListing);
-    if (shortlist !== null) {
-      const allowed = new Set(parseJobShortlist(shortlist));
-      rows = rows.filter(row => allowed.has(row.id));
-    }
-    return rows;
+    if (shortlist === null) return archived;
+    const allowed = new Set(parseJobShortlist(shortlist));
+    return archived.filter(row => allowed.has(row.id));
   }, [archived, shortlist, tab]);
   const facetRows = useMemo(
     () => tab === "saved" ? [...base, ...archiveRows] : base,
@@ -135,9 +132,9 @@ export default function JobSearchClient({ jobs, teams, archived = [], archiveFai
     counts: optionCounts(facetRows, { ...filters, q: query }), locations: locationOptions(facetRows, filters.loc),
   }), [facetRows, filters, query]);
   const empty = useMemo(() => results.length ? null : {
-    removals: removals(base, { ...filters, q: query }),
-    suggestion: filters.q.trim() ? didYouMean(base, filters.q) : null,
-  }, [results.length, base, filters, query]);
+    removals: removals(facetRows, { ...filters, q: query }),
+    suggestion: filters.q.trim() ? didYouMean(facetRows, filters.q) : null,
+  }, [results.length, facetRows, filters, query]);
 
   const selectedJob = results.find(j => j.id === selectedId);
   // The phone's sheet keeps showing its job while it slides closed, rather than emptying and collapsing first.
@@ -171,11 +168,9 @@ export default function JobSearchClient({ jobs, teams, archived = [], archiveFai
   const detail = displayJob && detailFor(displayJob);
   const filtersActive = !!(filters.type.size || filters.focus.size || filters.loc.size || filters.tags.size);
   const directoryKey = JSON.stringify([tab, shortlist, query, [...filters.focus], [...filters.loc], [...filters.tags], [...filters.type]]);
-  const archiveMatches = tab === "saved"
+  const savedArchive = tab === "saved"
     ? filterByRole(filterDirectory(archiveRows, { ...filters, q: query }), filters.focus).results
     : [];
-  const savedById = new Map(archived.map(job => [job.id, job]));
-  const savedArchive = archiveMatches.flatMap(row => savedById.get(row.id) ?? []);
   const hideEmptyDirectory = tab === "saved" && !folders.length && (savedArchive.length > 0 || archiveFailed);
   const directory = hideEmptyDirectory ? null : <JobDirectory key={directoryKey}
     folders={folders} bookmarkedIds={bookmarkedIds} selectedId={displayJob?.id}
@@ -184,13 +179,15 @@ export default function JobSearchClient({ jobs, teams, archived = [], archiveFai
   const archivedList = savedArchive.length > 0 && <div className="grid grid-cols-1 gap-3 px-3 py-3 sm:grid-cols-2">
     {savedArchive.map(job => <ArchivedSavedCard key={job.id} job={job} />)}
   </div>;
-  const companies = new Set([...folders.flat().map(job => job.company), ...savedArchive.map(job => job.company)]);
+  const companyCount = tab === "saved"
+    ? groupDirectory([...folders.flat(), ...savedArchive]).length
+    : folders.length;
 
   return (
     <div className="flex h-[calc(100svh-3.5rem)] flex-col lg:h-svh">
       <SearchHeader filters={filters} counts={counts} options={options} availableTags={availableTags}
         onClear={clearFilters} onChange={onChange}
-        resultCount={results.length + savedArchive.length} companyCount={companies.size} tab={tab} />
+        resultCount={results.length + savedArchive.length} companyCount={companyCount} tab={tab} />
       {shortlist !== null && (
         <div className="flex items-center justify-between gap-4 border-b border-border px-4 py-2 text-sm">
           <span>Job shortlist</span>
@@ -199,12 +196,14 @@ export default function JobSearchClient({ jobs, teams, archived = [], archiveFai
         </div>
       )}
       {tab === "saved" && archiveFailed && <div className="border-b border-border px-4 py-2"><ArchiveReadRetry /></div>}
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:contents">
       {savedArchive.length > 0 && (
         <div className={folders.length
-          ? "max-h-[min(12rem,35svh)] min-h-0 shrink overflow-y-auto border-b border-border"
+          ? "shrink-0 border-b border-border md:max-h-[min(12rem,35svh)] md:min-h-0 md:shrink md:overflow-y-auto"
           : "min-h-0 flex-1 overflow-y-auto"}>{archivedList}</div>
       )}
-      {!hideEmptyDirectory && (isMobile !== false || !folders.length) && <div className={"min-h-32 min-w-0 flex-1" + (folders.length ? " md:hidden" : "")}>{directory}</div>}
+      {!hideEmptyDirectory && (isMobile !== false || !folders.length) && <div className={"min-h-32 min-w-0 shrink-0 md:min-h-0 md:flex-1" + (folders.length ? " md:hidden" : "")}>{directory}</div>}
+      </div>
       {/* Until hydration tells the layouts apart, a wide screen shows the panes' placeholders, not an empty body. */}
       {isMobile === undefined && folders.length > 0 && <JobPanesSkeleton className="max-md:hidden" />}
       {isMobile === false && folders.length > 0 && (

@@ -7,11 +7,12 @@ import { conversionFromStdin, isConversionCli } from "../../scripts/archive-clos
 import { filterDirectory } from "../search/directory.ts";
 import { filterByRole } from "../search/rolePresets.ts";
 import {
-  adminArchiveRows, archiveListing, archiveWrite, bookmarkRemoval, canCreateBookmark, decideArchive,
-  formatArchiveDate, hideArchiveReason, posterListing, privateArchiveSummary, projectSavedArchive, publicJobFilter,
+  adminArchiveRows, archiveWrite, bookmarkRemoval, canCreateBookmark, decideArchive,
+  formatArchiveDate, hideArchiveReason, omitArchived, posterListing, privateArchiveSummary, publicJobFilter,
   RECENT_DECISION_STATUSES, savedListShape, showArchivedLink,
 } from "./archive.ts";
-import { closureIsDirect, planConversion, type ClosureReading, type ConversionRow } from "./archiveConversion.ts";
+import { closureIsDirect, conversionVersions, planConversion, type ClosureReading, type ConversionRow } from "./archiveConversion.ts";
+import { savedTab } from "../search/directory.ts";
 
 // Approved archive plan: admin-only archive, private saved summaries, and a guarded conversion
 // of the two closed Mecka AI listings. Expected ids are pinned here, not read from the planner.
@@ -90,45 +91,37 @@ test("recent decisions stay approved or rejected, and the archive link appears o
 test("public results stay approved, and an archive summary has no contact or application link", () => {
   assert.equal(publicJobFilter.status, "APPROVED");
   const summary = privateArchiveSummary({
-    bookmarkUserId: "ada", bookmarkedAt: new Date("2026-12-01T00:00:00.000Z"),
-    archivedAt: new Date("2026-12-30T05:09:05.541Z"), status: "ARCHIVED",
+    bookmarkedAt: new Date("2026-12-01T00:00:00.000Z"),
+    companyImageUrl: "/company-icons/mecka.png",
     job: {
       id: IT_ID, position: "IT Manager", company: "Mecka AI", location: "Canada, USA",
-      employmentType: "FULL_TIME", tags: ["operations"], companyImageUrl: "/company-icons/mecka.png",
+      employmentType: "FULL_TIME", tags: ["operations"], archivedAt: new Date("2026-12-30T05:09:05.541Z"),
+      contactUrl: IT_URL, archiveReason: evidence, companyUrl: "https://mecka.ai", rejectionReason: REJECTION,
     },
-  }, "ada");
+  });
   assert.equal(summary?.label, "Archived Dec 29, 2026");
   assert.equal(formatArchiveDate(new Date("2026-12-30T05:09:05.541Z")), "Dec 29, 2026");
   assert.deepEqual(summary && Object.keys(summary).sort(), [
     "archivedAt", "company", "companyImageUrl", "employmentType", "id", "label", "location", "position", "tags",
   ]);
-  const projected = projectSavedArchive({
-    id: IT_ID, position: "IT Manager", company: "Mecka AI", companyUrl: "https://mecka.ai",
-    location: "Canada, USA", employmentType: "FULL_TIME", tags: ["operations"],
-    archivedAt: new Date("2026-12-30T05:09:05.541Z"),
-    contactUrl: IT_URL, archiveReason: evidence, rejectionReason: REJECTION,
-  });
-  assert.deepEqual(Object.keys(projected).sort(), [
-    "archivedAt", "company", "companyUrl", "employmentType", "id", "location", "position", "tags",
-  ]);
+  assert.deepEqual(omitArchived([{ id: IT_ID }, { id: "open" }], [{ id: IT_ID }]).map(item => item.id), ["open"]);
+  assert.equal(savedTab(["search", "saved"]), false);
+  assert.equal(savedTab(["saved", "search"]), true);
 });
 
 test("only the viewer's bookmark from before the archive is shown, and a new save needs an approved job", () => {
   const archivedAt = new Date("2026-12-30T05:09:05.541Z");
   const job = {
     id: "job", position: "IT Manager", company: "Mecka AI", location: "Canada, USA",
-    employmentType: "FULL_TIME", tags: ["operations"], companyImageUrl: null,
+    employmentType: "FULL_TIME", tags: ["operations"], archivedAt,
   };
   const before = privateArchiveSummary({
-    bookmarkUserId: "ada", bookmarkedAt: new Date("2026-12-20T00:00:00.000Z"), archivedAt, status: "ARCHIVED", job,
-  }, "ada");
+    bookmarkedAt: new Date("2026-12-20T00:00:00.000Z"), job, companyImageUrl: null,
+  });
   assert.equal(before?.id, "job");
   assert.equal(privateArchiveSummary({
-    bookmarkUserId: "ada", bookmarkedAt: archivedAt, archivedAt, status: "ARCHIVED", job,
-  }, "ada"), null);
-  assert.equal(privateArchiveSummary({
-    bookmarkUserId: "ada", bookmarkedAt: new Date("2026-12-20T00:00:00.000Z"), archivedAt, status: "ARCHIVED", job,
-  }, "bao"), null);
+    bookmarkedAt: archivedAt, job, companyImageUrl: null,
+  }), null);
   assert.equal(canCreateBookmark("APPROVED"), true);
   for (const status of ["ARCHIVED", "PENDING", "REJECTED", null]) assert.equal(canCreateBookmark(status), false);
   assert.deepEqual(bookmarkRemoval("ada", "job"), { userId: "ada", jobId: "job" });
@@ -163,22 +156,22 @@ test("zero archived jobs add no filler, and a mixed saved list keeps both sectio
 
 test("saved search uses the directory filters, including type and tags", () => {
   const rows = [
-    archiveListing({
+    {
       id: IT_ID, position: "IT Manager", company: "Mecka AI", location: "Canada, USA",
       employmentType: "FULL_TIME", tags: ["operations"], companyImageUrl: null,
       archivedAt: "2026-12-30T05:09:05.541Z", label: "Archived Dec 29, 2026",
-    }),
-    archiveListing({
+    },
+    {
       id: ELECTRONICS_ID, position: "Electronics Engineer", company: "Mecka AI", location: "Toronto, New York",
       employmentType: "PART_TIME", tags: ["hardware"], companyImageUrl: null,
       archivedAt: "2026-12-30T05:09:05.541Z", label: "Archived Dec 29, 2026",
-    }),
+    },
   ];
   assert.deepEqual(filterDirectory(rows, { ...search, q: "electronics" }).map(item => item.id), [ELECTRONICS_ID]);
+  assert.equal(filterDirectory(rows, { ...search, q: "electronics" })[0].label, "Archived Dec 29, 2026");
   assert.deepEqual(filterDirectory(rows, { ...search, type: new Set(["FULL_TIME"]) }).map(item => item.id), [IT_ID]);
   assert.deepEqual(filterDirectory(rows, { ...search, tags: new Set(["hardware"]) }).map(item => item.id), [ELECTRONICS_ID]);
   assert.deepEqual(filterByRole(rows, new Set(["engineering"])).results.map(item => item.id), [ELECTRONICS_ID]);
-  assert.deepEqual(Object.keys(rows[0]).sort(), ["company", "employmentType", "id", "location", "position", "tags"]);
 });
 
 test("conversion selects only the two exact Mecka rows after every reading shows the closure page", () => {
@@ -207,6 +200,8 @@ test("conversion selects only the two exact Mecka rows after every reading shows
   assert.equal(closureIsDirect([closed(IT_URL + "/application", { body: "<form>Apply now</form>" })], "20c9c82d-6e5b-48bd-9883-4c14338bddbf"), false);
   assert.equal(planConversion([it], closedSet(IT_URL), { convertedAt: TAKEDOWN, rolledBackAt: ROLLED_BACK }).convert.length, 0);
   assert.equal(planConversion([it], closedSet(IT_URL), { convertedAt: ROLLED_BACK, rolledBackAt: CONVERTED }).convert.length, 0);
+  assert.equal(conversionVersions({ convertedAt: CONVERTED, rolledBackAt: "2026-12-32 00:00:00.000" }), false);
+  assert.equal(conversionVersions({ convertedAt: CONVERTED, rolledBackAt: "2026-12-30 24:00:00.000" }), false);
 });
 
 test("the migration adds columns only, and preparation prints only a verified match", () => {
@@ -230,7 +225,6 @@ test("the migration adds columns only, and preparation prints only a verified ma
   assert.equal(missed.statements.length, 0);
   assert.equal(conversionFromStdin(JSON.stringify({ ...input, readings: [{ url: IT_URL, body: "Job not found" }] })).error, "input");
   const script = fileURLToPath(new URL("../../scripts/archive-closed-mecka.ts", import.meta.url));
-  assert.match(script, / /);
   assert.equal(isConversionCli("file:///tmp/My%20Folder/archive-closed-mecka.ts", "/tmp/My Folder/archive-closed-mecka.ts"), true);
   const child = spawnSync(process.execPath, ["--experimental-strip-types", "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", script], {
     input: JSON.stringify(input), encoding: "utf8",

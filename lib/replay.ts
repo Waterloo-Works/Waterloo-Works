@@ -1,4 +1,5 @@
 import type { CapturedNetworkRequest } from "posthog-js";
+import { savedTab } from "./search/directory.ts";
 
 // Network recording is switched on from the PostHog project, not here, so the requests that carry an
 // unpublished job lose their bodies whatever that setting says. That includes the pages that list or
@@ -16,7 +17,7 @@ export function maskJobRequests(request: CapturedNetworkRequest): CapturedNetwor
   if (!url) return request;
   const path = url.pathname.replace(/\/$/, "") || "/";
   const method = (request.method ?? "GET").toUpperCase();
-  const savedSearch = path === "/job-search" && url.searchParams.get("tab") === "saved";
+  const savedSearch = path === "/job-search" && savedTab(url.searchParams.get("tab"));
   const savedPage = path === "/bookmarks";
   const admin = path === "/admin" || path === "/admin/archived";
   const archivePost = method === "POST" && /\/jobs\/[^/]+$/.test(path);

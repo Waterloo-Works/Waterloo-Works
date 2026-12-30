@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
-import { archiveUpdate, bookmarkRemoval, decideArchive, privateArchiveSummary, projectSavedArchive, publicJobFilter } from "./archive.ts";
+import { archiveUpdate, bookmarkRemoval, decideArchive, privateArchiveSummary, publicJobFilter } from "./archive.ts";
 import { prepareConversion, type ClosureReading, type ConversionRow } from "./archiveConversion.ts";
 
 // Approved archive plan: run the migration, the archive write, public filter, conversion and
@@ -83,19 +83,18 @@ test("a disposable database archives a confirmed listing and rolls back only the
   };
   assert.equal(decideArchive(request).ok, false);
   assert.equal(decideArchive({ ...request, isAdmin: true }).ok, true);
-  const update = archiveUpdate(PUBLISHED, REVISION, "Ashby showed Job not found on the application page.", new Date("2026-12-30T05:09:05.541Z"));
-  const written = await db.query(`
+  const evidence = "Ashby showed Job not found on the application page.";
+  const at = new Date("2026-12-30T05:09:05.541Z");
+  const apply = (update: ReturnType<typeof archiveUpdate>) => db.query(`
     UPDATE public."Job"
     SET status = $1::"JobStatus", "archivedAt" = $2, "archiveReason" = $3, "rejectionReason" = $4, "reviewedBy" = $5
     WHERE id = $6 AND status = $7::"JobStatus" AND "updatedAt" = $8`,
     [update.data.status, update.data.archivedAt, update.data.archiveReason, update.data.rejectionReason, update.data.reviewedBy,
       update.where.id, update.where.status, update.where.updatedAt]);
-  assert.equal(written.affectedRows, 1);
-  const stale = archiveUpdate(PUBLISHED, "2026-12-30T08:00:00.000Z", "Ashby showed Job not found on the application page.", new Date("2026-12-30T05:09:05.541Z"));
-  const missed = await db.query(`
-    UPDATE public."Job" SET status = $1::"JobStatus" WHERE id = $2 AND status = $3::"JobStatus" AND "updatedAt" = $4`,
-    [stale.data.status, stale.where.id, stale.where.status, stale.where.updatedAt]);
+  const missed = await apply(archiveUpdate(PUBLISHED, "2026-12-30T08:00:00.000Z", evidence, at));
   assert.equal(missed.affectedRows, 0);
+  const written = await apply(archiveUpdate(PUBLISHED, REVISION, evidence, at));
+  assert.equal(written.affectedRows, 1);
 
   const plan = prepareConversion({
     rows: [
@@ -119,22 +118,15 @@ test("a disposable database archives a confirmed listing and rolls back only the
     companyUrl: string; contactUrl: string; archiveReason: string; archivedAt: Date; rejectionReason: string | null;
   }>(`SELECT id, position, company, location, "employmentType", tags, "companyUrl", "contactUrl", "archiveReason", "archivedAt", "rejectionReason"
     FROM public."Job" WHERE id = $1`, [IT_ID]);
-  const projected = projectSavedArchive(stored.rows[0]);
-  assert.equal("contactUrl" in projected, false);
-  assert.equal("archiveReason" in projected, false);
   const summary = privateArchiveSummary({
-    bookmarkUserId: "ada",
     bookmarkedAt: new Date("2026-12-01T00:00:00.000Z"),
-    archivedAt: projected.archivedAt,
-    status: "ARCHIVED",
-    job: {
-      id: projected.id, position: projected.position, company: projected.company, location: projected.location,
-      employmentType: projected.employmentType, tags: projected.tags, companyImageUrl: null,
-    },
-  }, "ada");
+    job: stored.rows[0],
+    companyImageUrl: null,
+  });
   assert.equal(summary?.id, IT_ID);
-  assert.equal(summary && "archiveReason" in summary, false);
-  assert.equal(summary && "contactUrl" in summary, false);
+  assert.deepEqual(summary && Object.keys(summary).sort(), [
+    "archivedAt", "company", "companyImageUrl", "employmentType", "id", "label", "location", "position", "tags",
+  ]);
 
   await db.query(`UPDATE public."Job" SET "updatedAt" = timestamp '2026-12-30 08:00:00.000' WHERE id = $1`, [IT_ID]);
   const blocked = await db.query(plan.statements.find(item => item.id === IT_ID)!.rollback);

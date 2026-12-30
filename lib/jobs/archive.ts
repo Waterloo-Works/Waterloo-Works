@@ -95,54 +95,33 @@ export type ArchiveSummary = {
   label: string;
 };
 
-export function projectSavedArchive<T extends {
-  id: string; position: string; company: string; companyUrl: string | null; location: string;
-  employmentType: string; tags: string[]; archivedAt: Date | null;
-}>(job: T) {
-  return {
-    id: job.id,
-    position: job.position,
-    company: job.company,
-    companyUrl: job.companyUrl,
-    location: job.location,
-    employmentType: job.employmentType,
-    tags: job.tags,
-    archivedAt: job.archivedAt,
-  };
+export function omitArchived<T extends { id: string }>(open: T[], archived: { id: string }[]) {
+  if (!archived.length) return open;
+  const hidden = new Set(archived.map(job => job.id));
+  return open.filter(job => !hidden.has(job.id));
 }
 
-export function archiveListing(job: ArchiveSummary) {
-  return {
-    id: job.id,
-    company: job.company,
-    position: job.position,
-    location: job.location,
-    employmentType: job.employmentType,
-    tags: job.tags,
-  };
-}
-
-type PrivateBookmark = {
-  bookmarkUserId: string;
-  bookmarkedAt: Date;
+type SavedArchiveJob = {
+  id: string;
+  position: string;
+  company: string;
+  location: string;
+  employmentType: string;
+  tags: string[];
   archivedAt: Date | null;
-  status: string;
-  job: {
-    id: string;
-    position: string;
-    company: string;
-    location: string;
-    employmentType: string;
-    tags: string[];
-    companyImageUrl: string | null;
-  };
+  contactUrl?: string | null;
+  archiveReason?: string | null;
+  companyUrl?: string | null;
+  rejectionReason?: string | null;
 };
 
 // A bookmark created at or after the archive is a new save, which must not reveal the listing.
-export function privateArchiveSummary(row: PrivateBookmark, viewerId: string): ArchiveSummary | null {
-  if (row.bookmarkUserId !== viewerId) return null;
-  if (row.status !== "ARCHIVED" || !row.archivedAt) return null;
-  if (row.bookmarkedAt >= row.archivedAt) return null;
+export function privateArchiveSummary(row: {
+  bookmarkedAt: Date;
+  job: SavedArchiveJob;
+  companyImageUrl: string | null;
+}): ArchiveSummary | null {
+  if (!row.job.archivedAt || row.bookmarkedAt >= row.job.archivedAt) return null;
   return {
     id: row.job.id,
     position: row.job.position,
@@ -150,9 +129,9 @@ export function privateArchiveSummary(row: PrivateBookmark, viewerId: string): A
     location: row.job.location,
     employmentType: row.job.employmentType,
     tags: row.job.tags,
-    companyImageUrl: row.job.companyImageUrl,
-    archivedAt: row.archivedAt.toISOString(),
-    label: archiveLabel(row.archivedAt),
+    companyImageUrl: row.companyImageUrl,
+    archivedAt: row.job.archivedAt.toISOString(),
+    label: archiveLabel(row.job.archivedAt),
   };
 }
 

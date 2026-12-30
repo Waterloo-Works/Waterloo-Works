@@ -2,7 +2,7 @@ import { prisma } from "@/utils/prisma";
 import { createClient } from "@/utils/supabase/server";
 import { getFaviconUrl } from "@/lib/favicon";
 import { companyWebsites } from "@/lib/publicListings";
-import { adminArchiveRows, privateArchiveSummary, projectSavedArchive, type ArchiveSummary } from "@/lib/jobs/archive";
+import { adminArchiveRows, privateArchiveSummary, type ArchiveSummary } from "@/lib/jobs/archive";
 
 export type ArchiveRead<T> = { ok: true; jobs: T[] } | { ok: false };
 
@@ -30,22 +30,11 @@ export async function privateArchivedBookmarks(): Promise<ArchiveRead<ArchiveSum
     const summaries = jobs.flatMap(job => {
       const bookmarkedAt = savedAt.get(job.id);
       if (!bookmarkedAt) return [];
-      const shown = projectSavedArchive(job);
       const summary = privateArchiveSummary({
-        bookmarkUserId: user.id,
         bookmarkedAt,
-        archivedAt: shown.archivedAt,
-        status: "ARCHIVED",
-        job: {
-          id: shown.id,
-          position: shown.position,
-          company: shown.company,
-          location: shown.location,
-          employmentType: shown.employmentType,
-          tags: shown.tags,
-          companyImageUrl: getFaviconUrl(websites.get(shown.company) ?? shown.companyUrl),
-        },
-      }, user.id);
+        job,
+        companyImageUrl: getFaviconUrl(websites.get(job.company) ?? job.companyUrl),
+      });
       return summary ? [summary] : [];
     }).sort((a, b) => (a.archivedAt < b.archivedAt ? 1 : -1));
     return { ok: true, jobs: summaries };

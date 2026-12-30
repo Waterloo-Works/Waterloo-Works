@@ -9,7 +9,7 @@ import { SavedListSkeleton } from "@/components/PageSkeletons";
 import SavedSignedOut from "@/components/SavedSignedOut";
 import { formatEmploymentType } from "@/lib/formatEmploymentType";
 import { privateArchivedBookmarks } from "@/lib/jobs/savedArchive";
-import { savedListShape } from "@/lib/jobs/archive";
+import { omitArchived, savedListShape } from "@/lib/jobs/archive";
 import { timeAgo } from "@/lib/timeAgo";
 import { payText } from "@/lib/postings/pay";
 
@@ -33,8 +33,8 @@ async function SavedList() {
     ids.size ? getJobs() : Promise.resolve([]),
     privateArchivedBookmarks(),
   ]);
-  const jobs = all.filter((j) => ids.has(j.id));
   const archivedJobs = archived.ok ? archived.jobs : [];
+  const jobs = omitArchived(all.filter((j) => ids.has(j.id)), archivedJobs);
   const shape = savedListShape(jobs.length, archivedJobs.length);
 
   if (archived.ok && shape.showEmpty) {

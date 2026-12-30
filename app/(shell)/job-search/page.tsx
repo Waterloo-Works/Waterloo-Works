@@ -1,6 +1,8 @@
 import { publicCompanies, publicJobs, searchDirectory } from "@/lib/publicListings";
 import { collectionCard, jobCard, listingMetadata } from "@/lib/listingBrand";
+import { omitArchived } from "@/lib/jobs/archive";
 import { privateArchivedBookmarks } from "@/lib/jobs/savedArchive";
+import { savedTab } from "@/lib/search/directory";
 import { Suspense } from "react";
 import JobSearchClient from "@/components/job-search/JobSearchClient";
 import { JobSearchSkeleton } from "@/components/job-search/JobSearchSkeleton";
@@ -29,10 +31,6 @@ export default function JobSearchPage({ searchParams }: Props) {
   );
 }
 
-function savedTab(value: string | string[] | undefined) {
-  return value === "saved" || (Array.isArray(value) && value.includes("saved"));
-}
-
 async function JobSearchContent({ searchParams }: { searchParams: Props["searchParams"] }) {
   const params = await searchParams;
   const [jobs, teams, archived] = await Promise.all([
@@ -41,5 +39,6 @@ async function JobSearchContent({ searchParams }: { searchParams: Props["searchP
     savedTab(params.tab) ? privateArchivedBookmarks() : Promise.resolve({ ok: true as const, jobs: [] }),
   ]);
   if (!jobs) return <p role="alert" className="p-8">Jobs are temporarily unavailable. Please refresh in a moment.</p>;
-  return <JobSearchClient teams={teams.map(({name, summary, slug}) => ({name, summary, slug}))} jobs={jobs} archived={archived.ok ? archived.jobs : []} archiveFailed={!archived.ok} />;
+  const archivedJobs = archived.ok ? archived.jobs : [];
+  return <JobSearchClient teams={teams.map(({name, summary, slug}) => ({name, summary, slug}))} jobs={omitArchived(jobs, archivedJobs)} archived={archivedJobs} archiveFailed={!archived.ok} />;
 }

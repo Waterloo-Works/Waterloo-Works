@@ -89,8 +89,18 @@ export type ConversionVersions = {
 
 const STAMP = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}$/;
 
+function canonicalStamp(value: string) {
+  if (!STAMP.test(value)) return false;
+  const [date, clock] = value.split(" ");
+  const [year, month, day] = date.split("-").map(Number);
+  const [hour, minute, second] = clock.split(":").map(Number);
+  if (hour > 23 || minute > 59 || second > 59) return false;
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  return parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 && parsed.getUTCDate() === day;
+}
+
 export function conversionVersions(versions: ConversionVersions) {
-  if (!STAMP.test(versions.convertedAt) || !STAMP.test(versions.rolledBackAt)) return false;
+  if (!canonicalStamp(versions.convertedAt) || !canonicalStamp(versions.rolledBackAt)) return false;
   return TAKEDOWN_TIMESTAMP < versions.convertedAt && versions.convertedAt < versions.rolledBackAt;
 }
 
