@@ -175,6 +175,16 @@ test("visible text keeps the role and drops boilerplate, hidden and hostile cont
   assert.deepEqual([found.title, found.company, found.cash], ["Firmware Intern", undefined, undefined]);
 });
 
+// The approved fill keeps a cleaned job description. Markup shaped as on a public Plone role page.
+test("a page's byline, document actions and syndication links stay out of the description", () => {
+  const found = page(plainPage(
+    '<div class="documentByLine" id="plone-document-byline"><span class="documentAuthor">by Free Software Foundation</span>' +
+    '<span>Published on Aug 26, 2026</span></div>' + roleBody +
+    '<div class="documentActions"><h5 class="hiddenStructure">Document Actions</h5><ul><li>Share on social networks</li>' +
+    '<li>Syndicate:</li><li><a href="/static/fsforg/rss/jobs.xml">Jobs</a></li></ul></div>'), "https://example.org/jobs/firmware");
+  assert.equal(found.description, "## Responsibilities\n\n- Write board bring-up tests.");
+});
+
 test("indexes, ordinary articles and sign-in walls are not one job", () => {
   const link = "https://example.org/jobs/firmware";
   const listing = [1, 2, 3, 4].map(n => `<a href="/jobs/role-${n}000">Role</a>`).join("");

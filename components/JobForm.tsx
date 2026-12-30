@@ -12,7 +12,7 @@ import { examplePosting } from "@/lib/postings/examplePosting";
 import { formFill, type Suggestion } from "@/lib/postings/formFill";
 import { checkJobForm, keepsPay, type JobErrors, type JobValues } from "@/lib/postings/jobForm";
 import { groupAmount, legacyPay, type Cash, type Equity } from "@/lib/postings/pay";
-import { control, Field, field, GrowingTextarea, SignInLink, urlArea } from "./job-form/fields";
+import { control, Field, field, GrowingTextarea, lineArea, SignInLink, urlArea } from "./job-form/fields";
 import { ImportPanel } from "./job-form/ImportPanel";
 import { PayFields } from "./job-form/PayFields";
 import { JobAttachments } from "./JobAttachments";
@@ -213,16 +213,16 @@ export default function JobForm({ mode, initialData, attachmentsOffered }: JobFo
         {mode === "create" && <ImportPanel disabled={submitting} onFill={applyFill} />}
         <fieldset disabled={submitting} className="grid min-w-0 items-start gap-4 text-sm font-medium text-muted-foreground sm:grid-cols-2">
           <Field name="company" label="Company *" error={errors.company}>
-            {props => <input {...props} required maxLength={300} className={field} {...exampleField("company", initialData?.company)} />}
+            {props => <GrowingTextarea {...props} {...lineArea} required maxLength={300} className={`${field} resize-none overflow-hidden break-words`} {...exampleField("company", initialData?.company)} />}
           </Field>
           <Field name="companyUrl" label="Company website" error={errors.companyUrl}>
             {props => <GrowingTextarea {...props} {...urlArea} maxLength={2048} className={`${field} resize-none overflow-hidden break-all`} {...exampleField("companyUrl", initialData?.companyUrl)} />}
           </Field>
           <Field name="position" label="Position *" error={errors.position} className="sm:col-span-2">
-            {props => <input {...props} required maxLength={300} className={field} {...exampleField("position", initialData?.position)} />}
+            {props => <GrowingTextarea {...props} {...lineArea} required maxLength={300} className={`${field} resize-none overflow-hidden break-words`} {...exampleField("position", initialData?.position)} />}
           </Field>
           <Field name="location" label="Location *" error={errors.location}>
-            {props => <input {...props} required maxLength={300} className={field} {...exampleField("location", initialData?.location)} />}
+            {props => <GrowingTextarea {...props} {...lineArea} required maxLength={300} className={`${field} resize-none overflow-hidden break-words`} {...exampleField("location", initialData?.location)} />}
           </Field>
           <Field name="employmentType" label="Employment type *" error={errors.employmentType}>
             {props => (

@@ -13,7 +13,7 @@ const social = /(?:^|\.)(?:linkedin|facebook|twitter|x|instagram|youtube|wikiped
 const generic = /^(?:(?:careers?|jobs?|open (?:roles|positions)|current openings)(?: (?:at|with) .{1,80})?|join (?:us|our team)|work with us|sign in|log in)$/i;
 const jobSignals = /responsibilit|requirements?\b|qualifications?\b|what you(?:['’]ll| will)|about (?:the|this) (?:role|job|position|opportunity)|how to apply|apply (?:now|for this)/i;
 const roleLink = /\/(?:jobs?|careers?|positions?|openings?|roles?)\/(?!(?:benefits|culture|life|teams?|how-we-hire[\w-]*|values|faq)\b)[^/?#]|[?&]gh_jid=\d/i;
-const furniture = /(?:^|[\s_-])(?:cookie|consent|related|similar|breadcrumbs?|share|sharing|newsletter|subscribe|other-jobs|more-jobs)(?:$|[\s_-])/i;
+const furniture = /(?:^|[\s_-])(?:cookie|consent|related|similar|breadcrumbs?|share|sharing|newsletter|subscribe|other-jobs|more-jobs|byline|document-?actions|syndication)(?:$|[\s_-])/i;
 
 const separator = /\s+[|@·–—-]\s+|\s+at\s+/g;
 const record = (value: unknown): Posting => value && typeof value === "object" && !Array.isArray(value) ? value as Posting : {};

@@ -46,20 +46,22 @@ export function GrowingTextarea(props: React.ComponentProps<"textarea">) {
   return <textarea {...props} ref={ref} onInput={fit} />;
 }
 
-// A URL is one line of data even though it wraps: Enter submits, and pasted line breaks are dropped.
-export const urlArea = {
-  rows: 1,
-  inputMode: "url",
-  autoCapitalize: "off",
-  autoCorrect: "off",
-  spellCheck: false,
-  onKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
-    if (event.key !== "Enter") return;
-    event.preventDefault();
-    event.currentTarget.form?.requestSubmit();
-  },
-  onChange(event: React.ChangeEvent<HTMLTextAreaElement>) {
-    const area = event.currentTarget;
-    if (/[\r\n]/.test(area.value)) area.value = area.value.replace(/[\r\n]+/g, "");
-  },
-} as const;
+// One line of data even though it wraps: Enter submits, as in an input, unless it is finishing a composed
+// character, and pasted line breaks become `joined`.
+function oneLine(joined: string) {
+  return {
+    rows: 1,
+    onKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
+      if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+      event.preventDefault();
+      event.currentTarget.form?.requestSubmit();
+    },
+    onChange(event: React.ChangeEvent<HTMLTextAreaElement>) {
+      const area = event.currentTarget;
+      if (/[\r\n]/.test(area.value)) area.value = area.value.replace(/[\r\n]+/g, joined);
+    },
+  };
+}
+
+export const lineArea = oneLine(" ");
+export const urlArea = { ...oneLine(""), inputMode: "url", autoCapitalize: "off", autoCorrect: "off", spellCheck: false } as const;
