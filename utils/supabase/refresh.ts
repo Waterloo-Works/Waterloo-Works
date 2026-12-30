@@ -1,3 +1,5 @@
+import { combineChunks, stringFromBase64URL } from "@supabase/ssr";
+
 export function isSessionRefresh(url: URL) {
   return url.pathname === "/auth/v1/token" && url.searchParams.get("grant_type") === "refresh_token";
 }
@@ -5,9 +7,28 @@ export function isSessionRefresh(url: URL) {
 /**
  * The browser client's fetch. supabase-js signs a person out when a refresh is answered 429, but after a 503 it keeps
  * the session and tries again for up to 30 seconds. A server page cannot wait that long, so it uses visitorAuth.
+ *
+ * Every try sends the refresh token the first one held, and supabase-js saves the answer without reading the cookies
+ * again. So a try checks them before it goes out and again before its answer counts: a session signed out meanwhile
+ * must not come back, and a newer one must not be overwritten.
  */
-export const keepRefusedSession: typeof fetch = async (input, init) => {
-  const reply = await fetch(input, init);
-  const refused = reply.status === 429 && isSessionRefresh(new URL(input instanceof Request ? input.url : input));
-  return refused ? new Response(reply.body, { status: 503, headers: reply.headers }) : reply;
-};
+export function keepRefusedSession(cookieName: string, getAll: () => { name: string; value?: string }[]): typeof fetch {
+  const answerIfChanged = async (refreshToken: string) => {
+    const cookies = getAll();
+    const saved = await combineChunks(cookieName, name => cookies.find(cookie => cookie.name === name)?.value);
+    if (!saved) return new Response('{"error_code":"refresh_token_not_found","msg":"Signed out"}', { status: 400 });
+    const session = saved.startsWith("base64-") ? stringFromBase64URL(saved.slice("base64-".length)) : saved;
+    // supabase-js takes the newer session as its own. Any error here would make it remove that session.
+    return JSON.parse(session).refresh_token === refreshToken ? null : new Response(session);
+  };
+
+  return async (input, init) => {
+    if (!isSessionRefresh(new URL(input instanceof Request ? input.url : input))) return fetch(input, init);
+    const refreshToken: string = JSON.parse(String(init?.body)).refresh_token;
+    const changed = await answerIfChanged(refreshToken);
+    if (changed) return changed;
+    const reply = await fetch(input, init), body = await reply.text();
+    return await answerIfChanged(refreshToken) ??
+      new Response(body, { status: reply.status === 429 ? 503 : reply.status, headers: reply.headers });
+  };
+}

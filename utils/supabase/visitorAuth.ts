@@ -5,6 +5,8 @@ import { isSessionRefresh } from "./refresh.ts";
 type Cookies = {
   getAll(): { name: string; value: string }[];
   setAll(list: { name: string; value: string; options: CookieOptions }[]): void;
+  /** Empties these cookies for the rest of this request, without telling the browser. */
+  hide?(names: string[]): void;
 };
 
 // The calls Supabase Auth limits per address: session refreshes, Google sign-in exchanges, and emailed codes and links.
@@ -43,14 +45,17 @@ export function visitorAuth(ip: string | null) {
 
   return {
     fetch: visitorFetch,
-    // supabase-js removes the saved session when its refresh is answered 429. The refresh token is still good, so that
-    // removal is skipped and the next request tries again.
-    cookies: ({ getAll, setAll }: Cookies): Cookies => ({
+    // supabase-js removes the saved session when its refresh is answered 429. The refresh token is still good, so the
+    // browser keeps it and the next request tries again. This request hides it, or each later client would try again
+    // too. The names stay, because signing out clears the cookies it finds, and so does the code verifier, which a
+    // Google sign-in finishing in this request needs.
+    cookies: ({ getAll, setAll, hide }: Cookies): Cookies => ({
       getAll,
       setAll(list) {
         const removesRefused = refused && list.every(cookie => !cookie.value);
         refused = false;
         if (!removesRefused) setAll(list);
+        else hide?.(list.map(cookie => cookie.name).filter(name => !name.endsWith("-code-verifier")));
       },
     }),
   };

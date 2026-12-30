@@ -23,8 +23,7 @@ const session = (refresh_token: string, expires_in = 3600) => ({
 
 type Call = { path: string; headers: Headers };
 
-/** Answers for Supabase Auth and keeps each call; a path with no answer gets an empty object. */
-function supabase(t: TestContext, answers: Record<string, () => Response> = {}, key?: string) {
+function supabase(t: TestContext, answers: Record<string, () => Response | Promise<Response>> = {}, key?: string) {
   const before = process.env.SUPABASE_SECRET_KEY;
   t.after(() => { if (before === undefined) delete process.env.SUPABASE_SECRET_KEY; else process.env.SUPABASE_SECRET_KEY = before; });
   if (key === undefined) delete process.env.SUPABASE_SECRET_KEY; else process.env.SUPABASE_SECRET_KEY = key;
@@ -50,9 +49,19 @@ function cookieJar(saved?: object) {
   };
 }
 
-function serverClient(ip: string | null, cookies: ReturnType<typeof cookieJar>) {
+function serverClient(ip: string | null, cookies: Parameters<ReturnType<typeof visitorAuth>["cookies"]>[0]) {
   const visitor = visitorAuth(ip);
   return createServerClient(url, "public-key", { global: { fetch: visitor.fetch }, cookieOptions: authCookieOptions(url), cookies: visitor.cookies(cookies) });
+}
+
+function browserClient(cookies: ReturnType<typeof cookieJar>, afterReply?: (reply: Response) => Promise<void>) {
+  const events: string[] = [], tryRefresh = keepRefusedSession(authCookieName(url), cookies.getAll);
+  const client = createBrowserClient(url, "public-key", {
+    isSingleton: false, cookieOptions: authCookieOptions(url), cookies,
+    global: { fetch: async (input, init) => { const reply = await tryRefresh(input, init); await afterReply?.(reply); return reply; } },
+  });
+  client.auth.onAuthStateChange(event => { events.push(event); });
+  return { client, events };
 }
 
 const names = (call: Call) => ["apikey", "authorization", "sb-forwarded-for"].map(name => call.headers.get(name));
@@ -144,13 +153,64 @@ test("a new session is saved after a refused refresh", async t => {
   assert.equal(cookies.jar.get(authCookieName(url)), "base64-new-session");
 });
 
+// The middleware runs first, then the layout, the page and a server action, each with its own client on the same cookies.
+test("a refused refresh goes out once for a whole request, which can still sign the person out", async t => {
+  const calls = supabase(t, { [refresh]: refused }), request = cookieJar(session("dzjn5qh3chni", -60));
+  const verifier = authCookieName(url) + "-code-verifier", sent: string[] = [];
+  request.jar.set(verifier, "base64-InZlcmlmaWVyIg");
+  const cookies = { getAll: request.getAll, setAll: (list: { name: string; value: string }[]) => { sent.push(...list.map(c => `${c.name}=${c.value}`)); } };
+  await serverClient("203.0.113.9", { ...cookies, hide: list => list.forEach(name => request.jar.set(name, "")) }).auth.getClaims();
+  for (let i = 0; i < 2; i++) assert.equal((await serverClient("203.0.113.9", cookies).auth.getUser()).data.user, null);
+  assert.deepEqual(calls.map(c => c.path), [refresh]);
+  assert.equal(sent.join(), "");
+  assert.equal(request.jar.get(verifier), "base64-InZlcmlmaWVyIg");
+  await signOutWithFallback(serverClient("203.0.113.9", cookies), { getAll: request.getAll, set: (name, value) => sent.push(`${name}=${value}`) }, authCookieName(url), "local");
+  assert.ok(sent.includes(authCookieName(url) + "="));
+});
+
 test("the browser tries a refused refresh again instead of signing the person out", async t => {
   const replies = [refused, () => Response.json(session("next-refresh"))];
   supabase(t, { [refresh]: () => replies.shift()!() });
-  const cookies = cookieJar(session("dzjn5qh3chni", -60)), events: string[] = [];
-  const client = createBrowserClient(url, "public-key", { isSingleton: false, global: { fetch: keepRefusedSession }, cookieOptions: authCookieOptions(url), cookies });
-  client.auth.onAuthStateChange(event => { events.push(event); });
+  const { client, events } = browserClient(cookieJar(session("dzjn5qh3chni", -60)));
   const { data } = await client.auth.getSession();
   assert.equal(data.session?.refresh_token, "next-refresh");
   assert.ok(!events.includes("SIGNED_OUT"));
 });
+
+// Source: a logout must hold even when Supabase refuses the logout's own refresh, and so must a new sign-in. The tab
+// began its refresh before either, and the token it holds is still good.
+for (const [moment, tries] of [["before the retry", 1], ["while the retry is answered", 2]] as const) {
+  const tabRefreshing = (t: TestContext, change: (request: ReturnType<typeof cookieJar>) => Promise<unknown>) => {
+    const cookies = cookieJar(session("dzjn5qh3chni", -60));
+    // The middleware's refresh was refused as well, so the request that makes the change finds its cookies emptied.
+    const request = { ...cookies, getAll: () => cookies.getAll().map(({ name }) => ({ name, value: "" })) };
+    const replies = [refused, async () => {
+      if (moment === "while the retry is answered") await change(request);
+      return Response.json(session("next-refresh"));
+    }];
+    const calls = supabase(t, {
+      [refresh]: () => replies.shift()!(),
+      // Google's own token makes this session long enough to be saved in several cookies.
+      [verify]: () => Response.json({ ...session("other-account"), provider_token: "ya29.".padEnd(2400, "a") }),
+    });
+    const tab = browserClient(cookies, async reply => { if (moment === "before the retry" && reply.status === 503) await change(request); });
+    return { cookies, calls, ...tab };
+  };
+
+  test(`a session signed out ${moment} does not come back`, async t => {
+    const { cookies, calls, client, events } = tabRefreshing(t, jar => signOutWithFallback(serverClient("203.0.113.9", jar), jar, authCookieName(url), "local"));
+    assert.equal((await client.auth.getSession()).data.session, null);
+    assert.equal(cookies.jar.size, 0);
+    assert.equal(calls.filter(c => c.path === refresh).length, tries);
+    assert.ok(events.includes("SIGNED_OUT"));
+  });
+
+  test(`an account signed in ${moment} stays signed in`, async t => {
+    const { cookies, calls, client, events } = tabRefreshing(t, jar => serverClient("203.0.113.9", jar).auth.verifyOtp({ type: "invite", token_hash: "d20a00cebe2f4c5e9a1b7d3f60e8b2a4c9f1d7e3b5a0c6f8e2d4b1a3" }));
+    assert.equal((await client.auth.getSession()).data.session?.refresh_token, "other-account");
+    assert.equal(calls.filter(c => c.path === refresh).length, tries);
+    assert.ok(cookies.jar.has(authCookieName(url) + ".1"));
+    assert.equal((await serverClient("203.0.113.9", cookies).auth.getSession()).data.session?.refresh_token, "other-account");
+    assert.ok(!events.includes("SIGNED_OUT"));
+  });
+}

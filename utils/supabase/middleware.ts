@@ -38,6 +38,12 @@ export async function updateSession(request: NextRequest) {
             supabaseResponse.cookies.set(name, value, options)
           )
         },
+        hide(names) {
+          names.forEach(name => request.cookies.set(name, ''))
+          supabaseResponse = NextResponse.next({
+            request,
+          })
+        },
       }),
     }
   )
