@@ -15,22 +15,23 @@ const fields = {
 export async function posting(id: string) {
   if (!jobIdPattern.test(id)) return null;
   const row = await prisma.job.findFirst({
-    where: { id, status: "APPROVED" }, select: { ...fields, notes: true },
+    where: { id, status: "APPROVED" }, select: { ...fields, notes: true, reviewedBy: true },
   });
   if (!row) return null;
   const [doc] = await readDescriptions([row], seed);
-  return { row: publicPay(row), doc };
+  const { reviewedBy: _reviewer, ...shown } = row;
+  return { row: publicPay(shown), doc };
 }
 
 // Compute one order before applying filters. Only public fields leave this module.
 export async function rankedPostings() {
   const rows = await prisma.job.findMany({
-    where: { status: "APPROVED" }, select: { ...fields, notes: true },
+    where: { status: "APPROVED" }, select: { ...fields, notes: true, reviewedBy: true },
     orderBy: [{ createdAt: "desc" }, { id: "asc" }],
   });
   const docs = await readDescriptions(rows, seed);
   const ranks = rankCore(rows, docs);
-  return rows.map(({ notes: _notes, ...row }, i) => ({
+  return rows.map(({ notes: _notes, reviewedBy: _reviewer, ...row }, i) => ({
     ...publicPay(row), core: ranks.get(row.id), body: docs[i].body,
   }));
 }

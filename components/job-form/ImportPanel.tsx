@@ -1,11 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import type { Suggestion } from "@/lib/postings/formFill";
 import { checkLink } from "@/lib/postings/jobLink";
-import { field, GrowingTextarea, urlArea } from "./fields";
+import { field, GrowingTextarea, SignInLink, urlArea } from "./fields";
 
 type Props = {
   // True while the form is being saved, when nothing may change under it.
@@ -29,7 +28,8 @@ export function ImportPanel({ disabled, onFill }: Props) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [source, setSource] = useState<{ url?: string } | null>(null);
+  // What was last applied to the form, kept so a closed panel still says where its values came from.
+  const [source, setSource] = useState<{ name: string; url?: string } | null>(null);
   // Only the latest request may touch the form. Anything that supersedes it aborts it.
   const pending = useRef<AbortController | null>(null);
   // The response arrives renders later, and must reach the form as it is then.
@@ -71,7 +71,7 @@ export function ImportPanel({ disabled, onFill }: Props) {
     if (status === 401) return setProblem("signed-out");
     if (!result.ok || !result.job) return setProblem(messages[result.reason ?? ""] ?? failed);
     fill.current(result.job);
-    setSource({ url: result.url });
+    setSource({ name: new URL(result.url!).hostname, url: result.url });
   }
 
   async function fillFromText() {
@@ -83,19 +83,23 @@ export function ImportPanel({ disabled, onFill }: Props) {
     if (pending.current !== request) return;
     pending.current = null;
     if (!parser) return setProblem("Couldn't read that text. Try again.");
-    const job = parser.readJobText(text);
+    let job: Suggestion;
+    try {
+      job = parser.readJobText(text);
+    } catch (error) {
+      return setProblem(messages[(error as { reason?: string }).reason ?? ""] ?? "Couldn't read that text.");
+    }
     if (!Object.keys(job).length) return setProblem("Nothing to fill from that text.");
     fill.current(job);
-    setSource({});
+    setSource({ name: "pasted text" });
   }
 
   const run = () => pasting ? fillFromText() : fillFromLink();
 
   return (
-    // Links and pasted text are unpublished: keep the whole panel out of replay and autocapture.
-    <div className="ph-no-capture text-sm font-medium text-muted-foreground">
+    <div data-import-open={open || undefined} className="text-sm font-medium text-muted-foreground">
       <button type="button" aria-expanded={open} className={`${textButton} no-underline`} onClick={() => setOpen(!open)}>
-        Fill from a link
+        <span className="break-all text-left">{!open && source ? `Filled from ${source.name}` : "Fill from a link"}</span>
         <ChevronDown size={16} aria-hidden className={open ? "rotate-180" : ""} />
       </button>
       {open && (
@@ -104,15 +108,16 @@ export function ImportPanel({ disabled, onFill }: Props) {
             <textarea
               key="text" aria-label="Job text" rows={6} value={text} maxLength={100_000}
               className={`${field} break-words`}
-              onChange={event => { cancel(); setText(event.target.value); }}
+              onChange={event => { cancel(); setProblem(null); setText(event.target.value); }}
             />
           ) : (
             <GrowingTextarea
-              key="link" {...urlArea} aria-label="Job link" placeholder="https://" value={link} maxLength={2000}
+              key="link" {...urlArea} aria-label="Job link" placeholder="https://" value={link}
               className={`${field} resize-none overflow-hidden break-all placeholder:text-muted-foreground`}
+              // Not urlArea's: that joins pasted lines, and only one whole address may be sent.
               onChange={event => {
-                urlArea.onChange(event);
                 cancel();
+                setProblem(null);
                 setLink(event.target.value);
               }}
               // Enter would otherwise submit the job form around this box.
@@ -136,12 +141,14 @@ export function ImportPanel({ disabled, onFill }: Props) {
           </div>
           <div role="status" className="break-words font-normal empty:hidden">
             {problem === "signed-out"
-              ? <Link href="/login?next=/post-job" className="inline-flex min-h-11 items-center underline underline-offset-4">Sign in to fill from a link</Link>
+              ? <SignInLink>Sign in to fill from a link</SignInLink>
               : problem ? <p className="text-red-700 dark:text-red-300">{problem}</p>
               : source && (
                 <p className="flex min-h-11 flex-wrap items-center gap-x-1">
-                  {source.url ? "Filled from" : "Filled"}
-                  {source.url && <a href={source.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center break-all underline underline-offset-4">{new URL(source.url).hostname}</a>}
+                  Filled from
+                  {source.url
+                    ? <a href={source.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center break-all underline underline-offset-4">{source.name}</a>
+                    : ` ${source.name}`}
                 </p>
               )}
           </div>

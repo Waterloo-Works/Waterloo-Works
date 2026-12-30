@@ -7,10 +7,10 @@ import { createClient } from "@/utils/supabase/server";
 export async function POST(request: Request) {
   return importRequest(request, {
     preview: process.env.NEXT_PUBLIC_IS_PREVIEW === "1",
-    async userId() {
+    async user() {
       const client = await createClient();
       const { data: { user }, error } = await client.auth.getUser();
-      return error || !user || user.is_anonymous ? null : user.id;
+      return error ? null : user;
     },
     async charge(scopes) {
       await prisma.$transaction(async tx => {

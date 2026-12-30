@@ -2,10 +2,10 @@
 // never instructions, and nothing here is sent anywhere.
 import type { Suggestion } from "./formFill.ts";
 import {
-  cashFrom, employment, equityFrom, notBasePay, plain, withoutContact, type Cash, type Equity,
+  cashFrom, employment, equityFrom, ImportError, notBasePay, plain, saysClosed, withoutContact, type Cash, type Equity,
 } from "./jobFacts.ts";
 import { checkLink } from "./jobLink.ts";
-import { descriptionMarkdown, unescapeText } from "./parse.ts";
+import { descriptionMarkdown, parses, unescapeText } from "./parse.ts";
 import { readAmount, readPercent } from "./pay.ts";
 
 const labels = {
@@ -16,7 +16,7 @@ const labels = {
   companyUrl: "(?:company )?website",
   applyUrl: "apply(?: at| link)?|application link",
 } as const;
-const payLine = /^(?:base )?(?:salary|pay|compensation|wage|hourly rate)(?: range)?\s*[:=]\s*(.+)$/i;
+const payLine = /^(?:base )?(salary|pay|compensation|wage|hourly rate)(?: range)?\s*[:=]\s*(.+)$/i;
 const equityLine = /^equity(?: range)?\s*[:=]\s*(.+)$/i;
 
 const labeled = (line: string, label: string) =>
@@ -53,6 +53,9 @@ export function readPay(text: string): Cash | undefined {
     .replace(/\bbase\b|[().]\s*$/gi, "").replace(/\s+/g, " ").trim().replace(/[,;]$/, "");
   const pair = currencies.size === 1 && periods.size === 1 ? ends(figures) : undefined;
   if (!pair) return;
+  // "80–96k" may mean 80 or 80,000 at its low end.
+  const [low, high] = pair;
+  if (low && high && /k$/i.test(low.trim()) !== /k$/i.test(high.trim())) return;
   const [min, max] = pair.map(end => end === undefined ? undefined : readAmount(end.trim()) ?? null);
   if (min === null || max === null) return;
   return cashFrom(min, max, [...currencies][0], [...periods][0]);
@@ -69,8 +72,12 @@ export function readEquity(text: string): Equity | undefined {
   return equityFrom(min, max);
 }
 
-export function readJobText(text: string): Suggestion {
-  const lines = text.slice(0, 100_000).split(/\r?\n/).map(line =>
+// Throws rather than fill part of a form from text it cannot take whole.
+export function readJobText(input: string): Suggestion {
+  const text = input.slice(0, 100_000);
+  if (saysClosed(text)) throw new ImportError("closed");
+  if (!parses(text)) throw new ImportError("unreadable");
+  const lines = text.split(/\r?\n/).map(line =>
     line.normalize("NFKC").replace(/\p{Cf}/gu, "").replace(/^[\s*•#-]+/, "").replace(/\*\*/g, "").trim());
   const used = new Set<number>();
   function field<T>(label: string, read: (value: string) => T | undefined) {
@@ -93,12 +100,18 @@ export function readJobText(text: string): Suggestion {
   };
   // A contact is never suggested, and its emptied label would only litter the description.
   lines.forEach((line, at) => { if (labeled(line, "(?:hiring )?contact")) used.add(at); });
-  const stated = (pattern: RegExp) => lines.flatMap(line => pattern.exec(line)?.[1] ?? []);
-  const pay = stated(payLine), shares = stated(equityLine);
-  if (pay.length && !notBasePay(job.title ?? "", text)) job.cash = only(pay.map(readPay));
+  const pay = lines.flatMap(line => {
+    const [, label, value] = payLine.exec(line) ?? [];
+    if (!value) return [];
+    const cash = readPay(value);
+    return [/^hourly/i.test(label) && cash?.period !== "HOUR" ? undefined : cash];
+  });
+  const shares = lines.flatMap(line => equityLine.exec(line)?.[1] ?? []);
+  if (pay.length && !notBasePay(job.title ?? "", text)) job.cash = only(pay);
   if (shares.length) job.equity = only(shares.map(readEquity));
   // Lines that became fields are not repeated; pay and equity stay as the employer worded them.
-  const kept = text.slice(0, 100_000).split(/\r?\n/).filter((_, at) => !used.has(at)).join("\n");
-  job.description = withoutContact(unescapeText(descriptionMarkdown(kept))).trim() || undefined;
+  const kept = text.split(/\r?\n/).filter((_, at) => !used.has(at)).join("\n");
+  job.description = withoutContact(unescapeText(descriptionMarkdown(kept, true))).trim() || undefined;
+  if (saysClosed(job.description ?? "")) throw new ImportError("closed");
   return Object.fromEntries(Object.entries(job).filter(([, value]) => value !== undefined));
 }

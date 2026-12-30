@@ -10,7 +10,7 @@ export type JobFacts = {
 export type Method = "lever-api" | "greenhouse-api" | "ashby-api" | "structured-data" | "page-text";
 export type Reason =
   | "invalid-link" | "unavailable-here" | "not-one-job" | "closed" | "denied"
-  | "mismatch" | "unreadable" | "too-large" | "timeout";
+  | "mismatch" | "unreadable" | "too-large" | "timeout" | "limited" | "failed";
 export type Imported =
   | { ok: true; job: JobFacts; source: { url: string; fetched: string; fields: Partial<Record<keyof JobFacts, Method>> } }
   | { ok: false; reason: Reason };
@@ -24,6 +24,10 @@ const unsafeText = /[<>]|https?:\/\/|www\.|javascript:|data:text|\S@\S+\.\S|\b(?
 // Phone numbers, and addresses spelled to dodge the plain form.
 const contact = /(?:\+?\d[\s().-]{0,3}){10,15}|[\w.+-]{1,64}(?:@| ?[[({] ?at ?[\])}] ?)[\w-]{1,64}(?:\.[\w-]{1,64}){0,8}?(?:\.| ?[[({] ?dot ?[\])}] ?| dot )[a-z]{2,}(?:\.[a-z]{2,8}){0,3}|[\w.+-]{1,64} at [\w-]{1,64} dot [a-z]{2,}/gi;
 export const withoutContact = (text: string) => text.replace(contact, "");
+
+const closedNotice = /this (?:job|position|role|posting|listing|opportunity) (?:is|has been)(?: now)? closed|no longer accepting applications|applications? (?:are|is) (?:now )?closed|(?:position|job|role) (?:has been|is now) (?:filled|closed)|(?:this|the) (?:job|position|role|posting|listing|opportunity) (?:has expired|is no longer (?:available|open|active))/;
+// Every source is held to this: a page, a provider's description and pasted text. Emphasis marks are dropped first.
+export const saysClosed = (text: string) => closedNotice.test(fold(text.replace(/[*_]/g, "")));
 
 export function plain(value: unknown, max = 200) {
   if (typeof value !== "string" || value.length > max * 4) return;

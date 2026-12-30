@@ -6,13 +6,14 @@ const day = 86_400_000;
 const local = new Map<string, Entry>();
 
 // Rows always come from a fresh APPROVED query. A cached document cannot make a job visible.
-export async function readDescriptions(rows: (SourceRow & { notes: string | null })[], seed: Snapshot,
+export async function readDescriptions(rows: (SourceRow & { notes: string | null; reviewedBy: string | null })[], seed: Snapshot,
   load = scrape, now = Date.now()) {
   const docs = new Map<string, Document>();
   const refresh: SourceRow[] = [];
   const keys = new Map<string, string>();
   for (const row of rows) {
-    const src = sourceFor(row.contactUrl);
+    // A reviewer approved these notes, so the board's text never replaces them. Only unreviewed catalog rows refresh.
+    const src = row.reviewedBy ? undefined : sourceFor(row.contactUrl);
     if (!src) continue;
     const key = JSON.stringify([row.id, row.company, row.position, src.url]);
     keys.set(row.id, key);

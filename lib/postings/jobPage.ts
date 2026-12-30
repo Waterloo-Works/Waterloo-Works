@@ -5,11 +5,10 @@ import {
   visible, visibleText, type Posting,
 } from "./parse.ts";
 import {
-  cashFrom, employment, fold, ImportError, notBasePay, periodContradicted, plain, type JobFacts, type Method,
+  cashFrom, employment, fold, ImportError, notBasePay, periodContradicted, plain, saysClosed, type JobFacts, type Method,
 } from "./jobFacts.ts";
 import { checkLink, roleKey } from "./jobLink.ts";
 
-const closed = /this (?:job|position|role|posting|listing|opportunity) (?:is|has been)(?: now)? closed|no longer accepting applications|applications? (?:are|is) (?:now )?closed|(?:position|job|role) (?:has been|is now) (?:filled|closed)|(?:this|the) (?:job|position|role|posting|listing|opportunity) (?:has expired|is no longer (?:available|open|active))/i;
 const social = /(?:^|\.)(?:linkedin|facebook|twitter|x|instagram|youtube|wikipedia|wikidata|glassdoor|crunchbase|wellfound|indeed|lever|ashbyhq|greenhouse)\.(?:com|co|io|org)$/;
 const generic = /^(?:(?:careers?|jobs?|open (?:roles|positions)|current openings)(?: (?:at|with) .{1,80})?|join (?:us|our team)|work with us|sign in|log in)$/i;
 const jobSignals = /responsibilit|requirements?\b|qualifications?\b|what you(?:['’]ll| will)|about (?:the|this) (?:role|job|position|opportunity)|how to apply|apply (?:now|for this)/i;
@@ -29,7 +28,7 @@ export function readPage(html: string, url: URL, listed?: string, now = Date.now
   const body = all.find(el => el.tagName === "body");
   if (!body) throw new ImportError("unreadable");
   const shown = visibleText(body);
-  if (closed.test(shown) || url.searchParams.get("error") === "true") throw new ImportError("closed");
+  if (saysClosed(shown) || url.searchParams.get("error") === "true") throw new ImportError("closed");
 
   if (all.some(el => el.tagName === "input" && attribute(el, "type")?.toLowerCase() === "password" && visible(el)))
     throw new ImportError("denied");

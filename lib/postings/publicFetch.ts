@@ -73,7 +73,9 @@ export function statusError(status: number) {
 async function send(get: Get, url: string, accept: string, signal: AbortSignal) {
   try {
     return await request(get, url, accept, signal);
-  } catch {
+  } catch (error) {
+    // A refused host keeps its own reason.
+    if (error instanceof ImportError) throw error;
     throw new ImportError(signal.aborted ? "timeout" : "unreadable");
   }
 }

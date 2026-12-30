@@ -12,7 +12,7 @@ import { examplePosting } from "@/lib/postings/examplePosting";
 import { formFill, type Suggestion } from "@/lib/postings/formFill";
 import { checkJobForm, keepsPay, type JobErrors, type JobValues } from "@/lib/postings/jobForm";
 import { groupAmount, legacyPay, type Cash, type Equity } from "@/lib/postings/pay";
-import { control, Field, field, GrowingTextarea, urlArea } from "./job-form/fields";
+import { control, Field, field, GrowingTextarea, SignInLink, urlArea } from "./job-form/fields";
 import { ImportPanel } from "./job-form/ImportPanel";
 import { PayFields } from "./job-form/PayFields";
 import { JobAttachments } from "./JobAttachments";
@@ -56,7 +56,9 @@ const payNames = ["currency", "period", "salaryMin", "salaryMax", "minPct", "max
 // What scrolls to the top for a focused error. The first row and the amounts would otherwise leave
 // the page heading or the currency selects half under the fixed phone header.
 function errorAnchor(form: HTMLFormElement, invalid: HTMLInputElement | null) {
-  if (invalid?.name === "company" || invalid?.name === "companyUrl") return form.previousElementSibling;
+  // An open import panel sits between the heading and the first row, and would push that row under the keyboard.
+  const first = invalid?.name === "company" || invalid?.name === "companyUrl";
+  if (first && !form.querySelector("[data-import-open]")) return form.previousElementSibling;
   if (invalid?.name === "salaryMin" || invalid?.name === "salaryMax") return invalid.closest("[data-pay]");
   return invalid?.closest("[data-field]");
 }
@@ -160,7 +162,8 @@ export default function JobForm({ mode, initialData, attachmentsOffered }: JobFo
         body: jobSubmission({ ...details, cash, equity: entry.equity }, files, opened),
       });
       if (response.status === 401) {
-        router.push("/login?next=/post-job");
+        setError("signed-out");
+        setSubmitting(false);
         return;
       }
       const result = await response.json();
@@ -204,7 +207,8 @@ export default function JobForm({ mode, initialData, attachmentsOffered }: JobFo
           setVisited([...visited, name]);
           refresh();
         }}
-        className="space-y-5"
+        // Everything here is unpublished: keep the form out of session replay and autocapture.
+        className="ph-no-capture space-y-5"
       >
         {mode === "create" && <ImportPanel disabled={submitting} onFill={applyFill} />}
         <fieldset disabled={submitting} className="grid min-w-0 items-start gap-4 text-sm font-medium text-muted-foreground sm:grid-cols-2">
@@ -266,7 +270,11 @@ export default function JobForm({ mode, initialData, attachmentsOffered }: JobFo
         </fieldset>
         {attachmentsOffered && <JobAttachments files={files} disabled={submitting || checking} onChange={setFiles} onChecking={setChecking} />}
         {/* --destructive is a fill red and reads below 4.5:1 as text on the page in both themes. */}
-        {error && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{error}</p>}
+        {error && (
+          <p role="alert" className="text-sm text-red-700 dark:text-red-300">
+            {error === "signed-out" ? <SignInLink>Sign in to submit</SignInLink> : error}
+          </p>
+        )}
         <button
           type="submit"
           disabled={submitting || checking}

@@ -47,3 +47,27 @@ test("conditional equity and share counts are not an offer", () => {
   }
   assert.deepEqual(readEquity("Yes."), { offered: true });
 });
+
+test("pasted text saying the job is closed fills nothing", () => {
+  for (const notice of ["This job is closed.", "We are **no longer accepting applications**.", "<p>This role has <b>expired</b> and this position has been filled</p>"]) {
+    assert.throws(() => readJobText("Job title: Designer\n" + notice), { reason: "closed" }, notice);
+  }
+});
+
+test("a range with one thousands mark, or a label and period that disagree, leaves pay out", () => {
+  for (const unclear of ["Salary: CAD 80–96k per year", "Salary: CAD 80k–96 per year", "Hourly rate: CAD 80,000 per year",
+    "Hourly rate: CAD 40 per hour\nSalary: CAD 80,000 per year", "Hourly rate: CAD 90,000 per year\nSalary: CAD 90,000 per year"]) {
+    assert.equal(readJobText(unclear).cash, undefined, unclear);
+  }
+  assert.deepEqual(readJobText("Salary: CAD 80k–96k per year").cash, { min: "80000", max: "96000", currency: "CAD", period: "YEAR" });
+  assert.deepEqual(readJobText("Hourly rate: CAD 40 per hour").cash, { min: "40", max: "40", currency: "CAD", period: "HOUR" });
+});
+
+test("markup built to stall the parser is refused quickly and fills nothing", () => {
+  const attributes = Array.from({ length: 15_000 }, (_, i) => "a" + i).join(" ");
+  const started = performance.now();
+  for (const body of ["<div>".repeat(15_000), "<p " + attributes + ">Role</p>"]) {
+    assert.throws(() => readJobText("Job title: Designer\n" + body), { reason: "unreadable" });
+  }
+  assert.ok(performance.now() - started < 1_000);
+});

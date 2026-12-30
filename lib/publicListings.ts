@@ -14,8 +14,9 @@ export const publicCompanies = cache(() => prisma.company.findMany({ orderBy: { 
 // A company profile is the single logo source even if a job has a different careers URL.
 export const companyWebsites = cache(async () => new Map((await publicCompanies()).map(c => [c.name, c.website])));
 
-export const publicJobs = cache(async () => {
-  // Never include the poster's email, user id or review metadata in a public payload.
+// The reviewer id only tells the description reader which notes were approved. It never leaves this module.
+const approvedJobs = cache(async () => {
+  // Never include the poster's email or user id.
   const [websites, jobs] = await Promise.all([companyWebsites(), prisma.job.findMany({
     where: { status: "APPROVED" },
     orderBy: [{ createdAt: "desc" }, { id: "asc" }],
@@ -23,20 +24,24 @@ export const publicJobs = cache(async () => {
       id: true, company: true, companyUrl: true,
       position: true, contact: true, contactUrl: true, location: true,
       employmentType: true, ...paySelect, notes: true,
-      voiceNoteUrl: true, tags: true, createdAt: true,
+      voiceNoteUrl: true, tags: true, createdAt: true, reviewedBy: true,
       attachments: { select: { id: true, name: true }, orderBy: { name: "asc" } },
     },
   })]);
   return jobs.map(job => ({ ...publicPay(job), attachments: visibleAttachments(job.attachments, process.env.SUPABASE_SECRET_KEY), companyImageUrl: getFaviconUrl(websites.get(job.company) ?? job.companyUrl) }));
 });
 
+const withoutReviewer = <T extends { reviewedBy: string | null }>({ reviewedBy: _reviewer, ...job }: T) => job;
+
+export const publicJobs = cache(async () => (await approvedJobs()).map(withoutReviewer));
+
 // Send only compact ranking evidence to the browser. Full employer text stays on the detail page.
 export const searchDirectory = cache(async () => {
-  const rows = await publicJobs();
+  const rows = await approvedJobs();
   const docs = await readDescriptions(rows, seed);
   const ranks = rankCore(rows, docs);
   // Skills the posting mentions travel with the row, so searching "python" needs no description text in the browser.
-  return rows.map((job, i) => ({ ...job, core: ranks.get(job.id), mentions: mentions(job.position, job.tags, docs[i].body) }));
+  return rows.map(withoutReviewer).map((job, i) => ({ ...job, core: ranks.get(job.id), mentions: mentions(job.position, job.tags, docs[i].body) }));
 });
 
 export const companyListing = cache(async (slug: string) => {
@@ -69,7 +74,7 @@ export const publicPosting = cache(async (key: string, slug?: string) => {
   const team = companies.find(c => c.name === job.company);
   if (slug !== undefined && team?.slug !== slug) return null;
   const related = jobs.filter(j => j.company === job.company && j.id !== job.id).slice(0, 5);
-  const [description] = await readDescriptions([job], seed);
+  const [description] = await readDescriptions((await approvedJobs()).filter(row => row.id === job.id), seed);
   return { job: { ...job, notes: description.body || null }, team, related };
 });
 

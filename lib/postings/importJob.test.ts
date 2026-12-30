@@ -182,3 +182,9 @@ test("indexes, ordinary articles and sign-in walls are not one job", () => {
   assert.throws(() => page(plainPage("<p>Our company history.</p>"), link), { reason: "not-one-job" });
   assert.throws(() => page(plainPage(roleBody + "<input type='password'>"), link), { reason: "denied" });
 });
+
+test("a closure notice in a provider's description stops the fill, even when the API names the employer", async () => {
+  const content = "&lt;p&gt;This job is &lt;strong&gt;closed&lt;/strong&gt;.&lt;/p&gt;";
+  assert.equal(await reason(greenhouseUrl, { [greenhouseApi]: json({ ...greenhouse, content }) }), "closed");
+  assert.equal(await reason(leverUrl, { [leverApi]: json({ ...lever, description: "<p>No longer accepting applications</p>" }), [leverUrl]: pageDown }), "closed");
+});
