@@ -51,9 +51,13 @@ export function validInbox(email: string, website: string) {
     email.split("@")[1].toLowerCase() === domain;
 }
 
-// An AI reply wraps the object in prose or a code fence. Only the object is read, so the rest never leaves the tab.
+// A reply sets the object in a code block among prose. Only the object is read, so the rest never leaves the tab.
 export function readReply(reply: string): unknown {
-  return JSON.parse(reply.slice(reply.indexOf("{"), reply.lastIndexOf("}") + 1));
+  const blocks = [...reply.matchAll(/```[^\n]*\n([\s\S]*?)```/g)];
+  if (blocks.length === 1) return JSON.parse(blocks[0][1]);
+  // Whole first: cutting at the braces would unwrap a list of drafts into one.
+  try { return JSON.parse(reply); }
+  catch { return JSON.parse(reply.slice(reply.indexOf("{"), reply.lastIndexOf("}") + 1)); }
 }
 
 // An address belongs only in the local file. Strip it before validating a reimport.
@@ -100,9 +104,13 @@ export function checkDraft(input: unknown, access: Access): Check {
   return checkEmployer(parsed.draft, access);
 }
 
+export function retiredContact(input: unknown) {
+  return !!input && typeof input === "object" && "kind" in input && input.kind === "CONTACT";
+}
+
 export function parseDraft(input: unknown): Check {
   // Files downloaded while general hiring contacts existed still arrive here, so say why.
-  if (input && typeof input === "object" && "kind" in input && input.kind === "CONTACT") {
+  if (retiredContact(input)) {
     return { errors: ["Waterloo no longer checks general hiring contacts. Paste a job draft instead."] };
   }
   const parsed = shape.safeParse(input);

@@ -240,5 +240,8 @@ test("the pay examples an agent is given are ones the checker accepts", async ()
 test("a whole AI reply gives the draft and leaves the words around it behind", () => {
   const reply = "Here is your draft:\n\n```json\n" + JSON.stringify(draft, null, 2) + "\n```\n\nCheck the pay before posting.";
   assert.deepEqual(readReply(reply), draft);
+  assert.deepEqual(readReply(reply + " I omitted {salary}."), draft);
+  assert.deepEqual(readReply("Your draft: " + JSON.stringify(draft)), draft);
+  assert.deepEqual(readReply(JSON.stringify([draft])), [draft]);
   assert.throws(() => readReply("Sorry, that posting is closed."));
 });
