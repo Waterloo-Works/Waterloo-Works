@@ -16,17 +16,24 @@ type Bindings = {
   VERIFICATION_EMAIL?: { send: (mail: Mail) => Promise<unknown> };
 };
 
+function configurationFailure() {
+  console.error(mailFailureLog("configuration"));
+  return new Response(null, { status: 503 });
+}
+
 export async function POST(request: Request) {
   const env = getCloudflareContext().env as Bindings;
   const sender = env.VERIFICATION_EMAIL;
-  if (!env.AUTH_MAIL_HOOK || !sender) {
-    console.error(mailFailureLog("configuration"));
-    return new Response(null, { status: 503 });
-  }
+  if (!env.AUTH_MAIL_HOOK || !sender) return configurationFailure();
   if (Number(request.headers.get("content-length")) > 65536) return new Response(null, { status: 413 });
+  let hook;
+  try {
+    hook = new Webhook(env.AUTH_MAIL_HOOK.replace(/^v1,/, ""));
+  } catch {
+    return configurationFailure();
+  }
   let body;
   try {
-    const hook = new Webhook(env.AUTH_MAIL_HOOK.replace(/^v1,/, ""));
     body = hook.verify(await request.text(), Object.fromEntries(request.headers.entries()));
   } catch {
     return new Response(null, { status: 401 });
