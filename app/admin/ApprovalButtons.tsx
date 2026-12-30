@@ -71,7 +71,7 @@ export default function ApprovalButtons({ jobId, revision }: { jobId: string; re
 							className="w-full px-4 py-2.5 border border-border rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-ring mb-4"
 						/>
 						{error && (
-							<div className="mb-4 p-3 bg-destructive/10 border border-destructive/20 rounded-lg text-destructive text-sm">
+							<div className="mb-4 p-3 bg-destructive/10 border border-destructive/20 rounded-lg text-red-700 dark:text-red-300 text-sm">
 								{error}
 							</div>
 						)}

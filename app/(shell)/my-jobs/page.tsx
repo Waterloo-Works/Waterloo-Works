@@ -41,7 +41,7 @@ export default async function MyJobsPage() {
             </p>
           </header>
           {job.status === "REJECTED" && job.rejectionReason && (
-            <p className="mt-3 whitespace-pre-wrap text-sm text-destructive">{job.rejectionReason}</p>
+            <p className="mt-3 whitespace-pre-wrap text-sm text-red-700 dark:text-red-300">{job.rejectionReason}</p>
           )}
           <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted-foreground">
             <span>{job.location}</span>

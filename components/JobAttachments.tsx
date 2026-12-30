@@ -76,7 +76,7 @@ export function JobAttachments({ files, disabled, onChange, onChecking }: Props)
         </ul>
       )}
       {files.length > 0 && <p className="text-xs text-muted-foreground">Files become public after approval.</p>}
-      {problem && <p role="alert" className="text-destructive">{problem}</p>}
+      {problem && <p role="alert" className="text-red-700 dark:text-red-300">{problem}</p>}
     </div>
   );
 }
