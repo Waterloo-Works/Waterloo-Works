@@ -1,6 +1,6 @@
-// A Turnstile token works once, so either the app or Supabase Auth checks it. Supabase Auth skips its own check for
-// requests made with a secret key, so the app checks exactly when it will send with one. With either key missing,
-// the request goes out with the public key and Supabase Auth checks the token.
+// A Turnstile token works once, so either the app or Supabase Auth checks it. Supabase Auth skips its own check for a
+// request whose caller is the secret key, so the app checks exactly when it will send one (signInCall.ts). With either
+// key missing the caller is the public key, and Supabase Auth checks the token if its captcha is on.
 export function appCheckSecret(env: Record<string, string | undefined>): string | undefined {
   return env.SUPABASE_SECRET_KEY?.trim() ? env.TURNSTILE_SECRET_KEY?.trim() || undefined : undefined;
 }
