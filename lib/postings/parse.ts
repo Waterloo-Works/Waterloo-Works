@@ -8,6 +8,9 @@ const excluded = new Set([
 const block = /^(p|div|section|article|main|header|blockquote|pre|li|ol|ul|dl|dt|dd|tr|table|h[1-6])$/;
 const unsafe = /(?:\b(?:bearer|password|authorization|api[_ -]?key|access[_ -]?token|refresh[_ -]?token)\s*[:= ]|ww_submit_|sb_secret_|sk-[\w-]{15}|gh[pousr]_\w{10}|eyJ[\w-]{12}\.|-----BEGIN|ignore (?:all |any )?(?:previous|prior|above) instructions)/i;
 
+// Markdown can start a new block after each list number. Escape the marker, not the digits.
+const blockMarker = /^((?:\d+[.)] )*)((?:#{1,6}|[-+])(?= |$)|(?:- ?){3,}$|(?:_ ?){3,}$)/;
+
 // Only visible text crosses the boundary. Never reuse HTML attributes or Markdown destinations.
 export function cleanText(value: string) {
   let s = value.normalize("NFKC").replace(/\p{Cf}/gu, "").replace(/[\s\p{Cc}]+/gu, " ").trim();
@@ -19,7 +22,7 @@ export function cleanText(value: string) {
     .replace(/\s+/g, " ").trim();
   if (!s || /[@<>]|%40|javascript:|data:text|[a-z0-9_-]{60}/i.test(s)) return "";
   return s.replace(/([\\\x60*[\]~|])/g, "\\$1")
-    .replace(/^(#{1,6}|[-+])(?=\s)/, "\\$1");
+    .replace(blockMarker, "$1\\$2");
 }
 
 function hidden(el: Tree.Element) {
