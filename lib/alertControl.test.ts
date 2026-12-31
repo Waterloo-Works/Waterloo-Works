@@ -72,7 +72,7 @@ function openLabs(t: TestContext) {
     } },
     "next/link": { __esModule: true, default: "a" },
     "posthog-js": { __esModule: true, default: { capture() {} } },
-    "./TourSettings": { TourSettings: () => null },
+    "@/app/(shell)/labs/TourSettings": { TourSettings: () => null },
     "lucide-react": { ArrowRight: () => null, Bell: () => null, Rows3: () => null },
   };
   const again = ["@/components/CreateAlertButton", "@/app/(shell)/labs/page"];
