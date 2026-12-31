@@ -1,5 +1,5 @@
-// Intent: the sitemap lists every public job, company and post at its canonical address with
-// its real update time, and nothing pending, archived or unpublished.
+// Intent: the sitemap lists every public job, company and post at its canonical address, and nothing pending, archived or
+// unpublished. Only jobs, posts and resources carry a time, because only they record one.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { openTestDatabase } from "./db/testDatabase.ts";
