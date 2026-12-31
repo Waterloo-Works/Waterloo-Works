@@ -36,7 +36,7 @@ function Verify({ slot, current }: { slot: "campus" | "other"; current?: string 
   }
   return <section className="space-y-2 border-t py-4 text-sm">
     <div className="flex items-center justify-between gap-2">
-      <h3 className="font-medium">{label}</h3>
+      <h3 className="font-body text-sm font-medium tracking-normal">{label}</h3>
       {current && <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300"><Check size={15}/> Verified</span>}
     </div>
     {current && <p className="break-all text-muted-foreground">{current}</p>}
@@ -79,7 +79,7 @@ export function MemberSettings({ member }: { member: DirectoryMember | null }) {
     <Verify slot="campus" current={member?.campus}/>
     <Verify slot="other" current={member?.other}/>
     {ready && <form className="space-y-3 border-t pt-4" onSubmit={e => { e.preventDefault(); save(new FormData(e.currentTarget)); }}>
-      <h3 className="font-medium">Public details</h3>
+      <h3 className="font-body text-sm font-medium tracking-normal">Public details</h3>
       <input className={field} aria-label="Display name" name="name" defaultValue={member?.name} required maxLength={70} placeholder="Display name"/>
       <input className={field} aria-label="Role or program" name="headline" defaultValue={member?.headline} maxLength={100} placeholder="Role or program"/>
       <input className={field} aria-label="Organization" name="organization" defaultValue={member?.organization} maxLength={70} placeholder="Organization"/>
