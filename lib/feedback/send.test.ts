@@ -4,8 +4,13 @@ import { existsSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { AuthSessionMissingError } from "@supabase/supabase-js";
 
+type SessionResult = {
+  data: { user: { id: string } | null };
+  error: unknown;
+};
+
 const world = {
-  session: () => ({ data: { user: { id: "me" } }, error: null as unknown }),
+  session: (): SessionResult => ({ data: { user: { id: "me" } }, error: null }),
   saved: [] as { message: string; source: string; userId: string | null }[],
 };
 Object.assign(globalThis, { feedbackWorld: world });
