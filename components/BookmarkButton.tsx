@@ -29,7 +29,7 @@ export default function BookmarkButton({ jobId, initial, onAccent }: { jobId: st
         if (!res.success) {
           if (isInCache === undefined) setLocal(!next);
           if (res.error === "Not authenticated") {
-            toast("Sign in to save", { description: "You need to sign in to bookmark jobs." });
+            toast("Sign in to save");
             router.push("/login?next=" + encodeURIComponent(window.location.pathname + window.location.search));
           } else if (res.error) {
             toast.error(res.error);
@@ -38,11 +38,7 @@ export default function BookmarkButton({ jobId, initial, onAccent }: { jobId: st
           }
           return;
         }
-        if (res.bookmarked) {
-          toast("Saved", { description: "Added to your bookmarks." });
-        } else {
-          toast("Removed", { description: "Removed from bookmarks." });
-        }
+        toast(res.bookmarked ? "Saved" : "Removed");
       } catch (e) {
         if (isInCache === undefined) setLocal(!next);
         toast.error(actionError(e, "Could not update bookmark"));
