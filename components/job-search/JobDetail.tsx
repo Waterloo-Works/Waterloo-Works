@@ -21,16 +21,16 @@ import { payText } from "@/lib/postings/pay";
 type Job = Awaited<ReturnType<typeof import("@/app/actions/jobs").getJobs>>[number];
 export type Team = { name: string; summary: string; slug: string };
 
-export function JobDetail({ job, team, related, initialSaved, onSelect, focusHeading = false }: {
-  job: Job & { core?: { reason: string } }; team?: Team; related: Job[]; initialSaved: boolean; onSelect?: (id: string) => void; focusHeading?: boolean;
+export function JobDetail({ job, team, related, initialSaved, onSelect, focusToken = 0 }: {
+  job: Job & { core?: { reason: string } }; team?: Team; related: Job[]; initialSaved: boolean; onSelect?: (id: string) => void; focusToken?: number;
 }) {
   const Heading = onSelect ? "h2" : "h1";
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (!focusHeading) return;
-    // The DOM types omit focusVisible, which is what shows the ring after a scripted move.
-    heading.current?.focus({ focusVisible: true } as FocusOptions);
-  }, [focusHeading]);
+    if (!focusToken) return;
+    const frame = requestAnimationFrame(() => heading.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [focusToken]);
   const comp = payText(job);
   const url = job.contactUrl && usableApplicationLink(job.contactUrl) ? job.contactUrl : null;
   const address = job.contact.trim();
@@ -67,8 +67,8 @@ export function JobDetail({ job, team, related, initialSaved, onSelect, focusHea
         {job.contact || "Apply now"} <ArrowUpRight size={16}/>
       </a>
       </div>}
-      {mail && <a href={mail} className="text-sm underline underline-offset-4">{address}</a>}
-      {!url && !mail && address && <p className="text-sm">{job.contact}</p>}
+      {mail && <a href={mail} className="min-w-0 text-sm underline underline-offset-4">{address}</a>}
+      {!url && !mail && address && <p className="min-w-0 text-sm">{job.contact}</p>}
       {onSelect && <Link href={jobPath(job.id, team?.slug) + "?ref=waterloo.app"}
         className="text-sm underline underline-offset-4">Full description</Link>}
     </div>}

@@ -1,4 +1,8 @@
 // The URL parser accepts "https:/host" and "mailto:" with no address. Jobs can open neither.
+function mailAddress(value: string) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/i.test(value);
+}
+
 export function usableApplicationLink(value: string) {
   if (/^https?:\/\//i.test(value)) {
     try {
@@ -9,7 +13,8 @@ export function usableApplicationLink(value: string) {
   }
   if (/^mailto:/i.test(value)) {
     try {
-      return /^[^\s@]+@[^\s@]+\.[^\s@]+$/i.test(new URL(value).pathname);
+      const recipients = new URL(value).pathname.split(",").map(part => part.trim()).filter(Boolean);
+      return recipients.length > 0 && recipients.every(mailAddress);
     } catch {
       return false;
     }

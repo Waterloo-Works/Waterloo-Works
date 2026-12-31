@@ -107,7 +107,7 @@ export function JobDirectory({ folders, selectedId, bookmarkedIds, onSelect, onC
                 <button type="button" aria-current={active ? "true" : undefined}
                   onClick={() => onSelect(job.id)}
                   className="min-w-0 flex-1 break-words rounded-xl py-2.5 pl-3 pr-1 text-left focus-visible:outline-primary">
-                  <span className="block text-sm font-medium leading-snug"><Marked text={job.position} q={query} /></span>
+                  <span className="block text-sm font-medium leading-snug"><Marked text={job.position} q={query} /><span className="sr-only"> at {job.company}</span></span>
                   <span className={"mt-1 block text-xs leading-relaxed " +
                     (active ? "text-accent-foreground/70 dark:text-muted-foreground" : "text-muted-foreground")}>
                     {formatEmploymentType(job.employmentType)} · <Marked text={job.location} q={query} />
