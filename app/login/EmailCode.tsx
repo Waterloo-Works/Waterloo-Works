@@ -102,7 +102,7 @@ export function EmailCode({ alternatives }: { alternatives?: ReactNode }) {
         rememberCodeStep(saved);
         previous.current = null;
       } else if (outcome.result !== "sent") setError(refusalMessage(outcome.result));
-    } catch (err) { setError(actionError(err, "Something went wrong. Try again.")); }
+    } catch (err) { setError(actionError(err, refusalMessage("failed"))); }
   });
   const check = (entered: string) => start(async () => {
     setError("");
@@ -157,7 +157,7 @@ export function EmailCode({ alternatives }: { alternatives?: ReactNode }) {
         {error}{retry && <> <button type="submit" className="underline">Try again</button>.</>}
       </p>}
       {(!sent || expired) && <button ref={submitButton} type="submit" disabled={pending} className="w-full rounded-xl bg-primary text-primary-foreground py-3.5 font-medium disabled:opacity-60">
-        {pending ? "Please wait…" : sent ? "Send again" : "Continue"}
+        {sent ? "Send again" : "Continue"}
       </button>}
     </form>
     {!sent && alternatives}

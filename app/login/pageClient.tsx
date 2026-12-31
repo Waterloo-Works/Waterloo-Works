@@ -67,7 +67,7 @@ export default function LoginClient() {
 
   return (
     <>
-      <h1 className="mb-6 text-center font-header text-h3 tracking-tight-04">Welcome back</h1>
+      <h1 className="mb-6 text-center font-header text-h3 tracking-tight-04">Sign in</h1>
       {error && (
         <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm font-body mb-4">
           {error}
