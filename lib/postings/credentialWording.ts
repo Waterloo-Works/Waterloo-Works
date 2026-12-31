@@ -1,106 +1,104 @@
-// Decides whether a line that names a credential can stay public. A password can be any words, so nothing here
-// tries to recognize one: a line stays only when its wording is plainly about the work, and is dropped otherwise.
-// Hiding a sentence costs less than showing a password.
+// Decides whether a line that names a credential can stay public. A password can be any word, so nothing here tries to
+// recognize one: the line stays only when every word after the name is on one short list of words job posts use, and is
+// dropped otherwise. Hiding a sentence costs less than showing a password.
+// Each name reads only a short stretch around it, and the words are read once, so a long line costs its length.
 
-const role = "(?:engineer|developer|architect|analyst|specialist|manager|designer|intern|administrator|consultant|researcher|scientist|technician|co-?op)s?";
-const roleNext = new RegExp(`^ ${role}\\b`, "i");
-// What people build or do with a credential, named straight after it, as in "password reset" or "API key management".
-const work = [
-  "management", "resets?", "recovery", "rotation", "auth", "authentication", "validation", "verification",
-  "encryption", "hashing", "storage", "security", "polic(?:y|ies)", "handling", "generation", "issuance", "exchange",
-  "revocation", "expiry", "expiration", "lifecycle", "vaults?", "protection", "strength", "hygiene", "requirements",
-  "log-?ins?", "sign-?ins?", "flows?", "workflows?", "support", "tools?", "tooling", "services?", "systems?", "servers?", "platforms?",
-  "infrastructure", "apis?", "endpoints?", "middleware", "providers?", "stores?", "secrets", "tokens?", "schemes?",
-  "changes?", "lifetimes?", "experience", "safety", "theft", "leaks?", "cracking", "guessing", "attacks?",
-].join("|");
-const workNext = new RegExp(`^ (?:${work}|${role}|without)\\b`, "i");
-const titled = new RegExp(`^(?: (?:${work}|&|and)){0,3} ${role}\\b`, "i");
-const states = /^ (?:is|are|was|were|will be|must be|should be|has been)(?: (?:not|never|always|also|only|being|securely|automatically))* (?:important|critical|essential|required|needed|optional|mandatory|stored|hashed|encrypted|kept|rotated|issued|protected|salted|verified|validated|checked|refreshed|revoked|expired|managed|handled|logged|replaced)\b/i;
-const joined = new RegExp(`^ (?:(?:and|or|&) (?:(?:\\S+ ){0,2}(?:${work})\\b|(?:e-?mail|username|account|pin)s?[.,;]?$)|in (?:logs?|plain ?text|code|transit|git|memory|cookies|headers)\\b)`, "i");
+const list = (words: string) => words.trim().split(/\s+/);
+const states = list(`required needed optional mandatory important critical essential stored hashed encrypted kept rotated
+  issued protected salted verified validated checked refreshed revoked expired managed handled logged replaced`);
+const roles = list("engineer developer architect analyst specialist designer intern administrator consultant researcher scientist technician lead co-op");
+const nouns = list(`access account android api app audit auth authentication authorization bearer change client code cookie customer
+  day encryption endpoint exchange experience expiration expiry file flow generation handling hashing hour infrastructure ios key
+  lifetime limit log login management manager middleware minute month password pin platform policy product protection provider
+  rate recovery requirement reset revocation role rotation safety secret security server service session sharing sign-in software
+  staff storage store support system team token tool trouble user username validation vault verification work workflow`);
+const known = new Set([...states, ...roles, ...nouns, ...list(`a an the and or of for to in on at by with without from across into as
+  is are was were be been being will must should may can not no never always also only every each all any our your you we us
+  their they it its this that if when before after have has build design implement own rotate share join safe
+  securely automatically rest transit plain text bcrypt jwt mfa oauth oidc saml sso`)]);
+const algorithm = /^(?:oauth|saml|sha|aes|rsa|tls|ssl|argon|fido|http|ed)-?\d{1,3}(?:\.\d)?$/;
 
-const introducesValue = /[:=→⇒>"“‘«(]| [-–—]+ /;
-const introducesValueInTitle = /[:=→⇒>"“‘«]/;
-// "Engineer, Authorization – Toronto" and "authorization (RBAC)" are ordinary; the same marks before a small letter are not.
-const introducesCode = /[:=→⇒>"“‘«]| [-–—]+ (?=\p{Ll})|\((?!\p{Lu}[^)]*\))|^ (?:to|as|of|set|(?:and|or) (?:code|pin))\b/u;
-const links = / (?:(?:will|must|should) be|has been|is|are|was|were)\b/gi;
-const givenBefore = /\b(?:is|as|use|enter|type)(?: [\w'’-]+){0,3} $/i;
-// A short later clause can hand over the value: "A password is required, use ..."
-const givenAfter = /^(?:(?:and|so|then|just|please) )*(?:it(?:['’]s| is| was| will be)|use|enter|type|try) /i;
+const isKnown = (word: string) => known.has(word) || known.has(word.replace(/s$/, "")) || known.has(word.replace(/ies$/, "y")) ||
+  known.has(word.replace(/g?ing$/, "")) || algorithm.test(word);
+const roleWord = new RegExp(`\\b(?:${roles.join("|")}|head|director|principal|(?:product|project|program) manager)s?\\b`, "i");
+
+// Marks that hand over a value, and an "is" followed by anything but an ordinary statement.
+const introduces = new RegExp(`[:=→⇒>"“‘«(]| [-–—]+ | (?:is|are|was|were|be|been)\\b(?! (?:(?:not|never|always|also|only|being|` +
+  `securely|automatically) )*(?:${states.join("|")})\\b)`, "i");
+// "Maple is the password" and "use maple as the password" give the value first.
+const givenBefore = /\b(?:is|(?<!\b(?:such|well) )as|use|enter|type)(?: [\w'’-]+){0,3} $/i;
 
 const eligibility = /\b(?:citizens?|residents?|permits?|visas?|eligib\w+|entitled|legally|sponsor\w*)\b/i;
-const plainWords = /^[\p{L} ,/'’()&-]+[.!]?$/u;
 const eligibleBefore = /\b(?:work|employment|legal|government) $/i;
 const eligibleNext = /^ to (?:work|live|be employed)\b/i;
-// Words that make "Identity and Authorization – Toronto" a job title. A listing whose title is dropped goes unavailable.
-const titleWords = new RegExp(`\\b(?:${role}|leads?|head|director|principal|staff|senior|junior|associate|team)\\b|\\b(?:identity|authentication|access|security|privacy)(?:,| and| &)* $`, "i");
-const authorizationNext = new RegExp(
-  `^ (?:${work}|${role}|and|or|for|across|in|is|are|was|required|needed|must|may|will|checks?|models?|rules?|logic|layers?|frameworks?|code|decisions?)\\b|${states.source}`, "i",
-);
-const grants = /^ (?:code|key|token|pin|number|string|header|id)s?\b/i;
-
-const sentences = (text: string) => text.match(/.+?(?:[.!?](?= +[^\s\p{Ll}])|$)/gu)?.map(part => part.trim()) ?? [];
+// "Identity and Authorization – Toronto" is a job title. A listing whose title is dropped goes unavailable.
+const teamBefore = /\b(?:identity|authentication|access|security|privacy)(?:,| and| &)* $/i;
+// How much text around a name is read for that name alone.
+const near = 200;
 
 // "Authorization: Canadian citizens only" is a requirement, not a header.
 export const statesEligibility = (clause: string) => {
-  const [first = ""] = sentences(clause);
-  return eligibility.test(first) && plainWords.test(first);
+  const [first] = clause.split(/(?<=[.!?]) /, 1);
+  return eligibility.test(first) && /^[\p{L} ,/'’()&-]+[.!]?$/u.test(first);
 };
 
-const knownNames = /^(?:oauth|openid|saml|oidc|sha|aes|rsa|md|tls|ssl|http|ipv|soc|utf|argon|ed|fido|pkcs|x|base|python|java|html|css|php|swift|windows|ios|android|covid|c\+\+)-?v?\d{1,3}(?:[.-]\d{1,3})*$|^(?:es20\d\d|iso-?\d{4,5}|ed25519)$/i;
-const quantity = /^(?:(?:cad|usd|ca|us|c)?[$€£])?\d+(?:[.:^⁄-][$€£]?\d+)*(?:\+|%|k|m|b|h|hrs?|x|st|nd|rd|th|am|pm)?$/i;
+const isPermit = (before: string, after: string) =>
+  eligibleBefore.test(before) || eligibleNext.test(after) || /^ *[:=]/.test(after);
 
-// A mix of letters, digits and symbols that is not a known name, an amount or a date.
-function looksGenerated(word: string) {
-  return word.split(/[/&,–—]/).some(piece => {
-    const bare = piece.replace(/^[^\p{L}\p{N}$€£]+|[^\p{L}\p{N}#+%]+$/gu, "").replace(/\+$/, "");
-    if (/^\d{6,}$/.test(bare)) return !/00$/.test(bare);
-    return !(bare.length <= 4 || /^[\p{L}\p{M}'’.-]+$/u.test(bare) || quantity.test(bare) || /^\d{1,3}(?:-\p{L}+)+$/u.test(bare) ||
-      knownNames.test(bare));
-  });
+// Authorization is mostly a feature of the product. It names a credential when it reads as a label or introduces something.
+const authorizationNext = /^ (?:(?:and|or) )?(?:is|are|was|were|will|must|should|has|to|as|of|set|codes?|keys?|tokens?|pin|number|string|header|id)\b/i;
+function namesAuthorization(name: string, before: string, after: string) {
+  const [sentence] = after.split(/[.!?](?= |$)/, 1), [, next = ""] = /^ +([\p{L}\p{N}'’-]+)/u.exec(sentence) ?? [];
+  return /^A/.test(name) || /(?:^|[.!?] *)$/.test(before) || givenBefore.test(before) || introduces.test(sentence.replace(/\((?=\p{Lu})/gu, "")) ||
+    (next !== "" && !isKnown(next.toLowerCase())) || authorizationNext.test(sentence);
 }
 
-// Whether some "is" or "was" is followed by anything but an ordinary statement.
-const linksValue = (sentence: string) => [...sentence.matchAll(links)].some(link => !states.test(sentence.slice(link.index)));
+// "Welcome2024", anywhere in the line. "OAuth2", "SHA-256" and "16-week" are ordinary.
+const looksGenerated = (text: string) => text.split(/[\s/-]+/).some(word => word.length >= 6 && /\p{L}/u.test(word) && /\d\D*\d/.test(word));
 
-function plainlyWork(name: string, before: string, ending: string) {
-  const after = /^bearer$/i.test(name) ? ending.replace(/^ tokens?\b/i, "") : ending;
-  if (/^ *[:=]? *$/.test(after)) return true;
-  if (!/^[ :=]/.test(after)) return !/^\/\w+ *[:=]/.test(after);
-  const [own = ""] = sentences(after);
-  const rest = " " + own;
-  const authorization = /^authorization$/i.test(name);
-  if (authorization && (/^ *[:=]/.test(after) || eligibleBefore.test(before) || eligibleNext.test(after))) return true;
-  const clauses = after.split(/[.!?,;](?= |$)/).map(clause => clause.trim());
-  // After "is required" any such clause is about the credential. Elsewhere only a short one is.
-  if (clauses.some(clause => givenAfter.test(clause) && (states.test(rest) || clause.split(" ").length <= 5))) return false;
-  if (authorization) {
-    if (grants.test(rest) && !workNext.test(rest.replace(grants, ""))) return false;
-    if (/ [-–—]+ /.test(rest) && !titleWords.test(before) && !titleWords.test(rest)) return false;
-    // "Improve authorization performance" is ordinary mid-sentence. A capital letter there reads as a label.
-    const labels = /(?:^|[.!?]) *$/.test(before) ? /^ \p{Ll}/u : /^A/.test(name) && /^ \p{Ll}+[.!]?$/u;
-    if (labels && labels.test(rest) && !authorizationNext.test(rest)) return false;
-    return !introducesCode.test(rest) && !linksValue(rest);
-  }
-  if (titled.test(rest)) return !introducesValueInTitle.test(rest);
-  if (introducesValue.test(rest) || linksValue(rest)) return false;
-  return workNext.test(rest) || states.test(rest) || (joined.test(rest) && !givenBefore.test(before));
+function hasUnknownWord(text: string) {
+  const words = text.toLowerCase().replace(/\b24\/7\b/g, " ").split(/[\s/;.!?()&–—]+|,(?!\d)/)
+    .map(word => word.replace(/^['’-]+|['’-]+$/g, "")).filter(Boolean);
+  // "Every 90 days" and "for 3,000 staff" count something. A number on its own could be a code.
+  return words.some((word, i) => !isKnown(word) &&
+    !(/^\d{1,3}(?:,\d{3})*\+?$/.test(word) && nouns.includes((words[i + 1] ?? "").replace(/s$/, ""))));
+}
+
+// In a title, "Password Security Engineer, Toronto", a place or team may follow the role.
+function titleHolds(before: string, rest: string, authorization: boolean) {
+  const [own, ...tail] = rest.split(/, ?| ?\(| [-–—]+ /), place = tail.join(" ");
+  if (hasUnknownWord(own) || !(own.trim() || authorization)) return true;
+  const named = roleWord.test(before + own) || (authorization && teamBefore.test(before));
+  return named ? !/^[\p{L}\s.)'’-]*$/u.test(place) : hasUnknownWord(place);
 }
 
 // `line` is the whole line, with any recognized value already cut out of it.
-export function couldHoldCredential(line: string, label: RegExp) {
+export function couldHoldCredential(line: string, names: RegExp) {
   const text = line.replace(/[*\x60]/g, "").replace(/(?:https?:\/\/|www\.)\S+|\S+@\S+\.\S+/gi, "");
-  const names = [...text.matchAll(new RegExp(label.source, "gi"))];
-  if (text.replace(new RegExp(label.source, "gi"), " ").split(/\s+/).some(looksGenerated)) return true;
-  return names.some(found => {
-    const end = found.index + found[0].length;
-    return !plainlyWork(found[1], text.slice(0, found.index), text.slice(end));
-  });
+  let checked = false;
+  for (const found of text.matchAll(names)) {
+    const end = found.index + found[0].length, authorization = /^authorization$/i.test(found[1]);
+    const before = text.slice(Math.max(0, found.index - near), found.index), after = text.slice(end, end + near);
+    if (authorization ? isPermit(before, after) : /^[\p{L}\p{N}'’-]/u.test(after)) continue;
+    if (!checked && looksGenerated(text)) return true;
+    checked = true;
+    if (authorization && !namesAuthorization(found[0], before, after)) continue;
+    if (givenBefore.test(before)) return true;
+    // Every later name is in this rest too, so it is read once.
+    const rest = text.slice(end).replace(names, " ");
+    if (!/[\p{L}\p{N}]/u.test(rest)) return false;
+    const title = !/[:=→⇒>"“‘«]|(?:^|[\s(/])(?!(?:and|of|for|the)\b)\p{Ll}/u.test(text);
+    return title ? titleHolds(before, rest, authorization) : introduces.test(rest) || hasUnknownWord(rest);
+  }
+  return false;
 }
+
+const roleNext = new RegExp(`^ (?:${roles.join("|")})\\b`, "i");
 
 // Whether a value cut from `line` ended where it seemed to. Otherwise the words after it may be the rest of it.
 // `single` means the value cannot contain spaces.
 export function endsValue(value: string, after: string, single: boolean) {
-  if (!after.trim() || roleNext.test(after)) return true;
+  if (!/\S/.test(after) || roleNext.test(after)) return true;
   if (/[.!?]$/.test(value)) return /^ +["“(]?[\p{Lu}\p{N}]/u.test(after);
   if (/^[.!?)]+(?: |$)/.test(after)) return true;
   return single && /^ +["“(]?\p{Lu}[\p{L}'’-]* +\p{Ll}/u.test(after);

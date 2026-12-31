@@ -35,6 +35,14 @@ const credentials: [string, ...string[]][] = [
   ["A password is required: moonlight", "moonlight"], ["A password is required. It is moonlight.", "moonlight"],
   ["You need a password for the portal. Use Welcome2024.", "Welcome2024"], ["Password reset: moonlight", "moonlight"],
   ["Password moonlight Engineer", "moonlight"], ["Password and pin moonlight", "moonlight"], ["**Password** - Welcome2024", "Welcome2024"],
+  ["The password is stored as maple", "maple"], ["The access token is stored as maple", "maple"], ["Password is stored in vault maple", "maple"],
+  ["Password is encrypted maple tree", "maple", "tree"], ["Password is hashed maple", "maple"], ["Password security word maple", "maple"],
+  ["Password rotation maple", "maple"], ["Password managers maple", "maple"], ["API key management maple", "maple"],
+  ["Password authentication guest / maple", "guest", "maple"], ["Welcome2024 opens the portal, password required", "Welcome2024"],
+  ["Password is support", "support"], ["Password Rotation – Maple", "Maple"], ["Password maple Engineer", "maple"],
+  ["Your authorization is maple", "maple"], ["Use authorization maple to join", "maple"], ["Token: maple", "maple"], ["**Token:** maple", "maple"],
+  ["PIN: 4471", "4471"], ["Passcode is stored as maple", "maple"], ["Client secret for the portal: maple", "maple"], ["API token - maple", "maple"],
+  ["Session token maple", "maple"], ["Secret key: maple", "maple"], ["Access key: maple", "maple"],
 ];
 
 test("a credential stays out of the public page and the pasted description however its line is worded", async () => {
@@ -45,6 +53,33 @@ test("a credential stays out of the public page and the pasted description howev
       assert.match(text, /Build tools with us\.[\s\S]*Ship them weekly\./, line);
     }
     assert.deepEqual(parts.filter(part => cleanText(line).includes(part)), [], `field: ${line}`);
+  }
+});
+
+test("a word this filter does not know hides the line wherever it follows the name", () => {
+  for (const line of ["Build password reset and account recovery tools", "Rotate the API key every 90 days", "The access token is stored in Vault"]) {
+    const words = line.split(" "), name = words.findIndex(word => /^(?:password|key|token)$/.test(word));
+    for (let gap = name + 1; gap <= words.length; gap++) {
+      const changed = [...words.slice(0, gap), "maple", ...words.slice(gap)].join(" ");
+      assert.equal(descriptionMarkdown(changed), "", changed);
+    }
+  }
+});
+
+// Counts the characters handed to a pattern or copied out, because a clock would fail on a busy computer.
+function charactersRead(text: string) {
+  const { test: match } = RegExp.prototype, { slice } = String.prototype;
+  let read = 0;
+  RegExp.prototype.test = function (value) { read += String(value).length; return match.call(this, value); };
+  String.prototype.slice = function (...range) { const part = slice.apply(this, range); read += part.length; return part; };
+  try { descriptionMarkdown(text); } finally { RegExp.prototype.test = match; String.prototype.slice = slice; }
+  return read;
+}
+
+test("a line that repeats a credential name costs its length, not its square", () => {
+  for (const part of ["api key and ", "authorization and ", "password is required. ", "authorization: a "]) {
+    const short = charactersRead(part.repeat(500)), long = charactersRead(part.repeat(2000));
+    assert.ok(long < short * 5, `${part}: four times the text read ${(long / short).toFixed(1)} times the characters`);
   }
 });
 
@@ -76,6 +111,10 @@ const ordinary = [
   "Experience with bearer token authentication, OAuth2 and OIDC.", "Password hashing with Argon2 and SHA-256", "Build username/password login",
   "The API key is stored in Vault", "A password is required.", "Never commit a password or an API key.", "A NoSQL and API key-value store",
   "Role-based authorization across services", "Work authorization is required. Pay: $32-$38/hour. Start: 2026-05-04.",
+  "Authorization not required", "Authorization not needed", "Password and pin are required", "Password and username are required",
+  "API key and secret are required", "Keep your password safe.", "Reset your password if you have trouble logging in.",
+  "Rotate the API key every 90 days.", "Access token for the API", "API key in Vault", "Support password resets for 3,000 staff",
+  "Design tokens and themes", "Pin headers and connectors",
   "Must have work authorization for Canada", "Work authorization: Open work permit accepted", "Authorization: Canadian citizens only",
   "Work authorization and/or citizenship is required", "You must have authorization to work in the US without H-1B sponsorship",
   "Term: 2026-05-04 - 2026-08-28", "Dates: 2026.05.04-2026.08.28", "01-05-2026 31-08-2026", "Term: 2026-05 - 2026-08",
@@ -87,6 +126,7 @@ const ordinary = [
 const titles = [
   "Software Engineer, Authorization – Toronto", "Identity and Authorization – Toronto", "Head of Authorization – Remote",
   "Password Security Engineer", "API Key Platform Engineer", "Authorization OAuth2 Engineer", "Password Manager Product Lead",
+  "Password Security Engineer, Toronto", "Product Manager, Password Reset – Toronto", "Authorization – Platform Engineer",
 ];
 
 test("a job whose title names a credential keeps its title and its public page", async () => {

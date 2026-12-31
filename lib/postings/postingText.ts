@@ -59,15 +59,18 @@ const label = /(?:\*\*|["'])?\b(authorization|password|passwd|bearer|api[_ -]?ke
 // A label with no value on this line. A following one-word line is dropped; a sentence stays.
 export const isCredentialLabel = (line: string) => new RegExp(`^${label.source}\\s*[:=]\\s*$`, "i").test(line);
 const assignedValue = /( *[:=] *(?:\*\* *)?| +is +| +)((?:bearer|basic|token) +)?("[^"]*"|'[^']*'|“[^”]*”|‘[^’]*’|[^ ,;]+)/;
-const credential = new RegExp(label.source + assignedValue.source, "gi");
+// Short words such as Token have ordinary uses, so they name a credential only as a label.
+const otherLabel = /\b(?:passcode|client[_ -]?secret|api[_ -]?(?:secret|token)|(?:auth|session)[_ -]?token|(?:token|pin|(?:secret|access)[_ -]?key)(?=(?:\*\*|["'])? *[:=]))(?:\*\*|["'])?/;
+const names = new RegExp(`(?:${label.source}|${otherLabel.source})`, "gi");
+const credential = new RegExp(names.source + assignedValue.source, "gi");
 
 // Cuts a recognized value out of its line. The line goes whole when the value's end is unclear, or when what is left
 // still names a credential in words that could give one away.
 export function withoutCredentials(text: string) {
-  let found = false, unclear = false;
+  let unclear = false;
   const rest = text.replace(credential, (match, name, separator, scheme, value, at) => {
-    found = true;
-    const after = text.slice(at + match.length);
+    // Enough to see how the value ends. Reading the whole rest for each name would make a long line slow.
+    const after = text.slice(at + match.length, at + match.length + 200);
     // Only Authorization introduces an auth scheme. “Bearer token validation” is prose.
     const authorization = /^authorization$/i.test(name);
     const mixed = /[a-z]/i.test(value) && /[\d_+/=!@#$%]/.test(value) && !/^[a-z]+(?:\/[a-z]+)+[.,;:]?$/i.test(value);
@@ -95,5 +98,5 @@ export function withoutCredentials(text: string) {
     if (authorization && !scheme && !separator.trim() && /^(?:oauth|saml|oidc)\d+(?:\.\d+)?$/i.test(value)) return match;
     return opaque ? cut(true) : match;
   }).replace(token, "");
-  return found && (unclear || couldHoldCredential(rest, label)) ? "" : rest;
+  return unclear || couldHoldCredential(rest, names) ? "" : rest;
 }
