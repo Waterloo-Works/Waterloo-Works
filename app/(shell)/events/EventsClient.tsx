@@ -31,17 +31,10 @@ export default function EventsClient({ empty }: { empty: string[] }) {
       <a className="inline-flex items-center gap-2 py-2 text-sm hover:underline" href={`https://calendar.google.com/calendar/r?cid=${encodeURIComponent(src)}`}
         target="_blank" rel="noopener noreferrer"><CalendarPlus size={16}/> Add to Google Calendar</a>
     </div>
-    <div className="overflow-hidden rounded-2xl border bg-card p-2">
-      {empty.includes(city) ? (
-        <div role="status" className="flex min-h-64 flex-col items-center justify-center gap-3 px-5 text-center">
-          <h2 className="font-header text-2xl tracking-tight-02">No upcoming events in {city === "Bay Area" ? "the Bay Area" : city}</h2>
-          <p className="max-w-xs text-sm leading-relaxed text-muted-foreground">
-            Add this calendar to see new meetups as soon as they’re scheduled.
-          </p>
-        </div>
-      ) : <iframe key={city} title={city+" events calendar"} src={"https://calendar.google.com/calendar/embed?"+query}
-        className="h-96 w-full rounded-xl border-0 sm:h-[460px]"/>}
-    </div>
+    {!empty.includes(city) && <div className="overflow-hidden rounded-2xl border bg-card p-2">
+      <iframe key={city} title={city+" events calendar"} src={"https://calendar.google.com/calendar/embed?"+query}
+        className="h-96 w-full rounded-xl border-0 sm:h-[460px]"/>
+    </div>}
     <div className="mt-5 flex flex-wrap justify-between gap-3 text-sm text-muted-foreground">
       <a className="inline-flex items-center gap-1 hover:underline" target="_blank" rel="noopener noreferrer"
         href={"https://calendar.google.com/calendar/embed?"+query}>Open {city} calendar <ArrowUpRight size={14}/></a>

@@ -8,7 +8,7 @@ import { useBookmarkedIds, useToggleBookmark } from "@/hooks/useBookmarks";
 import { actionError } from "@/lib/actionError";
 import posthog from 'posthog-js';
 
-export default function BookmarkButton({ jobId, initial }: { jobId: string; initial: boolean }) {
+export default function BookmarkButton({ jobId, initial, onAccent }: { jobId: string; initial: boolean; onAccent?: boolean }) {
   // Local fallback until query loads
   const [local, setLocal] = useState(initial);
   const { data } = useBookmarkedIds();
@@ -55,7 +55,8 @@ export default function BookmarkButton({ jobId, initial }: { jobId: string; init
       aria-pressed={bookmarked}
       onClick={onClick}
       // interactive during optimistic update; Query cache handles UI state
-      className="rounded-full p-2 text-zinc-700 hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300 transition active:scale-95 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:focus-visible:ring-zinc-600"
+      className={"rounded-full p-2 hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300 transition active:scale-95 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:focus-visible:ring-zinc-600 " +
+        (onAccent ? "text-accent-foreground hover:text-zinc-700" : "text-zinc-700")}
     >
       {bookmarked ? <BookmarkCheck className="h-5 w-5" /> : <Bookmark className="h-5 w-5" />}
     </button>

@@ -27,7 +27,7 @@ export default async function Resources() {
       {universityLinks.map(item => <a key={item.url} target="_blank" rel="noopener noreferrer" href={item.url}
         className="flex items-center justify-between gap-4 p-5 hover:bg-muted">{item.title}<ArrowUpRight size={18}/></a>)}
     </div>
-    <h2 className="mb-3 mt-8 font-header text-2xl tracking-tight-02">Community picks</h2>
+    {resources?.length !== 0 && <h2 className="mb-3 mt-8 font-header text-2xl tracking-tight-02">Community picks</h2>}
     {resources?.length ? <div className="grid gap-3">
       {resources.map(item => <Link key={item.slug} className="rounded-2xl border bg-card p-5 hover:border-primary"
         href={`/resources/${encodeURIComponent(item.slug)}`}>
@@ -35,8 +35,8 @@ export default async function Resources() {
         <h3 className="my-2 flex items-center justify-between gap-2 font-header text-xl">{item.name}<ArrowRight size={16}/></h3>
         <p className="text-sm leading-relaxed text-muted-foreground">{item.description}</p>
       </Link>)}
-    </div> : <p role={resources ? "status" : "alert"} className="rounded-2xl border border-dashed p-6 text-muted-foreground">
-      {resources ? "No community resources have been published yet." : "Community picks are temporarily unavailable."}
+    </div> : !resources && <p role="alert" className="rounded-2xl border border-dashed p-6 text-muted-foreground">
+      Community picks are temporarily unavailable.
     </p>}
   </section>;
 }

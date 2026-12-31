@@ -3,7 +3,7 @@ import "glisse/styles.css";
 import "driver.js/dist/driver.css";
 import "./globals.css";
 import { SessionProvider } from "@/providers/SessionProvider";
-import { Toaster as SonnerToaster } from "sonner";
+import { Toaster } from "@/components/ui/sonner";
 import QueryProvider from "@/providers/QueryProvider";
 import { PostHogProvider } from "@/providers/PostHogProvider";
 import { ThemeProvider } from "@/providers/ThemeProvider";
@@ -74,7 +74,7 @@ export default function RootLayout({
                       <QueryProvider>
                         {children}
                       </QueryProvider>
-                      <SonnerToaster richColors closeButton position="top-right" />
+                      <Toaster richColors closeButton position="top-right" />
                     </Suspense>
                   </SessionProvider>
                 </PostHogProvider>
