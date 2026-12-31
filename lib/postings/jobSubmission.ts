@@ -22,7 +22,7 @@ const jobFields = z.object({
   notes: z.string().max(100_000),
 }).strict();
 
-type Previous = { updatedAt: Date; notes?: string | null; attachments: JobAttachment[] };
+type Previous = { updatedAt: Date; notes: string | null; attachments: JobAttachment[] };
 export const staleJob = { status: 409, error: "This job changed. Copy your text, then reload." };
 
 // Null means the board still supplies the text. A blank edit must not turn that into a deliberate clear.

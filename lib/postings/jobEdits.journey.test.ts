@@ -6,6 +6,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { load, loaded } from "../loadTsx.ts";
 import { siteDatabase } from "../siteDatabase.ts";
+import { unconfirmed } from "../jobs/unconfirmed.ts";
 import { jobSubmission } from "./attachments.ts";
 import { readDescriptions } from "./documents.ts";
 import board from "./fixtures/ashby.json" with { type: "json" };
@@ -97,7 +98,7 @@ test("an admin decision during an edit warns the poster to copy text before relo
   assert.equal((await stored(job.id)).status, "APPROVED");
 });
 
-test("a lost save reply directs the poster to the same My submissions link as the form", async t => {
+test("a lost save reply names My submissions", async t => {
   const job = await submit();
   loseReply = true;
   t.after(() => { loseReply = false; });
@@ -111,10 +112,15 @@ test("My submissions opens separately from the posting form", async () => {
   // The package marks its CommonJS entry as ESM, so the JSX loader needs the import entry.
   loaded["lucide-react"] = await import("lucide-react");
   loaded["next/navigation"] = { useRouter: () => ({}) };
-  const { default: JobForm } = load<typeof import("../../components/JobForm.tsx")>("@/components/JobForm");
+  const { default: JobForm, formNotice } = load<typeof import("../../components/JobForm.tsx")>("@/components/JobForm");
   const html = renderToStaticMarkup(createElement(JobForm, { mode: "create", attachmentsOffered: true }));
-  const link = html.match(/<a [^>]*href="\/my-jobs"[^>]*>/)?.[0];
-  assert.match(link ?? "", /target="_blank"/);
+  const link = html.match(/<a [^>]*href="\/my-jobs"[^>]*>[\s\S]*?<\/a>/)?.[0] ?? "";
+  assert.match(link, /target="_blank"/);
+  assert.match(link, />My submissions</);
+  const alert = renderToStaticMarkup(formNotice(unconfirmed.save));
+  assert.match(alert, /target="_blank"/);
+  assert.match(alert, />My submissions</);
+  assert.match(alert, /Check /);
 });
 
 for (const status of ["APPROVED", "REJECTED", "ARCHIVED"] as const) {
@@ -132,5 +138,6 @@ for (const status of ["APPROVED", "REJECTED", "ARCHIVED"] as const) {
       : status === "APPROVED" ? await approve(job) : await actions.rejectJob(job.id, "Add the work term.", revision);
     assert.equal((await stored(job.id)).status, status);
     assert.match(result.error ?? "", /confirm.*reload/i);
+    assert.match(result.error ?? "", status === "APPROVED" ? /approval\. Reload to check/ : /Copy your text, then reload to check/);
   });
 }

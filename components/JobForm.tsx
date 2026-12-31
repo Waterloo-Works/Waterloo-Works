@@ -12,10 +12,18 @@ import { examplePosting } from "@/lib/postings/examplePosting";
 import { formFill, type Suggestion } from "@/lib/postings/formFill";
 import { checkJobForm, keepsPay, type JobErrors, type JobValues } from "@/lib/postings/jobForm";
 import { groupAmount, legacyPay, type Cash, type Equity } from "@/lib/postings/pay";
-import { control, Field, field, GrowingTextarea, lineArea, SignInLink, urlArea } from "./job-form/fields";
+import { control, Field, field, GrowingTextarea, lineArea, SignInLink, SubmissionsLink, urlArea } from "./job-form/fields";
 import { ImportPanel } from "./job-form/ImportPanel";
 import { PayFields } from "./job-form/PayFields";
 import { JobAttachments } from "./JobAttachments";
+
+export function formNotice(error: string) {
+  if (error === "signed-out") return <SignInLink>Sign in to submit</SignInLink>;
+  const label = "My submissions";
+  const at = error === unconfirmed.save ? error.indexOf(label) : -1;
+  if (at < 0) return error;
+  return <>{error.slice(0, at)}<SubmissionsLink>{label}</SubmissionsLink>{error.slice(at + label.length)}</>;
+}
 
 type JobFormProps = {
   mode: "create";
@@ -190,9 +198,9 @@ export default function JobForm({ mode, initialData, attachmentsOffered }: JobFo
     <main className="mx-auto max-w-3xl px-5 py-8 sm:px-6">
       <header className="mb-6 flex scroll-mt-20 flex-wrap items-center justify-between gap-3">
         <h1 className="font-header text-h3 tracking-tight-02">{mode === "edit" ? "Edit job" : "Post a job"}</h1>
-        <a href="/my-jobs" target="_blank" rel="noopener" className="inline-flex min-h-11 items-center text-sm underline underline-offset-4">
-          My submissions<span className="sr-only"> (opens in a new tab)</span>
-        </a>
+        <span className="inline-flex min-h-11 items-center text-sm">
+          <SubmissionsLink>My submissions</SubmissionsLink>
+        </span>
       </header>
       <form
         ref={formRef}
@@ -274,7 +282,7 @@ export default function JobForm({ mode, initialData, attachmentsOffered }: JobFo
         {/* --destructive is a fill red and reads below 4.5:1 as text on the page in both themes. */}
         {error && (
           <p role="alert" className="text-sm text-red-700 dark:text-red-300">
-            {error === "signed-out" ? <SignInLink>Sign in to submit</SignInLink> : error}
+            {formNotice(error)}
           </p>
         )}
         <button

@@ -39,13 +39,13 @@ export function ArchiveListing({ jobId, revision, position }: { jobId: string; r
         try {
           const result = await archiveJob(jobId, revision, evidence, checked ? position : "");
           if (!result.success) {
-            setError(result.error ?? unconfirmed.archive);
+            setError(result.error ?? unconfirmed.archiveNote);
             return;
           }
           router.push("/admin/archived");
           router.refresh();
         } catch (err) {
-          setError(actionError(err, unconfirmed.archive, outOfDateText));
+          setError(actionError(err, unconfirmed.archiveNote, outOfDateText));
         } finally {
           setPending(false);
         }

@@ -28,6 +28,11 @@ export function SignInLink({ children, next = "/post-job" }: { children: string;
   return <a href={`/login?next=${encodeURIComponent(next)}`} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center underline underline-offset-4">{children}</a>;
 }
 
+// A separate tab, so checking submissions never discards what was typed or attached here.
+export function SubmissionsLink({ children }: { children: string }) {
+  return <a href="/my-jobs" target="_blank" rel="noopener" className="underline underline-offset-4">{children}<span className="sr-only"> (opens in a new tab)</span></a>;
+}
+
 // Long links and descriptions wrap and stay fully visible instead of scrolling inside their box.
 export function GrowingTextarea(props: React.ComponentProps<"textarea">) {
   const ref = useRef<HTMLTextAreaElement>(null);
