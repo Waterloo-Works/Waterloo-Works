@@ -74,7 +74,7 @@ test("only a same-origin form for the current account can spend the link", async
   const invalid: Record<string, string>[] = [{ current: "" }, { current: "old@example.test" }, { email: "" }, { type: "unknown" }];
   for (const changes of invalid) {
     const reply = await submit(changes);
-    assert.equal(reply.cookies.getAll().length, 0);
+    assert.equal(reply.headers.has("set-cookie"), false);
     assert.match(reply.headers.get("location")!, /\/auth\/error/);
   }
   assert.deepEqual(calls, ["/auth/v1/user", "/auth/v1/user"]);
@@ -87,7 +87,7 @@ test("a hidden session is not a signed-out form, including when the session is s
     const location = new URL(reply.headers.get("location")!);
     assert.equal(location.pathname, "/auth/error");
     assert.equal(location.hash, "#retry");
-    assert.equal(reply.cookies.getAll().length, 0);
+    assert.equal(reply.headers.has("set-cookie"), false);
   }
   assert.deepEqual(calls, []);
   const signedOut = await submit({ current: "" }, site, authCookieName(auth) + "-code-verifier=verifier");
@@ -98,12 +98,12 @@ test("a hidden session is not a signed-out form, including when the session is s
 test("an address mismatch, a dead link and a failed save leave the prior cookies alone", async t => {
   setup(t);
   const mismatch = await submit({ email: current });
-  assert.equal(mismatch.cookies.getAll().length, 0);
+  assert.equal(mismatch.headers.has("set-cookie"), false);
   assert.deepEqual(calls, ["/auth/v1/user", "/auth/v1/verify", "/auth/v1/logout"]);
-  assert.equal((await submit({ token_hash: "expired" })).cookies.getAll().length, 0);
+  assert.equal((await submit({ token_hash: "expired" })).headers.has("set-cookie"), false);
   failSave = true;
   const failed = await submit();
-  assert.equal(failed.cookies.getAll().length, 0);
+  assert.equal(failed.headers.has("set-cookie"), false);
   assert.equal(new URL(failed.headers.get("location")!).searchParams.get("error"), "Account setup failed");
   assert.deepEqual(calls.slice(-2), ["save " + email, "/auth/v1/logout"]);
 });
@@ -114,8 +114,10 @@ test("a verified switch returns the new account cookie only after saving and red
     const reply = await submit({ next });
     assert.equal(reply.status, 303);
     assert.equal(reply.headers.get("location"), site + expected);
-    const cookie = reply.cookies.get(authCookieName(auth))!;
-    assert.equal(JSON.parse(Buffer.from(cookie.value.slice(7), "base64url").toString()).user.email, email);
+    const sessionCookie = reply.headers.getSetCookie().find(line => line.startsWith(authCookieName(auth) + "=base64-"));
+    assert.ok(sessionCookie);
+    const value = sessionCookie.split(";", 1)[0].split("=base64-")[1];
+    assert.equal(JSON.parse(Buffer.from(value, "base64url").toString()).user.email, email);
     assert.equal(calls.at(-1), "save " + email);
   }
 });

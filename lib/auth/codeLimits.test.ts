@@ -53,7 +53,7 @@ const requester = "203.0.113.9";
 const address = "person@example.org";
 const ask = () => requestLoginCode(address, undefined);
 const count = async (key: string) => (await db.query<{ count: number }>(
-  `SELECT sum(count)::int AS count FROM "MailLimit" WHERE bucket LIKE $1`, [hash(key) + "%"],
+  `SELECT count FROM "MailLimit" WHERE bucket = $1`, [hash(key)],
 )).rows[0]?.count ?? 0;
 const pair = `code-pair:${requester} ${address}`;
 
@@ -70,7 +70,7 @@ test.after(() => db.close());
 
 test("one send and two early refusals leave two sends but no extra mail passes", async () => {
   assert.equal(await ask(), "sent");
-  await world.prisma.$transaction(tx => redeemPass(tx, address));
+  assert.equal(await redeem(), true);
   world.error = { status: 429, code: "over_email_send_rate_limit" };
   assert.equal(await ask(), "limited");
   assert.equal(await ask(), "limited");
@@ -80,7 +80,9 @@ test("one send and two early refusals leave two sends but no extra mail passes",
   assert.equal(await count("pass:" + address), 0);
   world.error = null;
   assert.equal(await ask(), "sent");
+  assert.equal(await redeem(), true);
   assert.equal(await ask(), "sent");
+  assert.equal(await redeem(), true);
   assert.equal(await ask(), "limited");
   assert.equal(world.requests, 5);
 });
@@ -118,10 +120,16 @@ test("a spent pass cannot refund a send or withdraw a later pass", async () => {
   assert.equal(await redeem(), false);
 });
 
-test("retiring one unused pass after another admission credits it only once", async () => {
+test("an outstanding address pass blocks a second request until refusal, then a retry can send once", async () => {
   const receipt = await admit();
-  await admit();
-  for (let i = 0; i < 2; i++) await world.prisma.$transaction(tx => refundCodeRequest(tx, receipt));
+  await assert.rejects(world.prisma.$transaction(tx => chargeCodeRequest(tx, "203.0.113.10", address, "checked")), /RATE_LIMIT/);
+  assert.equal(await ask(), "limited");
+  assert.equal(world.requests, 0);
+  assert.equal(await count("code-ip:" + requester), 1);
+  assert.equal(await count("pass:" + address), 1);
+  await world.prisma.$transaction(tx => refundCodeRequest(tx, receipt));
+  assert.equal(await ask(), "sent");
+  await world.prisma.$transaction(tx => refundCodeRequest(tx, receipt));
   assert.equal(await count(pair), 1);
   assert.equal(await count("code-to:" + address), 1);
   assert.equal(await redeem(), true);
@@ -141,8 +149,12 @@ test("a zero count starts a full hour even when the refund timestamp is later th
 test("a generic limit and an uncertain send both retain their reservations", async () => {
   world.error = { status: 429 };
   assert.equal(await ask(), "limited");
+  assert.equal(await count(pair), 1);
+  assert.equal(await count("pass:" + address), 1);
+  await db.query(`UPDATE "MailLimit" SET expires = now() WHERE bucket = $1`, [hash("pass:" + address)]);
   world.error = { status: 500 };
   assert.equal(await ask(), "failed");
+  assert.equal(await count("pass:" + address), 1);
   assert.equal(await count(pair), 2);
   assert.equal(await count("code-to:" + address), 2);
 });
