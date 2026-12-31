@@ -77,7 +77,9 @@ export function BoardList({ jobs, saved }: { jobs: Job[]; saved: Set<string> }) 
           items={[{value:"",label:"All job types"}, ...types.map(value => ({value, label: formatEmploymentType(value)}))]} />
       </div>
       <div className="flex min-h-14 items-center justify-between gap-3 text-sm">
-        <p className="font-medium tabular-nums" aria-live="polite">{results.length} {results.length === 1 ? "opening" : "openings"}</p>
+        <p className="font-medium tabular-nums" aria-live="polite">
+          {(filtered || results.length > 0) && <>{results.length} {results.length === 1 ? "opening" : "openings"}</>}
+        </p>
         {filtered && <button className="min-h-11 underline underline-offset-4" onClick={() => update(empty)}>Clear filters</button>}
       </div>
       {results.length ? (
@@ -108,10 +110,10 @@ export function BoardList({ jobs, saved }: { jobs: Job[]; saved: Set<string> }) 
             </div>
           </li>)}
         </ul>
-      ) : (
+      ) : filtered && (
         <div className="flex flex-col items-center gap-3 rounded-2xl border bg-card px-5 py-12 text-center">
-          <h2 className="font-header text-2xl">{filtered ? "No jobs match those filters" : "No openings right now"}</h2>
-          {filtered && <Button size="lg" onClick={() => update(empty)}>Show all openings</Button>}
+          <h2 className="font-header text-2xl">No jobs match those filters</h2>
+          <Button size="lg" onClick={() => update(empty)}>Show all openings</Button>
         </div>
       )}
     </section>
