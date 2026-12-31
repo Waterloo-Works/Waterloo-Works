@@ -59,7 +59,7 @@ A file stays for 180 days after the last deploy that included it, so pages left 
 npx wrangler kv key delete "/path/of/the/file.png" --binding RELEASE_FILES --remote --config wrangler.jsonc
 ```
 
-Both versions have to read the store. The first deploy that adds it, and any switch to or from a version older than that, is only half covered.
+Both versions have to store their files and read the store. The first deploy that adds it, and any switch to or from a version older than that, is not covered.
 
 ## Job attachments
 
