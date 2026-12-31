@@ -32,8 +32,8 @@ beforeEach(async () => {
   await prisma.user.createMany({ data: ["ada", "bao"].map(id => ({ id, email: `${id}@uwaterloo.ca` })) });
 });
 
-const alert = (userId: string, position: string, readAt: Date | null = null) => prisma.notification.create({ data: {
-  userId, type: "job_alert", readAt, payload: { jobId: position, company: "Avidbots", position, location: "Kitchener, ON" },
+const alert = (userId: string, position: string, times: { createdAt?: Date; readAt?: Date } = {}) => prisma.notification.create({ data: {
+  userId, type: "job_alert", ...times, payload: { jobId: position, company: "Avidbots", position, location: "Kitchener, ON" },
 } });
 
 async function inbox(person: string) {
@@ -46,7 +46,7 @@ async function inbox(person: string) {
 
 test("Mark all as read clears the mark on this person's unread alerts only", async () => {
   await alert("ada", "Firmware Developer");
-  await alert("ada", "Backend Developer", new Date("2026-12-01T17:00:00Z"));
+  await alert("ada", "Backend Developer", { readAt: new Date("2026-12-01T17:00:00Z") });
   await alert("bao", "Firmware Developer");
   const opened = await inbox("ada");
   assert.deepEqual([opened.unread, opened.button], [["Firmware Developer"], true]);
@@ -125,17 +125,20 @@ test("only the alerts a press marked show as read", async t => {
   await alert("bao", "Backend Developer");
   await draw(await fetched("ada"));
 
-  signedIn = "";
-  await press();
-  assert.deepEqual(shown(), { unread: ["Firmware Developer"], button: true });
+  // The session can end while the page is open, and another tab can sign someone else in.
+  for (const person of ["", "bao"]) {
+    signedIn = person;
+    await press();
+    assert.deepEqual(shown(), { unread: ["Firmware Developer"], button: true });
+  }
 
   signedIn = "ada";
+  const createdAt = new Date();
   await press();
-  await alert("ada", "Embedded Developer");
+  // An alert gets its time before it is stored, so the press can miss one that looks older than it.
+  await alert("ada", "Embedded Developer", { createdAt });
   await draw(await fetched("ada"));
   assert.deepEqual(shown(), { unread: ["Embedded Developer"], button: true });
-  await draw(await fetched("bao"));
-  assert.deepEqual(shown(), { unread: ["Backend Developer"], button: true });
 });
 
 test("an inbox with no alerts shows only where to manage them", async () => {

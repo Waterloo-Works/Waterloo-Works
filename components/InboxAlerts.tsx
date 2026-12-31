@@ -6,17 +6,20 @@ import { markAllRead } from "@/app/actions/notifications";
 
 export type AlertJob = { jobId: string; company: string; position: string; location: string };
 // The server words the age, because a minute can pass before the browser draws the same row.
-type Alert = { id: string; job: AlertJob; readAt: Date | null; createdAt: Date; age: string };
+type Alert = { id: string; job: AlertJob; readAt: Date | null; age: string };
+type Props = { userId: string; alerts: Alert[]; listedAt: Date; children: ReactNode };
 
 // Outlives the component, because Back draws the copy of Inbox the browser kept.
 let lastRead: Awaited<ReturnType<typeof markAllRead>>;
 
-export function InboxAlerts({ userId, alerts, children }: { userId: string; alerts: Alert[]; children: ReactNode }) {
+export function InboxAlerts({ userId, alerts, listedAt, children }: Props) {
   // While a deploy switches over, the other release can answer the press, and Next then does not draw the page again
   // (lib/releaseActions.ts). The answer itself says which alerts are read.
   const [read, markRead] = useActionState(markAllRead, lastRead);
   useEffect(() => { lastRead = read; }, [read]);
-  const isRead = ({ readAt, createdAt }: Alert) => !!readAt || (read?.userId === userId && createdAt <= read.readAt);
+  // The press marked every alert listed before it. An alert's own time cannot tell: it is set before the alert is stored.
+  const pressed = read?.userId === userId && listedAt < read.readAt;
+  const isRead = ({ readAt }: Alert) => pressed || !!readAt;
 
   return (
     <>

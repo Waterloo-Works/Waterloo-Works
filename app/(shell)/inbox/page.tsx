@@ -25,13 +25,14 @@ export default async function InboxPage() {
   </section>;
 
   const notifications = (await listNotifications()).map(({ id, payload, readAt, createdAt }) => (
-    { id, job: payload as AlertJob, readAt, createdAt, age: timeAgo(createdAt) }
+    { id, job: payload as AlertJob, readAt, age: timeAgo(createdAt) }
   ));
+  const listedAt = new Date();
   const alerts = await getRegionAlertMap();
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-8 md:px-8 md:py-14">
-      <InboxAlerts userId={user.id} alerts={notifications}>
+      <InboxAlerts userId={user.id} alerts={notifications} listedAt={listedAt}>
         {/* Show active job alerts so users can see subscriptions */}
         {user && Array.from(alerts.values()).some(Boolean) && (
           <div className="mb-4 rounded-2xl border border-border bg-card p-4 font-body text-sm text-muted-foreground">
