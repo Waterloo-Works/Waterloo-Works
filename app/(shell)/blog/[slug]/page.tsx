@@ -53,7 +53,7 @@ export default async function BlogPostPage({ params }: Props) {
       </article>
       {related.length > 0 && (
         <nav aria-labelledby="related" className="mt-16 border-t pt-8">
-          <h2 id="related" className="mb-4 font-header text-2xl tracking-tight-02 text-foreground">Related articles</h2>
+          <h2 id="related" className="mb-4 font-header text-2xl tracking-tight-02 text-foreground">Related</h2>
           <ul className="space-y-3">
             {related.map(item => (
               <li key={item.slug}>
