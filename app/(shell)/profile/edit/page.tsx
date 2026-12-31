@@ -326,10 +326,8 @@ export default function EditProfilePage() {
                 label="All skills"
                 name="skills"
                 maxLength={lineLimit}
-                invalid={notice?.field === "skills"}
-                describedBy={notice?.field === "skills" ? "skills-error" : undefined}
+                error={notice?.field === "skills" ? notice.error : undefined}
               />
-              <FieldNote notice={notice} name="skills" />
 
               <SkillsInput
                 skills={formData.primarySkills}
@@ -338,10 +336,8 @@ export default function EditProfilePage() {
                 maxSkills={5}
                 name="primarySkills"
                 maxLength={lineLimit}
-                invalid={notice?.field === "primarySkills"}
-                describedBy={notice?.field === "primarySkills" ? "primarySkills-error" : undefined}
+                error={notice?.field === "primarySkills" ? notice.error : undefined}
               />
-              <FieldNote notice={notice} name="primarySkills" />
             </div>
           </section>
 
@@ -412,10 +408,8 @@ export default function EditProfilePage() {
                 label="Roles"
                 name="desiredRoles"
                 maxLength={lineLimit}
-                invalid={notice?.field === "desiredRoles"}
-                describedBy={notice?.field === "desiredRoles" ? "desiredRoles-error" : undefined}
+                error={notice?.field === "desiredRoles" ? notice.error : undefined}
               />
-              <FieldNote notice={notice} name="desiredRoles" />
 
               <SkillsInput
                 skills={formData.desiredLocations}
@@ -423,10 +417,8 @@ export default function EditProfilePage() {
                 label="Locations"
                 name="desiredLocations"
                 maxLength={lineLimit}
-                invalid={notice?.field === "desiredLocations"}
-                describedBy={notice?.field === "desiredLocations" ? "desiredLocations-error" : undefined}
+                error={notice?.field === "desiredLocations" ? notice.error : undefined}
               />
-              <FieldNote notice={notice} name="desiredLocations" />
 
               <fieldset>
                 <legend className="block text-sm font-medium text-foreground">Employment types</legend>

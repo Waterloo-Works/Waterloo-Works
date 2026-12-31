@@ -34,7 +34,7 @@ export function renderJob(job: PublicJob, doc: Description) {
       ["Salary minimum", cleanText(job.salaryMin || "")], ["Salary maximum", cleanText(job.salaryMax || "")],
     ]),
     ["Listed on Waterloo", torontoYmd(job.createdAt)],
-    ["Source retrieved", doc.fetched?.slice(0, 10)], ["Job ID", job.id],
+    ["Source retrieved", doc.fetched ? torontoYmd(new Date(doc.fetched)) : undefined], ["Job ID", job.id],
   ];
   const links = ["[View on Waterloo](" + production + "/jobs/" + encodeURIComponent(job.id) + "?ref=waterloo.app)"];
   if (doc.source) links.push("[Original posting](" + referred(doc.source) + ")");
