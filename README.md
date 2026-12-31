@@ -47,11 +47,26 @@ The easiest way to deploy your Next.js app is to use the [Vercel Platform](https
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
 
+## Worker start time
+
+Cloudflare parses a Worker's whole main script before the Worker starts, and refuses a deploy that takes more than one second: `Script startup exceeded CPU time limit`, code 10021. The live version stays up. Nearly all of the site's code is the page server that Next and OpenNext build, so every deploy uploads it as a module of its own, and the first request that needs a page loads it.
+
+`build.command` in both Wrangler configs runs `scripts/bundlePageServer.ts`, which bundles the page server into `.open-next/page-server`. `alias`, `base_dir`, `find_additional_modules` and `rules` then keep it out of the main script. If an OpenNext upgrade changes how its Worker loads the page server, the deploy stops and names the script to update.
+
+`wrangler deploy` prints `Worker Startup Time`. If it climbs, profile the main script:
+
+```bash
+npx wrangler deploy --dry-run --config wrangler.jsonc --outfile .open-next/worker.bundle
+npx wrangler check startup --worker .open-next/worker.bundle --outfile .open-next/startup.cpuprofile
+```
+
+Run both. Without `--worker`, `check startup` builds like a real deploy and writes to `RELEASE_FILES`.
+
 ## Files during a deploy
 
 For up to a minute after a deploy, Cloudflare serves the old and the new version side by side. Each holds only its own scripts, styles and pictures, so a page from one can ask the other for a file it does not have and end on an error screen. Every deploy therefore first copies its files to a Workers KV store, `RELEASE_FILES`, and the Worker answers from there for a file its own version lacks (`lib/releaseFiles.ts`). waterloo.app and preview each have their own store.
 
-`wrangler deploy` does the copying: `build.command` in both Wrangler configs runs `scripts/storeReleaseFiles.ts` before anything is uploaded. It then reads the store back. If the store cannot be written or lacks a file, the deploy stops and the live version stays. `--dry-run` writes nothing. The token or sign-in that deploys needs edit rights on Workers KV storage.
+`wrangler deploy` does the copying: `build.command` in both Wrangler configs then runs `scripts/storeReleaseFiles.ts`, before anything is uploaded. It then reads the store back. If the store cannot be written or lacks a file, the deploy stops and the live version stays. `--dry-run` writes nothing. The token or sign-in that deploys needs edit rights on Workers KV storage.
 
 A form or button has the same problem: it calls a server action by an id that Next makes anew for each build, whatever the encryption key. So each deploy also stores the file and export name behind each id, and the Worker turns another release's id into its own (`lib/releaseActions.ts`). To keep a form on an open page working, export its action from a `"use server"` file and keep its name, file and argument count. An open page then runs the new version, so rename the action when an argument or the result changes meaning. An action written inside a component is not covered, nor is a form sent without JavaScript. When there is no match, the page says to reload and keeps what was typed (`lib/actionError.ts`).
 

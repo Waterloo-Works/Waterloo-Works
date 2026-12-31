@@ -29,9 +29,17 @@
     "directory": ".open-next/assets",
     "binding": "ASSETS"
   },
-  // Every deploy first copies its files here, so the old and new versions can both serve them while Cloudflare
-  // switches over. README, "Files during a deploy".
-  "build": { "command": "node --experimental-strip-types scripts/storeReleaseFiles.ts wrangler.preview.jsonc" },
+  // Cloudflare parses the whole main script before a Worker starts and refuses a deploy that takes over a second.
+  // These four upload the page server beside it, for the first request that needs a page. README, "Worker start time".
+  "alias": { "./server-functions/default/handler.mjs": "./.open-next/page-server/load.mjs" },
+  "base_dir": ".open-next/page-server",
+  "find_additional_modules": true,
+  "rules": [{ "type": "ESModule", "globs": ["**/*.js"] }],
+  // Every deploy bundles the page server, then copies the release's files to RELEASE_FILES, so the old and new versions
+  // can both serve them while Cloudflare switches over. README, "Files during a deploy".
+  "build": {
+    "command": "node --experimental-strip-types scripts/bundlePageServer.ts wrangler.preview.jsonc && node --experimental-strip-types scripts/storeReleaseFiles.ts wrangler.preview.jsonc"
+  },
   "kv_namespaces": [{ "binding": "RELEASE_FILES", "id": "3f59fd8745094c699c325676033721a7" }],
   "send_email": [{
     "name": "VERIFICATION_EMAIL",
