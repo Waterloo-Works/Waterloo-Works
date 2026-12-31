@@ -49,7 +49,7 @@ export default async function AdminPage() {
   return (
     <main className="mx-auto max-w-6xl px-6 py-12">
       <div className="mb-8 flex flex-wrap items-end justify-between gap-3">
-        {/* ApprovalButtons moves the focus to this heading or a job's when a decision removes a job. */}
+        {/* ApprovalButtons and ClosedJobList move the focus to this heading or a remaining job when a decision removes one. */}
         <h1 tabIndex={-1} className="font-header text-3xl font-semibold tracking-tight text-foreground md:text-4xl">Admin Dashboard</h1>
         {archived.ok && showArchivedLink(archived.exists ? 1 : 0) && (
           <Link href="/admin/archived" className="text-sm underline underline-offset-4">Archived jobs</Link>
