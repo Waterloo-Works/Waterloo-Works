@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { describe, test } from "node:test";
-import { AuthRetryableFetchError } from "@supabase/supabase-js";
+import { AuthRetryableFetchError, AuthUnknownError } from "@supabase/supabase-js";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { sessionReadFailed } from "./jobs/sessionRead.ts";
@@ -114,6 +114,8 @@ test("a failed saved-list read is an error, not an empty list", async () => {
   assert.equal((await idsRoute().GET()).status, 500);
   authError = new AuthRetryableFetchError("fetch failed", 0);
   assert.equal((await idsRoute().GET()).status, 500);
+  authError = new AuthUnknownError("Unexpected token <", {});
+  assert.equal((await idsRoute().GET()).status, 500);
   authError = null;
   account = undefined;
   assert.equal((await idsRoute().GET()).status, 200);
@@ -123,7 +125,7 @@ test("a failed saved-list read is an error, not an empty list", async () => {
 test("a press during an unreachable sign-in read asks to try again, not to sign in", async () => {
   account = "ada";
   saved.set("ada", new Set(["infra"]));
-  authError = new AuthRetryableFetchError("fetch failed", 0);
+  authError = new AuthUnknownError("Unexpected token <", {});
   assert.deepEqual(await actions().setBookmark("infra", false), { success: false, error: "Could not update bookmark" });
   assert.equal(saved.get("ada")?.has("infra"), true);
   assert.deepEqual(await alertActions().setRegionAlert("ALL", true), { success: false, error: "Could not update alerts" });
@@ -156,6 +158,7 @@ test("a missing session is not a failed read, and a refused connection is", () =
   assert.equal(sessionReadFailed({ status: 429 }), true);
   assert.equal(sessionReadFailed({ status: 503 }), true);
   assert.equal(sessionReadFailed(new AuthRetryableFetchError("fetch failed", 0)), true);
+  assert.equal(sessionReadFailed(new AuthUnknownError("Unexpected token <", {})), true);
 });
 
 test("Save sends the state the button showed", async () => {
