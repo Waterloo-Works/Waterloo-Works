@@ -23,7 +23,7 @@ export default async function ExplorePage() {
 
   const sections = jobSections(jobs);
 
-  const bookmarked = await getBookmarkedJobIds().catch(() => new Set<string>());
+  const bookmarked = await getBookmarkedJobIds();
 
   return (
     <div className="mx-auto w-full max-w-[1640px] px-4 pb-10 pt-3 md:px-7 md:pt-5 xl:px-10">

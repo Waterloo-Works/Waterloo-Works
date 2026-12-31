@@ -12,6 +12,9 @@ loaded["@/utils/prisma"] = { prisma: { jobAlert: {
   findMany: async ({ where }: { where: { userId: string } }) => [{ region: "ALL", active: saved[where.userId] }],
   findUnique: async ({ where: { userId_region: { userId } } }: Find) => ({ id: userId, active: saved[userId] }),
   update: async ({ where, data }: { where: { id: string }; data: { active: boolean } }) => ({ active: saved[where.id] = data.active }),
+  upsert: async ({ where, update }: { where: { userId_region: { userId: string } }; update: { active: boolean } }) => {
+    saved[where.userId_region.userId] = update.active;
+  },
 } } };
 
 function inShell(signedIn: boolean, view: ReactElement) {

@@ -1,5 +1,7 @@
-/** A missing session is not a failed read. A 5xx response or a network failure is. */
+import { isAuthRetryableFetchError } from "@supabase/supabase-js";
+
+/** A missing session is not a failed read. A refused connection, a rate limit or a server error is. */
 export function sessionReadFailed(error: { status?: number; name?: string } | null | undefined) {
   if (!error || error.name === "AuthSessionMissingError") return false;
-  return error.status === undefined || error.status >= 500;
+  return isAuthRetryableFetchError(error) || error.status === 429 || (error.status ?? 0) >= 500;
 }

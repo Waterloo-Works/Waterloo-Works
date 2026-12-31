@@ -2,18 +2,17 @@
 
 import { useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
+import { useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@/utils/supabase/client";
 import { useRouter } from "next/navigation";
 import { ENABLE_AUTO_REDIRECTS } from "@/lib/config";
-import { accountIdFromAuthCookie } from "@/lib/jobs/accountCookie";
-import { resetSavedMarks } from "@/lib/jobs/savedMarks";
-import { authCookieName } from "@/utils/supabase/env";
 import posthog from "posthog-js";
 
 export function SessionProvider({ children }: { children: React.ReactNode }) {
 	const [user, setUser] = useState<User | null>(null);
 	const [loading, setLoading] = useState(true);
 	const router = useRouter();
+	const queryClient = useQueryClient();
 	const supabase = createClient();
 
 	useEffect(() => {
@@ -32,7 +31,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       const changed = knownUser !== undefined && id !== knownUser;
       knownUser = id;
       if (!changed && !detailsChanged) return;
-      if (changed) resetSavedMarks();
+      if (changed) void queryClient.resetQueries({ queryKey: ["bookmarks"] });
       router.refresh();
     };
     const {
@@ -41,24 +40,22 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       setUser(session?.user ?? null);
       applyAccount(session?.user?.id ?? null, event === "USER_UPDATED");
     });
-    // The client keeps the session it read at load. Another tab's sign-in only changes the cookie,
-    // which this tab can see once it is visible again.
+    // The client already rereads the cookie when this tab is shown and reports a different account.
+    // A sign-out in another tab does not, so ask then, and apply the answer only when that read succeeds.
     const onVisible = () => {
-      if (document.visibilityState === "hidden") return;
-      const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-      if (!url) return;
-      const fromCookie = accountIdFromAuthCookie(document.cookie, authCookieName(url));
-      if (fromCookie !== undefined) applyAccount(fromCookie);
+      if (document.visibilityState !== "visible") return;
+      void supabase.auth.getSession().then(({ data: { session }, error }) => {
+        if (error) return;
+        applyAccount(session?.user?.id ?? null);
+      });
     };
     document.addEventListener("visibilitychange", onVisible);
-    window.addEventListener("visibilitychange", onVisible);
 
 		return () => {
 			subscription.unsubscribe();
       document.removeEventListener("visibilitychange", onVisible);
-      window.removeEventListener("visibilitychange", onVisible);
 		};
-	}, [router, supabase]);
+	}, [queryClient, router, supabase]);
 
 	useEffect(() => {
 		if (!loading && !user && ENABLE_AUTO_REDIRECTS) {
