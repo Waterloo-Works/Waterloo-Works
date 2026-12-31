@@ -11,9 +11,20 @@ const nextConfig: NextConfig = {
   deploymentId: process.env.WATERLOO_RELEASE || process.env.WORKERS_CI_COMMIT_SHA || process.env.GITHUB_SHA,
   // Link previews, including Messages, must see metadata before </head> without JavaScript.
   htmlLimitedBots: /.*/,
-	async headers() {
-    if (!process.env.NEXT_PUBLIC_IS_PREVIEW) return [];
-    return [{ source: "/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] }];
+  async headers() {
+    const rules = [{
+      source: "/auth/confirm/:path*",
+      headers: [
+        { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+        { key: "X-Frame-Options", value: "DENY" },
+        { key: "Referrer-Policy", value: "origin" },
+        { key: "Cache-Control", value: "private, no-store" },
+      ],
+    }];
+    if (process.env.NEXT_PUBLIC_IS_PREVIEW) {
+      rules.push({ source: "/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] });
+    }
+    return rules;
   },
   async rewrites() {
 		return [

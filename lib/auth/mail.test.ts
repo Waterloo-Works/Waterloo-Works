@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { authMessages } from "./mail.ts";
 import { mailFailureLog } from "./mailFailure.ts";
 
-// Sign-in is email only, so a recovery link signs the person in and never offers a password reset.
+// Recovery uses the same confirmation step as an invitation, not a password reset.
 test("recovery email is a sign-in link, not a password reset", () => {
   const [msg] = authMessages({
     user: { email: "person@example.org" },
@@ -11,7 +11,7 @@ test("recovery email is a sign-in link, not a password reset", () => {
   });
   assert.equal(msg.to, "person@example.org");
   assert.equal(msg.subject, "Your Waterloo.app sign-in link");
-  assert.match(msg.text, /^Sign in at https:\/\/waterloo\.app\/auth\/confirm\?token_hash=pkce_3f1c9a&type=recovery\n/);
+  assert.match(msg.text, /^Sign in at https:\/\/waterloo\.app\/auth\/confirm\?type=recovery#email=person%40example.org&token_hash=pkce_3f1c9a\n/);
   assert.doesNotMatch(msg.subject + msg.text, /password/i);
 });
 

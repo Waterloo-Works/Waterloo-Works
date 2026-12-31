@@ -1,8 +1,12 @@
 import posthog from "posthog-js"
 import { maskJobRequests } from "@/lib/replay";
+import { clearBrowserAuth } from "@/utils/supabase/authUrl";
+
+// Next remembers the initial URL during hydration and can write it back after the first render.
+clearBrowserAuth();
 
 const posthogKey = process.env.NEXT_PUBLIC_POSTHOG_KEY?.trim()
-if (posthogKey) posthog.init(posthogKey, {
+if (posthogKey && !location.pathname.startsWith("/auth/confirm")) posthog.init(posthogKey, {
   api_host: process.env.NEXT_PUBLIC_POSTHOG_HOST || "/ph",
   ui_host: "https://us.posthog.com",
   defaults: '2025-05-24',

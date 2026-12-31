@@ -10,7 +10,7 @@ export function PostHogProvider({ children }: { children: React.ReactNode }) {
     // Prefer a short path "/ph" to avoid some content blockers.
     const apiHost = process.env.NEXT_PUBLIC_POSTHOG_HOST || "/ph";
     const posthogKey = process.env.NEXT_PUBLIC_POSTHOG_KEY?.trim();
-    if (!posthogKey) return;
+    if (!posthogKey || location.pathname.startsWith("/auth/confirm")) return;
     try {
       posthog.init(posthogKey, {
         api_host: apiHost,

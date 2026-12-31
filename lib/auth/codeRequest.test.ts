@@ -1,3 +1,4 @@
+import { pendingCodeStep, rememberCodeStep } from "./codeStep.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { authAction, authMessages } from "./mail.ts";
@@ -67,4 +68,32 @@ test("code buckets are the network, the pair and the address", () => {
   assert.deepEqual(network, ["code-ip:203.0.113.9", 20]);
   assert.deepEqual(pair, ["code-pair:203.0.113.9 person@example.org", 3]);
   assert.deepEqual(address, ["code-to:person@example.org", 10]);
+});
+
+test("the tab keeps only the address and deadlines, never digits or an expired step", () => {
+  let stored: string | null = null;
+  Object.assign(globalThis, { sessionStorage: {
+    setItem(_key: string, value: string) { stored = value; },
+    getItem() { return stored; },
+    removeItem() { stored = null; },
+  } });
+  const step = { email: "person@example.test", expiresAt: 610000, resendAt: 70000 };
+  const withDigits = { ...step, code: "12345678" };
+  try {
+    assert.ok(rememberCodeStep(withDigits));
+    assert.deepEqual(JSON.parse(stored!), step);
+    assert.deepEqual(pendingCodeStep(609999), step);
+    assert.equal(pendingCodeStep(610000), null);
+    assert.equal(stored, null);
+    stored = "malformed";
+    assert.equal(pendingCodeStep(10000), null);
+    assert.equal(stored, null);
+    rememberCodeStep(step);
+    rememberCodeStep(null);
+    assert.equal(pendingCodeStep(10000), null);
+  } finally {
+    Reflect.deleteProperty(globalThis, "sessionStorage");
+  }
+  assert.equal(rememberCodeStep(step), false);
+  assert.equal(pendingCodeStep(10000), null);
 });

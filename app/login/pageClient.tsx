@@ -1,6 +1,5 @@
 "use client";
 
-import { CampusGoose } from "@/components/CampusGoose";
 import { EmailCode } from "./EmailCode";
 import { useState } from "react";
 import posthog from "posthog-js";
@@ -67,8 +66,7 @@ export default function LoginClient() {
   );
 
   return (
-    <div className="rounded-3xl border bg-card px-6 py-7 shadow-[0_8px_48px_-24px_rgba(87,54,28,.2)] sm:px-10">
-      <CampusGoose scene="login" className="mx-auto mb-3 w-44" />
+    <>
       <h1 className="mb-6 text-center font-header text-h3 tracking-tight-04">Welcome back</h1>
       {error && (
         <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm font-body mb-4">
@@ -77,6 +75,6 @@ export default function LoginClient() {
       )}
 
       <EmailCode alternatives={google} />
-    </div>
+    </>
   );
 }

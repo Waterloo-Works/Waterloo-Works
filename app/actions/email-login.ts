@@ -4,12 +4,20 @@ import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { saveOrSignOut } from "@/lib/auth/account";
-import { chargeCodeRequest, ReserveRequired } from "@/lib/auth/codeLimits";
+import { chargeCodeRequest, refundCodeRequest, ReserveRequired } from "@/lib/auth/codeLimits";
 import { chargeOutcome } from "@/lib/auth/codeRequest";
 import { requesterOf } from "@/lib/auth/requester";
 import { createSignInClient } from "@/lib/auth/signInClient";
 import { appCheckSecret, tokenPasses } from "@/lib/auth/turnstile";
 import { prisma } from "@/utils/prisma";
+import { readSupabasePublicEnv } from "@/utils/supabase/env";
+
+// Only explicit pre-send rejections qualify. A generic 429 or a lost response may follow a send.
+const refusedBeforeSend = new Set([
+  "over_email_send_rate_limit", "over_request_rate_limit", "captcha_failed", "email_provider_disabled",
+  "signup_disabled", "otp_disabled", "email_address_invalid", "email_address_not_authorized",
+  "user_banned", "validation_failed", "provider_disabled",
+]);
 
 async function currentRequester() {
   return requesterOf((await headers()).get("cf-connecting-ip"));
@@ -18,6 +26,7 @@ async function currentRequester() {
 export async function requestLoginCode(address: string, captchaToken: string | undefined): Promise<"sent" | "limited" | "failed"> {
   const parsed = z.string().trim().email().max(254).safeParse(address);
   if (!parsed.success || !z.string().min(1).max(2048).optional().safeParse(captchaToken).success) return "failed";
+  if (!readSupabasePublicEnv()) return "failed";
   const requester = await currentRequester();
   const checkSecret = appCheckSecret(process.env);
   // Before any charge, so a request without a solved check uses up nobody's limit, here or at Supabase Auth.
@@ -25,8 +34,9 @@ export async function requestLoginCode(address: string, captchaToken: string | u
   const charge = (pool: "public" | "checked") =>
     prisma.$transaction(tx => chargeCodeRequest(tx, requester, parsed.data, pool));
   let checked = Boolean(checkSecret);
+  let receipt: Awaited<ReturnType<typeof chargeCodeRequest>>;
   try {
-    await charge("public");
+    receipt = await charge("public");
   } catch (err) {
     if (!(err instanceof ReserveRequired)) return chargeOutcome(err);
     // The first transaction rolled back. Never hold its locks across Siteverify,
@@ -37,7 +47,7 @@ export async function requestLoginCode(address: string, captchaToken: string | u
       checked = true;
     }
     try {
-      await charge("checked");
+      receipt = await charge("checked");
     } catch (reserveError) {
       return chargeOutcome(reserveError);
     }
@@ -46,11 +56,13 @@ export async function requestLoginCode(address: string, captchaToken: string | u
   const client = await createSignInClient(requester, checked ? "secret" : "public");
   const { error } = await client.auth.signInWithOtp({ email: parsed.data, options: { captchaToken } });
   if (!error) return "sent";
-  // Supabase Auth answers 429 for its own email limits and for the mail hook's limit.
+  if (error.code && refusedBeforeSend.has(error.code)) {
+    await prisma.$transaction(tx => refundCodeRequest(tx, receipt));
+  }
   return error.status === 429 ? "limited" : "failed";
 }
 
-export async function confirmLoginCode(address: string, code: string): Promise<"signed-in" | "wrong" | "failed"> {
+export async function verifyLoginCode(address: string, code: string): Promise<"signed-in" | "wrong" | "failed" | "setup-failed"> {
   if (!z.string().trim().email().max(254).safeParse(address).success || !/^\d{8}$/.test(code)) return "wrong";
   const client = await createSignInClient(await currentRequester(), "secret");
   const { data, error } = await client.auth.verifyOtp({ email: address.trim(), token: code, type: "email" });
@@ -58,5 +70,5 @@ export async function confirmLoginCode(address: string, code: string): Promise<"
   // stay for another try; Supabase Auth still decides whether that try is accepted.
   if (error && (isAuthRetryableFetchError(error) || error.status === 429 || (error.status ?? 0) >= 500)) return "failed";
   if (error || !data.user || !data.session) return "wrong";
-  return (await saveOrSignOut(client, data.user, "Sign-in code")) ? "signed-in" : "wrong";
+  return (await saveOrSignOut(client, data.user, "Sign-in code")) ? "signed-in" : "setup-failed";
 }

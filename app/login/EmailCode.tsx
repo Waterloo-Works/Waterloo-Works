@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
-import { requestLoginCode, confirmLoginCode } from "@/app/actions/email-login";
+import { useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { requestLoginCode, verifyLoginCode } from "@/app/actions/email-login";
+import { pendingCodeStep, rememberCodeStep, type CodeStep } from "@/lib/auth/codeStep";
 import { afterLogin } from "@/lib/auth/provision-user";
 import { useTurnstile } from "@/hooks/use-turnstile";
 import { actionError, outOfDate } from "@/lib/actionError";
@@ -11,8 +12,9 @@ const RESEND_AFTER_MS = 60 * 1000;
 
 export function EmailCode({ alternatives }: { alternatives?: ReactNode }) {
   const [email, setEmail] = useState("");
-  const [expiresAt, setExpiresAt] = useState(0);
-  const [resendAt, setResendAt] = useState(0);
+  const [step, setStep] = useState<CodeStep | null>(null);
+  const previous = useRef<CodeStep | null>(null);
+  const { expiresAt = 0, resendAt = 0 } = step ?? {};
   const [now, setNow] = useState(0);
   const [code, setCode] = useState("");
   const [pending, start] = useTransition();
@@ -28,6 +30,20 @@ export function EmailCode({ alternatives }: { alternatives?: ReactNode }) {
   // check, and a wrong code and Send again empty the field. The code step has no submit button and a phone's numeric
   // keypad has no Enter key, so the message's "Try again" then submits the code as shown.
   const retry = sent && !expired && code.length === 8 && error !== outOfDate;
+
+  useLayoutEffect(() => {
+    const time = Date.now();
+    const saved = pendingCodeStep(time);
+    if (saved) {
+      setNow(time);
+      setEmail(saved.email);
+      setStep(saved);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (expired) rememberCodeStep(null);
+  }, [expired]);
 
   // Each tick lands when the shown second changes, so the step turns to expired at expiresAt itself; a fixed interval
   // could show 0:01 for up to one interval longer, after Supabase has already expired the code.
@@ -53,9 +69,24 @@ export function EmailCode({ alternatives }: { alternatives?: ReactNode }) {
     (expired ? submitButton : sent ? codeField : emailField).current?.focus();
   }, [pending, expired, sent]);
 
+  function changeEmail() {
+    previous.current = step;
+    rememberCodeStep(null);
+    setStep(null);
+    setCode("");
+    setError("");
+  }
+
   const send = () => start(async () => {
     setError("");
     setCode("");
+    const prior = previous.current;
+    if (!sent && prior && prior.email.toLowerCase() === email.trim().toLowerCase() && prior.expiresAt > Date.now()) {
+      setNow(Date.now());
+      setStep(prior);
+      rememberCodeStep(prior);
+      return;
+    }
     try {
       const outcome = await requestAfterCheck(
         () => turnstile.token(),
@@ -63,20 +94,28 @@ export function EmailCode({ alternatives }: { alternatives?: ReactNode }) {
         captcha => requestLoginCode(email, captcha),
       );
       if (outcome.result === "sent" && outcome.expiresAt !== undefined) {
-        setNow(Date.now());
-        setExpiresAt(outcome.expiresAt);
-        // The answer arrives after Supabase records the send, so counting from it never offers Send again too early.
-        setResendAt(Date.now() + RESEND_AFTER_MS);
+        const time = Date.now();
+        // The reply arrives after Supabase records the send, so counting from it never offers Send again too early.
+        const saved = { email: email.trim(), expiresAt: outcome.expiresAt, resendAt: time + RESEND_AFTER_MS };
+        setNow(time);
+        setStep(saved);
+        rememberCodeStep(saved);
+        previous.current = null;
       } else if (outcome.result !== "sent") setError(refusalMessage(outcome.result));
     } catch (err) { setError(actionError(err, "Something went wrong. Try again.")); }
   });
   const check = (entered: string) => start(async () => {
     setError("");
     try {
-      const result = await confirmLoginCode(email, entered);
+      const result = await verifyLoginCode(email, entered);
       if (result === "signed-in") {
+        rememberCodeStep(null);
         const next = new URLSearchParams(window.location.search).get("next");
         window.location.assign(afterLogin(window.location.origin, next).href);
+      } else if (result === "setup-failed") {
+        changeEmail();
+        previous.current = null;
+        setError("We couldn't set up your account. Try again later.");
       } else if (result === "wrong") {
         setCode("");
         setError("That code didn't work.");
@@ -96,7 +135,7 @@ export function EmailCode({ alternatives }: { alternatives?: ReactNode }) {
       {sent ? <>
         <p className="text-sm break-words">
           Code sent to {email}{" "}
-          <button type="button" className="underline" disabled={pending} onClick={() => { setExpiresAt(0); setCode(""); setError(""); }}>Change</button>
+          <button type="button" className="underline" disabled={pending} onClick={changeEmail}>Change</button>
         </p>
         {!expired && <input ref={codeField} required autoFocus aria-label="Sign-in code" className="w-full px-4 py-3 rounded-xl border bg-background disabled:opacity-60"
           autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{8}" value={code} disabled={pending}
