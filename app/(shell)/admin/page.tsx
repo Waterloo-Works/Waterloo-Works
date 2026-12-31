@@ -16,6 +16,8 @@ import { archivedJobExists } from "@/lib/jobs/savedArchive";
 import { ClosedJobList } from "@/components/admin/ClosedJobList";
 import { closuresForAdmin } from "@/lib/jobs/closureAdmin";
 
+export const metadata = { title: "Admin | Waterloo.app" };
+
 export default async function AdminPage() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();

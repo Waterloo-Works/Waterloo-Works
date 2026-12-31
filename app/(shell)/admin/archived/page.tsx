@@ -7,6 +7,7 @@ import { createClient } from "@/utils/supabase/server";
 import { prisma } from "@/utils/prisma";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Archived jobs | Waterloo.app" };
 
 export default async function ArchivedJobsPage() {
   const supabase = await createClient();

@@ -8,6 +8,8 @@ import { formatEmploymentType } from "@/lib/formatEmploymentType";
 import { payText } from "@/lib/postings/pay";
 import { posterListing } from "@/lib/jobs/archive";
 
+export const metadata = { title: "My job submissions | Waterloo.app" };
+
 export default async function MyJobsPage() {
   const jobs = await getMyJobs();
   if (!jobs) redirect("/login");

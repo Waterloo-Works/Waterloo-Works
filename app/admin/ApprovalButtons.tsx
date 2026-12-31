@@ -1,9 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
+import * as Dialog from "@radix-ui/react-dialog";
 import { approveJob, rejectJob } from "@/app/actions/jobs";
 import { actionError, outOfDateText } from "@/lib/actionError";
+
+// --destructive is too light a red in the light theme for white text to reach 4.5:1.
+const rejectColors = "bg-red-600 text-white hover:bg-red-700 dark:bg-destructive dark:text-destructive-foreground dark:hover:bg-destructive/90";
 
 export default function ApprovalButtons({ jobId, revision }: { jobId: string; revision: string }) {
 	const [loading, setLoading] = useState<"approve" | "reject" | null>(null);
@@ -11,6 +15,15 @@ export default function ApprovalButtons({ jobId, revision }: { jobId: string; re
 	const [rejectionReason, setRejectionReason] = useState("");
 	const [error, setError] = useState<string | null>(null);
 	const router = useRouter();
+	const reasonId = useId();
+
+	const toggleRejectModal = (open: boolean) => {
+		// A rejection already sent answers in this dialog, so Escape waits for it.
+		if (loading !== null) return;
+		setShowRejectModal(open);
+		setRejectionReason("");
+		setError(null);
+	};
 
 	const handleApprove = async () => {
 		setLoading("approve");
@@ -28,8 +41,9 @@ export default function ApprovalButtons({ jobId, revision }: { jobId: string; re
 	};
 
 	const handleReject = async () => {
+		if (loading !== null) return;
 		if (!rejectionReason.trim()) {
-			setError("Please provide a rejection reason");
+			setError("Enter a reason");
 			return;
 		}
 
@@ -51,7 +65,7 @@ export default function ApprovalButtons({ jobId, revision }: { jobId: string; re
 	};
 
 	return (
-		<>
+		<Dialog.Root open={showRejectModal} onOpenChange={toggleRejectModal}>
 			<div className="flex flex-col items-end gap-2">
 				<div className="flex gap-3">
 					<button
@@ -61,16 +75,12 @@ export default function ApprovalButtons({ jobId, revision }: { jobId: string; re
 					>
 						{loading === "approve" ? "Approving..." : "Approve"}
 					</button>
-					<button
-						onClick={() => {
-							setError(null);
-							setShowRejectModal(true);
-						}}
+					<Dialog.Trigger
 						disabled={loading !== null}
-						className="px-4 py-2 bg-destructive text-destructive-foreground rounded-full hover:bg-destructive/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium"
+						className={`px-4 py-2 rounded-full transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium ${rejectColors}`}
 					>
 						Reject
-					</button>
+					</Dialog.Trigger>
 				</div>
 				{error && !showRejectModal && (
 					<p role="alert" className="w-0 min-w-full text-balance text-right text-sm text-red-700 dark:text-red-300 sm:w-auto">
@@ -79,18 +89,20 @@ export default function ApprovalButtons({ jobId, revision }: { jobId: string; re
 				)}
 			</div>
 
-			{/* Rejection Modal */}
-			{showRejectModal && (
-				<div className="fixed inset-0 bg-background/50 flex items-center justify-center p-4 z-50">
-					<div className="bg-card rounded-lg max-w-md w-full p-6">
-						<h3 className="text-xl font-header mb-4 text-foreground">Reject Job Submission</h3>
-						<p className="text-foreground mb-4">
-							Please provide a reason for rejecting this job posting:
-						</p>
+			<Dialog.Portal>
+				<Dialog.Overlay className="fixed inset-0 bg-background/50 flex items-center justify-center p-4 z-50">
+					{/* The portal leaves the listing's ph-no-capture card, and the reason is as private as the listing. */}
+					<Dialog.Content
+						aria-describedby={undefined}
+						onInteractOutside={event => event.preventDefault()}
+						className="ph-no-capture bg-card rounded-lg max-w-md w-full p-6"
+					>
+						<Dialog.Title className="text-xl font-header tracking-tight-02 mb-4 text-foreground">Reject job</Dialog.Title>
+						<label htmlFor={reasonId} className="mb-1 block text-sm font-medium text-foreground">Reason</label>
 						<textarea
+							id={reasonId}
 							value={rejectionReason}
 							onChange={e => setRejectionReason(e.target.value)}
-							placeholder="e.g., Missing required information, inappropriate content..."
 							rows={4}
 							className="w-full px-4 py-2.5 border border-border rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-ring mb-4"
 						/>
@@ -100,30 +112,25 @@ export default function ApprovalButtons({ jobId, revision }: { jobId: string; re
 							</div>
 						)}
 						<div className="flex gap-3">
-							<button
-								onClick={() => {
-									setShowRejectModal(false);
-									setRejectionReason("");
-									setError(null);
-								}}
+							<Dialog.Close
 								disabled={loading !== null}
 								className="flex-1 px-4 py-2 border border-border rounded-full hover:bg-muted transition-colors disabled:opacity-50"
 							>
 								Cancel
-							</button>
+							</Dialog.Close>
+							{/* aria-disabled, because a disabled button drops the keyboard focus out of the dialog. */}
 							<button
+								type="button"
 								onClick={handleReject}
-								disabled={loading !== null}
-								className="flex-1 px-4 py-2 bg-destructive text-destructive-foreground rounded-full hover:bg-destructive/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+								aria-disabled={loading !== null}
+								className={`flex-1 px-4 py-2 rounded-full transition-colors aria-disabled:opacity-50 aria-disabled:cursor-not-allowed ${rejectColors}`}
 							>
-								{loading === "reject"
-									? "Rejecting..."
-									: "Confirm Rejection"}
+								{loading === "reject" ? "Rejecting..." : "Reject"}
 							</button>
 						</div>
-					</div>
-				</div>
-			)}
-		</>
+					</Dialog.Content>
+				</Dialog.Overlay>
+			</Dialog.Portal>
+		</Dialog.Root>
 	);
 }
