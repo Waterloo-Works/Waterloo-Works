@@ -1,0 +1,301 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { PGlite } from "@electric-sql/pglite";
+import { strToU8, zipSync } from "fflate";
+import { draftLine, draftList, draftSummary, draftUrl } from "../../profile/draftText.ts";
+import { profileFields } from "../../profile/profileFields.ts";
+import { proposals, selectedChanges, type Editable } from "./choices.ts";
+import { docMime, extract } from "./extract.ts";
+import { search } from "./index.ts";
+import { parse } from "./parse.ts";
+
+const draft: Editable = {
+  currentRole: "",
+  skills: [],
+  location: "",
+  school: "",
+  degree: "",
+  graduationYear: null,
+  linkedinUrl: "",
+  githubUrl: "",
+  personalWebsite: "",
+  experienceSummary: "",
+};
+
+// Resume review preselects a proposed year when the profile has none.
+test("an open enrollment has no graduation year unless the resume gives one", () => {
+  for (const dates of ["Sep 2022 – Present", "2022 to Current", "2022 - now"]) {
+    const review = parse([`Education\nNorthlake University | ${dates}`]);
+    assert.equal(review.fields.graduationYear, undefined, dates);
+    assert.equal(review.education.startDate, dates.split(/ – | to | - /)[0]);
+  }
+  for (const dates of ["Sep 2022 to date", "Sep 2022 –"]) {
+    assert.equal(parse([`Education\nNorthlake University | ${dates}`]).fields.graduationYear, undefined);
+  }
+  const entry = "Education\nNorthlake University | Sep 2022 – Present";
+  for (const label of ["Expected graduation: April 2027", "Graduating 2027", "Class of 2027"]) {
+    const review = parse([`${entry}\nBachelor of Science\n${label}`]);
+    const year = proposals(review, draft).find((choice) => choice.key === "graduationYear");
+    assert.ok(year);
+    assert.equal(year.value, "2027");
+    assert.equal(year.checked, true);
+    assert.equal(selectedChanges([year], [], draft).graduationYear, 2027);
+    assert.deepEqual(year.evidence.map((id) => review.lines[id].text), [label]);
+  }
+  assert.equal(parse([`${entry} (Expected 2027)`]).fields.graduationYear, 2027);
+});
+
+test("an explicit graduation year beats an earlier completed range", () => {
+  const entry = "Education\nNorthlake University | Sept. 2021 – April 2025";
+  assert.equal(parse([entry + "\nMaster of Science, Expected 2027"]).fields.graduationYear, 2027);
+  assert.equal(parse([entry + "\nMay 2027 (expected)"]).fields.graduationYear, 2027);
+  assert.equal(parse([entry]).fields.graduationYear, 2025);
+});
+
+test("graduation follows the selected school and its label, not another date or school", () => {
+  const first = "Education\nNorthlake University | 2021–2025";
+  const second = "\nWestbridge College | Class of 2021";
+  const review = parse([first + second]);
+  assert.equal(review.fields.school, "Northlake University");
+  assert.equal(review.fields.graduationYear, 2025);
+  const stated = parse([first + "\nExpected graduation: May 2027 | Scholarship 2024" + second]);
+  assert.equal(stated.fields.graduationYear, 2027);
+  assert.deepEqual(stated.evidence.graduationYear, [2]);
+});
+
+test("the selected degree keeps its date across faculty and degree-first layouts", () => {
+  const degrees = parse([`Education
+Master of Science | 2022–2025
+Northlake University
+Bachelor of Science | Class of 2022
+Westbridge College`]);
+  assert.equal(degrees.fields.degree, "Master of Science");
+  assert.equal(degrees.fields.graduationYear, 2025);
+  const faculty = parse(["Education\nNorthlake University\nSchool of Computing\nBachelor of Science | Expected 2027"]);
+  assert.equal(faculty.fields.school, "Northlake University");
+  assert.equal(faculty.fields.degree, "Bachelor of Science");
+  assert.equal(faculty.fields.graduationYear, 2027);
+});
+
+test("only the selected degree can update its graduation date at the same school", () => {
+  const entry = "Education\nNorthlake University\nMaster of Science | 2023–2025";
+  const review = parse([entry + "\nBachelor of Science | Graduated 2023"]);
+  assert.equal(review.fields.graduationYear, 2025);
+  assert.deepEqual(review.evidence.graduationYear, [2]);
+  assert.equal(parse([entry + "\nMaster of Science, Expected 2026"]).fields.graduationYear, 2026);
+});
+
+test("wrapped dates retain both source lines and never turn an open range into a graduation", () => {
+  const current = "Education\nNorthlake University | Sep 2022 –\nPresent";
+  const review = parse([current]);
+  assert.equal(review.fields.graduationYear, undefined);
+  assert.equal(review.education.endDate, "Present");
+  assert.deepEqual(review.education.evidence, [1, 2]);
+  const stated = parse([current + "\nExpected graduation:\nApril 2027"]);
+  assert.equal(stated.fields.graduationYear, 2027);
+  assert.deepEqual(stated.evidence.graduationYear, [3, 4]);
+  const completed = parse(["Education\nNorthlake University | 2022 –\nMay 2026"]);
+  assert.equal(completed.fields.graduationYear, 2026);
+  assert.deepEqual(completed.evidence.graduationYear, [1, 2]);
+});
+
+// A wrap or a comma inside a skill must not create extra preselected chips.
+test("keep grouped and wrapped skills whole without merging distinct rows", () => {
+  const review = parse([`Skills
+Languages: Python (NumPy, Pandas), SQL [Postgres,
+MySQL], TypeScript
+React, Next.js, Ruby on
+Rails, Django
+Tools: Docker, Google
+Cloud, Git
+Google Sheets
+• Power BI
+• Git`]);
+  assert.deepEqual(review.fields.skills, [
+    "Python (NumPy, Pandas)", "SQL [Postgres, MySQL]", "TypeScript", "React", "Next.js",
+    "Ruby on Rails", "Django", "Docker", "Google Cloud", "Git", "Google Sheets", "Power BI",
+  ]);
+  assert.deepEqual(review.evidence.skills, [1, 2, 3, 4, 5, 6, 7, 8]);
+});
+
+test("a single wrapped skill cites each half of its name", () => {
+  const review = parse(["Skills\nRuby on\nRails"]);
+  assert.deepEqual(review.fields.skills, ["Ruby on Rails"]);
+  assert.deepEqual(review.evidence.skills, [1, 2]);
+});
+
+test("skill categories and acronym rows stay in skills until an inline section heading", () => {
+  const review = parse([`Skills
+Frameworks & Libraries:
+React, Django
+Customer Service
+REST API
+Tools: Git
+Hobbies: Chess, climbing
+Debate club`]);
+  assert.deepEqual(review.fields.skills, ["React", "Django", "Customer Service", "REST API", "Git"]);
+  assert.deepEqual(search(review.index, "climbing"), [6]);
+  assert.equal(review.lines[7].section, "Hobbies");
+});
+
+test("capitalized compound skills stay listed and an oversized group is omitted whole", () => {
+  const review = parse([`Skills
+POWER BI
+MACHINE LEARNING
+VISUAL STUDIO CODE
+Python (NumPy, pandas, matplotlib, scikit-learn, TensorFlow, PyTorch), SQL
+COMMUNITY OUTREACH
+Debate club`]);
+  assert.deepEqual(review.fields.skills, ["POWER BI", "MACHINE LEARNING", "VISUAL STUDIO CODE", "SQL"]);
+});
+
+test("an unclosed bracket does not swallow the rest of the skills", () => {
+  const review = parse(["Skills\nPython (advanced\nSQL, Git\nDocker, TypeScript, JavaScript"]);
+  assert.deepEqual(review.fields.skills, ["Python (advanced", "SQL", "Git", "Docker", "TypeScript", "JavaScript"]);
+});
+
+test("the next section stays searchable but never becomes a listed skill", () => {
+  const headings = [
+    "Hobbies", "Awards & Honours", "Volunteer Experience", "Languages", "Campus Activities:", "COMMUNITY OUTREACH",
+  ];
+  for (const heading of headings) {
+    const review = parse([`Technical Skills\nGo, SQL\n${heading}\nDebate club captain`]);
+    assert.deepEqual(review.fields.skills, ["Go", "SQL"], heading);
+    assert.deepEqual(search(review.index, "Debate club"), [3]);
+    assert.notEqual(review.lines[3].section, "Skills");
+  }
+});
+
+test("inline technologies belong to the project or job, not a new list of skills", () => {
+  const page = `Projects
+Fern | Field guide
+Technologies: TypeScript, SQL
+Oak | Tree survey
+Experience
+Engineer at Kite Works | 2022–2024
+Technologies: React
+Developer at Walnut Press | 2024–Present`;
+  const review = parse([page]);
+  assert.deepEqual(review.projects.map((project) => project.name), ["Fern", "Oak"]);
+  assert.equal(review.fields.currentRole, "Developer");
+  assert.equal(review.skillSource, "mentions");
+  assert.deepEqual(review.fields.skills, ["TypeScript", "SQL", "React"]);
+  for (const list of ["Technologies\nRust", "Skills: Rust"]) {
+    assert.deepEqual(parse([page + "\n" + list]).fields.skills, ["Rust"]);
+  }
+});
+
+test("inline section labels stay in search and evidence but not in suggested values", () => {
+  const review = parse([`Skills: SQL
+Education: Northlake University | 2022–2026
+Experience: Developer at Kite Works | 2025–Present
+Projects: Fern | A field guide`]);
+  assert.equal(review.fields.school, "Northlake University");
+  assert.equal(review.fields.currentRole, "Developer");
+  assert.equal(review.projects[0].name, "Fern");
+  assert.deepEqual(search(review.index, "Education Northlake"), review.evidence.school);
+  assert.equal(review.lines[1].text, "Education: Northlake University | 2022–2026");
+});
+
+// Word uses w:tab both for paragraph layout and for a separator in the document text.
+test("DOCX tab stops leave headings intact while typed tabs separate columns", async () => {
+  const rows = [
+    ["Experience"], ["Software Developer", "Kite Works", "2025 – Present"],
+    ["Education"], ["Northlake University", "2022 – 2027"], ["Skills"], ["Go", "SQL"],
+  ];
+  const layout = '<w:pPr><w:tabs><w:tab w:val="right" w:pos="9000"/></w:tabs></w:pPr>';
+  const xml = [
+    '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>',
+    ...rows.map((row) => `<w:p>${layout}<w:r><w:t>${row.join("</w:t><w:tab/><w:t>")}</w:t></w:r></w:p>`),
+    "</w:body></w:document>",
+  ].join("");
+  const bytes = zipSync({ "word/document.xml": strToU8(xml) });
+  const file = new File([new Uint8Array(bytes)], "spring.docx", { type: docMime });
+  const review = parse((await extract(file)).pages);
+  assert.deepEqual(review.lines.map((line) => line.text), rows.map((row) => row.join(" | ")));
+  assert.equal(review.fields.currentRole, "Software Developer");
+  assert.equal(review.fields.school, "Northlake University");
+  assert.deepEqual(review.fields.skills, ["Go", "SQL"]);
+  assert.equal(review.fields.location, undefined);
+});
+
+test("programs, roles and tools cannot displace the contact details or turn a state into a degree", () => {
+  const header = `Rowan Example
+Software Engineering, Northlake University
+B.Sc., Computer Science
+Developer, Platform
+Developer, Kite.works
+Full stack developer | React, Node.js`;
+  const education = "Education\nNorthlake University | Boston, MA";
+  const missing = parse([`${header}\n${education}`]);
+  assert.deepEqual(proposals(missing, draft).map((choice) => choice.key), ["school"]);
+  const review = parse([`${header}\nBoston, MA | rowan.example\n${education}\nMA in Economics`]);
+  assert.equal(review.fields.location, "Boston, MA");
+  assert.equal(review.fields.personalWebsite, "https://rowan.example");
+  assert.equal(review.fields.degree, "MA in Economics");
+  const linked = parse(["Rowan Example\nKite.dev\nhttps://rowan.example/work | github.com/rowan"]);
+  assert.equal(linked.fields.personalWebsite, "https://rowan.example/work");
+  assert.equal(linked.fields.githubUrl, "https://github.com/rowan");
+});
+
+test("a qualified MS, employer and regional LinkedIn link leave the contact columns independent", () => {
+  const review = parse([`Rowan Example
+Computer Science, MS in AI
+Developer at Kite, Inc.
+Developer at Kite.works | Boston, MA
+https://ca.linkedin.com/in/rowan
+rowan.example
+Education
+Northlake University | Boston, MA
+Computer Science, MS in AI`]);
+  assert.equal(review.fields.location, "Boston, MA");
+  assert.equal(review.fields.degree, "Computer Science, MS in AI");
+  assert.equal(review.fields.linkedinUrl, "https://linkedin.com/in/rowan");
+  assert.equal(review.fields.personalWebsite, "https://rowan.example");
+});
+
+// A PDF glyph can map to NUL, which PostgreSQL cannot store in a text field.
+test("cleaned school and skills survive a PostgreSQL write after selection", async (t) => {
+  const review = parse(["Edu\u0000cation\nNorth\u0000lake University\nSkills: Py\u0000thon, G\u001fit"]);
+  const skills = review.fields.skills;
+  assert.ok(Array.isArray(skills));
+  const fields = profileFields.parse(selectedChanges(proposals(review, draft), skills, draft));
+  const expected = { school: "Northlake University", skills: ["Python", "Git"] };
+  assert.deepEqual(fields, expected);
+  assert.deepEqual(search(review.index, "Northlake"), [1]);
+  const db = new PGlite();
+  t.after(() => db.close());
+  await db.exec("CREATE TEMP TABLE imported (school text, skills text[])");
+  await db.query("INSERT INTO imported VALUES ($1, $2)", [fields.school, fields.skills]);
+  const saved = await db.query("SELECT school, skills FROM imported");
+  assert.deepEqual(saved.rows, [expected]);
+});
+
+test("legacy draft text passes the shared save schema without losing work history breaks", () => {
+  const loaded = {
+    school: draftLine("North\u001flake University"),
+    location: draftLine("New\tYork"),
+    skills: draftList(["Py\u001fthon", "Power\tBI"]),
+    personalWebsite: draftUrl("https://rowan.\texample"),
+    experienceSummary: draftSummary("Developer\u007f\nKite Works"),
+  };
+  assert.deepEqual(profileFields.parse(loaded), {
+    school: "Northlake University",
+    location: "New York",
+    skills: ["Python", "Power BI"],
+    personalWebsite: "https://rowan.example",
+    experienceSummary: "Developer\nKite Works",
+  });
+});
+
+test("profile saves reject controls supplied directly but allow multiline work history", () => {
+  for (const fields of [
+    { school: "North\u0000lake University" },
+    { skills: ["Py\u0000thon"] },
+    { headline: "Software\u007f Developer" },
+    { experienceSummary: "Built a\u0000 library" },
+    { personalWebsite: "https://rowan.example/\u0000work" },
+  ]) assert.equal(profileFields.safeParse(fields).success, false, JSON.stringify(fields));
+  const history = { experienceSummary: "Developer at Kite Works\r\nIntern at Walnut Press" };
+  assert.deepEqual(profileFields.parse(history), history);
+});

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
 import { undoImport, type Attachment, type Editable } from "@/lib/resume/review/choices";
+import { draftLine, draftList, draftSummary, draftUrl } from "@/lib/profile/draftText";
 import { EditProfileSkeleton } from "@/components/profile/EditProfileSkeleton";
 import { ResumeUploader } from "@/components/profile/ResumeUploader";
 import { SkillsInput } from "@/components/profile/SkillsInput";
@@ -101,29 +102,29 @@ export default function EditProfilePage() {
         setRevision(profile.updatedAt);
 
         setFormData({
-          headline: profile.headline || "",
-          location: profile.location || "",
+          headline: draftLine(profile.headline),
+          location: draftLine(profile.location),
           openToRemote: profile.openToRemote ?? true,
           openToRelocation: profile.openToRelocation ?? false,
           resumeUrl: profile.resumeUrl || "",
           resumeFileName: profile.resumeFileName || "",
-          currentRole: profile.currentRole || "",
+          currentRole: draftLine(profile.currentRole),
           yearsOfExperience: profile.yearsOfExperience,
-          experienceSummary: profile.experienceSummary || "",
-          skills: profile.skills || [],
-          primarySkills: profile.primarySkills || [],
-          degree: profile.degree || "",
-          school: profile.school || "",
+          experienceSummary: draftSummary(profile.experienceSummary),
+          skills: draftList(profile.skills),
+          primarySkills: draftList(profile.primarySkills),
+          degree: draftLine(profile.degree),
+          school: draftLine(profile.school),
           graduationYear: profile.graduationYear,
-          desiredRoles: profile.desiredRoles || [],
-          desiredLocations: profile.desiredLocations || [],
+          desiredRoles: draftList(profile.desiredRoles),
+          desiredLocations: draftList(profile.desiredLocations),
           employmentTypes: profile.employmentTypes || [],
           minSalary: profile.minSalary,
           maxSalary: profile.maxSalary,
-          linkedinUrl: profile.linkedinUrl || "",
-          githubUrl: profile.githubUrl || "",
-          portfolioUrl: profile.portfolioUrl || "",
-          personalWebsite: profile.personalWebsite || "",
+          linkedinUrl: draftUrl(profile.linkedinUrl),
+          githubUrl: draftUrl(profile.githubUrl),
+          portfolioUrl: draftUrl(profile.portfolioUrl),
+          personalWebsite: draftUrl(profile.personalWebsite),
         });
       } catch (error) {
         console.error("Error fetching profile:", error);

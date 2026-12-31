@@ -1,10 +1,11 @@
 import { z } from "zod";
 
-const shortText = z.string().max(300).nullable().optional();
-const list = z.array(z.string().max(300)).max(200).optional();
+const singleLine = z.string().regex(/^[^\p{Cc}]*$/u);
+const shortText = singleLine.max(300).nullable().optional();
+const list = z.array(singleLine.max(300)).max(200).optional();
+const summary = z.string().max(20_000).regex(/^(?:[^\p{Cc}]|[\r\n\t])*$/u);
 const integer = z.number().int().min(0).max(2_147_483_647).nullable().optional();
-const website = z
-  .string()
+const website = singleLine
   .max(2048)
   .refine((value) => {
     if (value === "") return true;
@@ -26,7 +27,7 @@ export const profileFields = z
     openToRelocation: z.boolean().optional(),
     currentRole: shortText,
     yearsOfExperience: integer,
-    experienceSummary: z.string().max(20_000).nullable().optional(),
+    experienceSummary: summary.nullable().optional(),
     skills: list,
     primarySkills: list,
     degree: shortText,

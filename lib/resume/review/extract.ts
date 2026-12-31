@@ -103,6 +103,7 @@ function fromWord(bytes: Uint8Array) {
   })[entry];
   if (!xml || xml.length > 4_000_000) throw new PreviewError("This file is not a readable DOCX.");
   const parser = new SaxesParser({ xmlns: true });
+  const parents: string[] = [];
   let inText = false;
   let body = "";
   parser.on("doctype", () => {
@@ -110,10 +111,13 @@ function fromWord(bytes: Uint8Array) {
   });
   parser.on("opentag", (el) => {
     if (el.local === "t") inText = true;
-    if (el.local === "tab") body += " | ";
+    // A tab under paragraph properties sets layout; only a run contains a typed tab.
+    if (el.local === "tab" && parents.at(-1) === "r") body += " | ";
     if (el.local === "br" || el.local === "cr") body += "\n";
+    parents.push(el.local);
   });
   parser.on("closetag", (el) => {
+    parents.pop();
     if (el.local === "t") inText = false;
     if (el.local === "p") body += "\n";
   });
