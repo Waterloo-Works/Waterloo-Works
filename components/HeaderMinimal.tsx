@@ -4,6 +4,7 @@ import { createClient } from "@/utils/supabase/server";
 import { prisma } from "@/utils/prisma";
 import MobileNav from "@/components/MobileNav";
 import HeaderAccountMenu from "@/components/HeaderAccountMenu";
+import { LogOutForm } from "@/components/LogOutForm";
 
 export default async function HeaderMinimal() {
   const supabase = await createClient();
@@ -70,14 +71,14 @@ export default async function HeaderMinimal() {
                   </Link>
                 )}
               </div>
-              <form action={signOutEverywhere} className="pt-2 border-t border-border">
+              <LogOutForm action={signOutEverywhere} className="pt-2 border-t border-border">
                 <button
                   type="submit"
                   className="w-full flex items-center gap-3 text-left px-5 py-2.5 text-sm text-foreground hover:bg-muted transition-colors"
                 >
                   <span>Log out</span>
                 </button>
-              </form>
+              </LogOutForm>
             </div>
           </HeaderAccountMenu>
         ) : (
