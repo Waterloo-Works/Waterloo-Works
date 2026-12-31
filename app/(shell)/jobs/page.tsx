@@ -32,6 +32,5 @@ export default async function JobsIndexPage() {
         </div>
       </Link>
     ))}
-    {!jobs.length && <p className="text-muted-foreground">No open positions right now.</p>}
   </div>;
 }
