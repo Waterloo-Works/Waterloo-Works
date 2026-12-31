@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { CopyButton } from "@/components/CopyButton";
 import { createListingToken, revokeListingToken } from "@/app/actions/agent-token";
+import { actionError } from "@/lib/actionError";
 
 export function TokenControl({ active }: { active: boolean }) {
   const [key, setKey] = useState("");
@@ -21,7 +22,7 @@ export function TokenControl({ active }: { active: boolean }) {
         setStatus("Token revoked.");
       }
       setExists(create);
-    } catch { setStatus("Could not update your token. Please sign in again."); }
+    } catch (error) { setStatus(actionError(error, "Could not update your token. Please sign in again.")); }
   });
 
   return <div className="mt-4 space-y-3">

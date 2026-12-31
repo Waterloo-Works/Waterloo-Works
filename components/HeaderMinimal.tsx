@@ -1,8 +1,7 @@
 import Link from "next/link";
-import { signOutSession } from "@/lib/auth/account";
+import { signOutEverywhere } from "@/app/actions/auth";
 import { createClient } from "@/utils/supabase/server";
 import { prisma } from "@/utils/prisma";
-import { redirect } from "next/navigation";
 import MobileNav from "@/components/MobileNav";
 import HeaderAccountMenu from "@/components/HeaderAccountMenu";
 
@@ -16,12 +15,6 @@ export default async function HeaderMinimal() {
   if (user) {
     const record = await prisma.user.findUnique({ where: { id: user.id } });
     isAdmin = !!record?.isAdmin;
-  }
-
-  async function handleSignOut() {
-    "use server";
-    await signOutSession(await createClient(), "global");
-    redirect("/");
   }
 
   const initials = (() => {
@@ -77,7 +70,7 @@ export default async function HeaderMinimal() {
                   </Link>
                 )}
               </div>
-              <form action={handleSignOut} className="pt-2 border-t border-border">
+              <form action={signOutEverywhere} className="pt-2 border-t border-border">
                 <button
                   type="submit"
                   className="w-full flex items-center gap-3 text-left px-5 py-2.5 text-sm text-foreground hover:bg-muted transition-colors"

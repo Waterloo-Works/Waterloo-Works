@@ -28,17 +28,12 @@ export default async function InboxPage() {
   const notifications = await listNotifications();
   const alerts = await getRegionAlertMap();
 
-  async function markAll() {
-    "use server";
-    await markAllRead();
-  }
-
   return (
     <div className="mx-auto max-w-3xl px-4 py-8 md:px-8 md:py-14">
       <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <h1 className="font-header text-h2 tracking-tight-04 text-foreground">Inbox</h1>
         {user && notifications.length > 0 && (
-          <form action={markAll}>
+          <form action={markAllRead}>
             <button className="rounded-full border border-border bg-card px-3 py-1.5 text-sm text-muted-foreground shadow-sm hover:bg-muted">
               Mark all as read
             </button>

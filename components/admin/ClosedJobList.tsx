@@ -1,7 +1,9 @@
 "use client";
 
 import { useId, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { archiveClosedJob, dismissClosedJob } from "@/app/actions/closures";
+import { actionError } from "@/lib/actionError";
 import type { ReviewResult } from "@/lib/jobs/closureReview";
 import type { ActiveClosure } from "@/lib/jobs/closureStore";
 
@@ -24,6 +26,7 @@ function ClosedJobRow({ job, preview }: { job: ClosedJob; preview: boolean }) {
   const [action, setAction] = useState<"archive" | "dismiss">();
   const [refused, setRefused] = useState<Refusal>();
   const [pending, startTransition] = useTransition();
+  const router = useRouter();
 
   function review(next: "archive" | "dismiss") {
     setAction(next);
@@ -31,8 +34,10 @@ function ClosedJobRow({ job, preview }: { job: ClosedJob; preview: boolean }) {
     startTransition(async () => {
       try {
         const result = await (next === "archive" ? archiveClosedJob : dismissClosedJob)(job.jobId, job.revision, job.sourceUrl);
-        if (!result.success) setRefused(result);
-      } catch { setRefused({ success: false, error: `Could not ${next} this job. Try again.` }); }
+        // A page from another release gets no redrawn list with the answer.
+        if (result.success) router.refresh();
+        else setRefused(result);
+      } catch (error) { setRefused({ success: false, error: actionError(error, `Could not ${next} this job. Try again.`) }); }
     });
   }
 

@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check } from "lucide-react";
 import { confirmProof, hideCard, publishCard, sendProof } from "@/app/actions/directory";
+import { actionError, outOfDate, outOfDateText } from "@/lib/actionError";
 import { eligible } from "@/lib/directory/policy";
 import type { DirectoryMember } from "@prisma/client";
 
@@ -30,7 +31,7 @@ function Verify({ slot, current }: { slot: "campus" | "other"; current?: string 
           edit(false);
           router.refresh();
         } else if (result.ok) setSent(true);
-      } catch { setMessage("Please try again."); }
+      } catch (error) { setMessage(actionError(error, "Please try again.")); }
     });
   }
   return <section className="space-y-2 border-t py-4 text-sm">
@@ -66,7 +67,7 @@ export function MemberSettings({ member }: { member: DirectoryMember | null }) {
         const result = form ? await publishCard(Object.fromEntries(form)) : await hideCard();
         setMessage(result.message);
         if (result.ok) router.refresh();
-      } catch { setMessage("Please try again."); }
+      } catch (error) { setMessage(actionError(error, "Please try again.", form ? outOfDateText : outOfDate)); }
     });
   }
   return <>

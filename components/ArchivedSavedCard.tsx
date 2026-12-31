@@ -7,6 +7,7 @@ import { BookmarkCheck } from "lucide-react";
 import { toast } from "sonner";
 import FaviconImage from "@/components/FaviconImage";
 import { removeBookmark } from "@/app/actions/bookmarks";
+import { actionError } from "@/lib/actionError";
 import type { ArchiveSummary } from "@/lib/jobs/archive";
 
 export function ArchivedSavedCard({ job }: { job: ArchiveSummary }) {
@@ -37,8 +38,8 @@ export function ArchivedSavedCard({ job }: { job: ArchiveSummary }) {
               setGone(true);
               await cache.invalidateQueries({ queryKey: ["bookmarks", "ids"] });
               router.refresh();
-            } catch {
-              toast.error("Could not update bookmark");
+            } catch (error) {
+              toast.error(actionError(error, "Could not update bookmark"));
             } finally {
               setPending(false);
             }
