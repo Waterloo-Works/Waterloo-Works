@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, globSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -31,7 +31,8 @@ function commandProblems(scripts: Scripts, hasFile: (path: string) => boolean, b
       if (token === "pnpm" && tokens[1] === "run" && tokens[2] && !named.has(tokens[2])) {
         problems.push(`${name} calls missing ${tokens[2]}`);
       }
-      for (const arg of tokens.slice(1)) {
+      for (const raw of tokens.slice(1)) {
+        const arg = raw.replace(/^(["'])(.*)\1$/, "$2");
         if (isFileArg(arg) && !hasFile(arg)) problems.push(`${name} names missing ${arg}`);
       }
     }
@@ -61,12 +62,7 @@ function cleanProblems(dir: string, script: string): string[] {
 
 function hasProjectFile(relative: string): boolean {
   if (!relative.includes("*")) return existsSync(join(root, relative));
-  const slash = relative.lastIndexOf("/");
-  const dir = slash >= 0 ? join(root, relative.slice(0, slash)) : root;
-  const pattern = slash >= 0 ? relative.slice(slash + 1) : relative;
-  if (!existsSync(dir)) return false;
-  const expression = new RegExp(`^${pattern.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*")}$`);
-  return readdirSync(dir).some(name => expression.test(name));
+  return globSync(relative, { cwd: root, exclude: ["**/node_modules/**"] }).length > 0;
 }
 
 const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as { scripts: Scripts };
@@ -76,6 +72,35 @@ const guides = existsSync(guidePath) ? [readFileSync(guidePath, "utf8")] : [];
 
 test("package scripts and the jobs guide name installed runners and files", () => {
   assert.deepEqual(commandProblems(pkg.scripts, hasProjectFile, bins, guides), []);
+});
+
+test("pnpm test discovers new root and nested tests once without a manifest edit", () => {
+  const dir = mkdtempSync(join(tmpdir(), "test-discovery-"));
+  try {
+    const files = ["lib", "scripts", "utils"].flatMap(folder => [
+      `${folder}/example.test.ts`,
+      `${folder}/nested/suite/example.journey.test.ts`,
+    ]);
+    for (const file of files) {
+      mkdirSync(dirname(join(dir, file)), { recursive: true });
+      writeFileSync(join(dir, file), `require("node:fs").appendFileSync("ran", "${file}\\n");`);
+    }
+    // A nested Node runner skips discovery inside a test worker.
+    const env = { ...process.env };
+    delete env.NODE_TEST_CONTEXT;
+    const result = spawnSync(pkg.scripts.test, { cwd: dir, shell: true, encoding: "utf8", env });
+    assert.equal(result.status, 0, result.stderr || result.stdout);
+    assert.deepEqual(readFileSync(join(dir, "ran"), "utf8").trim().split("\n").sort(), files.sort());
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the command guard accepts recursive matches and flags unmatched patterns", () => {
+  const scripts = { test: 'node --test "lib/resume/**/*.test.ts" "lib/**/*.missing.test.ts"' };
+  assert.deepEqual(commandProblems(scripts, hasProjectFile, bins, []), [
+    "test names missing lib/**/*.missing.test.ts",
+  ]);
 });
 
 test("the same command check fails on a broken manifest", () => {
