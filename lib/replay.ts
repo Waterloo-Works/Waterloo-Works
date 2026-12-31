@@ -1,9 +1,8 @@
 import type { CapturedNetworkRequest } from "posthog-js";
 import { savedTab } from "./search/directory.ts";
 
-// Network recording is switched on from the PostHog project, not here, so the requests that carry an
-// unpublished job lose their bodies whatever that setting says. That includes the pages that list or
-// edit one, which in-app navigation fetches.
+// PostHog can turn on network recording remotely. In-app navigation fetches private
+// page content too, so masking only API calls would still expose it.
 function parsed(name: string) {
   try {
     return new URL(name, "https://waterloo.app");
@@ -22,6 +21,7 @@ export function maskJobRequests(request: CapturedNetworkRequest): CapturedNetwor
   const admin = path === "/admin" || path === "/admin/archived";
   const archivePost = method === "POST" && /\/jobs\/[^/]+$/.test(path);
   const listed = path === "/my-jobs" || path === "/api/jobs/import" || path === "/api/jobs/submit" || /\/jobs\/[^/]+\/edit$/.test(path);
-  if (!(savedSearch || savedPage || admin || archivePost || listed)) return request;
+  const profile = /^\/(?:api\/)?profile(?:\/|$)/.test(path);
+  if (!(profile || savedSearch || savedPage || admin || archivePost || listed)) return request;
   return { ...request, requestBody: undefined, responseBody: undefined };
 }

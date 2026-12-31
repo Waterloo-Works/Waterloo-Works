@@ -1,12 +1,14 @@
 import { z } from "zod";
+import { lineLimit, summaryLimit, urlLimit } from "./draftText.ts";
 
 const singleLine = z.string().regex(/^[^\p{Cc}]*$/u);
-const shortText = singleLine.max(300).nullable().optional();
-const list = z.array(singleLine.max(300)).max(200).optional();
-const summary = z.string().max(20_000).regex(/^(?:[^\p{Cc}]|[\r\n\t])*$/u);
-const integer = z.number().int().min(0).max(2_147_483_647).nullable().optional();
+const shortText = singleLine.max(lineLimit).nullable().optional();
+const list = z.array(singleLine.max(lineLimit)).max(200).optional();
+const summary = z.string().max(summaryLimit).regex(/^(?:[^\p{Cc}]|[\r\n\t])*$/u);
+// The limit comes first: int() refuses unsafe integers itself and would report its own, far larger limit.
+const integer = z.number().max(2_147_483_647).int().min(0).nullable().optional();
 const website = singleLine
-  .max(2048)
+  .max(urlLimit)
   .refine((value) => {
     if (value === "") return true;
     try {
@@ -49,6 +51,22 @@ export const profileFields = z
     personalWebsite: website,
   })
   .strict();
+
+export function profileFieldError(error: z.ZodError) {
+  const issue = error.issues[0];
+  const [field, index] = issue.path;
+  if (typeof field !== "string") return { error: "Check your profile details." };
+  if (issue.code === "too_big") {
+    const limit = issue.maximum.toLocaleString("en-US");
+    if (issue.origin === "array") return { field, error: `Keep at most ${limit} entries.` };
+    if (issue.origin === "number") return { field, error: `Enter a number up to ${limit}.` };
+    const entry = typeof index === "number" ? ` for entry ${index + 1}` : "";
+    return { field, error: `Use at most ${limit} characters${entry}.` };
+  }
+  if (issue.code === "invalid_format") return { field, error: "Remove hidden control characters." };
+  if (issue.code === "custom") return { field, error: "Use an http or https link without a username or password." };
+  return { field, error: "Check this value." };
+}
 
 export function calculateCompletionScore(data: Record<string, unknown>): number {
   const weights = {

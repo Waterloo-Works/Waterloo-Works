@@ -104,6 +104,13 @@ test("keywords use real word boundaries and descriptions participate in multi-te
   assert.ok(!includesTerms(row,"Build with Python","ython"));
 });
 
+test("an evening listing and fetch use the Toronto day on the job page", () => {
+  const evening = new Date("2026-12-31T04:30:00.000Z");
+  const body = renderJob({ ...row, createdAt: evening }, { body: "Board text", fetched: evening.toISOString() });
+  assert.match(body, /Listed on Waterloo\*\* 2026-12-30/);
+  assert.match(body, /Source retrieved\*\* 2026-12-30/);
+});
+
 test("public Markdown exposes only allowlisted fields and stable production links", () => {
   const body = renderJob(row,{body:"## Skills\n\n- Hardware",source:url});
   assert.ok(body.includes(url+"?ref=waterloo.app"));

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
 import { prisma } from "@/utils/prisma";
-import { calculateCompletionScore, profileFields } from "@/lib/profile/profileFields";
+import { calculateCompletionScore, profileFieldError, profileFields } from "@/lib/profile/profileFields";
 import { deleteResumeServer, getResumePath, publicProfile } from "@/lib/profile/resume-upload-server";
 
 export async function GET() {
@@ -42,7 +42,7 @@ async function saveProfile(request: NextRequest, allowCreate: boolean) {
 
     const fields = profileFields.safeParse(await request.json().catch(() => null));
     if (!fields.success) {
-      return NextResponse.json({ error: "Invalid profile fields" }, { status: 400 });
+      return NextResponse.json(profileFieldError(fields.error), { status: 400 });
     }
 
     const existing = await prisma.userProfile.findUnique({ where: { userId: user.id } });

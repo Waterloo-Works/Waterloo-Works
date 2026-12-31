@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { PrismaClient } from "@prisma/client";
-import { profileFields, calculateCompletionScore } from "./profileFields.ts";
+import { saveAgain } from "./draftText.ts";
+import { profileFields, profileFieldError, calculateCompletionScore } from "./profileFields.ts";
 import {
   getResumePath,
   deleteResumeServer,
@@ -50,7 +51,7 @@ export async function saveResume(request: Request, userId: string, supabase: Sup
     draft = null;
   }
   const fields = profileFields.safeParse(draft);
-  if (!fields.success) return reply({ error: "Check your profile fields and links." }, 400);
+  if (!fields.success) return reply(profileFieldError(fields.error), 400);
   if (file instanceof File) {
     const issue = await validateFile(file);
     if (issue) return reply({ error: issue }, 400);
@@ -58,7 +59,6 @@ export async function saveResume(request: Request, userId: string, supabase: Sup
   const where = { userId };
   const previous = await store.findUnique({ where });
   if (revision !== (previous?.updatedAt.toISOString() ?? "new")) return changed();
-  if (!previous?.resumeUrl && action === "remove") return changed();
   const oldPath = getResumePath(previous?.resumeUrl ?? null, userId);
   let uploaded: { path: string; fileName: string } | undefined;
   if (file instanceof File) {
@@ -101,10 +101,7 @@ export async function saveResume(request: Request, userId: string, supabase: Sup
       (error.code === "P2025" || error.code === "P2002")
     )
       return changed();
-    return reply(
-      { error: "Could not confirm the save. Reload to check your profile before retrying." },
-      500,
-    );
+    return reply({ error: saveAgain }, 500);
   }
   let cleanupWarning = false;
   if (oldPath && oldPath !== saved.resumeUrl) {

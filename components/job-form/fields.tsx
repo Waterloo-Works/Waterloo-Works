@@ -24,8 +24,8 @@ export function Field({ name, label, error, className = "", children }: {
 }
 
 // A new tab, so signing in never discards what was typed or attached here.
-export function SignInLink({ children }: { children: string }) {
-  return <a href="/login?next=/post-job" target="_blank" rel="noopener" className="inline-flex min-h-11 items-center underline underline-offset-4">{children}</a>;
+export function SignInLink({ children, next = "/post-job" }: { children: string; next?: string }) {
+  return <a href={`/login?next=${encodeURIComponent(next)}`} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center underline underline-offset-4">{children}</a>;
 }
 
 // Long links and descriptions wrap and stay fully visible instead of scrolling inside their box.

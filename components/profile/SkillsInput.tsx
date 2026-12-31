@@ -1,12 +1,16 @@
 "use client";
 
 import { useId, useState, KeyboardEvent } from "react";
+import { addEntry } from "@/lib/profile/editor";
 
 interface SkillsInputProps {
 	skills: string[];
 	onChange: (skills: string[]) => void;
 	label?: string;
 	maxSkills?: number;
+	name: string;
+	maxLength: number;
+	error?: string;
 }
 
 export function SkillsInput({
@@ -14,6 +18,9 @@ export function SkillsInput({
 	onChange,
 	label = "Skills",
 	maxSkills,
+	name,
+	maxLength,
+	error,
 }: SkillsInputProps) {
 	const [inputValue, setInputValue] = useState("");
 	const inputId = useId();
@@ -26,23 +33,7 @@ export function SkillsInput({
 	};
 
 	const addSkill = () => {
-		const trimmed = inputValue.trim();
-
-		if (!trimmed) return;
-
-		// Check if skill already exists (case-insensitive)
-		if (skills.some((s) => s.toLowerCase() === trimmed.toLowerCase())) {
-			setInputValue("");
-			return;
-		}
-
-		// Check max skills limit
-		if (maxSkills && skills.length >= maxSkills) {
-			setInputValue("");
-			return;
-		}
-
-		onChange([...skills, trimmed]);
+		if (!maxSkills || skills.length < maxSkills) onChange(addEntry(skills, inputValue));
 		setInputValue("");
 	};
 
@@ -102,10 +93,14 @@ export function SkillsInput({
 				<input
 					id={inputId}
 					type="text"
+					name={name}
+					maxLength={maxLength}
 					value={inputValue}
 					onChange={(e) => setInputValue(e.target.value)}
 					onKeyDown={handleKeyDown}
 					disabled={maxSkills ? skills.length >= maxSkills : false}
+					aria-invalid={error ? true : undefined}
+					aria-describedby={error ? `${inputId}-error` : undefined}
 					className="flex-1 rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring disabled:bg-muted disabled:cursor-not-allowed"
 				/>
 				<button
@@ -119,6 +114,7 @@ export function SkillsInput({
 					Add
 				</button>
 			</div>
+			{error && <p id={`${inputId}-error`} className="mt-1.5 break-words text-sm text-red-700 dark:text-red-300">{error}</p>}
 		</div>
 	);
 }
