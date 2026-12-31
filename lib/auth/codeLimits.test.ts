@@ -161,7 +161,12 @@ test("a generic limit and an uncertain send both retain their reservations", asy
 
 test("a delayed refusal from the reserve cannot change the next hour", async () => {
   const receipt = await world.prisma.$transaction(tx => chargeCodeRequest(tx, requester, address, "checked"));
-  await db.exec(`UPDATE "MailLimit" SET expires = now() - interval '1 second'`);
+  // Age the receipt with its rows. Moving only the rows can let two PGlite calls in one
+  // clock tick give the replacement the exact expiry still on the old receipt.
+  const past = "2000-01-01T00:00:00Z";
+  await db.query(`UPDATE "MailLimit" SET expires = $1`, [past]);
+  receipt.passExpires = past;
+  for (const bucket of receipt.personal) bucket.expires = past;
   assert.equal(await ask(), "sent");
   await world.prisma.$transaction(tx => refundCodeRequest(tx, receipt));
   for (const key of [pair, "code-to:" + address, "pass:" + address]) assert.equal(await count(key), 1);
