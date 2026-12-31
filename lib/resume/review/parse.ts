@@ -98,7 +98,13 @@ function jobParts(line: Line) {
   return parts;
 }
 
-function readJobs(lines: Line[]) {
+// Where a job's title and employer sit, in lines from its date, best guess first. Only `around` looks both ways:
+// the others would take a neighbour's title when a job's own is not one we know.
+const around = [0, -1, 1, -2];
+const above = [0, -1, -2];
+const below = [0, 1, 2];
+
+function jobsAt(offsets: number[], entries: Map<number, Line>) {
   const jobs: {
     company: string;
     position: string;
@@ -107,12 +113,14 @@ function readJobs(lines: Line[]) {
     evidence: number[];
   }[] = [];
   let last = -1;
-  const entries = new Map(lines.filter((line) => !describesEntry(line)).map((line) => [line.id, line]));
   for (const line of entries.values()) {
     const date = span.exec(line.text);
     if (!date) continue;
+    // A bullet such as "Ran the 2019 – 2020 migration" never dates the job below it.
+    const inBullet = /^[-•*].*\p{L}/u.test(line.text.replace(span, ""));
     // By place in the file, so a labelled line between two jobs keeps the next title out of this one.
-    const nearby = [0, -1, 1, -2]
+    const nearby = offsets
+      .filter((offset) => !inBullet || offset <= 0)
       .map((offset) => entries.get(line.id + offset))
       .filter((l) => l !== undefined)
       .filter((l) => l.id > last && (l === line || !span.test(l.text)));
@@ -130,7 +138,23 @@ function readJobs(lines: Line[]) {
     jobs.push({ company, position, startDate: date[1], endDate: date[2], evidence });
     last = Math.max(...evidence);
   }
-  return detailsForJobs(jobs, lines);
+  return jobs;
+}
+
+// With nothing between jobs, each title and employer sits beside two dates. The wrong layout then leaves the
+// first or last date without a job, so the one that reads the most jobs is right. A tie goes to the layout the
+// first date shows, since only the heading comes before that job.
+function readJobs(lines: Line[]) {
+  const entries = new Map(lines.filter((line) => !describesEntry(line)).map((line) => [line.id, line]));
+  const first = [...entries.values()].find((line) => span.test(line.text));
+  if (!first) return [];
+  const has = (offset: number) => {
+    const line = entries.get(first.id + offset);
+    return !!line && jobParts(line).length > 0;
+  };
+  const shown = has(-1) && has(-2) ? above : has(-1) || has(0) ? around : below;
+  const readings = [shown, around, above, below].map((offsets) => jobsAt(offsets, entries));
+  return detailsForJobs(readings.reduce((best, jobs) => (jobs.length > best.length ? jobs : best)), lines);
 }
 
 function startsEntry(section: string, text: string, listed = false) {

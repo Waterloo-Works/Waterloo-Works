@@ -561,6 +561,51 @@ test("a labelled line inside a job keeps the jobs around it", () => {
   assert.deepEqual(jobs(`${first}\nDesigner, Fern Labs\n2022 – 2023`), ["Developer, Kite Works", "Designer, Fern Labs"]);
 });
 
+const jobNames = (rows: string[]) =>
+  parse([["Experience", ...rows].join("\n")]).workHistory.map((job) => `${job.position}, ${job.company}, ${job.startDate}`);
+const threeJobs = [
+  ["Developer", "Kite Works", "2024 – Present"],
+  ["Intern", "Walnut Press", "2022 – 2023"],
+  ["Designer", "Fern Labs", "2020 – 2021"],
+];
+const threeNames = ["Developer, Kite Works, 2024", "Intern, Walnut Press, 2022", "Designer, Fern Labs, 2020"];
+
+// With nothing between jobs, a title or employer sits beside two dates and must join only its own.
+test("jobs on three lines each keep their own title and employer in every order", () => {
+  for (const order of [[0, 1, 2], [1, 0, 2], [0, 2, 1], [1, 2, 0], [2, 0, 1], [2, 1, 0]]) {
+    for (const count of [1, 2, 3]) {
+      const rows = threeJobs.slice(0, count).flatMap((job) => order.map((i) => job[i]));
+      assert.deepEqual(jobNames(rows), threeNames.slice(0, count), rows.join(" / "));
+      assert.equal(parse([["Experience", ...rows].join("\n")]).fields.currentRole, "Developer");
+    }
+  }
+});
+
+test("a date above the title keeps its job when a bullet wraps or holds a date of its own", () => {
+  const wrapped = ["• Built a billing service with the", "lead designer on call"];
+  const dated = ["• Ran the 2019 – 2020 migration"];
+  for (const bullet of [wrapped, dated]) {
+    const split = threeJobs.flatMap(([title, employer, date]) => [employer, date, title, ...bullet]);
+    assert.deepEqual(jobNames(split), threeNames);
+    const joined = threeJobs.flatMap(([title, employer, date]) => [date, `${title} at ${employer}`, ...bullet]);
+    assert.deepEqual(jobNames(joined), threeNames);
+  }
+});
+
+test("a first job that shows no layout, or another one, leaves the jobs below it whole", () => {
+  const above = threeJobs.flatMap(([title, employer, date]) => [employer, date, title]);
+  assert.deepEqual(jobNames(["Selected roles", ...above]), threeNames);
+  assert.deepEqual(jobNames(["Developer at Kite Works | 2024 – Present", ...threeJobs[1], ...threeJobs[2]]), threeNames);
+});
+
+test("a line after the last job or an unknown title takes nothing from the job beside it", () => {
+  const rows = threeJobs.flatMap(([title, employer, date]) => [employer, title, date]);
+  assert.deepEqual(jobNames([...rows, "Volunteer work"]), threeNames);
+  const unknown = jobNames(["Barista", "Bean House", "2024 – Present", ...threeJobs[1], ...threeJobs[2]]);
+  assert.deepEqual(unknown.slice(-2), threeNames.slice(1));
+  assert.ok(!unknown.some((job) => job.startsWith("Intern, Bean House")));
+});
+
 test("a labelled line inside a school keeps the degree and year below it", () => {
   for (const label of ["Awards: Westbridge College Medal 2021", "Interests: Robotics"]) {
     const review = parse([`Education\nNorthlake University\n${label}\nBachelor of Science | 2022 – 2026`]);
