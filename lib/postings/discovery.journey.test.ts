@@ -100,6 +100,6 @@ test("Ashby keeps the first place when later places would empty the field, and d
   row.secondaryLocations = cities.map(location => ({ location }));
   const joined = (await read()).job.location ?? "";
   assert.equal(joined.startsWith("London"), true);
-  assert.ok(joined.length <= 300, joined.length);
+  assert.ok(joined.length <= 300, `${joined.length} characters`);
   assert.equal(joined.includes(cities.at(-1)!), false);
 });
