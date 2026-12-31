@@ -17,6 +17,7 @@ Object.assign(globalThis, { closureTestDatabase: database });
 // Loads the real entry point. A checkout has no build output, and no test may open a database connection.
 const stands = {
   "./.open-next/worker.js": `export default { fetch: () => new Response("site") }`,
+  "./.open-next/server-functions/default/.next/server/server-reference-manifest.json": "export default { node: {} }",
   pg: `export default { Pool: class {
     constructor({ connectionString, max = 10 }) {
       globalThis.closureTestDatabase.opened.push(...Array(max).fill(connectionString));
