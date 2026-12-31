@@ -1,3 +1,4 @@
+import { companyKey } from "../company.ts";
 import { byTitle, type CorePick } from "../postings/core.ts";
 import { escapeRegExp as escape, startsWord } from "./words.ts";
 import { classify, filterByRole, selectedRoles, type Role } from "./rolePresets.ts";
@@ -61,7 +62,9 @@ export function changeSearch(params: URLSearchParams, changes: Changes) {
 
 export function atLocation(job: Pick<Listing, "location" | "tags">, token: string) {
   switch (token) {
+    case "sf":
     case "san francisco": return /\b(?:sf|san francisco)\b/i.test(job.location);
+    case "nyc":
     case "new york": return /\b(?:new york|nyc)\b/i.test(job.location);
     case "remote": return /\b(?:remote|wfh|work from home|anywhere)\b/i.test(job.location) ||
       job.tags.some(t => /^remote$/i.test(t));
@@ -135,7 +138,7 @@ export function locationOptions(jobs: Pick<Listing, "location" | "tags">[], sele
   const extra = new Map<string, { label: string; n: number }>();
   for (const job of jobs) {
     if (fixedLocations.some(l => atLocation(job, l.value))) continue;
-    const label = job.location.split(/[,·(]/)[0].trim();
+    const label = job.location.split(/[,·;(]/)[0].trim();
     const value = label.toLowerCase();
     if (!value) continue;
     extra.set(value, { label, n: (extra.get(value)?.n ?? 0) + 1 });
@@ -235,7 +238,7 @@ function byWork(a: Listing, b: Listing) {
 export function groupDirectory<T extends Listing>(jobs: T[], preserveOrder = false) {
   const folders = new Map<string, T[]>();
   for (const job of preserveOrder ? jobs : [...jobs].sort(byWork)) {
-    const key = job.company.trim().toLowerCase();
+    const key = companyKey(job.company);
     const folder = folders.get(key);
     if (folder) folder.push(job);
     else folders.set(key, [job]);

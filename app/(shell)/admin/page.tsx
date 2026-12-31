@@ -35,7 +35,7 @@ export default async function AdminPage() {
     select: {
       id: true, position: true, company: true, companyUrl: true,
       contact: true, contactUrl: true, location: true, employmentType: true,
-      ...paySelect, notes: true, voiceNoteUrl: true,
+      tags: true, ...paySelect, notes: true, voiceNoteUrl: true,
       createdAt: true, updatedAt: true,
       attachments: { select: { id: true, name: true }, orderBy: { name: "asc" } },
       poster: { select: { fullName: true, email: true } },
@@ -115,6 +115,13 @@ export default async function AdminPage() {
                     )}
                   </div>
 
+                    {job.tags.length > 0 && (
+                      <ul aria-label="Tags" className="flex flex-wrap gap-2">
+                        {job.tags.map((tag, index) => (
+                          <li key={index} className="ds-chip max-w-full [overflow-wrap:anywhere]">{tag}</li>
+                        ))}
+                      </ul>
+                    )}
                     {payReview(job) && <p className="text-sm font-medium text-amber-900 dark:text-amber-200">{payReview(job)}</p>}
                     {job.notes && <p className="whitespace-pre-wrap text-sm">{job.notes}</p>}
                     <JobAttachmentLinks files={visibleAttachments(job.attachments, process.env.SUPABASE_SECRET_KEY)} />

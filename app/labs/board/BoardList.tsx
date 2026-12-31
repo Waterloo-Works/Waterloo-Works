@@ -17,7 +17,7 @@ type Filters = { q: string; city: string; type: string };
 const empty = { q: "", city: "", type: "" };
 
 function locations(job: Job) {
-  return job.location.split("·").map(part => part.split(",")[0].trim())
+  return job.location.split(/[·;]/).map(part => part.split(",")[0].trim())
     .map(city => /^remote\b/i.test(city) ? "Remote" : city).filter(Boolean);
 }
 

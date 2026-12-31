@@ -141,6 +141,21 @@ function ashbyPay(name: string, compensation: Row, description: string): { cash?
   return { cash: agreed(cash), equity: agreed(equity) };
 }
 
+// The form drops a location longer than 300 characters, so later places stop before that and the first place stays.
+function statedPlaces(job: Row) {
+  const seen = new Set<string>();
+  const places: string[] = [];
+  for (const value of [job.location, ...list(job.secondaryLocations).map(place => place.location)]) {
+    const text = plain(value);
+    if (!text || seen.has(text)) continue;
+    const joined = places.length ? `${places.join("; ")}; ${text}` : text;
+    if (places.length && joined.length > 300) break;
+    seen.add(text);
+    places.push(text);
+  }
+  return places.join("; ") || undefined;
+}
+
 function ashby(board: string, id: string): Provider {
   const page = "https://jobs.ashbyhq.com/" + board + "/" + id;
   return {
@@ -159,7 +174,8 @@ function ashby(board: string, id: string): Provider {
       const description = descriptionMarkdown(string(job.descriptionHtml), true) || undefined;
       return {
         title: name, description, applyUrl: page,
-        location: plain(job.location),
+        // isRemote and workplaceType are flags, not places. A hybrid city must not become Remote.
+        location: statedPlaces(job),
         employmentType: employment(job.employmentType),
         ...(job.shouldDisplayCompensationOnJobPostings !== false &&
           ashbyPay(name, record(job.compensation), description ?? "")),

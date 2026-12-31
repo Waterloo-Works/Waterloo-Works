@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { PageViewTracker } from "@/components/PageViewTracker";
 import FaviconImage from "@/components/FaviconImage";
+import { companyKey } from "@/lib/company";
 import { collectionCard, jobPath, listingMetadata } from "@/lib/listingBrand";
 import { publicJobs, publicCompanies } from "@/lib/publicListings";
 import { formatEmploymentType } from "@/lib/formatEmploymentType";
@@ -12,7 +13,7 @@ export const metadata = listingMetadata(collectionCard("jobs")!, "/jobs");
 export default async function JobsIndexPage() {
   const [jobs, companies] = await Promise.all([publicJobs(), publicCompanies()]).catch(() => [null, null] as const);
   if (!jobs || !companies) return <p role="alert" className="p-8">Jobs are temporarily unavailable. Please refresh in a moment.</p>;
-  const slugs = new Map(companies.map(company => [company.name, company.slug]));
+  const slugs = new Map(companies.map(company => [companyKey(company.name), company.slug]));
   return <div className="mx-auto max-w-3xl px-5 py-10">
     <PageViewTracker pageType="jobs_index" metadata={{ total_jobs: jobs.length }} />
     <h1 className="font-header text-h2 tracking-tight-04">All jobs</h1>
@@ -20,7 +21,7 @@ export default async function JobsIndexPage() {
       <Link href="/job-search">Filter roles</Link><Link href="/agents">For agents</Link>
     </p>
     {jobs.map(job => (
-      <Link key={job.id} href={jobPath(job.id, slugs.get(job.company))}
+      <Link key={job.id} href={jobPath(job.id, slugs.get(companyKey(job.company)))}
         className="flex items-start gap-4 border-t py-4 hover:bg-muted">
         <FaviconImage src={job.companyImageUrl} company={job.company} alt="" />
         <div className="min-w-0 break-words">

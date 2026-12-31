@@ -536,6 +536,16 @@ html [data-sonner-toaster][data-theme="dark"] {
     }
     .ds-chip:hover { transform: none; box-shadow: inset 0 1px 0 rgba(255,255,255,0.9); }
   }
+
+  /* The light fill is nearly white, so the dark theme's light text needs a dark fill. */
+  .dark .ds-chip,
+  .dark .ds-chip:hover {
+    background-image: none;
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
+    border-color: hsl(var(--foreground) / 0.18);
+    box-shadow: none;
+  }
 }
 
 @layer components {
