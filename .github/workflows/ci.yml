@@ -2,15 +2,47 @@ name: CI
 
 on:
   push:
-    branches: [main, preview]
+    branches: [main, preview, 'inf/**']
   pull_request:
     branches: [main, preview]
 
 permissions:
   contents: read
 
+# A newer run replaces the older one of its branch or pull request. Every commit on main and preview keeps its own run,
+# so a break there can be traced to the merge that caused it.
+concurrency:
+  group: ci-${{ github.event_name }}-${{ (github.ref_name == 'main' || github.ref_name == 'preview') && github.run_id || github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  # A push leaves the work to the pull request's run only when GitHub has started one for the same commit. An open pull
+  # request alone proves nothing: GitHub starts no run while it has a merge conflict. In any doubt, the jobs below run.
+  pull-request:
+    if: github.event_name == 'push' && startsWith(github.ref_name, 'inf/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      actions: read
+    outputs:
+      running: ${{ steps.find.outputs.running }}
+    steps:
+      - id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          running=$(timeout 60 gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" \
+            -f event=pull_request -f head_sha="$GITHUB_SHA" -f branch="$BRANCH" --jq '.workflow_runs
+            | any(.status != "completed" or .conclusion == "success" or .conclusion == "failure")') || {
+            echo "::warning::Could not look for a pull request run, so the checks run here."
+            running=false
+          }
+          echo "running=$running" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: pull-request
+    if: ${{ !cancelled() && needs.pull-request.outputs.running != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -25,3 +57,41 @@ jobs:
       - run: pnpm exec prisma generate
       - run: pnpm test
       - run: pnpm exec next build
+      # The build ignores type errors in test files. This needs the content modules the build generates.
+      - run: pnpm typecheck
+
+  # Separate jobs, so these do not wait for one another. The builds never deploy: the key is a placeholder and the
+  # database address is unreachable on purpose.
+  checks:
+    needs: pull-request
+    if: ${{ !cancelled() && needs.pull-request.outputs.running != 'true' }}
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: lint
+            run: pnpm lint
+          - name: preview Cloudflare build
+            run: bash scripts/build-preview.sh
+          - name: production Cloudflare build
+            run: pnpm exec opennextjs-cloudflare build
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - run: npm install --global pnpm@10
+      - run: pnpm install --frozen-lockfile
+      - run: ${{ matrix.run }}
+        env:
+          DATABASE_URL: postgresql://localhost:1/unused
+          DIRECT_URL: postgresql://localhost:1/unused
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: placeholder
+          NEXT_PUBLIC_SUPABASE_URL: https://auth.waterloo.app
+          NEXT_PUBLIC_APP_URL: https://waterloo.app
+          NEXT_PUBLIC_SITE_URL: https://waterloo.app
