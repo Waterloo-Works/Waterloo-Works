@@ -48,7 +48,7 @@ test("a board's paragraphs retain dates, pay and the magnitude of mixed numbers 
 });
 
 test("pasting conflicting labels keeps both choices and the contact pass leaves ranges alone", t => {
-  const kept = ["Title: Analyst", "Title: Researcher", "Location: Remote", "Location: Waterloo, ON",
+  const kept = [`Title: ${job.position}`, "Title: Analyst", "Location: Remote", "Location: Waterloo, ON",
     "Work term: 2026-05-04-2026-08-28", "Pay: 90000-120000 CAD per year", "Requisition 716034810258"];
   const suggestion = readJobText(["Company: Lakeside Radar", "Employer: Lakeside Radar", ...kept].join("\n"));
   assert.deepEqual(suggestion, {

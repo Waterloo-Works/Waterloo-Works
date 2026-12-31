@@ -35,7 +35,7 @@ const label = /(?:\*\*|["'])?\b(authorization|password|bearer|api[_ -]?key|(?:ac
 const assignedValue = /( *[:=] *(?:\*\* *)?| +is +| +)((?:bearer|basic|token) +)?("[^"]*"|'[^']*'|“[^”]*”|‘[^’]*’|[^ ,;]+)/;
 const credential = new RegExp(label.source + assignedValue.source, "gi");
 
-export function withoutCredentials(text: string, title: boolean) {
+export function withoutCredentials(text: string) {
   return text.replace(credential, (match, name, separator, scheme, value, at) => {
     // Only Authorization introduces an auth scheme. “Bearer token validation” is prose.
     const authorization = /^authorization$/i.test(name);
@@ -49,9 +49,8 @@ export function withoutCredentials(text: string, title: boolean) {
       return "";
     }
     if (/^bearer$/i.test(name) && !scheme && !/^(?:tokens?|authentication|scheme|of)[.,;:]?$/i.test(value)) return "";
-    // Versioned protocol names can look opaque in an authorization role. Key and
-    // token values are private in every field, including the job title.
-    if (title && authorization && !scheme && !separator.trim() && /^(?:oauth|saml|oidc)\d+(?:\.\d+)?$/i.test(value)) return match;
+    // A role can appear in a field or in prose. A protocol name is not an assigned value.
+    if (authorization && !scheme && !separator.trim() && /^(?:oauth|saml|oidc)\d+(?:\.\d+)?$/i.test(value)) return match;
     return opaque ? "" : match;
   }).replace(token, "");
 }

@@ -41,13 +41,12 @@ function fieldText(value: string) {
   return fragment ? visibleText(fragment) : "";
 }
 
-export const cleanText = (value: string) => escapedText(fieldText(value), false);
-export const cleanTitle = (value: string) => escapedText(fieldText(value), true);
+export const cleanText = (value: string) => escapedText(fieldText(value));
 
-function escapedText(value: string, title: boolean) {
+function escapedText(value: string) {
   const line = normalizePosting(value).replace(/[\s\p{Cc}]+/gu, " ").trim();
   if (!line || unsafe.test(line)) return "";
-  const visible = withoutCredentials(labelsOnly(line), title)
+  const visible = withoutCredentials(labelsOnly(line))
     .replace(/(?:https?:\/\/|mailto:|tel:|www\.)\S+/gi, "")
     .replace(/<?[^\s<>]{1,120}\s*(?:@|\[at\])\s*[^\s<>]+>?/gi, "");
   const s = withoutPhones(visible).replace(/\s+/g, " ").trim();
@@ -115,7 +114,7 @@ export function markdown(input: Tree.ChildNode[] | string[], skip?: (el: Tree.El
     const raw = buffer.trim();
     const title = heading || (strong && raw.length < 100) || /^#{1,6}\s+/.test(raw);
     const list = bullet || (/^[-*•]\s/.test(raw) ? 1 : 0);
-    const text = escapedText(raw.replace(/^#{1,6}\s+|^[-*•]\s+|^\*\*|\*\*$/g, ""), false);
+    const text = escapedText(raw.replace(/^#{1,6}\s+|^[-*•]\s+|^\*\*|\*\*$/g, ""));
     if (text && /[\p{N}\p{L}]/u.test(text)) {
       const prefix = list ? "  ".repeat(Math.min(list - 1, 3)) + "- " : title ? "## " : "";
       const line = prefix + text;
