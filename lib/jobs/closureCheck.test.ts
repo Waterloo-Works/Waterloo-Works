@@ -67,10 +67,13 @@ for (const [name, reply] of Object.entries(failures)) {
 test("a page that never finishes stops at the caller's limit, before its own eight seconds", async () => {
   const { get } = ashby({ [itManager + "/application"]: hanging });
   const limit = new AbortController();
-  const started = performance.now();
   setTimeout(() => limit.abort(), 20);
-  assert.equal(await verdict(itManager, get, limit.signal), "uncertain");
-  assert.ok(performance.now() - started < 4_000);
+  // Also keeps the process alive, because the timers behind AbortSignal.timeout do not.
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise(resolve => { timer = setTimeout(resolve, 2_000, "still reading"); });
+  const first = await Promise.race([verdict(itManager, get, limit.signal), late]);
+  clearTimeout(timer);
+  assert.equal(first, "uncertain");
 });
 
 test("a missing job needs its employer's live board to agree", async () => {
