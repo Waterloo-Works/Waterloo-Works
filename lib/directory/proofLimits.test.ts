@@ -85,6 +85,7 @@ test("one account stops at its own day before the shared bucket, and another acc
       assert.ok(keys.includes(day) && keys.indexOf(day) < keys.indexOf(site));
       assert.deepEqual(charged.find(call => call.key === site), { key: site, max: verificationEmailsPerDay, seconds: 86400 });
       assert.equal(charged.find(call => call.key === pair)?.max, directoryPairPerHour);
+      assert.deepEqual(charged.find(call => call.key === address), { key: address, max: directoryAddressPerHour, seconds: 3600 });
     }
   }
   assert.equal(count("site:verification"), verificationEmailsPerAccountPerDay);
