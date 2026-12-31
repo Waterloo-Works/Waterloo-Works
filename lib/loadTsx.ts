@@ -1,10 +1,11 @@
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { posix } from "node:path";
 import ts from "typescript";
 
 const nodeRequire = createRequire(import.meta.url);
 
-/** What a test's "@/" imports resolve to. A test puts its stand-in here before it loads what imports the real file. */
+/** What a test's "@/" or package imports resolve to. A test puts its stand-in here before it loads what imports the real one. */
 export const loaded: Record<string, object> = {};
 
 /**
@@ -12,13 +13,16 @@ export const loaded: Record<string, object> = {};
  * the site's own files first. A test takes packages from here too, because a second copy of one has its own React
  * contexts and its own messages.
  */
-export function load<T = any>(name: string): T {
-  if (!name.startsWith("@/")) return nodeRequire(name);
+export function load<T = any>(name: string, importer = "@/"): T {
+  // A relative import takes its "@/" name, so a file has one copy however it is imported.
+  if (/^\.\.?\//.test(name)) name = posix.join(posix.dirname(importer), name).replace(/\.tsx?$/, "");
   if (loaded[name]) return loaded[name] as T;
+  if (!name.startsWith("@/")) return nodeRequire(name);
+  if (name.endsWith(".json")) return nodeRequire(`../${name.slice(2)}`);
   const file = [".ts", ".tsx"].map(end => new URL(`../${name.slice(2)}${end}`, import.meta.url)).find(url => existsSync(url))!;
   const { outputText } = ts.transpileModule(readFileSync(file, "utf8"), {
     compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, esModuleInterop: true },
   });
-  new Function("require", "exports", outputText)(load, loaded[name] = {});
+  new Function("require", "exports", outputText)((next: string) => load(next, name), loaded[name] = {});
   return loaded[name] as T;
 }
