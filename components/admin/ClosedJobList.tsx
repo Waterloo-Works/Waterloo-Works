@@ -6,7 +6,7 @@ import { archiveClosedJob, dismissClosedJob } from "@/app/actions/closures";
 import { actionError } from "@/lib/actionError";
 import type { ReviewResult } from "@/lib/jobs/closureReview";
 import type { ActiveClosure } from "@/lib/jobs/closureStore";
-import { closedJobFocusTargets, restoreClosedJobFocus } from "./closedJobFocus";
+import { nearbyFocusTargets, restoreLostFocus } from "./closedJobFocus";
 
 type ClosedJob = ActiveClosure & { checked: string };
 type Refusal = Extract<ReviewResult, { success: false }>;
@@ -32,30 +32,34 @@ function ClosedJobRow({ job, preview }: { job: ClosedJob; preview: boolean }) {
   const [pending, startTransition] = useTransition();
   const router = useRouter();
 
-  // The row leaves with the button that had focus. The new list can arrive before this answer, so this waits for that.
+  // The cleanup runs once the row has left.
   useEffect(() => () => {
-    restoreClosedJobFocus(nearby.current, document.activeElement, document.body, element => {
-      // TypeScript's FocusOptions omits focusVisible, which is what shows the ring after a script moves focus.
-      (element.focus as (options?: { focusVisible?: boolean }) => void)({ focusVisible: true });
-    });
+    restoreLostFocus(nearby.current, document.activeElement, document.body, element => element.focus());
   }, []);
 
   function noteNearby() {
-    const links = [...document.querySelectorAll<HTMLElement>('ul[aria-labelledby="closed-jobs"] a')];
-    const own = links.findIndex(link => link.id === linkId);
-    nearby.current = closedJobFocusTargets(links, own, document.querySelector<HTMLElement>("main h1"));
+    const items = [...document.querySelectorAll<HTMLElement>('ul[aria-labelledby="closed-jobs"] a, main h1')];
+    const own = items.findIndex(item => item.id === linkId);
+    nearby.current = nearbyFocusTargets(items, own);
+  }
+
+  // The buttons leave while the row stays, so the link takes the focus before they go.
+  function focusOwnLink() {
+    const link = document.getElementById(linkId);
+    if (link && link.closest("li")?.contains(document.activeElement)) link.focus();
   }
 
   // This row stays listed, so a later removal must not use the place it had noted.
   function showFailure(result: Refusal) {
+    if (result.reopened) focusOwnLink();
     nearby.current = [];
     sending.current = false;
     setRefused(result);
   }
 
   function review(next: "archive" | "dismiss") {
-    // A second press can land before the button paints as busy.
-    if (preview || sending.current) return;
+    // A press while the request or its refresh is still running is refused, and that refusal would drop the noted place.
+    if (pending || sending.current) return;
     sending.current = true;
     noteNearby();
     setAction(next);
@@ -67,7 +71,6 @@ function ClosedJobRow({ job, preview }: { job: ClosedJob; preview: boolean }) {
         if (result.success) router.refresh();
         else showFailure(result);
       } catch (error) { showFailure({ success: false, error: actionError(error, `Could not ${next} this job. Try again.`) }); }
-      finally { sending.current = false; }
     });
   }
 

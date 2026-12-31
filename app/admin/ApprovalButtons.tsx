@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
 import { approveJob, rejectJob } from "@/app/actions/jobs";
 import { actionError, outOfDateText } from "@/lib/actionError";
+import { nearbyFocusTargets, restoreLostFocus } from "@/components/admin/closedJobFocus";
 
 // --destructive is too light a red in the light theme for white text to reach 4.5:1.
 const rejectColors = "bg-red-600 text-white hover:bg-red-700 dark:bg-destructive dark:text-destructive-foreground dark:hover:bg-destructive/90";
@@ -21,15 +22,14 @@ export default function ApprovalButtons({ jobId, revision }: { jobId: string; re
 	// A decision takes this job off the page, and the button that had the focus with it. The dialog
 	// can close before the new list is drawn, so this waits for the cleanup, which runs after.
 	useEffect(() => () => {
-		if (document.activeElement !== document.body) return;
-		nearbyHeadings.current.find(heading => heading.isConnected)?.focus();
+		restoreLostFocus(nearbyHeadings.current, document.activeElement, document.body, element => element.focus());
 	}, []);
 
 	// Closest first: the jobs below this one, then the jobs above it, then the page's own heading.
 	const noteNearbyHeadings = () => {
 		const headings = [...document.querySelectorAll<HTMLElement>("main h1, main h3")];
 		const own = headings.findIndex(heading => heading.id === `pending-${jobId}`);
-		nearbyHeadings.current = [...headings.slice(own + 1), ...headings.slice(0, own).reverse()];
+		nearbyHeadings.current = nearbyFocusTargets(headings, own);
 	};
 
 	// This job stays listed, so it must not move the focus when a later decision redraws the list.
