@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getRegionAlertMap } from "@/app/actions/alerts";
+import { getAccountAlerts } from "@/app/actions/alerts";
 import AlertControl from "@/components/CreateAlertButton";
 import { ArrowRight, Rows3, Bell } from "lucide-react";
 import { CampusGoose, DirectoryArt, EventsArt, InboxArt, ResourcesArt } from "@/components/CampusGoose";
@@ -16,7 +16,7 @@ const styles = {
 } as const;
 
 export default async function Labs() {
-  const alerts = await getRegionAlertMap();
+  const { account, alerts } = await getAccountAlerts();
   return <section className="mx-auto max-w-[52rem] px-4 py-6 sm:px-10 sm:py-10 lg:py-16">
     <header className="mb-6 grid grid-cols-[1fr_45%] items-center gap-y-3 sm:grid-cols-[1fr_37%] sm:gap-x-5">
       <h1 className="col-start-1 row-start-1 self-center font-header text-h2 tracking-tight-04">Labs</h1>
@@ -54,7 +54,9 @@ export default async function Labs() {
           Get new openings in your <Link className="underline underline-offset-2" href="/inbox">Inbox</Link>.
         </p>
       </div>
-      <AlertControl region="ALL" saved={{ active: alerts.get("ALL") ?? false }} />
+      {/* The switch copies this value once, so a saved press stays when Next draws the page again from older data. The key
+          makes a new copy for another account, which can sign in on another tab while this page is open. */}
+      <AlertControl key={account} region="ALL" initialActive={alerts.get("ALL") ?? false} />
     </section>
     <TourSettings />
   </section>;

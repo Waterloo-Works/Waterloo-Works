@@ -37,16 +37,20 @@ export async function toggleRegionAlert(region: string) {
 }
 
 export async function getRegionAlertMap() {
+  return (await getAccountAlerts()).alerts;
+}
+
+/** The account signed in and its alerts, from one read so they cannot belong to different people. */
+export async function getAccountAlerts() {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return new Map<string, boolean>();
   const models = prisma as unknown as { jobAlert?: JobAlertModel };
-  if (!models.jobAlert) return new Map<string, boolean>();
+  if (!user || !models.jobAlert) return { account: user?.id, alerts: new Map<string, boolean>() };
   const rows = await models.jobAlert.findMany({
     where: { userId: user.id },
     select: { region: true, active: true },
   });
-  return new Map(rows.map((r) => [r.region, r.active] as const));
+  return { account: user.id, alerts: new Map(rows.map((r) => [r.region, r.active] as const)) };
 }

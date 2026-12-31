@@ -11,19 +11,11 @@ import posthog from "posthog-js";
 
 const failed = "Couldn’t update alerts. Try again.";
 
-export default function AlertControl({ region, saved }: { region: string; saved: { active: boolean } }) {
+export default function AlertControl({ region, initialActive }: { region: string; initialActive: boolean }) {
   // The server's answer, never the browser's own session check: this part of the page streams in, so that
   // check can finish first, and React then finds a different control than the server drew (error 418).
   const signedIn = useSignedIn();
-  // Every answer from the server is a new object, so a press's result stays until the next one. SessionProvider asks for
-  // one after a sign-in or account change in another tab. Compare the objects, not their values: the next account's value
-  // can equal the last one's, and going Back can cancel a refresh and draw the same answer again.
-  const [active, setActive] = useState(saved.active);
-  const [drawnFrom, setDrawnFrom] = useState(saved);
-  if (drawnFrom !== saved) {
-    setDrawnFrom(saved);
-    setActive(saved.active);
-  }
+  const [active, setActive] = useState(initialActive);
   const [error, setError] = useState("");
   const { mutateAsync, isPending } = useToggleRegionAlert();
   const router = useRouter();

@@ -1,21 +1,28 @@
 import { strict as assert } from "node:assert";
 import test, { type TestContext } from "node:test";
-import { act, createElement as el } from "react";
+import { act, createElement as el, type ReactElement } from "react";
 import { renderToString } from "react-dom/server";
 import { load, loaded } from "./loadTsx.ts";
 
-// The switch saves through this action, which opens the database. A press here always turns alerts on.
-loaded["@/app/actions/alerts"] = { toggleRegionAlert: async () => ({ success: true, active: true }) };
+// The alerts action reads the visitor's cookies and opens the database. These answer for both.
+let account: string | undefined, saved: Record<string, boolean> = {};
+type Find = { where: { userId_region: { userId: string } } };
+loaded["@/utils/supabase/server"] = { createClient: async () => ({ auth: { getUser: async () => ({ data: { user: account ? { id: account } : null } }) } }) };
+loaded["@/utils/prisma"] = { prisma: { jobAlert: {
+  findMany: async ({ where }: { where: { userId: string } }) => [{ region: "ALL", active: saved[where.userId] }],
+  findUnique: async ({ where: { userId_region: { userId } } }: Find) => ({ id: userId, active: saved[userId] }),
+  update: async ({ where, data }: { where: { id: string }; data: { active: boolean } }) => ({ active: saved[where.id] = data.active }),
+} } };
 
-function control(signedIn: boolean, saved: { active: boolean }) {
+function inShell(signedIn: boolean, view: ReactElement) {
   const { AppRouterContext } = load("next/dist/shared/lib/app-router-context.shared-runtime");
   const { QueryClient, QueryClientProvider } = load("@tanstack/react-query");
   const { SignedInProvider } = load("@/components/SignedIn");
-  const { default: AlertControl } = load("@/components/CreateAlertButton");
   return el(AppRouterContext.Provider, { value: { refresh() {} } }, el(QueryClientProvider, { client: new QueryClient() },
-    el(SignedInProvider, { signedIn }, el(AlertControl, { region: "ALL", saved }))));
+    el(SignedInProvider, { signedIn }, view)));
 }
-const drawnByServer = (signedIn: boolean, active: boolean) => renderToString(control(signedIn, { active }));
+const drawnByServer = (signedIn: boolean, initialActive: boolean) =>
+  renderToString(inShell(signedIn, el(load("@/components/CreateAlertButton").default, { region: "ALL", initialActive })));
 
 // Source: React error 418 on Labs. The server drew an empty space where the browser drew one of these.
 test("the server draws the job alerts switch as it was saved", () => {
@@ -49,47 +56,64 @@ class PageNode {
   set textContent(words) { this.words = words; this.children = []; }
 }
 
-/** The control on an open page. `draw` returns the words it shows after a redraw, `press` those after a press. */
-function openPage(t: TestContext) {
-  const document = { createElement: (name: string) => new PageNode(name), addEventListener() {} };
+function openLabs(t: TestContext) {
+  const document = {
+    createElement: (name: string) => new PageNode(name),
+    createTextNode: (words: string) => Object.assign(new PageNode("text"), { words }),
+    addEventListener() {},
+  };
   Object.assign(globalThis, { document, window: { document, HTMLIFrameElement: class {} }, IS_REACT_ACT_ENVIRONMENT: true });
   let onPress = async () => {};
-  // Once drawn, the real switch and link measure and watch the page, which PageNode cannot answer.
-  loaded.glisse = { Switch: ({ checked, onCheckedChange }: { checked: boolean; onCheckedChange: () => Promise<void> }) => {
-    onPress = onCheckedChange;
-    return el("b", null, checked ? ", switch on" : ", switch off");
-  } };
-  loaded["next/link"] = { __esModule: true, default: "a" };
-  loaded["posthog-js"] = { __esModule: true, default: { capture() {} } };
-  delete loaded["@/components/CreateAlertButton"];
+  // Once drawn, the real switch, link and tour settings watch the page, which PageNode cannot answer. Node cannot load the icons.
+  const standIns = {
+    glisse: { Switch: ({ checked, onCheckedChange }: { checked: boolean; onCheckedChange: () => Promise<void> }) => {
+      onPress = onCheckedChange;
+      return el("b", null, checked ? ", switch on" : ", switch off");
+    } },
+    "next/link": { __esModule: true, default: "a" },
+    "posthog-js": { __esModule: true, default: { capture() {} } },
+    "./TourSettings": { TourSettings: () => null },
+    "lucide-react": { ArrowRight: () => null, Bell: () => null, Rows3: () => null },
+  };
+  const again = ["@/components/CreateAlertButton", "@/app/(shell)/labs/page"];
+  for (const name of again) delete loaded[name];
+  Object.assign(loaded, standIns);
   t.after(() => {
-    for (const name of ["glisse", "next/link", "posthog-js", "@/components/CreateAlertButton"]) delete loaded[name];
+    for (const name of [...again, ...Object.keys(standIns)]) delete loaded[name];
     for (const name of ["document", "window", "IS_REACT_ACT_ENVIRONMENT"]) Reflect.deleteProperty(globalThis, name);
   });
   const place = new PageNode("div"), root = load("react-dom/client").createRoot(place);
-  const shown = async (change: () => void | Promise<void>) => { await act(async () => change()); return place.textContent; };
+  const shown = async (change: () => void | Promise<void>) => {
+    await act(async () => change());
+    return place.textContent.match(/(On|Off), switch (on|off)|Sign in/)?.[0];
+  };
   return {
-    draw: (signedIn: boolean, saved: { active: boolean }) => shown(() => root.render(control(signedIn, saved))),
+    fetched: async (who?: string) => { account = who; return inShell(!!who, await load("@/app/(shell)/labs/page").default()); },
+    draw: (page: ReactElement) => shown(() => root.render(page)),
     press: () => shown(() => onPress()),
   };
 }
 
 // Source: someone who signed in or changed account in another tab came back to Labs and saw the wrong state.
-// Next refreshes the open page then, which draws the same control again with the answer for the new account.
+// Next refreshes the open page then, which draws it again with the answer for the new account.
 test("the open page's switch follows the account now signed in", async t => {
-  const { draw } = openPage(t);
-  assert.equal(await draw(false, { active: false }), "Sign in");
-  assert.equal(await draw(true, { active: true }), "On, switch on");
-  assert.equal(await draw(true, { active: false }), "Off, switch off");
-  assert.equal(await draw(true, { active: true }), "On, switch on");
+  const { fetched, draw } = openLabs(t);
+  saved = { ada: true, ben: false };
+  assert.equal(await draw(await fetched()), "Sign in");
+  assert.equal(await draw(await fetched("ada")), "On, switch on");
+  assert.equal(await draw(await fetched("ben")), "Off, switch off");
+  assert.equal(await draw(await fetched("ada")), "On, switch on");
 });
 
-// Source: a code review finding. Going Back while the refresh after a save is on its way cancels it, and Next draws the
-// page again from the answer it already had, which is older than the save.
-test("a saved press stays on the switch until the server answers again", async t => {
-  const { draw, press } = openPage(t), before = { active: false };
-  assert.equal(await draw(true, before), "Off, switch off");
-  assert.equal(await press(), "On, switch on");
-  assert.equal(await draw(true, before), "On, switch on");
-  assert.equal(await draw(true, { active: false }), "Off, switch off");
+// Next can cancel the refresh after a save and draw data from before it: Back reuses the page it had, and a link it
+// warmed uses the copy fetched then. Neither is a new answer, though the next account's can hold the same value.
+test("a saved press stays on the switch when the page is drawn from older data", async t => {
+  const { fetched, draw, press } = openLabs(t);
+  saved = { ada: true, ben: true };
+  const page = await fetched("ada"), warmed = await fetched("ada");
+  assert.equal(await draw(page), "On, switch on");
+  assert.equal(await press(), "Off, switch off");
+  assert.equal(await draw(page), "Off, switch off");
+  assert.equal(await draw(warmed), "Off, switch off");
+  assert.equal(await draw(await fetched("ben")), "On, switch on");
 });
