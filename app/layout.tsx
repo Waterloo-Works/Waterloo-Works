@@ -69,14 +69,14 @@ export default function RootLayout({
             <body className={`antialiased font-body tracking-wide-01 leading-body`}>
               <ThemeProvider>
                 <PostHogProvider>
-                  <SessionProvider>
-                    <Suspense fallback={null}>
-                      <QueryProvider>
+                  <QueryProvider>
+                    <SessionProvider>
+                      <Suspense fallback={null}>
                         {children}
-                      </QueryProvider>
-                      <Toaster richColors closeButton position="top-right" />
-                    </Suspense>
-                  </SessionProvider>
+                        <Toaster richColors closeButton position="top-right" />
+                      </Suspense>
+                    </SessionProvider>
+                  </QueryProvider>
                 </PostHogProvider>
               </ThemeProvider>
             </body>

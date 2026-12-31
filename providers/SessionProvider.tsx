@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
+import { useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@/utils/supabase/client";
 import { useRouter } from "next/navigation";
 import { ENABLE_AUTO_REDIRECTS } from "@/lib/config";
@@ -11,6 +12,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 	const [user, setUser] = useState<User | null>(null);
 	const [loading, setLoading] = useState(true);
 	const router = useRouter();
+	const queryClient = useQueryClient();
 	const supabase = createClient();
 
 	useEffect(() => {
@@ -25,20 +27,35 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 		// refresh then would only draw the page again and drop the links' prefetched loading views. Refresh
 		// only when the signed-in account changes after that, or its details do.
 		let knownUser: string | null | undefined;
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((event, session) => {
-      setUser(session?.user ?? null);
-      const id = session?.user?.id ?? null;
-      const changed = knownUser !== undefined && id !== knownUser;
-      knownUser = id;
-      if (changed || event === "USER_UPDATED") router.refresh();
-    });
+		const applyAccount = (id: string | null, detailsChanged = false) => {
+			const changed = knownUser !== undefined && id !== knownUser;
+			knownUser = id;
+			if (!changed && !detailsChanged) return;
+			if (changed) void queryClient.resetQueries({ queryKey: ["bookmarks"] });
+			router.refresh();
+		};
+		const {
+			data: { subscription },
+		} = supabase.auth.onAuthStateChange((event, session) => {
+			setUser(session?.user ?? null);
+			applyAccount(session?.user?.id ?? null, event === "USER_UPDATED");
+		});
+		// The client already rereads the cookie when this tab is shown and reports a different account.
+		// A sign-out in another tab does not, so ask then, and apply the answer only when that read succeeds.
+		const onVisible = () => {
+			if (document.visibilityState !== "visible") return;
+			void supabase.auth.getSession().then(({ data: { session }, error }) => {
+				if (error) return;
+				applyAccount(session?.user?.id ?? null);
+			});
+		};
+		document.addEventListener("visibilitychange", onVisible);
 
 		return () => {
 			subscription.unsubscribe();
+			document.removeEventListener("visibilitychange", onVisible);
 		};
-	}, [router, supabase]);
+	}, [queryClient, router, supabase]);
 
 	useEffect(() => {
 		if (!loading && !user && ENABLE_AUTO_REDIRECTS) {

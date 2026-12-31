@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toggleRegionAlert } from "@/app/actions/alerts";
+import { setRegionAlert } from "@/app/actions/alerts";
 
 export function useRegionAlerts() {
   return useQuery<{ map: Record<string, boolean> }>({
@@ -17,13 +17,12 @@ export function useRegionAlerts() {
 export function useToggleRegionAlert() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (region: string) => await toggleRegionAlert(region),
-    onMutate: async (region: string) => {
+    mutationFn: async ({ region, active }: { region: string; active: boolean }) => await setRegionAlert(region, active),
+    onMutate: async ({ region, active }) => {
       await qc.cancelQueries({ queryKey: ["alerts", "regions"] });
       const prev = qc.getQueryData<{ map: Record<string, boolean> }>(["alerts", "regions"]);
       if (prev) {
-        const current = !!prev.map[region];
-        qc.setQueryData(["alerts", "regions"], { map: { ...prev.map, [region]: !current } });
+        qc.setQueryData(["alerts", "regions"], { map: { ...prev.map, [region]: active } });
       }
       return { prev } as const;
     },

@@ -6,12 +6,12 @@ import { load, loaded } from "./loadTsx.ts";
 
 // The alerts action reads the visitor's cookies and opens the database. These answer for both.
 let account: string | undefined, saved: Record<string, boolean> = {};
-type Find = { where: { userId_region: { userId: string } } };
 loaded["@/utils/supabase/server"] = { createClient: async () => ({ auth: { getUser: async () => ({ data: { user: account ? { id: account } : null } }) } }) };
 loaded["@/utils/prisma"] = { prisma: { jobAlert: {
   findMany: async ({ where }: { where: { userId: string } }) => [{ region: "ALL", active: saved[where.userId] }],
-  findUnique: async ({ where: { userId_region: { userId } } }: Find) => ({ id: userId, active: saved[userId] }),
-  update: async ({ where, data }: { where: { id: string }; data: { active: boolean } }) => ({ active: saved[where.id] = data.active }),
+  upsert: async ({ where, update }: { where: { userId_region: { userId: string } }; update: { active: boolean } }) => {
+    saved[where.userId_region.userId] = update.active;
+  },
 } } };
 
 function inShell(signedIn: boolean, view: ReactElement) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bookmark, BookmarkCheck } from "lucide-react";
 import { toast } from "sonner";
@@ -11,6 +11,7 @@ import posthog from 'posthog-js';
 export default function BookmarkButton({ jobId, initial, onAccent }: { jobId: string; initial: boolean; onAccent?: boolean }) {
   // Local fallback until query loads
   const [local, setLocal] = useState(initial);
+  useEffect(() => { setLocal(initial); }, [initial]);
   const { data } = useBookmarkedIds();
   const isInCache = useMemo(() => (data?.ids ? data.ids.includes(jobId) : undefined), [data, jobId]);
   const bookmarked = isInCache ?? local;
@@ -24,7 +25,7 @@ export default function BookmarkButton({ jobId, initial, onAccent }: { jobId: st
     if (isInCache === undefined) setLocal(next);
     (async () => {
       try {
-        const res = await mutateAsync(jobId);
+        const res = await mutateAsync({ jobId, wanted: next });
         if (!res.success) {
           if (isInCache === undefined) setLocal(!next);
           if (res.error === "Not authenticated") {

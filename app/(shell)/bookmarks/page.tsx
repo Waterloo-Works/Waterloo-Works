@@ -27,7 +27,12 @@ export default async function SavedPage() {
 }
 
 async function SavedList() {
-  const ids = await getSavedJobIds();
+  let ids: Set<string> | null;
+  try {
+    ids = await getSavedJobIds();
+  } catch {
+    return <ArchiveReadRetry jobs="Saved jobs" />;
+  }
   if (!ids) return <SavedSignedOut />;
   const [all, archived] = await Promise.all([
     ids.size ? getJobs() : Promise.resolve([]),

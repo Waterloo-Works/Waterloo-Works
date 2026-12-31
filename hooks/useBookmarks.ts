@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toggleBookmark } from "@/app/actions/bookmarks";
+import { setBookmark } from "@/app/actions/bookmarks";
 
 export function useBookmarkedIds() {
   return useQuery<{ ids: string[] }>({
@@ -17,13 +17,12 @@ export function useBookmarkedIds() {
 export function useToggleBookmark() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (jobId: string) => await toggleBookmark(jobId),
-    onMutate: async (jobId: string) => {
-      await qc.cancelQueries({ queryKey: ["bookmarks", "ids" ] });
+    mutationFn: async ({ jobId, wanted }: { jobId: string; wanted: boolean }) => await setBookmark(jobId, wanted),
+    onMutate: async ({ jobId, wanted }) => {
+      await qc.cancelQueries({ queryKey: ["bookmarks", "ids"] });
       const prev = qc.getQueryData<{ ids: string[] }>(["bookmarks", "ids"]);
       if (prev) {
-        const exists = prev.ids.includes(jobId);
-        const next = exists ? prev.ids.filter((id) => id !== jobId) : [...prev.ids, jobId];
+        const next = wanted ? [...new Set([...prev.ids, jobId])] : prev.ids.filter((id) => id !== jobId);
         qc.setQueryData(["bookmarks", "ids"], { ids: next });
       }
       return { prev } as const;
