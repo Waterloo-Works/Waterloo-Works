@@ -1,5 +1,5 @@
-// Intent: each person gets one notification per new job, and none when an edited job is approved again. An audit found
-// one written per active alert row, and all of them again after an edit. The real actions run on a real Postgres.
+// Intent: each person gets one notification per new job, and none when an edited job is approved again. The
+// real actions run on a real Postgres.
 import assert from "node:assert/strict";
 import { after, before, beforeEach, test } from "node:test";
 import type { PrismaClient } from "@prisma/client";
@@ -9,19 +9,22 @@ import { siteModules } from "../testing/siteModules.ts";
 let prisma: PrismaClient;
 let close: () => Promise<void>;
 let actions: typeof import("../../app/actions/jobs.ts");
+let archiveJob: typeof import("../../app/actions/archive.ts").archiveJob;
 let signedIn = "";
 
 before(async () => {
   ({ prisma, close } = await siteDatabase());
   const getUser = async () => ({ data: { user: { id: signedIn, is_anonymous: false } }, error: null });
-  actions = siteModules({
+  const load = siteModules({
     "@/utils/prisma": { prisma },
     "@/utils/supabase/server": { createClient: async () => ({ auth: { getUser } }) },
     "next/cache": { revalidatePath() {} },
     "server-only": {},
     // Lists public jobs from a file each build generates. Approving and editing never call it.
     "@/lib/publicListings": {},
-  })("@/app/actions/jobs") as typeof actions;
+  });
+  actions = load("@/app/actions/jobs") as typeof actions;
+  ({ archiveJob } = load("@/app/actions/archive") as { archiveJob: typeof archiveJob });
 });
 after(() => close());
 
@@ -98,6 +101,17 @@ test("an edited job stays old when its first approval reached nobody and an edit
   await edit(id);
   signedIn = "admin";
   assert.deepEqual(await actions.rejectJob(id, "Add the pay.", await revision(id)), { success: true });
+  await edit(id);
+  await approve(id);
+  assert.deepEqual(await notified(), []);
+});
+
+test("an archived job stays old when its first approval reached nobody", async () => {
+  const id = await submit();
+  await approve(id);
+  const evidence = "Ashby showed Job not found on the application page.";
+  assert.deepEqual(await archiveJob(id, await revision(id), evidence, details.position), { success: true });
+  await alerts("ada", ["ALL"]);
   await edit(id);
   await approve(id);
   assert.deepEqual(await notified(), []);

@@ -41,7 +41,7 @@ export default async function InboxPage() {
           </form>
         )}
         {notifications.length === 0 && (
-          <Link className="text-sm underline underline-offset-4" href="/labs#alerts">Manage job alerts</Link>
+          <Link className="inline-flex min-h-11 items-center text-sm underline underline-offset-4" href="/labs#alerts">Manage job alerts</Link>
         )}
       </header>
 

@@ -1,5 +1,5 @@
 // Intent: unread alerts look different, Mark all as read clears them, and an inbox with nothing in it shows no empty
-// message. An audit found the button saved a time no page read. The real page and action run on a real Postgres.
+// message. The real page and action run on a real Postgres.
 import assert from "node:assert/strict";
 import { after, before, beforeEach, test } from "node:test";
 import type { PrismaClient } from "@prisma/client";
