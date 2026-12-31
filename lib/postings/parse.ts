@@ -98,16 +98,29 @@ export function parses(input: string) {
 }
 
 // `bounded` is for text read from a pasted link; saved listings keep every line they had.
-export function descriptionMarkdown(input: string, bounded = false) {
-  if (!input || input.length > 160_000 || (bounded && tooManyTags(input))) return "";
+function descriptionParts(input: string, bounded: boolean) {
+  if (!input || input.length > 160_000 || (bounded && tooManyTags(input))) return [];
   const text = withoutComments(input);
   const source = descriptionMarkup(text);
-  if (!source) return markdown(text.split(/\r?\n/));
-  return markdown(bounded ? parseBounded(source, true)?.childNodes ?? [] : parseFragment(source).childNodes);
+  if (!source) return text.split(/\r?\n/);
+  return bounded ? parseBounded(source, true)?.childNodes ?? [] : parseFragment(source).childNodes;
+}
+
+export function savedDescription(input: string) {
+  return fullMarkdown(descriptionParts(input, false));
+}
+
+export function descriptionMarkdown(input: string, bounded = false) {
+  return markdown(descriptionParts(input, bounded));
 }
 
 // Parsed nodes, or plain text lines. `skip` drops page furniture that is visible but not the role.
 export function markdown(input: Tree.ChildNode[] | string[], skip?: (el: Tree.Element) => boolean) {
+  const body = fullMarkdown(input, skip);
+  return body.length <= 40_000 ? body : body.slice(0, 39_990).replace(/\n[^\n]*$/, "") + "\n\n…";
+}
+
+function fullMarkdown(input: Tree.ChildNode[] | string[], skip?: (el: Tree.Element) => boolean) {
   const lines: string[] = [];
   let buffer = "", heading = false, strong = false, bullet = 0;
   function flush() {
@@ -157,8 +170,7 @@ export function markdown(input: Tree.ChildNode[] | string[], skip?: (el: Tree.El
     else walk(item);
   }
   flush();
-  const body = lines.join("\n");
-  return body.length <= 40_000 ? body : body.slice(0, 39_990).replace(/\n[^\n]*$/, "") + "\n\n…";
+  return lines.join("\n");
 }
 
 // Only the description of the exact JobPosting is eligible, never the surrounding page.
@@ -211,8 +223,7 @@ function parseBounded(html: string, fragment: boolean) {
 
 export const parsePage = (html: string) => parseBounded(html, false);
 
-// Suggestions go into a text field, which shows Markdown escapes literally.
-export const unescapeText = (body: string) => body.replace(/\\([\\\x60*_[\]~|<>#+-])/g, "$1");
+export { unescapeText } from "./postingText.ts";
 
 export function elements(root: Tree.ParentNode) {
   const found: Tree.Element[] = [];

@@ -1,4 +1,5 @@
 import { companyKey } from "../company.ts";
+import { unescapeText } from "../postings/postingText.ts";
 import { byTitle, type CorePick } from "../postings/core.ts";
 import { escapeRegExp as escape, startsWord } from "./words.ts";
 import { classify, filterByRole, selectedRoles, type Role } from "./rolePresets.ts";
@@ -83,7 +84,7 @@ const expansions = (term: string) => Object.hasOwn(aliases, term) ? aliases[term
 export const searchTerms = (q: string) =>
   q.trim().toLowerCase().replace(/\bbay area\b/g, "bayarea").split(/\s+/).filter(Boolean);
 const textOf = (job: Listing) =>
-  [job.position, job.company, job.location, ...job.tags, ...(job.mentions ?? []), job.core?.reason, job.notes]
+  [job.position, job.company, job.location, ...job.tags, ...(job.mentions ?? []), job.core?.reason, unescapeText(job.notes ?? "")]
     .join(" ").toLowerCase();
 function hasTerm(job: Pick<Listing, "location" | "tags">, text: string, term: string) {
   if (term === "sf") return atLocation(job, "san francisco");
@@ -123,7 +124,7 @@ export function filterDirectory<T extends Listing>(jobs: T[], f: ReturnType<type
       const cluster = tagCluster(tag);
       return cluster !== null && f.tags.has(cluster);
     })) return false;
-    return matchesTerms(job, textOf(job), terms);
+    return !terms.length || matchesTerms(job, textOf(job), terms);
   });
 }
 
