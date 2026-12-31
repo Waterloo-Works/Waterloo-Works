@@ -67,7 +67,7 @@ export default function ApprovalButtons({ jobId, revision }: { jobId: string; re
 					</button>
 				</div>
 				{error && !showRejectModal && (
-					<p role="alert" className="w-0 min-w-full text-right text-sm text-red-700 dark:text-red-300 sm:w-auto">
+					<p role="alert" className="w-0 min-w-full text-balance text-right text-sm text-red-700 dark:text-red-300 sm:w-auto">
 						{error}
 					</p>
 				)}
