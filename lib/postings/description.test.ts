@@ -11,7 +11,7 @@ import { renderIndex, renderJob } from "./render.ts";
 
 const job = {
   id: "identity-intern", company: "Locksmith Labs", position: "Authorization OAuth2 Engineer",
-  location: "Waterloo", employmentType: "INTERNSHIP", tags: [], createdAt: new Date("2026-02-10"),
+  location: "Port Alder", employmentType: "INTERNSHIP", tags: [], createdAt: new Date("2026-02-10"),
   contactUrl: null, reviewedBy: "reviewer", notes: "We build login, password and account recovery tools. Join us.",
 };
 
@@ -61,7 +61,7 @@ test("pasting conflicting labels keeps both choices and the contact pass leaves 
 test("credentials and phones are removed in place, not the rest of a listing", () => {
   const examples = [
     "Authorization: Bearer example.42.demo", "Authorization: Basic ZGVtbzpkZW1v", "password=staging-only",
-    'password: "example passphrase"', 'password is "demo passphrase"', "password is ‘example phrase’",
+    'password: "example passphrase"', 'password is "demo passphrase"', "password is ‘example phrase’", "password is demo_74x2",
     "API key: demo_74x2", "access_token=example-42", "refresh token sample_3981",
     "**Password:** demo78451", "Bearer exampleToken", "Authorization: example_42", "Authorization: Token sample_3981",
     "sb_secret_example", "ww_submit_example", "ghp_demonstration123", "sk-example1234567890",
@@ -130,17 +130,20 @@ test("comments do not collapse plain bullet lines", () => {
 });
 
 test("explicit credentials in a role name never reach the public Markdown entry or index", t => {
-  for (const secret of ["Bearer exampleToken", "password: moonlight", 'password is "demo passphrase"', "Authorization: Token sample_3981"]) {
+  for (const secret of ["Bearer exampleToken", "password: moonlight", 'password is "demo passphrase"',
+    "Authorization: Token sample_3981", "refresh token sample_3981", "password is demo_74x2"]) {
     const row = { ...job, position: `[Firmware](/invite?token=demo) ${secret} Engineer` };
     const entry = renderJob(row, { body: job.notes }), index = renderIndex([row], null);
     assert.ok(entry.startsWith(`# Firmware Engineer — ${job.company}\n`));
     assert.ok(index.includes(`[Firmware Engineer — ${job.company}]`));
-    assert.doesNotMatch(entry + index, /invite\?token|exampleToken|moonlight|passphrase|sample_3981/);
+    assert.doesNotMatch(entry + index, /invite\?token|exampleToken|moonlight|passphrase|sample_3981|demo_74x2/);
+    for (const label of ["Title", "Company", "Location"]) {
+      assert.deepEqual(readJobText(`${label}: Firmware ${secret} Engineer`), {
+        description: `${label}: Firmware Engineer`,
+      });
+    }
     t.diagnostic(JSON.stringify({ entry, index }));
   }
-  assert.deepEqual(readJobText('Title: Firmware password is "demo passphrase" Engineer'), {
-    description: "Title: Firmware Engineer",
-  });
 });
 
 test("direct Markdown fields publish link labels but not private attributes", t => {
