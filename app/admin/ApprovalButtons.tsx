@@ -11,9 +11,13 @@ export default function ApprovalButtons({ jobId, revision }: { jobId: string; re
 
 	const handleApprove = async () => {
 		setLoading("approve");
-		const result = await approveJob(jobId, revision);
-		if (!result.success) {
-			alert(result.error);
+		setError(null);
+		try {
+			const result = await approveJob(jobId, revision);
+			if (!result.success) setError(result.error || "Failed to approve job");
+		} catch {
+			// The answer can be lost after the job was approved, so this never says it was not.
+			setError("Could not confirm the approval. Try again or reload.");
 		}
 		setLoading(null);
 	};
@@ -26,33 +30,47 @@ export default function ApprovalButtons({ jobId, revision }: { jobId: string; re
 
 		setLoading("reject");
 		setError(null);
-		const result = await rejectJob(jobId, rejectionReason, revision);
-		if (result.success) {
-			setShowRejectModal(false);
-			setRejectionReason("");
-		} else {
-			setError(result.error || "Failed to reject job");
+		try {
+			const result = await rejectJob(jobId, rejectionReason, revision);
+			if (result.success) {
+				setShowRejectModal(false);
+				setRejectionReason("");
+			} else {
+				setError(result.error || "Failed to reject job");
+			}
+		} catch {
+			setError("Could not confirm the rejection. Try again or reload.");
 		}
 		setLoading(null);
 	};
 
 	return (
 		<>
-			<div className="flex gap-3">
-				<button
-					onClick={handleApprove}
-					disabled={loading !== null}
-					className="px-4 py-2 bg-secondary text-secondary-foreground rounded-full hover:bg-secondary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium"
-				>
-					{loading === "approve" ? "Approving..." : "Approve"}
-				</button>
-				<button
-					onClick={() => setShowRejectModal(true)}
-					disabled={loading !== null}
-					className="px-4 py-2 bg-destructive text-destructive-foreground rounded-full hover:bg-destructive/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium"
-				>
-					Reject
-				</button>
+			<div className="flex flex-col items-end gap-2">
+				<div className="flex gap-3">
+					<button
+						onClick={handleApprove}
+						disabled={loading !== null}
+						className="px-4 py-2 bg-secondary text-secondary-foreground rounded-full hover:bg-secondary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium"
+					>
+						{loading === "approve" ? "Approving..." : "Approve"}
+					</button>
+					<button
+						onClick={() => {
+							setError(null);
+							setShowRejectModal(true);
+						}}
+						disabled={loading !== null}
+						className="px-4 py-2 bg-destructive text-destructive-foreground rounded-full hover:bg-destructive/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium"
+					>
+						Reject
+					</button>
+				</div>
+				{error && !showRejectModal && (
+					<p role="alert" className="w-0 min-w-full text-balance text-right text-sm text-red-700 dark:text-red-300 sm:w-auto">
+						{error}
+					</p>
+				)}
 			</div>
 
 			{/* Rejection Modal */}
@@ -71,7 +89,7 @@ export default function ApprovalButtons({ jobId, revision }: { jobId: string; re
 							className="w-full px-4 py-2.5 border border-border rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-ring mb-4"
 						/>
 						{error && (
-							<div className="mb-4 p-3 bg-destructive/10 border border-destructive/20 rounded-lg text-red-700 dark:text-red-300 text-sm">
+							<div role="alert" className="mb-4 p-3 bg-destructive/10 border border-destructive/20 rounded-lg text-red-700 dark:text-red-300 text-sm">
 								{error}
 							</div>
 						)}
