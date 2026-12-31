@@ -48,7 +48,7 @@ function FilterMenu({ label, icon: Icon, facets }: { label: string; icon: Lucide
           All {name.toLowerCase()}
         </DropdownMenuCheckboxItem>
         {choices.map(({value, label, count}) => (
-          <DropdownMenuCheckboxItem key={value} className="min-h-9 cursor-pointer rounded-lg"
+          <DropdownMenuCheckboxItem key={value} className="group min-h-9 cursor-pointer rounded-lg"
             checked={selected.has(value)} onSelect={event => event.preventDefault()}
             onCheckedChange={() => {
               const next = new Set(selected);
@@ -56,7 +56,7 @@ function FilterMenu({ label, icon: Icon, facets }: { label: string; icon: Lucide
               change([...next].join(","));
             }}>
             {label}
-            {count !== undefined && <span className="ml-auto text-xs tabular-nums text-muted-foreground">{count}</span>}
+            {count !== undefined && <span className="ml-auto text-xs tabular-nums text-muted-foreground group-focus:text-accent-foreground/70 dark:group-focus:text-muted-foreground">{count}</span>}
           </DropdownMenuCheckboxItem>
         ))}
       </div>)}

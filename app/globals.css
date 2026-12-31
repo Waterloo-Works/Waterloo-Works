@@ -168,6 +168,20 @@
   }
 }
 
+/* Sonner's own light text is under 4.5:1 on its tinted toasts, and its plain dark toast is pure black.
+   The leading html outranks its rules, which it adds to the page at run time. */
+html [data-sonner-toaster][data-theme="light"] {
+  --success-text: hsl(140 100% 25%);
+  --info-text: hsl(210 92% 43%);
+  --warning-text: hsl(31 92% 35%);
+  --error-text: hsl(360 100% 43%);
+}
+html [data-sonner-toaster][data-theme="dark"] {
+  --normal-bg: hsl(var(--popover));
+  --normal-border: hsl(var(--border));
+  --normal-text: hsl(var(--popover-foreground));
+}
+
 /* Hide the global footer when the shell layout renders its own footer.
    Use general-sibling so intervening elements (e.g., toasters) don't break it. */
 .shell-layout ~ footer { display: none; }

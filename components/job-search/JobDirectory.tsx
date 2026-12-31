@@ -108,13 +108,14 @@ export function JobDirectory({ folders, selectedId, bookmarkedIds, onSelect, onC
                   aria-label={job.position + " at " + job.company} onClick={() => onSelect(job.id)}
                   className="min-w-0 flex-1 break-words rounded-xl py-2.5 pl-3 pr-1 text-left focus-visible:outline-primary">
                   <span className="block text-sm font-medium leading-snug"><Marked text={job.position} q={query} /></span>
-                  <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">
+                  <span className={"mt-1 block text-xs leading-relaxed " +
+                    (active ? "text-accent-foreground/70 dark:text-muted-foreground" : "text-muted-foreground")}>
                     {formatEmploymentType(job.employmentType)} · <Marked text={job.location} q={query} />
                     {payText(job) && ` · ${payText(job)}`}
                   </span>
                 </button>
                 <div data-tour="bookmark-button" className="mr-0.5 mt-0.5 shrink-0">
-                  <BookmarkButton jobId={job.id} initial={bookmarkedIds.has(job.id)} />
+                  <BookmarkButton jobId={job.id} initial={bookmarkedIds.has(job.id)} onAccent={active} />
                 </div>
               </li>;
             })}

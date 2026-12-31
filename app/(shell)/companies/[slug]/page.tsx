@@ -35,7 +35,7 @@ export default async function CompanyPage({ params }: Props) {
         <a className="underline" href={referred(company.website)} rel="noopener noreferrer" target="_blank">Website ↗</a>
         {company.careersUrl && <a className="underline" href={referred(company.careersUrl)} rel="noopener noreferrer" target="_blank">Careers ↗</a>}
       </div>
-      <h2 className="font-header text-2xl tracking-tight-02 mb-4">{jobs.length} open {jobs.length === 1 ? "role" : "roles"}</h2>
+      {!!jobs.length && <h2 className="font-header text-2xl tracking-tight-02 mb-4">{jobs.length} open {jobs.length === 1 ? "role" : "roles"}</h2>}
       {jobs.map(job => (
         <Link className="block py-4 border-t hover:underline" key={job.id}
           href={jobPath(job.id, company.slug)}>
@@ -43,7 +43,6 @@ export default async function CompanyPage({ params }: Props) {
           <p className="text-muted-foreground mt-2">{job.location} · {formatEmploymentType(job.employmentType)}</p>
         </Link>
       ))}
-      {!jobs.length && <p className="text-muted-foreground">No verified openings listed here yet.</p>}
     </div>
   );
 }
