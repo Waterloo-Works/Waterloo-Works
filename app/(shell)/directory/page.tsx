@@ -1,6 +1,6 @@
 import { DirectoryArt } from "@/components/CampusGoose";
 import Link from "next/link";
-import { ArrowUpRight, BadgeCheck, Search, Users } from "lucide-react";
+import { ArrowUpRight, Search, Users } from "lucide-react";
 import { prisma } from "@/utils/prisma";
 import { searchPeople, viewer } from "@/lib/directory/server";
 import { MemberSettings } from "./MemberSettings";
@@ -21,9 +21,8 @@ export default async function Directory({ searchParams }: { searchParams: Promis
 
   return <div className="mx-auto max-w-5xl px-6 py-10 sm:px-10 sm:py-16">
     <DirectoryArt className="float-right ml-3 mt-1 w-20 sm:w-28"/>
-    <p className="mb-3 inline-flex items-center gap-2 text-sm text-muted-foreground"><BadgeCheck size={17} /> Waterloo community</p>
     <h1 className="font-header text-4xl tracking-tight sm:text-5xl">People directory</h1>
-    <p className="mt-4 max-w-xl leading-relaxed text-muted-foreground">Find classmates and alumni by name, role or organization. Members verify a Waterloo inbox and a second email. Roles and affiliations are self-reported.</p>
+    <p className="mt-4 max-w-xl leading-relaxed text-muted-foreground">Roles and affiliations are self-reported.</p>
     <div className="mt-8 grid items-start gap-8 xl:grid-cols-[1fr_22rem]">
       <section className="min-w-0">
         <form action="/directory" className="flex items-center gap-3 rounded-xl border bg-card px-4 py-2">
@@ -54,8 +53,7 @@ export default async function Directory({ searchParams }: { searchParams: Promis
       </section>
       <aside className="rounded-2xl border bg-card p-6 shadow-sm">
         {id ? <MemberSettings member={member} /> : <>
-          <h2 className="font-header text-2xl">Join the directory</h2>
-          <p className="my-4 text-sm leading-relaxed text-muted-foreground">Sign in, verify both addresses and choose the details you want to share. You can hide your card at any time.</p>
+          <h2 className="font-header text-2xl mb-4">Join the directory</h2>
           <Link href="/login?next=/directory" className="block rounded-lg bg-primary py-3 text-center text-sm font-medium text-primary-foreground">Sign in to join</Link>
         </>}
       </aside>

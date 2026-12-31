@@ -63,11 +63,11 @@ test("a rejected directory email logs the send step and Cloudflare identifier wi
   assert.deepEqual(result, { ok: false, message: "Delivery failed. Check your address and try again in a minute." });
 });
 
-test("a missing mail binding logs the configuration step", async t => {
+test("a missing mail binding logs configuration but only asks the member to retry", async t => {
   world.env = {};
   const { result, logged } = await request(t);
   assert.deepEqual(logged, [[{ event: "directory_mail_failed", step: "configuration", cloudflareCode: null }]]);
-  assert.deepEqual(result, { ok: false, message: "Email delivery is not configured yet." });
+  assert.deepEqual(result, { ok: false, message: "Could not request a code. Please try again." });
 });
 
 test("a database failure before the send logs the limits step without its message", async t => {
@@ -79,12 +79,12 @@ test("a database failure before the send logs the limits step without its messag
   assert.deepEqual(result, { ok: false, message: "Could not request a code. Please try again." });
 });
 
-test("a delivered email and a rate limit refusal log nothing", async t => {
+test("delivery and rate limits log nothing, and a limited member is asked to wait", async t => {
   const delivered = await request(t);
   assert.equal(delivered.result.ok, true);
   assert.deepEqual(delivered.logged, []);
   world.charge = async () => [];
   const limited = await request(t);
-  assert.equal(limited.result.message, "Please wait before requesting another code. Repeated requests are limited.");
+  assert.equal(limited.result.message, "Please wait before requesting another code.");
   assert.deepEqual(limited.logged, []);
 });

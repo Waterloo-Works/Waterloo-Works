@@ -28,7 +28,7 @@ export async function sendProof(slot: string, address: string): Promise<Result> 
   const env = getCloudflareContext().env as { VERIFICATION_EMAIL?: Sender };
   if (!env.VERIFICATION_EMAIL) {
     logMailFailure("configuration");
-    return fail("Email delivery is not configured yet.");
+    return fail("Could not request a code. Please try again.");
   }
   const code = String(randomInt(10000000, 100000000));
   const digest = codeHash(userId, slot, email, code);
@@ -48,7 +48,7 @@ export async function sendProof(slot: string, address: string): Promise<Result> 
     });
   } catch (e) {
     if (e instanceof Error && e.message === "RATE_LIMIT")
-      return fail("Please wait before requesting another code. Repeated requests are limited.");
+      return fail("Please wait before requesting another code.");
     logMailFailure("limits", e);
     return fail("Could not request a code. Please try again.");
   }
