@@ -1,7 +1,7 @@
 "use server";
 
 import { isAuthSessionMissingError } from "@supabase/supabase-js";
-import { outOfDateText } from "@/lib/actionError";
+import { outOfDateText } from "@/lib/stalePage";
 import { feedbackMessage, maxFeedbackLength } from "@/lib/feedback/intake";
 import { saveFeedback } from "@/lib/feedback/store";
 import { createClient } from "@/utils/supabase/server";

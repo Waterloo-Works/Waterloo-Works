@@ -1,7 +1,7 @@
 import { unstable_isUnrecognizedActionError } from "next/navigation";
+import { outOfDate, outOfDateText } from "@/lib/stalePage";
 
-export const outOfDate = "This page is out of date. Reload and try again.";
-export const outOfDateText = "This page is out of date. Copy your text, then reload.";
+export { outOfDate, outOfDateText };
 
 /**
  * What to say when a call to a server action throws. A page opened before a deploy can name an action the site no
