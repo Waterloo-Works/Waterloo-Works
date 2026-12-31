@@ -228,14 +228,6 @@ export function parse(pages: string[], links: DocumentLink[] = []) {
       inferredYear ??= { year: Number(year), ids: dates?.ids ?? [id] };
   }
   if (inferredYear) add("graduationYear", inferredYear.year, ...inferredYear.ids);
-  const warnings: string[] = [];
-  if (!workHistory.length) warnings.push("No dated roles matched. Check the original experience section.");
-  if (!skills.length) warnings.push("No explicit skills list found.");
-  if (suggestions)
-    warnings.push(
-      "Skills come from work and project descriptions. Review the suggested terms before including them.",
-    );
-  if (!fields.school) warnings.push("Check the education section for a school name.");
   return {
     fields,
     evidence,
@@ -246,6 +238,5 @@ export function parse(pages: string[], links: DocumentLink[] = []) {
     skillEvidence: mentions,
     lines,
     index: buildIndex(lines),
-    warnings,
   };
 }

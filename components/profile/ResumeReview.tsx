@@ -34,12 +34,6 @@ export function ResumeReview({ preview, current, accept, discard }: Props) {
 
   return (
     <div className="space-y-5 break-words">
-      <h3 className="text-xl font-semibold tracking-tight">Review resume details</h3>
-      {review.warnings.length > 0 && (
-        <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:bg-amber-950/40 dark:text-amber-100" role="status">
-          {review.warnings.join(" ")}
-        </p>
-      )}
       <form
         className="space-y-5"
         onSubmit={(e) => {

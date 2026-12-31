@@ -9,7 +9,7 @@ self.onmessage = async ({ data }: MessageEvent<File>) => {
   } catch (error) {
     self.postMessage({
       type: "resume",
-      error: error instanceof PreviewError ? error.message : "This file could not be parsed.",
+      error: error instanceof PreviewError ? error.message : "Couldn't read this file.",
     });
   }
 };

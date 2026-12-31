@@ -114,7 +114,7 @@ export function ResumeEvidence({ review, links }: Preview) {
               {review.lines[id].text}
             </div>
           ))}
-          {ids.length > 200 && <p>Showing the first 200 matches. Narrow your search to see more.</p>}
+          {ids.length > 200 && <p>First 200 matches.</p>}
         </div>
       </details>
     </div>
