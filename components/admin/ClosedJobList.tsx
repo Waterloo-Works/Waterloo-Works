@@ -6,7 +6,7 @@ import { archiveClosedJob, dismissClosedJob } from "@/app/actions/closures";
 import { actionError } from "@/lib/actionError";
 import type { ReviewResult } from "@/lib/jobs/closureReview";
 import type { ActiveClosure } from "@/lib/jobs/closureStore";
-import { nearbyFocusTargets, restoreLostFocus } from "./closedJobFocus";
+import { nearbyFocusTargets, restoreLostFocus } from "@/lib/nearbyFocus";
 
 type ClosedJob = ActiveClosure & { checked: string };
 type Refusal = Extract<ReviewResult, { success: false }>;

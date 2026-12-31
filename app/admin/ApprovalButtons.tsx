@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
 import { approveJob, rejectJob } from "@/app/actions/jobs";
 import { actionError, outOfDateText } from "@/lib/actionError";
-import { nearbyFocusTargets, restoreLostFocus } from "@/components/admin/closedJobFocus";
+import { nearbyFocusTargets, restoreLostFocus } from "@/lib/nearbyFocus";
 
 // --destructive is too light a red in the light theme for white text to reach 4.5:1.
 const rejectColors = "bg-red-600 text-white hover:bg-red-700 dark:bg-destructive dark:text-destructive-foreground dark:hover:bg-destructive/90";

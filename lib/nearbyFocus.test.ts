@@ -1,7 +1,7 @@
 // Intent: after Dismiss or Archive, keyboard focus lands on the closest row left, or the page heading after the last one.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { nearbyFocusTargets, restoreLostFocus } from "./closedJobFocus.ts";
+import { nearbyFocusTargets, restoreLostFocus } from "./nearbyFocus.ts";
 
 const body = { name: "body" };
 
