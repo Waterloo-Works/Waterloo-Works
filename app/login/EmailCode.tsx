@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useTransition, type ReactNode } from "reac
 import { requestLoginCode, confirmLoginCode } from "@/app/actions/email-login";
 import { afterLogin } from "@/lib/auth/provision-user";
 import { useTurnstile } from "@/hooks/use-turnstile";
+import { actionError, outOfDate } from "@/lib/actionError";
 import { refusalMessage, requestAfterCheck } from "@/lib/auth/codeRequest";
 // Supabase Auth refuses another email to the same address within 60 seconds of the last one (its minimum interval).
 const RESEND_AFTER_MS = 60 * 1000;
@@ -26,7 +27,7 @@ export function EmailCode({ alternatives }: { alternatives?: ReactNode }) {
   // A complete code left in a usable field is one whose check ended without a clear answer: the 8th digit starts the
   // check, and a wrong code and Send again empty the field. The code step has no submit button and a phone's numeric
   // keypad has no Enter key, so the message's "Try again" then submits the code as shown.
-  const retry = sent && !expired && code.length === 8;
+  const retry = sent && !expired && code.length === 8 && error !== outOfDate;
 
   // Each tick lands when the shown second changes, so the step turns to expired at expiresAt itself; a fixed interval
   // could show 0:01 for up to one interval longer, after Supabase has already expired the code.
@@ -67,7 +68,7 @@ export function EmailCode({ alternatives }: { alternatives?: ReactNode }) {
         // The answer arrives after Supabase records the send, so counting from it never offers Send again too early.
         setResendAt(Date.now() + RESEND_AFTER_MS);
       } else if (outcome.result !== "sent") setError(refusalMessage(outcome.result));
-    } catch { setError("Something went wrong. Try again."); }
+    } catch (err) { setError(actionError(err, "Something went wrong. Try again.")); }
   });
   const check = (entered: string) => start(async () => {
     setError("");
@@ -80,7 +81,7 @@ export function EmailCode({ alternatives }: { alternatives?: ReactNode }) {
         setCode("");
         setError("That code didn't work.");
       } else setError("Couldn't check the code.");
-    } catch { setError("Couldn't check the code."); }
+    } catch (err) { setError(actionError(err, "Couldn't check the code.")); }
   });
   // Pasted codes often carry a space or dash, so keep the digits rather than let maxLength cut the paste short.
   const enterCode = (value: string) => {

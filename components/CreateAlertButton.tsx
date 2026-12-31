@@ -5,30 +5,33 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Switch } from "glisse";
 import { useToggleRegionAlert } from "@/hooks/useAlerts";
+import { actionError } from "@/lib/actionError";
 import { useSession } from "@/providers/SessionProvider";
 import posthog from "posthog-js";
+
+const failed = "Couldn’t update alerts. Try again.";
 
 export default function AlertControl({ region, initialActive }: { region: string; initialActive: boolean }) {
   const { user, loading } = useSession();
   const [active, setActive] = useState(initialActive);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState("");
   const { mutateAsync, isPending } = useToggleRegionAlert();
   const router = useRouter();
 
   async function toggle() {
     if (isPending) return;
-    setError(false);
+    setError("");
     try {
       const result = await mutateAsync(region);
       if (!result.success) {
         if (result.error === "Not authenticated") router.push("/login?next=/labs");
-        else setError(true);
+        else setError(failed);
         return;
       }
       setActive(Boolean(result.active));
       posthog.capture("job_alert_toggled", { region, active: result.active });
       router.refresh();
-    } catch { setError(true); }
+    } catch (err) { setError(actionError(err, failed)); }
   }
 
   if (loading) return <span className="h-11 w-16" />;
@@ -38,6 +41,6 @@ export default function AlertControl({ region, initialActive }: { region: string
       <span>{active ? "On" : "Off"}</span>
       <Switch aria-label="Job alerts" checked={active} disabled={isPending} onCheckedChange={toggle} />
     </label>
-    {error && <p role="alert" className="text-sm">Couldn’t update alerts. Try again.</p>}
+    {error && <p role="alert" className="text-sm">{error}</p>}
   </div>;
 }

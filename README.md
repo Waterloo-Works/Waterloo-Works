@@ -53,13 +53,15 @@ For up to a minute after a deploy, Cloudflare serves the old and the new version
 
 `wrangler deploy` does the copying: `build.command` in both Wrangler configs runs `scripts/storeReleaseFiles.ts` before anything is uploaded. It then reads the store back. If the store cannot be written or lacks a file, the deploy stops and the live version stays. `--dry-run` writes nothing. The token or sign-in that deploys needs edit rights on Workers KV storage.
 
+A form or button has the same problem: it calls a server action by an id that Next makes anew for each build, whatever the encryption key. So each deploy also stores the file and export name behind each id, and the Worker turns another release's id into its own (`lib/releaseActions.ts`). To keep a form on an open page working, export its action from a `"use server"` file and keep its name, file and argument count. An action written inside a component is not covered, nor is a form sent without JavaScript. When there is no match, the page says to reload and keeps what was typed (`lib/actionError.ts`).
+
 A file stays for 30 days after the last deploy that included it, so pages left open keep working too. If no deploy happens for longer than that, the next one is only half covered. A file removed from `public/` still answers for an hour after the deploy that removes it. To take it down sooner, delete it from the store:
 
 ```bash
 npx wrangler kv key delete "/path/of/the/file.png" --binding RELEASE_FILES --remote --config wrangler.jsonc
 ```
 
-Both versions have to store their files and read the store. The first deploy that adds it, and any switch to or from a version older than that, is not covered.
+Both versions have to store their files and actions and read the store. The first deploy that adds it, and any switch to or from a version older than that, is not covered.
 
 ## Job attachments
 

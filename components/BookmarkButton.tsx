@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Bookmark, BookmarkCheck } from "lucide-react";
 import { toast } from "sonner";
 import { useBookmarkedIds, useToggleBookmark } from "@/hooks/useBookmarks";
+import { actionError } from "@/lib/actionError";
 import posthog from 'posthog-js';
 
 export default function BookmarkButton({ jobId, initial }: { jobId: string; initial: boolean }) {
@@ -43,7 +44,7 @@ export default function BookmarkButton({ jobId, initial }: { jobId: string; init
         }
       } catch (e) {
         if (isInCache === undefined) setLocal(!next);
-        toast.error("Could not update bookmark");
+        toast.error(actionError(e, "Could not update bookmark"));
       }
     })();
   };

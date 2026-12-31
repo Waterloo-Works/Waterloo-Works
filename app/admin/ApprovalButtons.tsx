@@ -1,23 +1,28 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { approveJob, rejectJob } from "@/app/actions/jobs";
+import { actionError, outOfDateText } from "@/lib/actionError";
 
 export default function ApprovalButtons({ jobId, revision }: { jobId: string; revision: string }) {
 	const [loading, setLoading] = useState<"approve" | "reject" | null>(null);
 	const [showRejectModal, setShowRejectModal] = useState(false);
 	const [rejectionReason, setRejectionReason] = useState("");
 	const [error, setError] = useState<string | null>(null);
+	const router = useRouter();
 
 	const handleApprove = async () => {
 		setLoading("approve");
 		setError(null);
 		try {
 			const result = await approveJob(jobId, revision);
-			if (!result.success) setError(result.error || "Failed to approve job");
-		} catch {
+			// A page from another release gets no redrawn list with the answer.
+			if (result.success) router.refresh();
+			else setError(result.error || "Failed to approve job");
+		} catch (error) {
 			// The answer can be lost after the job was approved, so this never says it was not.
-			setError("Could not confirm the approval. Try again or reload.");
+			setError(actionError(error, "Could not confirm the approval. Try again or reload."));
 		}
 		setLoading(null);
 	};
@@ -35,11 +40,12 @@ export default function ApprovalButtons({ jobId, revision }: { jobId: string; re
 			if (result.success) {
 				setShowRejectModal(false);
 				setRejectionReason("");
+				router.refresh();
 			} else {
 				setError(result.error || "Failed to reject job");
 			}
-		} catch {
-			setError("Could not confirm the rejection. Try again or reload.");
+		} catch (error) {
+			setError(actionError(error, "Could not confirm the rejection. Try again or reload.", outOfDateText));
 		}
 		setLoading(null);
 	};

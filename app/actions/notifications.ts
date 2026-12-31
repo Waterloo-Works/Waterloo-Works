@@ -21,9 +21,8 @@ export async function listNotifications(limit = 50) {
 export async function markAllRead() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return { success: false, error: "Not authenticated" };
+  if (!user) return;
   const models = prisma as unknown as { notification?: NotificationModel };
-  if (!models.notification) return { success: true };
+  if (!models.notification) return;
   await models.notification.updateMany({ where: { userId: user.id, readAt: null }, data: { readAt: new Date() } });
-  return { success: true };
 }

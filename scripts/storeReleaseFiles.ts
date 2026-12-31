@@ -6,6 +6,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "n
 import { tmpdir } from "node:os";
 import { dirname, extname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { actionNames, storedActions } from "../lib/releaseActions.ts";
 import { builtFiles } from "../lib/releaseFiles.ts";
 
 // Seconds. The live release's files must outlast the longest gap between two deploys, or the next one finds them gone.
@@ -61,9 +62,10 @@ function isDryRun() {
   return false;
 }
 
-function releaseFiles(): Entry[] {
-  const expiration = Math.floor(Date.now() / 1000) + kept;
-  const directory = join(dirname(resolve(config)), ".open-next/assets");
+const output = join(dirname(resolve(config)), ".open-next");
+
+function releaseFiles(expiration: number): Entry[] {
+  const directory = join(output, "assets");
   return readdirSync(directory, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => {
     const file = join(entry.parentPath, entry.name);
     return {
@@ -76,12 +78,20 @@ function releaseFiles(): Entry[] {
   });
 }
 
+function releaseActions(expiration: number): Entry[] {
+  const manifest = join(output, "server-functions/default/.next/server/server-reference-manifest.json");
+  return actionNames(JSON.parse(readFileSync(manifest, "utf8"))).map(({ id, name }) => ({
+    key: storedActions + id, value: Buffer.from(name).toString("base64"), base64: true, expiration, metadata: { type: "text/plain" },
+  }));
+}
+
 /** Public files this release removed. Pages from the release before still show them, so they stay for one more hour. */
 function retiredFiles(files: Entry[], stored: Stored[]): Entry[] {
   const current = new Set(files.map(({ key }) => key));
   const expiration = Math.floor(Date.now() / 1000) + retired;
   return stored
-    .filter((file) => !file.name.startsWith(builtFiles) && !current.has(file.name) && file.expiration > expiration)
+    .filter(({ name }) => !name.startsWith(builtFiles) && !name.startsWith(storedActions) && !current.has(name))
+    .filter((file) => file.expiration > expiration)
     .map(({ name, metadata }) => ({
       key: name, value: kv("key", "get", name).toString("base64"), base64: true, expiration, metadata,
     }));
@@ -108,13 +118,15 @@ function put(entries: Entry[], folder: string) {
 
 const uploads = ["deploy", "versions upload"].includes(process.env.WRANGLER_COMMAND ?? "");
 if (uploads && !isDryRun()) {
-  const files = releaseFiles();
+  const expiration = Math.floor(Date.now() / 1000) + kept;
+  const files = releaseFiles(expiration);
+  const actions = releaseActions(expiration);
   const folder = mkdtempSync(join(tmpdir(), "release-files-"));
   try {
-    const retiring = retiredFiles(files, put(files, folder));
+    const retiring = retiredFiles(files, put([...files, ...actions], folder));
     if (retiring.length) put(retiring, folder);
   } finally {
     rmSync(folder, { recursive: true });
   }
-  console.log(`Stored ${files.length} files of this release for pages from other releases.`);
+  console.log(`Stored ${files.length} files and ${actions.length} actions of this release for pages from other releases.`);
 }

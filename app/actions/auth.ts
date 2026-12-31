@@ -62,3 +62,8 @@ export async function signOut() {
   await signOutSession(await createClient(), "local");
   redirect("/");
 }
+
+export async function signOutEverywhere() {
+  await signOutSession(await createClient(), "global");
+  redirect("/");
+}
