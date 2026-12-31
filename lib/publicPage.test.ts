@@ -20,6 +20,7 @@ before(async () => {
   await prisma.job.createMany({ data: [
     { id: "designer", company: "North", position: "Product Designer", contact: "Recruiting", location: "Toronto", postedBy: "poster", status: "APPROVED", contactUrl: "https://example.org/designer" },
     { id: "closed", company: "North", position: "Systems Engineer", contact: "Recruiting", location: "Toronto", postedBy: "poster", status: "APPROVED", contactUrl: "https://example.org/closed" },
+    { id: "typed-differently", company: " NORTH ", position: "Data Analyst", contact: "Recruiting", location: "Toronto", postedBy: "poster", status: "APPROVED" },
     { id: "same-title", company: "South", position: "Product Designer", contact: "Recruiting", location: "Toronto", postedBy: "poster", status: "APPROVED" },
     { id: "archived", company: "North", position: "Research Intern", contact: "Recruiting", location: "Toronto", postedBy: "poster", status: "ARCHIVED", archivedAt: new Date("2026-12-29T08:00:00Z") },
     { id: "pending", company: "North", position: "Writer", contact: "Recruiting", location: "Toronto", postedBy: "poster", status: "PENDING" },
@@ -44,6 +45,7 @@ test("a public job keeps its direct, company and older title addresses", async (
   assert.equal(await status("/jobs/designer/"), 204);
   assert.equal(await status("/companies/north/jobs/designer"), 204);
   assert.equal(await status("/jobs/product-designer-north-toronto"), 204);
+  assert.equal(await status("/companies/north/jobs/typed-differently"), 204);
 });
 
 test("a closed job that still has a page is not missing, and an archived job is", async () => {

@@ -8,7 +8,8 @@ import { getFaviconUrl } from "./favicon";
 import { publicJobFilter } from "./jobs/archive";
 import { paySelect, publicPay } from "./postings/pay";
 import { companyKey } from "./company";
-import { companyCard, jobCard, collectionCard, legacySlug } from "./listingBrand";
+import { companyCard, jobCard, collectionCard } from "./listingBrand";
+import { matchPosting } from "./publicPage";
 import { visibleAttachments } from "./postings/attachments";
 
 export const publicCompanies = cache(() => prisma.company.findMany({ orderBy: { name: "asc" } }));
@@ -67,16 +68,13 @@ export const jobListing = cache(async (id: string) => {
 
 export const publicPosting = cache(async (key: string, slug?: string) => {
   const [jobs, companies] = await Promise.all([publicJobs(), publicCompanies()]);
-  // Accept older title-company-location links only when unambiguous and still approved.
-  const byId = jobs.find(job => job.id === key);
-  const matches = byId ? [byId] : jobs.filter(job => legacySlug(job) === key);
-  if (matches.length !== 1) return null;
-  const source = (await approvedJobs()).find(row => row.id === matches[0].id);
+  const match = matchPosting(jobs, companies, key, slug);
+  if (!match) return null;
+  const { team } = match;
+  const source = (await approvedJobs()).find(row => row.id === match.job.id);
   if (!source) return null;
   const job = published(source);
   const nameKey = companyKey(job.company);
-  const team = companies.find(c => companyKey(c.name) === nameKey);
-  if (slug !== undefined && team?.slug !== slug) return null;
   const related = jobs.filter(j => companyKey(j.company) === nameKey && j.id !== job.id).slice(0, 5);
   const [description] = await readDescriptions([source], seed);
   return {

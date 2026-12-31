@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@prisma/client";
+import { companyKey } from "./company.ts";
 import { publicJobFilter } from "./jobs/archive.ts";
 import { legacySlug } from "./listingBrand.ts";
 
@@ -16,19 +17,27 @@ function parts(pathname: string): string[] | null {
   }
 }
 
-// Visibility matches the public pages: an approved job by id, or one unambiguous older title link, and the company
-// slug when the address includes one. A closure note does not remove a job that is still approved.
-async function jobExists(db: Listings, key: string, companySlug?: string) {
-  let job = await db.job.findFirst({ where: { id: key, ...publicJobFilter }, select: { company: true } });
-  if (!job) {
-    const jobs = await db.job.findMany({ where: publicJobFilter, select: { position: true, company: true, location: true } });
-    const matches = jobs.filter(row => legacySlug(row) === key);
-    if (matches.length !== 1) return false;
-    job = matches[0];
-  }
-  if (companySlug === undefined) return true;
-  const company = await db.company.findUnique({ where: { name: job.company }, select: { slug: true } });
-  return company?.slug === companySlug;
+type Posting = { id: string; position: string; company: string; location: string };
+
+/**
+ * Which approved job an address opens. The job page and the missing-page check share it, so neither can hide a job the
+ * other shows. Older title-company-location links work only when unambiguous.
+ */
+export function matchPosting<J extends Posting, C extends { slug: string; name: string }>(jobs: J[], companies: C[], key: string, slug?: string) {
+  const byId = jobs.find(job => job.id === key);
+  const matches = byId ? [byId] : jobs.filter(job => legacySlug(job) === key);
+  if (matches.length !== 1) return null;
+  const [job] = matches;
+  const team = companies.find(company => companyKey(company.name) === companyKey(job.company));
+  return slug !== undefined && team?.slug !== slug ? null : { job, team };
+}
+
+async function jobExists(db: Listings, key: string, slug?: string) {
+  const [jobs, companies] = await Promise.all([
+    db.job.findMany({ where: publicJobFilter, select: { id: true, position: true, company: true, location: true } }),
+    db.company.findMany({ select: { slug: true, name: true }, orderBy: { name: "asc" } }),
+  ]);
+  return matchPosting(jobs, companies, key, slug) !== null;
 }
 
 /** 204 when the address has a public page, 404 when it does not. A database error rejects instead of answering 404. */
