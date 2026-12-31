@@ -4,6 +4,11 @@ const archiveDate = new Intl.DateTimeFormat("en-US", {
   month: "short", day: "numeric", year: "numeric", timeZone: "America/Los_Angeles",
 });
 
+const checkTime = new Intl.DateTimeFormat("en-US", {
+  month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+  timeZone: "America/Los_Angeles", timeZoneName: "short",
+});
+
 export const PUBLIC_STATUS = "APPROVED";
 export const RECENT_DECISION_STATUSES = ["APPROVED", "REJECTED"] as const;
 
@@ -27,6 +32,10 @@ export function showArchivedLink(count: number) {
 
 export function formatArchiveDate(value: Date) {
   return archiveDate.format(value);
+}
+
+export function formatCheckTime(value: Date) {
+  return checkTime.format(value);
 }
 
 export function archiveLabel(value: Date) {

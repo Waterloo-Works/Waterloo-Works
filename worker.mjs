@@ -3,7 +3,26 @@
 import worker from "./.open-next/worker.js";
 export * from "./.open-next/worker.js";
 
+async function connect(connectionString) {
+  const { default: { Pool } } = await import("pg");
+  // Checks run side by side and pg allows a client one query at a time, so a pool of one queues them.
+  const pool = new Pool({ connectionString, max: 1, connectionTimeoutMillis: 10_000, query_timeout: 20_000 });
+  // pg reports a dropped idle connection as an event, and one with no listener would end the run mid-check.
+  // The next query opens another.
+  pool.on("error", () => {});
+  return {
+    query: async (text, values) => (await pool.query(text, values)).rows,
+    close: () => pool.end(),
+  };
+}
+
 export default {
+  // Only a Cloudflare Cron Trigger calls this; no web address does. README, "Closed job checks", covers the
+  // switch, the schedule and turning it off. The import waits for that call, so page requests never load it.
+  async scheduled(controller, env) {
+    const { scheduledClosureCheck } = await import("./lib/jobs/closureSchedule.ts");
+    await scheduledClosureCheck(env, controller.scheduledTime, connect);
+  },
   fetch(request, env, ctx) {
     if (request.method === "GET" && request.headers.get("rsc") === "1") {
       const pathname = new URL(request.url).pathname.replace(/\/$/, "");
