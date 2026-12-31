@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { allocationOf, checkedCodes, prefixCodes, publicCodes, publicSlotAllowed, verificationEmailsPerDay } from "./codeBudget.ts";
+import { allocationOf, checkedCodes, prefixCodes, publicCodes, publicSlotAllowed, verificationEmailsPerAccountPerDay, verificationEmailsPerDay } from "./codeBudget.ts";
 import { requesterOf } from "./requester.ts";
 import { appCheckSecret } from "./turnstile.ts";
 
@@ -32,6 +32,7 @@ test("ordinary and reserved codes together stay within the page's caps and Cloud
   assert.ok(maxRequests(24 * hour) <= 1700, "page requests per 24 hours");
   // A Cloudflare day may overlap two verification budget windows.
   assert.ok(maxRequests(24 * hour) + 2 * verificationEmailsPerDay < 2000, "Cloudflare sends per day");
+  assert.ok(verificationEmailsPerAccountPerDay < verificationEmailsPerDay);
 });
 
 // The campus Wi-Fi allocation shares a /48. Its own cap applies only below half capacity.

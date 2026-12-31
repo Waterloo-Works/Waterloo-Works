@@ -5,7 +5,8 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/utils/prisma";
 import { mailFailureLog, type MailStep } from "@/lib/auth/mailFailure";
-import { mailbox, publicCard, eligible } from "@/lib/directory/policy";
+import { mailbox, publicCard, cardRefusal, eligible } from "@/lib/directory/policy";
+import { directoryProofCharges } from "@/lib/directory/proofLimits";
 import { charge, chargeVerificationEmail, clearExpiredMailLimits, hash, viewer } from "@/lib/directory/server";
 
 type Result = { ok: boolean; message: string };
@@ -34,9 +35,8 @@ export async function sendProof(slot: string, address: string): Promise<Result> 
   const expires = new Date(Date.now() + 10 * 60_000);
   try {
     await prisma.$transaction(async tx => {
-      await charge(tx, "cooldown:" + userId + slot, 1, 60);
-      await charge(tx, "user:" + userId, 8, 3600);
-      await charge(tx, "address:" + email, 4, 3600);
+      for (const [scope, max, seconds] of directoryProofCharges(userId, slot, email))
+        await charge(tx, scope, max, seconds);
       await chargeVerificationEmail(tx);
       await tx.emailProof.deleteMany({ where: { expires: { lt: new Date() } } });
       await clearExpiredMailLimits(tx);
@@ -103,7 +103,7 @@ export async function publishCard(input: unknown): Promise<Result> {
   const userId = await viewer();
   if (!userId) return signIn;
   const card = publicCard.safeParse(input);
-  if (!card.success) return fail("Use a name without email addresses and a valid LinkedIn profile URL or leave the link blank.");
+  if (!card.success) return fail(cardRefusal(card.error));
   const row = await prisma.directoryMember.findUnique({ where: { userId } });
   if (!eligible(row) || !row) return fail("Verify both email addresses first.");
   const saved = await prisma.directoryMember.updateMany({

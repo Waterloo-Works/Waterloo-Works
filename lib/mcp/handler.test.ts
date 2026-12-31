@@ -65,6 +65,9 @@ test("lists the three read-only job tools and the feedback tool over the current
   assert.deepEqual(readOnly, {
     search_jobs: true, get_job: true, create_shortlist_link: true, submit_feedback: false,
   });
+  const feedback = body.result.tools.find((tool: { name: string }) => tool.name === "submit_feedback");
+  assert.equal(feedback.inputSchema.properties.message.minLength, 1);
+  assert.equal(feedback.inputSchema.properties.message.maxLength, 2000);
 });
 
 test("accepts the legacy MCP Streamable HTTP initialization handshake", async () => {

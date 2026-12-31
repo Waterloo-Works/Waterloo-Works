@@ -4,6 +4,8 @@ export const publicCodes = { burst: 200, refillSeconds: 90 };
 export const checkedCodes = { burst: 60, refillSeconds: 180 };
 export const prefixCodes = { burst: 60, refillSeconds: 300 };
 export const verificationEmailsPerDay = 80;
+// One directory account is charged this before the shared day, so it cannot empty that bucket.
+export const verificationEmailsPerAccountPerDay = 8;
 
 // Count the request just admitted. On a quiet site a large network can use the first
 // half of the public burst, but below half its own allowance must have room too.
