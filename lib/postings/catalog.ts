@@ -2,6 +2,7 @@ import { rankCore } from "./core";
 import { mentions } from "./keywords";
 import { prisma } from "@/utils/prisma";
 import { jobIdPattern } from "../mcp/jobLinks";
+import { atLocation } from "../search/directory";
 import { includesTerms } from "./render";
 import { paySelect, publicPay } from "./pay";
 import { readDescriptions } from "./documents";
@@ -38,11 +39,12 @@ export async function rankedPostings() {
 
 export async function searchPostings({ collection, query, company, location, employmentType, limit, offset }: JobSearchFilters) {
   const rows = await rankedPostings();
+  const place = location?.trim().toLowerCase();
   const results = rows.filter(row =>
     (!collection || row.core) &&
     (!employmentType || row.employmentType === employmentType) &&
     (!company || row.company.toLowerCase().includes(company.toLowerCase())) &&
-    (!location || row.location.toLowerCase().includes(location.toLowerCase())) &&
+    (!place || atLocation(row, place)) &&
     (!query || includesTerms(row, row.body, query))
   );
   if (collection) results.sort((a, b) => a.core!.rank - b.core!.rank);

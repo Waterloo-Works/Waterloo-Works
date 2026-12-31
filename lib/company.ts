@@ -16,6 +16,10 @@ export type CompanyDTO = {
   }[];
 };
 
+export function companyKey(name: string): string {
+  return name.trim().toLowerCase();
+}
+
 export function normalizeCompanyName(name: string): string {
   return name.trim().replace(/\s+/g, " ");
 }

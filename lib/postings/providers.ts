@@ -141,6 +141,15 @@ function ashbyPay(name: string, compensation: Row, description: string): { cash?
   return { cash: agreed(cash), equity: agreed(equity) };
 }
 
+function statedPlaces(job: Row) {
+  const places: string[] = [];
+  for (const value of [job.location, ...list(job.secondaryLocations).map(place => place.location)]) {
+    const text = plain(value);
+    if (text) places.push(text);
+  }
+  return places.join("; ") || undefined;
+}
+
 function ashby(board: string, id: string): Provider {
   const page = "https://jobs.ashbyhq.com/" + board + "/" + id;
   return {
@@ -159,7 +168,8 @@ function ashby(board: string, id: string): Provider {
       const description = descriptionMarkdown(string(job.descriptionHtml), true) || undefined;
       return {
         title: name, description, applyUrl: page,
-        location: plain(job.location),
+        // isRemote and workplaceType are flags, not places. A hybrid city must not become Remote.
+        location: statedPlaces(job),
         employmentType: employment(job.employmentType),
         ...(job.shouldDisplayCompensationOnJobPostings !== false &&
           ashbyPay(name, record(job.compensation), description ?? "")),

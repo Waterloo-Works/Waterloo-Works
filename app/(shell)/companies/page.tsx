@@ -1,5 +1,6 @@
 import { collectionCard, listingMetadata } from "@/lib/listingBrand";
 import FaviconImage from "@/components/FaviconImage";
+import { companyKey } from "@/lib/company";
 import { getFaviconUrl } from "@/lib/favicon";
 import Link from "next/link";
 import { prisma } from "@/utils/prisma";
@@ -13,8 +14,10 @@ export default async function CompaniesIndexPage() {
     prisma.company.findMany({ orderBy: { name: "asc" } }),
     prisma.job.groupBy({ by: ["company"], where: { status: "APPROVED" }, _count: true }),
   ]);
-  const totals = new Map(counts.map(row => [row.company, row._count]));
-  const profiles = companies.map(c => ({ ...c, count: totals.get(c.name) ?? 0 }))
+  // Posters type one company with different capitals and surrounding spaces.
+  const totals = new Map<string, number>();
+  for (const row of counts) totals.set(companyKey(row.company), (totals.get(companyKey(row.company)) ?? 0) + row._count);
+  const profiles = companies.map(c => ({ ...c, count: totals.get(companyKey(c.name)) ?? 0 }))
     .sort((a, b) => b.count - a.count);
 
   return (
