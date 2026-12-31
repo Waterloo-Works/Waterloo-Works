@@ -218,7 +218,8 @@ test("oversized, stalled and slow responses stop inside the limits", async () =>
 });
 
 // Processor time, because clock time also counts the wait for a busy computer. Measured against ordinary text of
-// the same length, so a slow processor lengthens both. Rescanning costs these inputs over 20 times as much.
+// the same length, so a slow processor lengthens both. Rescanning costs these inputs over 20 times as much. The
+// ordinary text needs the same word lengths too: one unbroken word costs several times its length in short words.
 function assertNoRescan(hostile: () => unknown, ordinary: () => unknown) {
   const cost = (run: () => unknown) => {
     const before = process.cpuUsage();
@@ -250,7 +251,7 @@ test("text that never closes its links or tags is read in one pass", () => {
     page(plainPage(roleBody + "<p>" + text + "</p>"), "https://example.org/jobs/firmware").description!;
   assertNoRescan(() => assert.ok(described("[a](".repeat(800_000)).length < 40_001), () => described("[a] ".repeat(800_000)));
   assertNoRescan(() => assert.equal(descriptionMarkdown("<a".repeat(80_000), true), ""),
-    () => descriptionMarkdown("a ".repeat(80_000), true));
+    () => descriptionMarkdown("aa".repeat(80_000), true));
 });
 
 test("a link keeps its label and none of its destination, brackets included", () => {
