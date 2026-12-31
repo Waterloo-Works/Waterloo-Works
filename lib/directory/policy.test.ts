@@ -65,6 +65,15 @@ test("a LinkedIn share link, regional host or accented slug is stored as a profi
   const company = publicCard.safeParse({ ...card, linkedin: "https://www.linkedin.com/company/acme" });
   assert.equal(company.success, false);
   if (!company.success) assert.equal(cardRefusal(company.error), "Use a LinkedIn profile link, or leave it blank.");
+  const mark = "https://www.linkedin.com/in/e%CC%81";
+  const accented = publicCard.safeParse({ ...card, linkedin: mark });
+  assert.equal(accented.success, true);
+  if (accented.success) assert.equal(accented.data.linkedin, mark);
+  for (const link of ["https://www.linkedin.com/in/%20", "https://www.linkedin.com/in/%ZZ", "https://www.linkedin.com/in/%2Fsecret"]) {
+    const refused = publicCard.safeParse({ ...card, linkedin: link });
+    assert.equal(refused.success, false, link);
+    if (!refused.success) assert.equal(cardRefusal(refused.error), "Use a LinkedIn profile link, or leave it blank.");
+  }
 });
 const job = { company: "Example", position: "Engineer", location: "Remote", employmentType: "FULL_TIME", applyUrl: "https://example.com/jobs/42" };
 test("submission never accepts ownership, approval or unsafe URLs", () => {

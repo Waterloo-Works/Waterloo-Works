@@ -28,9 +28,15 @@ function linkedInHost(hostname: string) {
   return null;
 }
 
-function linkedInSlug(slug: string) {
-  return slug.length > 0 && slug !== "." && slug !== ".." &&
-    /^[\p{L}\p{N}._~%-]+$/u.test(slug) && !/%2f|%5c|%00/i.test(slug);
+function linkedInSlug(segment: string) {
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(segment);
+  } catch {
+    return false;
+  }
+  return decoded.length > 0 && decoded !== "." && decoded !== ".." &&
+    /^[\p{L}\p{M}\p{N}._~-]+$/u.test(decoded);
 }
 
 // Share links keep a query string. Store the profile path only, including a regional host or an accented slug.

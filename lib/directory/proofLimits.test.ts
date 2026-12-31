@@ -55,7 +55,7 @@ registerHooks({
 });
 
 const { sendProof } = await import("../../app/actions/directory.ts");
-const { directoryAddressPerHour, directoryPairPerHour, directoryProofCharges } = await import("./proofLimits.ts");
+const { directoryAddressPerHour, directoryPairPerHour } = await import("./proofLimits.ts");
 const { verificationEmailsPerAccountPerDay, verificationEmailsPerDay } = await import("../auth/codeBudget.ts");
 
 function count(scope: string) {
@@ -73,8 +73,19 @@ test("one account stops at its own day before the shared bucket, and another acc
   const first = world.userId;
   for (let n = 1; n <= verificationEmailsPerAccountPerDay; n += 1) {
     world.now += 3601;
-    const { result } = await request(`day${n}@uwaterloo.ca`);
+    const { result, charged } = await request(`day${n}@uwaterloo.ca`);
     assert.equal(result.ok, true, `code ${n}`);
+    if (n === 1) {
+      const keys = charged.map(call => call.key);
+      const pair = digest("pair:" + first + " day1@uwaterloo.ca");
+      const address = digest("address:day1@uwaterloo.ca");
+      const day = digest("user-day:" + first);
+      const site = digest("site:verification");
+      assert.ok(keys.includes(pair) && keys.indexOf(pair) < keys.indexOf(address));
+      assert.ok(keys.includes(day) && keys.indexOf(day) < keys.indexOf(site));
+      assert.deepEqual(charged.find(call => call.key === site), { key: site, max: verificationEmailsPerDay, seconds: 86400 });
+      assert.equal(charged.find(call => call.key === pair)?.max, directoryPairPerHour);
+    }
   }
   assert.equal(count("site:verification"), verificationEmailsPerAccountPerDay);
   world.now += 3601;
@@ -116,13 +127,3 @@ test("a stranger cannot use up a chosen address, and the owner still gets a code
   assert.ok(count("address:" + address) < directoryAddressPerHour);
 });
 
-test("the charge list counts the pair before the address and the account day before the site", () => {
-  const charges = directoryProofCharges("user-1", "campus", "Person@Uwaterloo.ca");
-  const scopes = charges.map(([scope]) => scope);
-  assert.ok(scopes.indexOf("pair:user-1 person@uwaterloo.ca") < scopes.indexOf("address:person@uwaterloo.ca"));
-  assert.ok(scopes.indexOf("user-day:user-1") < scopes.indexOf("site:verification"));
-  assert.equal(charges.find(([scope]) => scope.startsWith("user-day:"))?.[1], verificationEmailsPerAccountPerDay);
-  assert.equal(charges.at(-1)?.[1], verificationEmailsPerDay);
-  assert.equal(charges.find(([scope]) => scope.startsWith("pair:"))?.[1], directoryPairPerHour);
-  assert.equal(charges.find(([scope]) => scope.startsWith("address:"))?.[1], directoryAddressPerHour);
-});

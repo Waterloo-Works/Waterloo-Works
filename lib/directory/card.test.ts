@@ -71,4 +71,8 @@ test("a regional accented profile link publishes, and a company link names the f
   assert.equal(world.writes.at(-1)?.linkedin, "https://ca.linkedin.com/in/ren%C3%A9e-c%C3%B4t%C3%A9-1a2b3c");
   const company = await publishCard({ ...card, linkedin: "https://www.linkedin.com/company/acme" });
   assert.deepEqual(company, { ok: false, message: "Use a LinkedIn profile link, or leave it blank." });
+  world.writes.length = 0;
+  const blank = await publishCard({ ...card, linkedin: "https://www.linkedin.com/in/%20" });
+  assert.deepEqual(blank, { ok: false, message: "Use a LinkedIn profile link, or leave it blank." });
+  assert.equal(world.writes.length, 0);
 });

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useActionState, useState } from "react";
-import { sendFeedback, type FeedbackState } from "@/app/actions/feedback";
+import { sendShownFeedback, type FeedbackState } from "@/app/actions/feedback";
 import { Textarea } from "@/components/ui/textarea";
 import { actionError, outOfDateText } from "@/lib/actionError";
 import { maxFeedbackLength } from "@/lib/feedback/intake";
@@ -12,7 +12,7 @@ const idle: FeedbackState = { status: "idle" };
 // An action that throws would replace the whole page, and what the person wrote, with the error screen.
 async function send(previous: FeedbackState, form: FormData): Promise<FeedbackState> {
   try {
-    return await sendFeedback(previous, form);
+    return await sendShownFeedback(previous, form);
   } catch (error) {
     return { status: "error", error: actionError(error, "Feedback could not be sent right now. Please try again later.", outOfDateText) };
   }

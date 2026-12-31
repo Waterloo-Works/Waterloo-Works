@@ -7,7 +7,7 @@ import { prisma } from "@/utils/prisma";
 import { mailFailureLog, type MailStep } from "@/lib/auth/mailFailure";
 import { mailbox, publicCard, cardRefusal, eligible } from "@/lib/directory/policy";
 import { directoryProofCharges } from "@/lib/directory/proofLimits";
-import { charge, clearExpiredMailLimits, hash, viewer } from "@/lib/directory/server";
+import { charge, chargeVerificationEmail, clearExpiredMailLimits, hash, viewer } from "@/lib/directory/server";
 
 type Result = { ok: boolean; message: string };
 type Sender = { send: (message: { from: string; to: string; subject: string; text: string }) => Promise<unknown> };
@@ -37,6 +37,7 @@ export async function sendProof(slot: string, address: string): Promise<Result> 
     await prisma.$transaction(async tx => {
       for (const [scope, max, seconds] of directoryProofCharges(userId, slot, email))
         await charge(tx, scope, max, seconds);
+      await chargeVerificationEmail(tx);
       await tx.emailProof.deleteMany({ where: { expires: { lt: new Date() } } });
       await clearExpiredMailLimits(tx);
       await tx.emailProof.upsert({

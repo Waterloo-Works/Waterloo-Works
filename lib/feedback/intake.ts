@@ -8,7 +8,7 @@ export function feedbackText(value: string) {
   return value.replace(/\r\n/g, "\n").replace(/\r/g, "\n").trim();
 }
 
-export const feedbackMessage = z.string().transform(feedbackText).pipe(z.string().min(1).max(maxFeedbackLength));
+export const feedbackMessage = z.string().overwrite(feedbackText).min(1).max(maxFeedbackLength);
 
 export type FeedbackSource = "web" | "mcp";
 
