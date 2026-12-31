@@ -51,7 +51,7 @@ function escapedText(value: string) {
   if (!line || unsafe.test(line)) return "";
   const visible = withoutCredentials(labelsOnly(line))
     .replace(/(?:https?:\/\/|mailto:|tel:|www\.)\S+/gi, "")
-    .replace(/<?[^\s<>]{1,120}\s*(?:@|\[at\]|\(at\))\s*[^\s<>]+>?|\b[a-z0-9._+-]{1,64}\s+at\s+[a-z0-9.-]+\.[a-z]{2,24}\b/gi, "");
+    .replace(/<?[^\s<>]{1,120}\s*(?:@|\[at\]|\(at\))\s*[^\s<>]+>?/gi, "");
   const s = withoutPhones(visible).replace(/\s+/g, " ").trim();
   if (!s || /@|%40|javascript:|data:text/i.test(s)) return "";
   return s.replace(/([\\\x60*[\]~|<>])/g, "\\$1")
@@ -125,11 +125,11 @@ export function markdown(input: Tree.ChildNode[] | string[], skip?: (el: Tree.El
 
 function fullMarkdown(input: Tree.ChildNode[] | string[], skip?: (el: Tree.Element) => boolean) {
   const lines: string[] = [];
-  let buffer = "", pending = "", heading = false, strong = false, bullet = 0;
+  let buffer = "", bare = false, heading = false, strong = false, bullet = 0;
   function flush() {
     const raw = buffer.trim();
     buffer = "";
-    // A blank line does not separate a label from the value on the next line.
+    // A blank line does not clear a bare label. Only the next one-word line is the value.
     if (!raw) {
       strong = false;
       heading = false;
@@ -137,8 +137,9 @@ function fullMarkdown(input: Tree.ChildNode[] | string[], skip?: (el: Tree.Eleme
       return;
     }
     const unmarked = raw.replace(/^#{1,6}\s+|^[-*•]\s+|^\*\*|\*\*$/g, "");
-    if (!pending && isCredentialLabel(decodeColon(unmarked))) {
-      pending = decodeColon(unmarked);
+    const oneWord = bare && !unmarked.includes(" ");
+    bare = false;
+    if (oneWord) {
       strong = false;
       heading = false;
       bullet = 0;
@@ -146,14 +147,8 @@ function fullMarkdown(input: Tree.ChildNode[] | string[], skip?: (el: Tree.Eleme
     }
     const title = heading || (strong && raw.length < 100) || /^#{1,6}\s+/.test(raw);
     const list = bullet || (/^[-*•]\s/.test(raw) ? 1 : 0);
-    // A sentence after a bare label is not the value. Joining it would drop its first word.
-    if (pending && unmarked.includes(" ")) {
-      const labelText = escapedText(pending);
-      if (labelText) lines.push(labelText);
-      pending = "";
-    }
-    const text = escapedText(pending ? `${pending} ${unmarked}` : unmarked);
-    pending = "";
+    const text = escapedText(unmarked);
+    if (isCredentialLabel(decodeColon(unmarked))) bare = true;
     if (text && /[\p{N}\p{L}]/u.test(text)) {
       const prefix = list ? "  ".repeat(Math.min(list - 1, 3)) + "- " : title ? "## " : "";
       const line = prefix + text;
@@ -195,8 +190,6 @@ function fullMarkdown(input: Tree.ChildNode[] | string[], skip?: (el: Tree.Eleme
     else walk(item);
   }
   flush();
-  const labelText = pending ? escapedText(pending) : "";
-  if (labelText) lines.push(labelText);
   return lines.join("\n");
 }
 

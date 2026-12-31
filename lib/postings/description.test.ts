@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import Markdown from "react-markdown";
 import { readDescriptions } from "./documents.ts";
 import { readJobText } from "./jobText.ts";
-import { descriptionMarkdown, savedDescription, structuredDescription } from "./parse.ts";
+import { cleanText, descriptionMarkdown, savedDescription, structuredDescription } from "./parse.ts";
 import { renderIndex, renderJob } from "./render.ts";
 
 const job = {
@@ -97,14 +97,21 @@ test("a password label with an encoded colon stays out of a saved description", 
   assert.match(out, /Build roads\.[\s\S]*Ship it\./);
 });
 
-test("an address written with parentheses or the word at stays out of a saved description", () => {
+test("an address written with parentheses stays out of a saved description", () => {
   const parenthetical = savedDescription("Write to ada(at)example.test about the role.");
-  const spaced = savedDescription("Write to ada at example.test about the role.");
   assert.equal(parenthetical.includes("ada(at)example.test"), false);
-  assert.equal(spaced.includes("example.test"), false);
   assert.match(parenthetical, /Write to[\s\S]*about the role\./);
-  assert.match(spaced, /Write to[\s\S]*about the role\./);
-  assert.match(savedDescription("Meet the team at headquarters. Apply at the office."), /Meet the team at headquarters\.[\s\S]*Apply at the office\./);
+});
+
+test("a job title and a skill sentence keep the word at", () => {
+  assert.equal(cleanText("Software Engineer at Cal.com"), "Software Engineer at Cal.com");
+  assert.equal(savedDescription("You are good at Next.js and Vue.js."), "You are good at Next.js and Vue.js.");
+});
+
+test("a sentence after a bare label keeps the label's list marker and blank line", () => {
+  const html = "<p>Build roads.</p><ul><li>API key:</li><li>Rotate it every month.</li></ul>";
+  assert.equal(savedDescription(html), "Build roads.\n\n- API key:\n- Rotate it every month.");
+  assert.equal(savedDescription("Build roads.\n\nPassword:\n\nCheck the final route."), "Build roads.\n\nPassword:\n\nCheck the final route.");
 });
 
 test("work eligibility, grouped salaries and dotted dates survive publication and paste", t => {
