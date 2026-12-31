@@ -217,9 +217,21 @@ test("oversized, stalled and slow responses stop inside the limits", async () =>
   finally { clearInterval(socket); }
 });
 
-test("pages built to stall the parser are refused quickly", () => {
+// Processor time, because clock time also counts the wait for a busy computer. Measured against ordinary text of
+// the same length, so a slow processor lengthens both. Rescanning costs these inputs over 20 times as much.
+function assertNoRescan(hostile: () => unknown, ordinary: () => unknown) {
+  const cost = (run: () => unknown) => {
+    const before = process.cpuUsage();
+    run();
+    const { user, system } = process.cpuUsage(before);
+    return user + system;
+  };
+  const allowed = 8 * cost(ordinary), spent = cost(hostile);
+  assert.ok(spent < allowed, `${spent} µs of processor time, over the ${allowed} µs allowed`);
+}
+
+test("pages built to stall the parser are refused before the slow work", () => {
   const attributes = Array.from({ length: 150_000 }, (_, i) => "a" + i).join(" ");
-  const started = performance.now();
   for (const body of ["<div>".repeat(19_000), "<p " + attributes + ">", "<svg><style><p " + attributes + ">", "<br>".repeat(30_000),
     Array.from({ length: 4_000 }, (_, i) => "<b id=" + i + ">").join("") + "<p>x</p>".repeat(4_000)]) {
     assert.throws(() => page(body), { reason: "too-large" });
@@ -227,14 +239,18 @@ test("pages built to stall the parser are refused quickly", () => {
   // The same limits cover a description carried inside JSON, where the page scan cannot see its tags.
   const inside = page(posting({ description: "<p " + attributes.slice(0, 150_000) + ">Role</p>" }));
   assert.equal(inside.description, undefined);
-  const links = plainPage(roleBody + "<p>" + "[a](".repeat(200_000) + "</p>");
-  assert.ok(page(links, "https://example.org/jobs/firmware").description!.length < 40_001);
-  // Text that never closes a tag, and metadata URLs too long to compare.
-  assert.equal(descriptionMarkdown("<a".repeat(80_000), true), "");
-  const long = "https://example.org/jobs/firmware" + "/".repeat(150_000) + "x";
+  // The page's own address once its slashes are trimmed, so only the length limit makes it a mismatch.
+  const long = "https://example.org/jobs/firmware" + "/".repeat(150_000);
   const linked = plainPage(roleBody).replace("<head>", "<head><link rel='canonical' href='" + long + "'>");
   assert.throws(() => page(linked, "https://example.org/jobs/firmware"), { reason: "mismatch" });
-  assert.ok(performance.now() - started < 3_000);
+});
+
+test("text that never closes its links or tags is read in one pass", () => {
+  const described = (text: string) =>
+    page(plainPage(roleBody + "<p>" + text + "</p>"), "https://example.org/jobs/firmware").description!;
+  assertNoRescan(() => assert.ok(described("[a](".repeat(800_000)).length < 40_001), () => described("[a] ".repeat(800_000)));
+  assertNoRescan(() => assert.equal(descriptionMarkdown("<a".repeat(80_000), true), ""),
+    () => descriptionMarkdown("a ".repeat(80_000), true));
 });
 
 test("a link keeps its label and none of its destination, brackets included", () => {
