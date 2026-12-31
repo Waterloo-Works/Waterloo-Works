@@ -63,6 +63,28 @@ Before deploying, apply `prisma/migrations/manual_job_archive.sql`, let it commi
 
 Deploy the reader to both sites before storing any `ARCHIVED` value. A site that does not know the status cannot read a row that uses it. `scripts/archive-closed-mecka.ts` reads a JSON check from standard input and prints an update only for a row that still matches, with every reading of that application showing Job not found. It does not connect to a database. Apply a printed statement only after both sites can read `ARCHIVED` and there is separate consent. Keep the returned `updatedAt` for that row's rollback. A mismatch is printed as a skip and changes no row.
 
+## Closed job checks
+
+Once a day the production Worker can read the application page of each approved job on Ashby and flag the ones Ashby no longer has. Flags show in Admin with **Archive** and **Dismiss**. Nothing is archived or restored on its own: Archive reads the page again first and stops if the job opens, Ashby gives no clear answer or the listing changed. Dismiss keeps the job up and stays quiet until the listing is edited.
+
+A job counts as closed only when its application page and its job page are both missing, and its employer's live Ashby board does not list it but still opens a job it does list. Ashby answers 404 with no job in the page data, and its script then writes "Job not found". An unknown employer gets the same 404, which is why the board has to agree. A job missing from the board alone is never closed, because unlisted jobs still take applications. The board is read between the two missing pages, afresh for every job, and a board that lists nothing settles nothing, so an outage does not pass for a closure. An employer's last job on Ashby is therefore never flagged. Timeouts, blocks, redirects, server errors and pages in any other shape change nothing. `lib/jobs/closureCheck.ts` holds these rules.
+
+The check is off and has no schedule. Each step to turn it on needs its own approval:
+
+1. Apply `prisma/migrations/manual_job_closure_checks.sql` once. It adds two empty tables. Admin works with or without them.
+2. Deploy production. Nothing runs yet.
+3. In `wrangler.jsonc`, set `ASHBY_CLOSURE_CHECK_ENABLED` to `"1"`, add the schedule below and deploy again. It runs at 10:17 UTC, which is 2:17 AM Pacific in winter and 3:17 AM in summer.
+
+   ```jsonc
+   "triggers": { "crons": ["17 10 * * *"] },
+   ```
+
+To turn it off, set the switch back to `"0"`, set `"crons": []` and deploy. Removing the `triggers` key leaves the old schedule running. Flags already found stay in Admin. Never add the schedule or the switch to `wrangler.preview.jsonc`: preview shares the production database, and the check refuses to run there.
+
+A run reads at most 200 jobs, four at a time, with no more than four requests of eight seconds and 2 MB each per job. It starts no new job after ten minutes, and the next day carries on where it stopped. The `JobClosureRun` row holds the last run's date and how many jobs were open, closed or uncertain. If every job is uncertain, Ashby has probably changed its pages, and `closureCheck.ts` needs an update.
+
+It costs one Worker request a day and its CPU time. On Cloudflare's Standard plan, use past the included amounts is $0.30 per million requests and $0.02 per million CPU milliseconds, and requests the Worker sends out are free. It uses no AI and no paid scraper.
+
 ## Job pay and equity
 
 Before deploying, apply `prisma/migrations/manual_job_pay.sql` once to the Supabase database used by the app, then regenerate the Prisma client. Apply it before the new code serves traffic: listing pages read the new columns. It only adds columns and checks, so the previous code keeps working against the migrated table. Existing rows are not backfilled and keep showing their `salaryMin` and `salaryMax` text.

@@ -1,9 +1,9 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { prisma } from "@/utils/prisma";
 import { createClient } from "@/utils/supabase/server";
 import { archiveUpdate, decideArchive } from "@/lib/jobs/archive";
+import { revalidateArchived } from "@/lib/jobs/revalidateArchived";
 
 export async function archiveJob(jobId: string, revision: string, evidence: unknown, confirmation: unknown) {
   if (typeof jobId !== "string" || !jobId || jobId.length > 255) return { success: false, error: "Invalid job." };
@@ -36,12 +36,6 @@ export async function archiveJob(jobId: string, revision: string, evidence: unkn
     }
     return { success: false, error: "Could not archive this job." };
   }
-  revalidatePath("/admin");
-  revalidatePath("/admin/archived");
-  revalidatePath("/my-jobs");
-  revalidatePath("/bookmarks");
-  revalidatePath("/job-search");
-  revalidatePath("/jobs");
-  revalidatePath(`/jobs/${jobId}`);
+  revalidateArchived(jobId);
   return { success: true };
 }

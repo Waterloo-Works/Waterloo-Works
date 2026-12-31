@@ -70,6 +70,7 @@ model Job {
   archiveReason   String?        @db.Text
   applications    Application[]
   attachments     JobAttachment[]
+  closures        JobClosure[]
   createdAt       DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
 
@@ -381,4 +382,30 @@ model Feedback {
   source    String
   userId    String?
   createdAt DateTime @default(now()) @db.Timestamptz(6)
+}
+
+// Created by prisma/migrations/manual_job_closure_checks.sql. lib/jobs/closureStore.ts reads and writes both with SQL,
+// because the scheduled Worker has no Prisma client.
+model JobClosure {
+  jobId            String
+  job              Job       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  listingUpdatedAt DateTime // Job.updatedAt when the application was read
+  sourceUrl        String // Job.contactUrl when the application was read
+  reason           String
+  checkedAt        DateTime
+  dismissedAt      DateTime?
+
+  @@id([jobId, listingUpdatedAt, sourceUrl])
+}
+
+model JobClosureRun {
+  id         String    @id
+  runDate    DateTime  @db.Date
+  token      String
+  leaseUntil DateTime
+  finishedAt DateTime?
+  cursor     String    @default("") // Last job id the run reached
+  open       Int       @default(0)
+  closed     Int       @default(0)
+  uncertain  Int       @default(0)
 }
