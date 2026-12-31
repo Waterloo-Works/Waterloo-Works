@@ -1,5 +1,6 @@
 import { systemEvidence, type CorePick } from "./core.ts";
-import { cleanText } from "./parse.ts";
+import { fold } from "./jobFacts.ts";
+import { cleanText, cleanTitle, unescapeText } from "./parse.ts";
 import { payText, type Pay } from "./pay.ts";
 import { production, markdownUrl } from "./links.ts";
 import { formatEmploymentType } from "../formatEmploymentType.ts";
@@ -12,16 +13,15 @@ export type PublicJob = {
 } & Pay;
 type Description = { body: string; fetched?: string; source?: string };
 import { startsWord } from "../search/words.ts";
-const normal = (s: string) => s.normalize("NFKC").toLowerCase().replace(/\s+/gu, " ").trim();
 
 export function includesTerms(row: PublicJob, body: string, query: string) {
-  const text = normal([row.position, row.company, row.location, ...row.tags, row.employmentType.replaceAll("_", " "),
-    body.replace(/\\([\\\x60*[\]~|])/g, "$1")].join(" "));
-  return normal(query).split(" ").every(term => startsWord(text, term));
+  const text = fold([row.position, row.company, row.location, ...row.tags, row.employmentType.replaceAll("_", " "),
+    unescapeText(body)].join(" "));
+  return fold(query).split(" ").every(term => startsWord(text, term));
 }
 
 export function renderJob(job: PublicJob, doc: Description) {
-  const title = cleanText(job.position);
+  const title = cleanTitle(job.position);
   const company = cleanText(job.company);
   if (!jobIdPattern.test(job.id) || !company || !title) return "";
   const core = systemEvidence(job, doc.body);
@@ -51,7 +51,7 @@ export function renderIndex(jobs: (PublicJob & {core?: CorePick})[], next: strin
   if (!jobs.length) lines.push("No matching listings.");
   for (const j of jobs) {
     if (!jobIdPattern.test(j.id)) continue;
-    const label = [cleanText(j.position), cleanText(j.company)].filter(Boolean).join(" — ");
+    const label = [cleanTitle(j.position), cleanText(j.company)].filter(Boolean).join(" — ");
     const details = [cleanText(j.location), cleanText(formatEmploymentType(j.employmentType)), ...j.tags.map(cleanText)];
     const link = "[" + label + "](" + markdownUrl(j.id) + ")";
     if (curated && j.core) lines.push("## " + j.core.rank + ". " + link, details.filter(Boolean).join(" · "), j.core.reason);

@@ -7,6 +7,7 @@ import {
 import { checkLink } from "./jobLink.ts";
 import { descriptionMarkdown, parses, unescapeText } from "./parse.ts";
 import { readAmount, readPercent } from "./pay.ts";
+import { normalizePosting } from "./postingText.ts";
 
 const labels = {
   title: "(?:job )?title|position|role",
@@ -79,16 +80,17 @@ export function readJobText(text: string): Suggestion {
   if (saysClosed(text)) throw new ImportError("closed");
   if (!parses(text)) throw new ImportError("unreadable");
   const lines = text.split(/\r?\n/).map(line =>
-    line.normalize("NFKC").replace(/\p{Cf}/gu, "").replace(/^[\s*•#-]+/, "").replace(/\*\*/g, "").trim());
+    normalizePosting(line).replace(/^[\s*•#-]+/, "").replace(/\*\*/g, "").trim());
   const used = new Set<number>();
   function field<T>(label: string, read: (value: string) => T | undefined) {
     const found = lines.flatMap((line, at) => {
       const value = labeled(line, label);
       const got = value ? read(value) : undefined;
-      if (got !== undefined) used.add(at);
-      return got === undefined ? [] : [got];
+      return got === undefined ? [] : [{ at, got }];
     });
-    return only(found);
+    const answer = only(found.map(({ got }) => got));
+    if (answer !== undefined) found.forEach(({ at }) => used.add(at));
+    return answer;
   }
   const link = (value: string) => checkLink(value)?.href;
   const job: Suggestion = {

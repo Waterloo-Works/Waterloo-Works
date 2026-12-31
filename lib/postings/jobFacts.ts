@@ -1,3 +1,5 @@
+import { normalizePosting, withoutPhones } from "./postingText.ts";
+
 // Suggestions for the posting form. A field is present only when the source states it unambiguously.
 export type Cash = { min?: string; max?: string; currency: "CAD" | "USD"; period: "HOUR" | "YEAR" };
 export type Equity = { offered: true; minPct?: string; maxPct?: string };
@@ -21,9 +23,9 @@ export class ImportError extends Error {
 }
 
 const unsafeText = /[<>]|https?:\/\/|www\.|javascript:|data:text|\S@\S+\.\S|\b(?:ignore (?:all |any )?(?:previous|prior|above) instructions)\b/i;
-// Phone numbers, and addresses spelled to dodge the plain form.
-const contact = /(?:\+?\d[\s().-]{0,3}){10,15}|[\w.+-]{1,64}(?:@| ?[[({] ?at ?[\])}] ?)[\w-]{1,64}(?:\.[\w-]{1,64}){0,8}?(?:\.| ?[[({] ?dot ?[\])}] ?| dot )[a-z]{2,}(?:\.[a-z]{2,8}){0,3}|[\w.+-]{1,64} at [\w-]{1,64} dot [a-z]{2,}/gi;
-export const withoutContact = (text: string) => text.replace(contact, "");
+// Includes addresses spelled to dodge the plain form.
+const email = /[\w.+-]{1,64}(?:@| ?[[({] ?at ?[\])}] ?)[\w-]{1,64}(?:\.[\w-]{1,64}){0,8}?(?:\.| ?[[({] ?dot ?[\])}] ?| dot )[a-z]{2,}(?:\.[a-z]{2,8}){0,3}|[\w.+-]{1,64} at [\w-]{1,64} dot [a-z]{2,}/gi;
+export const withoutContact = (text: string) => withoutPhones(text).replace(email, "");
 
 // "Open until the position is filled" is the usual way to say a role is open, so a condition before the notice voids it.
 const closedNotice = new RegExp([
@@ -41,12 +43,12 @@ export const saysClosed = (text: string) => closedNotice.test(fold(text.replace(
 
 export function plain(value: unknown, max = 200) {
   if (typeof value !== "string" || value.length > max * 4) return;
-  const text = value.normalize("NFKC").replace(/\p{Cf}/gu, "").replace(/[\s\p{Cc}]+/gu, " ").trim();
+  const text = normalizePosting(value).replace(/[\s\p{Cc}]+/gu, " ").trim();
   if (text && text.length <= max && !unsafeText.test(text) && withoutContact(text) === text) return text;
 }
 
 export const sameWords = (a: string, b: string) => fold(a) === fold(b);
-export const fold = (s: string) => s.normalize("NFKC").replace(/\p{Cf}/gu, "").toLowerCase().replace(/\s+/gu, " ").trim();
+export const fold = (s: string) => normalizePosting(s).toLowerCase().replace(/\s+/gu, " ").trim();
 
 export function employment(value: unknown): EmploymentType | undefined {
   const found = new Set<EmploymentType>();
