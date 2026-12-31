@@ -1,10 +1,11 @@
 import { z } from "zod";
+import { usableApplicationLink } from "./applicationLink.ts";
 import { exampleLeft } from "./examplePosting.ts";
 import { groupAmount, ordered, readAmount, readPercent, type Cash, type Equity } from "./pay.ts";
 
 const link = z.string().trim().max(2048).transform(value => value || null);
 export const website = link.refine(value => !value || z.url({ protocol: /^https?$/ }).safeParse(value).success);
-export const applyLink = link.refine(value => !value || z.url({ protocol: /^(https?|mailto)$/ }).safeParse(value).success);
+export const applyLink = link.refine(value => !value || usableApplicationLink(value));
 
 export type JobValues = Partial<Record<
   "company" | "companyUrl" | "position" | "location" | "employmentType" | "contact" | "contactUrl" |
