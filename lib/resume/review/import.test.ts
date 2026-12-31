@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { PGlite } from "@electric-sql/pglite";
 import { strToU8, zipSync } from "fflate";
 import { draftLine, draftList, draftSummary, draftUrl } from "../../profile/draftText.ts";
 import { profileFields } from "../../profile/profileFields.ts";
@@ -38,6 +39,7 @@ test("an open enrollment has no graduation year unless the resume gives one", ()
     assert.ok(year);
     assert.equal(year.value, "2027");
     assert.equal(year.checked, true);
+    assert.equal(selectedChanges([year], [], draft).graduationYear, 2027);
     assert.deepEqual(year.evidence.map((id) => review.lines[id].text), [label]);
   }
   assert.equal(parse([`${entry} (Expected 2027)`]).fields.graduationYear, 2027);
@@ -253,13 +255,20 @@ Computer Science, MS in AI`]);
 });
 
 // A PDF glyph can map to NUL, which PostgreSQL cannot store in a text field.
-test("the selected draft and its source lines contain no file controls", () => {
+test("cleaned school and skills survive a PostgreSQL write after selection", async (t) => {
   const review = parse(["Edu\u0000cation\nNorth\u0000lake University\nSkills: Py\u0000thon, G\u001fit"]);
   const skills = review.fields.skills;
   assert.ok(Array.isArray(skills));
-  const patch = selectedChanges(proposals(review, draft), skills, draft);
-  assert.deepEqual(profileFields.parse(patch), { school: "Northlake University", skills: ["Python", "Git"] });
+  const fields = profileFields.parse(selectedChanges(proposals(review, draft), skills, draft));
+  const expected = { school: "Northlake University", skills: ["Python", "Git"] };
+  assert.deepEqual(fields, expected);
   assert.deepEqual(search(review.index, "Northlake"), [1]);
+  const db = new PGlite();
+  t.after(() => db.close());
+  await db.exec("CREATE TEMP TABLE imported (school text, skills text[])");
+  await db.query("INSERT INTO imported VALUES ($1, $2)", [fields.school, fields.skills]);
+  const saved = await db.query("SELECT school, skills FROM imported");
+  assert.deepEqual(saved.rows, [expected]);
 });
 
 test("legacy draft text passes the shared save schema without losing work history breaks", () => {
