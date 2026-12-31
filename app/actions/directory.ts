@@ -4,6 +4,7 @@ import { randomInt } from "node:crypto";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/utils/prisma";
+import { mailFailureLog, type MailStep } from "@/lib/auth/mailFailure";
 import { mailbox, publicCard, eligible } from "@/lib/directory/policy";
 import { charge, chargeVerificationEmail, clearExpiredMailLimits, hash, viewer } from "@/lib/directory/server";
 
@@ -11,6 +12,8 @@ type Result = { ok: boolean; message: string };
 type Sender = { send: (message: { from: string; to: string; subject: string; text: string }) => Promise<unknown> };
 const fail = (message: string): Result => ({ ok: false, message });
 const done = (message: string): Result => ({ ok: true, message });
+const logMailFailure = (step: MailStep, error?: unknown) =>
+  console.error(mailFailureLog(step, error, "directory_mail_failed"));
 const signIn = fail("Sign in to manage your directory card.");
 const codeHash = (id: string, slot: string, address: string, code: string) =>
   hash(JSON.stringify([id, slot, address, code]));
@@ -22,7 +25,10 @@ export async function sendProof(slot: string, address: string): Promise<Result> 
   if (!parsed.success) return fail(slot === "campus" ? "Enter a Waterloo email address." : "Use a non-Waterloo email address.");
   const email = parsed.data.address;
   const env = getCloudflareContext().env as { VERIFICATION_EMAIL?: Sender };
-  if (!env.VERIFICATION_EMAIL) return fail("Email delivery is not configured yet.");
+  if (!env.VERIFICATION_EMAIL) {
+    logMailFailure("configuration");
+    return fail("Email delivery is not configured yet.");
+  }
   const code = String(randomInt(10000000, 100000000));
   const digest = codeHash(userId, slot, email, code);
   const expires = new Date(Date.now() + 10 * 60_000);
@@ -41,9 +47,10 @@ export async function sendProof(slot: string, address: string): Promise<Result> 
       });
     });
   } catch (e) {
-    return fail(e instanceof Error && e.message === "RATE_LIMIT"
-      ? "Please wait before requesting another code. Repeated requests are limited."
-      : "Could not request a code. Please try again.");
+    if (e instanceof Error && e.message === "RATE_LIMIT")
+      return fail("Please wait before requesting another code. Repeated requests are limited.");
+    logMailFailure("limits", e);
+    return fail("Could not request a code. Please try again.");
   }
 
   try {
@@ -53,7 +60,9 @@ export async function sendProof(slot: string, address: string): Promise<Result> 
         ". It expires in 10 minutes. Enter it only on waterloo.app/directory. If you did not request a code, ignore this message.",
     });
     return done("Check your inbox for an eight-digit code. It expires in 10 minutes.");
-  } catch {
+  } catch (e) {
+    // Log before the cleanup: if the database fails too, the send failure is still recorded.
+    logMailFailure("send", e);
     await prisma.emailProof.deleteMany({ where: { userId, slot, digest } });
     return fail("Delivery failed. Check your address and try again in a minute.");
   }
