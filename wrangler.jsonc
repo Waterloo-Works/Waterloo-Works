@@ -27,6 +27,10 @@
     "directory": ".open-next/assets",
     "binding": "ASSETS"
   },
+  // Every deploy first copies its files here, so the old and new versions can both serve them while Cloudflare
+  // switches over. README, "Files during a deploy".
+  "build": { "command": "node --experimental-strip-types scripts/storeReleaseFiles.ts wrangler.jsonc" },
+  "kv_namespaces": [{ "binding": "RELEASE_FILES", "id": "waterloo-works-release-files" }],
   "send_email": [{
     "name": "VERIFICATION_EMAIL",
     "allowed_sender_addresses": ["directory@verify.waterloo.app", "login@verify.waterloo.app"]

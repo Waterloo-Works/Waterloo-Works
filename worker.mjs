@@ -1,6 +1,7 @@
 // Next removes RSC and _rsc before our middleware runs. Preserve the requested
 // representation so a router refresh with Accept: */* never gets a text guide.
 import worker from "./.open-next/worker.js";
+import { withStoredFiles } from "./lib/releaseFiles.ts";
 export * from "./.open-next/worker.js";
 
 async function connect(connectionString) {
@@ -32,6 +33,6 @@ export default {
         request = new Request(request, { headers });
       }
     }
-    return worker.fetch(request, env, ctx);
+    return withStoredFiles(request, env.RELEASE_FILES, () => worker.fetch(request, env, ctx));
   },
 };

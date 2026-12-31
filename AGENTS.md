@@ -25,6 +25,7 @@ Example: `pnpm dev` then open http://localhost:3000.
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY` is a Workers Builds build secret. Change public build settings in `scripts/build-preview.sh`, build settings in the Cloudflare dashboard (Worker → Settings → Build).
 - Each deploy's asset URLs carry `dpl=<commit SHA>` (`next.config.ts` reads `WATERLOO_RELEASE`, then `WORKERS_CI_COMMIT_SHA`), so you can check which commit preview.waterloo.app serves. Deploy-hook and manual builds pass the branch name in `WORKERS_CI_COMMIT_SHA`, so `scripts/build-preview.sh` then sets `WATERLOO_RELEASE` from `git rev-parse HEAD`.
 - Production (`waterloo-works`, `wrangler.jsonc`) is not connected and is deployed by hand.
+- Every `wrangler deploy`, preview or production, first copies the release's files to its `RELEASE_FILES` store, so pages keep loading while Cloudflare switches versions. Keep `build.command` in both Wrangler configs. README, "Files during a deploy", has the details.
 
 ## Coding Style & Naming Conventions
 - Always use TypeScript (no `.js` files); 2‑space indentation; prefer named exports.
