@@ -10,6 +10,14 @@ import { requesterOf } from "@/lib/auth/requester";
 import { createSignInClient } from "@/lib/auth/signInClient";
 import { appCheckSecret, tokenPasses } from "@/lib/auth/turnstile";
 import { prisma } from "@/utils/prisma";
+import { readSupabasePublicEnv } from "@/utils/supabase/env";
+
+// Only explicit pre-send rejections qualify. A generic 429 or a lost response may follow a send.
+const refusedBeforeSend = new Set([
+  "over_email_send_rate_limit", "over_request_rate_limit", "captcha_failed", "email_provider_disabled",
+  "signup_disabled", "otp_disabled", "email_address_invalid", "email_address_not_authorized",
+  "user_banned", "validation_failed", "provider_disabled",
+]);
 
 async function currentRequester() {
   return requesterOf((await headers()).get("cf-connecting-ip"));
@@ -18,6 +26,7 @@ async function currentRequester() {
 export async function requestLoginCode(address: string, captchaToken: string | undefined): Promise<"sent" | "limited" | "failed"> {
   const parsed = z.string().trim().email().max(254).safeParse(address);
   if (!parsed.success || !z.string().min(1).max(2048).optional().safeParse(captchaToken).success) return "failed";
+  if (!readSupabasePublicEnv()) return "failed";
   const requester = await currentRequester();
   const checkSecret = appCheckSecret(process.env);
   // Before any charge, so a request without a solved check uses up nobody's limit, here or at Supabase Auth.
@@ -47,8 +56,7 @@ export async function requestLoginCode(address: string, captchaToken: string | u
   const client = await createSignInClient(requester, checked ? "secret" : "public");
   const { error } = await client.auth.signInWithOtp({ email: parsed.data, options: { captchaToken } });
   if (!error) return "sent";
-  // A generic 429 or a lost response does not tell us whether the mail hook already sent a code.
-  if (error.code === "over_email_send_rate_limit" || error.code === "over_request_rate_limit" || error.code === "captcha_failed") {
+  if (error.code && refusedBeforeSend.has(error.code)) {
     await prisma.$transaction(tx => refundCodeRequest(tx, receipt));
   }
   return error.status === 429 ? "limited" : "failed";

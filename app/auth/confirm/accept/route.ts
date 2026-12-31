@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
-import { isAuthSessionMissingError } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
 import { saveAccount } from "@/lib/auth/account";
+import { confirmationAccount } from "@/lib/auth/confirmationAccount";
 import { confirmation } from "@/lib/auth/emailLink";
 import { afterLogin } from "@/lib/auth/provision-user";
 import { PUBLIC_APP_URL } from "@/lib/config";
@@ -9,7 +9,7 @@ import { authCookieOptions, readSupabasePublicEnv } from "@/utils/supabase/env";
 import { visitorAuth } from "@/utils/supabase/visitorAuth";
 
 function failure(reason = "Email confirmation failed") {
-  const url = new URL("/auth/error", PUBLIC_APP_URL);
+  const url = new URL("/auth/error#retry", PUBLIC_APP_URL);
   url.searchParams.set("error", reason);
   return NextResponse.redirect(url, 303);
 }
@@ -36,9 +36,9 @@ export async function POST(request: NextRequest) {
       setAll: list => list.forEach(({ name, value, options }) => success.cookies.set(name, value, options)),
     }),
   });
-  const prior = await client.auth.getUser();
-  if (prior.error && !isAuthSessionMissingError(prior.error)) return failure();
-  if ((prior.data.user ? prior.data.user.email : "") !== current) return failure();
+  const prior = await confirmationAccount(client, env.url, request.cookies.getAll());
+  if (prior === null) return failure("Session unavailable");
+  if (prior !== current) return failure();
 
   const { data, error } = await client.auth.verifyOtp({ type, token_hash });
   if (error || !data.session || !data.user) return failure();

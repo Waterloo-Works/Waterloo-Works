@@ -41,8 +41,8 @@ export async function charge(tx: Prisma.TransactionClient, scope: string, max: n
     INSERT INTO public."MailLimit" AS b (bucket, count, expires)
     VALUES (${key}, 1, now() + ${seconds}::integer * interval '1 second')
     ON CONFLICT (bucket) DO UPDATE SET
-      count = CASE WHEN b.expires <= now() THEN 1 ELSE b.count + 1 END,
-      expires = CASE WHEN b.expires <= now() THEN excluded.expires ELSE b.expires END
+      count = CASE WHEN b.count = 0 OR b.expires <= now() THEN 1 ELSE b.count + 1 END,
+      expires = CASE WHEN b.count = 0 OR b.expires <= now() THEN excluded.expires ELSE b.expires END
     WHERE b.expires <= now() OR b.count < ${max} RETURNING expires::text`;
   if (!rows.length) throw new Error("RATE_LIMIT");
   return { key, expires: rows[0].expires };

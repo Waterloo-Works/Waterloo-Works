@@ -8,6 +8,7 @@ import { PGlite } from "@electric-sql/pglite";
 const db = new PGlite();
 const world = {
   error: null as { status: number; code?: string } | null,
+  configured: true,
   requests: 0,
   save: true,
   prisma: {
@@ -25,6 +26,7 @@ const standIns: Record<string, string> = {
   "server-only": "",
   "next/headers": `export const headers = () => new Headers({ "cf-connecting-ip": "203.0.113.9" });`,
   "@/utils/prisma": `export const prisma = globalThis.codeWorld.prisma;`,
+  "@/utils/supabase/env": `export const readSupabasePublicEnv = () => globalThis.codeWorld.configured ? {} : null;`,
   "@/utils/supabase/server": `export const createClient = () => {};`,
   "@/lib/auth/account": `export const saveOrSignOut = () => globalThis.codeWorld.save;`,
   "@/lib/auth/signInClient": `export const createSignInClient = () => ({ auth: {
@@ -51,7 +53,7 @@ const requester = "203.0.113.9";
 const address = "person@example.org";
 const ask = () => requestLoginCode(address, undefined);
 const count = async (key: string) => (await db.query<{ count: number }>(
-  `SELECT count FROM "MailLimit" WHERE bucket = $1`, [hash(key)],
+  `SELECT sum(count)::int AS count FROM "MailLimit" WHERE bucket LIKE $1`, [hash(key) + "%"],
 )).rows[0]?.count ?? 0;
 const pair = `code-pair:${requester} ${address}`;
 
@@ -62,6 +64,7 @@ test.beforeEach(async () => {
   await db.exec(`TRUNCATE "MailLimit"`);
   world.error = null;
   world.requests = 0;
+  world.configured = true;
 });
 test.after(() => db.close());
 
@@ -83,12 +86,56 @@ test("one send and two early refusals leave two sends but no extra mail passes",
 });
 
 test("an explicit refusal before any mail leaves no personal charge or usable pass", async () => {
-  for (const code of ["over_email_send_rate_limit", "over_request_rate_limit", "captcha_failed"]) {
-    world.error = { status: code === "captcha_failed" ? 400 : 429, code };
+  const refusals = ["over_email_send_rate_limit", "over_request_rate_limit", "captcha_failed", "email_provider_disabled",
+    "signup_disabled", "otp_disabled", "email_address_invalid", "email_address_not_authorized", "user_banned",
+    "validation_failed", "provider_disabled"];
+  for (const code of refusals) {
+    world.error = { status: code.startsWith("over_") ? 429 : 400, code };
     await ask();
     for (const key of [pair, "code-to:" + address, "pass:" + address]) assert.equal(await count(key), 0);
   }
-  assert.equal(await count("code-ip:" + requester), 3);
+  assert.equal(await count("code-ip:" + requester), refusals.length);
+});
+
+test("missing configuration refuses before admission", async () => {
+  world.configured = false;
+  assert.equal(await ask(), "failed");
+  assert.equal(world.requests, 0);
+  assert.equal((await db.query(`SELECT * FROM "MailLimit"`)).rows.length, 0);
+});
+
+const admit = () => world.prisma.$transaction(tx => chargeCodeRequest(tx, requester, address, "public"));
+const redeem = () => world.prisma.$transaction(tx => redeemPass(tx, address));
+
+test("a spent pass cannot refund a send or withdraw a later pass", async () => {
+  const receipt = await admit();
+  assert.equal(await redeem(), true);
+  await admit();
+  await world.prisma.$transaction(tx => refundCodeRequest(tx, receipt));
+  assert.equal(await count(pair), 2);
+  assert.equal(await count("code-to:" + address), 2);
+  assert.equal(await redeem(), true);
+  assert.equal(await redeem(), false);
+});
+
+test("retiring one unused pass after another admission credits it only once", async () => {
+  const receipt = await admit();
+  await admit();
+  for (let i = 0; i < 2; i++) await world.prisma.$transaction(tx => refundCodeRequest(tx, receipt));
+  assert.equal(await count(pair), 1);
+  assert.equal(await count("code-to:" + address), 1);
+  assert.equal(await redeem(), true);
+  assert.equal(await redeem(), false);
+});
+
+test("a zero count starts a full hour even when the refund timestamp is later than the admission's clock", async () => {
+  const receipt = await admit();
+  await world.prisma.$transaction(tx => refundCodeRequest(tx, receipt));
+  await db.exec(`UPDATE "MailLimit" SET expires = now() + interval '1 minute' WHERE count = 0`);
+  await admit();
+  const fresh = await db.query(`SELECT count FROM "MailLimit" WHERE bucket IN ($1, $2) AND expires > now() + interval '59 minutes'`,
+    [hash(pair), hash("code-to:" + address)]);
+  assert.deepEqual(fresh.rows, [{ count: 1 }, { count: 1 }]);
 });
 
 test("a generic limit and an uncertain send both retain their reservations", async () => {
@@ -104,7 +151,7 @@ test("a delayed refusal from the reserve cannot change the next hour", async () 
   const receipt = await world.prisma.$transaction(tx => chargeCodeRequest(tx, requester, address, "checked"));
   await db.exec(`UPDATE "MailLimit" SET expires = now() - interval '1 second'`);
   assert.equal(await ask(), "sent");
-  await world.prisma.$transaction(tx => refundCodeRequest(tx, { ...receipt, passExpires: "2000-01-01 00:00:00+00" }));
+  await world.prisma.$transaction(tx => refundCodeRequest(tx, receipt));
   for (const key of [pair, "code-to:" + address, "pass:" + address]) assert.equal(await count(key), 1);
 });
 

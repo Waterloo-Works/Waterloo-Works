@@ -25,6 +25,11 @@ loaded["@/lib/auth/account"] = {
 };
 const { POST } = load<typeof import("@/app/auth/confirm/accept/route")>("@/app/auth/confirm/accept/route");
 
+test("a legacy Google start stops at login before authorization", () => {
+  const { GET } = load<typeof import("@/app/api/auth/google/start/route")>("@/app/api/auth/google/start/route");
+  assert.equal(GET().headers.get("location"), site + "/login");
+});
+
 const session = (address: string) => ({
   access_token: "fixture-access", refresh_token: "fixture-refresh", token_type: "bearer",
   expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600,
@@ -46,8 +51,10 @@ function setup(t: TestContext) {
   });
 }
 
-function submit(changes: Record<string, string> = {}, origin: string | null = site) {
-  const headers = new Headers({ cookie: authCookieName(auth) + "=base64-" + Buffer.from(JSON.stringify(session(current))).toString("base64url") });
+const signedIn = authCookieName(auth) + "=base64-" + Buffer.from(JSON.stringify(session(current))).toString("base64url");
+
+function submit(changes: Record<string, string> = {}, origin: string | null = site, cookie = signedIn) {
+  const headers = new Headers({ cookie });
   if (origin) headers.set("origin", origin);
   const body = new URLSearchParams({ type: "invite", token_hash: "invite-hash", current, email, next: "/profile", ...changes });
   return POST(new NextRequest(site + "/auth/confirm/accept", { method: "POST", headers, body }));
@@ -71,6 +78,21 @@ test("only a same-origin form for the current account can spend the link", async
     assert.match(reply.headers.get("location")!, /\/auth\/error/);
   }
   assert.deepEqual(calls, ["/auth/v1/user", "/auth/v1/user"]);
+});
+
+test("a hidden session is not a signed-out form, including when the session is split into chunks", async t => {
+  setup(t);
+  for (const suffix of ["=", ".0=; " + authCookieName(auth) + ".1="]) {
+    const reply = await submit({ current: "" }, site, authCookieName(auth) + suffix);
+    const location = new URL(reply.headers.get("location")!);
+    assert.equal(location.pathname, "/auth/error");
+    assert.equal(location.hash, "#retry");
+    assert.equal(reply.cookies.getAll().length, 0);
+  }
+  assert.deepEqual(calls, []);
+  const signedOut = await submit({ current: "" }, site, authCookieName(auth) + "-code-verifier=verifier");
+  assert.equal(signedOut.headers.get("location"), site + "/profile");
+  assert.deepEqual(calls, ["/auth/v1/verify", "save " + email]);
 });
 
 test("an address mismatch, a dead link and a failed save leave the prior cookies alone", async t => {
