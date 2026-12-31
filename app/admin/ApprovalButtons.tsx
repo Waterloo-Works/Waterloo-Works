@@ -32,6 +32,12 @@ export default function ApprovalButtons({ jobId, revision }: { jobId: string; re
 		nearbyHeadings.current = [...headings.slice(own + 1), ...headings.slice(0, own).reverse()];
 	};
 
+	// This job stays listed, so it must not move the focus when a later decision redraws the list.
+	const showFailure = (message: string) => {
+		nearbyHeadings.current = [];
+		setError(message);
+	};
+
 	const toggleRejectModal = (open: boolean) => {
 		// A rejection already sent answers in this dialog, so Escape waits for it.
 		if (loading !== null) return;
@@ -48,10 +54,10 @@ export default function ApprovalButtons({ jobId, revision }: { jobId: string; re
 			const result = await approveJob(jobId, revision);
 			// A page from another release gets no redrawn list with the answer.
 			if (result.success) router.refresh();
-			else setError(result.error || "Failed to approve job");
+			else showFailure(result.error || "Failed to approve job");
 		} catch (error) {
 			// The answer can be lost after the job was approved, so this never says it was not.
-			setError(actionError(error, "Could not confirm the approval. Try again or reload."));
+			showFailure(actionError(error, "Could not confirm the approval. Try again or reload."));
 		}
 		setLoading(null);
 	};
@@ -73,10 +79,10 @@ export default function ApprovalButtons({ jobId, revision }: { jobId: string; re
 				setRejectionReason("");
 				router.refresh();
 			} else {
-				setError(result.error || "Failed to reject job");
+				showFailure(result.error || "Failed to reject job");
 			}
 		} catch (error) {
-			setError(actionError(error, "Could not confirm the rejection. Try again or reload.", outOfDateText));
+			showFailure(actionError(error, "Could not confirm the rejection. Try again or reload.", outOfDateText));
 		}
 		setLoading(null);
 	};
