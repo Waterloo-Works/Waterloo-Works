@@ -117,10 +117,12 @@ test("My submissions opens separately from the posting form", async () => {
   const link = html.match(/<a [^>]*href="\/my-jobs"[^>]*>[\s\S]*?<\/a>/)?.[0] ?? "";
   assert.match(link, /target="_blank"/);
   assert.match(link, />My submissions</);
+  assert.match(link, /min-h-11/);
   const alert = renderToStaticMarkup(formNotice(unconfirmed.save));
   assert.match(alert, /target="_blank"/);
   assert.match(alert, />My submissions</);
   assert.match(alert, /Check /);
+  assert.doesNotMatch(alert, /min-h-11/);
 });
 
 for (const status of ["APPROVED", "REJECTED", "ARCHIVED"] as const) {

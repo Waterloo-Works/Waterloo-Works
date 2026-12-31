@@ -29,8 +29,8 @@ export function SignInLink({ children, next = "/post-job" }: { children: string;
 }
 
 // A separate tab, so checking submissions never discards what was typed or attached here.
-export function SubmissionsLink({ children }: { children: string }) {
-  return <a href="/my-jobs" target="_blank" rel="noopener" className="underline underline-offset-4">{children}<span className="sr-only"> (opens in a new tab)</span></a>;
+export function SubmissionsLink({ children, className = "" }: { children: string; className?: string }) {
+  return <a href="/my-jobs" target="_blank" rel="noopener" className={`underline underline-offset-4${className ? ` ${className}` : ""}`}>{children}<span className="sr-only"> (opens in a new tab)</span></a>;
 }
 
 // Long links and descriptions wrap and stay fully visible instead of scrolling inside their box.
