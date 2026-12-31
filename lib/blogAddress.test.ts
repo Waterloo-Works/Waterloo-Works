@@ -1,7 +1,8 @@
-// Intent: an unknown blog address answers Not Found. A failed lookup must not hide a real post.
+// Intent: an unknown blog address answers Not Found. A failed lookup is asked again
+// once, then answers 503, so an outage never passes for a page or for a missing post.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { unknownBlogPost } from "./blogAddress.ts";
+import { blogAnswer } from "./blogAddress.ts";
 import { load, loaded } from "./loadTsx.ts";
 
 // Answers as app/api/blog/[slug]/route.ts does for one public post.
@@ -10,21 +11,36 @@ const site = async (url: URL) =>
 const visit = (path: string, method = "GET") => new Request("https://waterloo.app" + path, { method });
 
 test("an address with no public post is unknown, and a post's own address is not", async () => {
-  for (const path of ["/blog/nope", "/blog/nope/", "/blog/nope?ref=x"]) assert.equal(await unknownBlogPost(visit(path), site), true, path);
-  for (const path of ["/blog/first-co-op", "/blog/first-co-op/"]) assert.equal(await unknownBlogPost(visit(path), site), false, path);
-  assert.equal(await unknownBlogPost(visit("/blog/nope", "HEAD"), site), true);
+  for (const path of ["/blog/nope", "/blog/nope/", "/blog/nope?ref=x"]) assert.equal(await blogAnswer(visit(path), site), "missing", path);
+  for (const path of ["/blog/first-co-op", "/blog/first-co-op/"]) assert.equal(await blogAnswer(visit(path), site), null, path);
+  assert.equal(await blogAnswer(visit("/blog/nope", "HEAD"), site), "missing");
 });
 
 test("other addresses are never looked up", async () => {
   const asked: string[] = [];
   const watch = (url: URL) => { asked.push(url.href); return site(url); };
-  for (const path of ["/blog", "/blog/", "/jobs/nope", "/api/blog/nope"]) assert.equal(await unknownBlogPost(visit(path), watch), false, path);
+  for (const path of ["/blog", "/blog/", "/jobs/nope", "/api/blog/nope"]) assert.equal(await blogAnswer(visit(path), watch), null, path);
   assert.deepEqual(asked, []);
 });
 
-test("a lookup that fails leaves the answer to the page", async () => {
-  assert.equal(await unknownBlogPost(visit("/blog/first-co-op"), async () => new Response(null, { status: 500 })), false);
-  assert.equal(await unknownBlogPost(visit("/blog/first-co-op"), async () => { throw new TypeError("fetch failed"); }), false);
+test("one failed lookup is asked again, and the second answer decides", async () => {
+  const failures = [async () => new Response(null, { status: 500 }), async () => { throw new TypeError("fetch failed"); }];
+  for (const fail of failures) {
+    for (const [path, expected] of [["/blog/first-co-op", null], ["/blog/nope", "missing"]] as const) {
+      let asked = 0;
+      assert.equal(await blogAnswer(visit(path), (url) => (asked++ ? site(url) : fail())), expected, path);
+      assert.equal(asked, 2);
+    }
+  }
+});
+
+test("a lookup that fails twice answers 503, which no cache may keep", async () => {
+  let asked = 0;
+  const answer = await blogAnswer(visit("/blog/first-co-op"), async () => { asked++; return new Response(null, { status: 500 }); });
+  assert.ok(answer instanceof Response);
+  assert.equal(answer.status, 503);
+  assert.equal(answer.headers.get("Cache-Control"), "no-store");
+  assert.equal(asked, 2);
 });
 
 test("the middleware sees every blog address, even one that ends like an image, but no image file", () => {

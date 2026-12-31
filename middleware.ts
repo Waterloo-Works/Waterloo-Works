@@ -2,7 +2,7 @@ import { cacheCookie, cacheResetLifetime, cacheVersion } from "@/lib/browserCach
 import { draftPath } from "@/lib/drafts/config"
 import { draftGuide } from "@/lib/drafts/guide"
 import { guideResponse, guideVary, wantsMarkdown } from "@/lib/agentGuide"
-import { unknownBlogPost } from "@/lib/blogAddress"
+import { blogAnswer } from "@/lib/blogAddress"
 import { updateSession } from '@/utils/supabase/middleware'
 import { getCloudflareContext } from "@opennextjs/cloudflare"
 import { NextResponse, type NextRequest } from 'next/server'
@@ -47,7 +47,8 @@ export async function middleware(request: NextRequest) {
   const draft = page === draftPath()
   // The page's own notFound() would answer 200, because the shell streams its loading view first.
   if (page === "/draft-job" && !draft) return NextResponse.rewrite(new URL("/_not-found", request.url))
-  if (await unknownBlogPost(request, askSite)) return NextResponse.rewrite(new URL("/_not-found", request.url))
+  const blog = await blogAnswer(request, askSite)
+  if (blog) return blog === "missing" ? NextResponse.rewrite(new URL("/_not-found", request.url)) : blog
   if (draft && wantsMarkdown(request)) return draftGuide(request)
   const response = await updateSession(request)
   const maxAge = cacheResetLifetime(request, request.cookies.get(cacheCookie)?.value)
