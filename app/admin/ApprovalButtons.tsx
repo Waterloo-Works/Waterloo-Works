@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
 import { approveJob, rejectJob } from "@/app/actions/jobs";
@@ -16,6 +16,21 @@ export default function ApprovalButtons({ jobId, revision }: { jobId: string; re
 	const [error, setError] = useState<string | null>(null);
 	const router = useRouter();
 	const reasonId = useId();
+	const nearbyHeadings = useRef<HTMLElement[]>([]);
+
+	// A decision takes this job off the page, and the button that had the focus with it. The dialog
+	// can close before the new list is drawn, so this waits for the cleanup, which runs after.
+	useEffect(() => () => {
+		if (document.activeElement !== document.body) return;
+		nearbyHeadings.current.find(heading => heading.isConnected)?.focus();
+	}, []);
+
+	// Closest first: the jobs below this one, then the jobs above it, then the page's own heading.
+	const noteNearbyHeadings = () => {
+		const headings = [...document.querySelectorAll<HTMLElement>("main h1, main h3")];
+		const own = headings.findIndex(heading => heading.id === `pending-${jobId}`);
+		nearbyHeadings.current = [...headings.slice(own + 1), ...headings.slice(0, own).reverse()];
+	};
 
 	const toggleRejectModal = (open: boolean) => {
 		// A rejection already sent answers in this dialog, so Escape waits for it.
@@ -26,6 +41,7 @@ export default function ApprovalButtons({ jobId, revision }: { jobId: string; re
 	};
 
 	const handleApprove = async () => {
+		noteNearbyHeadings();
 		setLoading("approve");
 		setError(null);
 		try {
@@ -47,6 +63,7 @@ export default function ApprovalButtons({ jobId, revision }: { jobId: string; re
 			return;
 		}
 
+		noteNearbyHeadings();
 		setLoading("reject");
 		setError(null);
 		try {
