@@ -1,3 +1,4 @@
+import { draftLine } from "../../profile/draftText.ts";
 import { followsSkills } from "./skills.ts";
 
 export type Line = { id: number; text: string; page: number; section: string };
@@ -31,12 +32,13 @@ export function linesOf(pages: string[]) {
   let section = "Contact";
   for (const [page, source] of pages.entries()) {
     for (const raw of source.split(/\r\n?|\n/)) {
-      const text = raw.normalize("NFKC").replace(/\s+/g, " ").replace(/\p{Cc}/gu, "").trim();
+      const text = draftLine(raw.normalize("NFKC").replace(/\s+/g, " ")).trim();
       if (!text) continue;
-      const heading = text.toLowerCase().replace(/:$/, "");
+      const title = section === "Skills" ? text.split(":", 1)[0].trim() : text.replace(/:$/, "");
+      const heading = title.toLowerCase();
       if (Object.hasOwn(sections, heading)) section = sections[heading];
       else if (/^(?:technical )?skills\s*:/i.test(text)) section = "Skills";
-      else if (section === "Skills" && followsSkills(text)) section = text.replace(/:$/, "");
+      else if (section === "Skills" && followsSkills(title, text)) section = title;
       lines.push({ id: lines.length, text, page: page + 1, section });
     }
   }
