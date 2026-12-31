@@ -56,7 +56,7 @@ export async function toggleBookmark(jobId: string) {
 
     const models = prisma as unknown as { bookmark?: BookmarkModel };
     console.log("models", models);
-        if (!models.bookmark) return { success: false, error: "Bookmarks are not enabled" } as const;
+        if (!models.bookmark) return { success: false, error: "Could not update bookmark" } as const;
 
     const existing = await models.bookmark.findUnique({
       where: { userId_jobId: { userId: user.id, jobId } },
@@ -70,7 +70,7 @@ export async function toggleBookmark(jobId: string) {
     if (!saved) return { success: false, error: "Could not save this job." } as const;
     return { success: true, bookmarked: true } as const;
   } catch (e: unknown) {
-    return { success: false, error: "Server error updating bookmark" } as const;
+    return { success: false, error: "Could not update bookmark" } as const;
   }
 }
 
@@ -107,7 +107,7 @@ export async function setBookmark(jobId: unknown, wanted: unknown) {
     const where = bookmarkRemoval(user.id, jobId);
     if (!where) return { success: false, error: "Could not save this job." } as const;
     const models = prisma as unknown as { bookmark?: BookmarkModel };
-    if (!models.bookmark) return { success: false, error: "Bookmarks are not enabled" } as const;
+    if (!models.bookmark) return { success: false, error: "Could not update bookmark" } as const;
     const existing = await models.bookmark.findUnique({ where: { userId_jobId: where } });
     if (existing) return { success: true, bookmarked: true } as const;
     const saved = await saveApprovedBookmark(user.id, where.jobId);
@@ -116,7 +116,7 @@ export async function setBookmark(jobId: unknown, wanted: unknown) {
     if (again) return { success: true, bookmarked: true } as const;
     return { success: false, error: "Could not save this job." } as const;
   } catch {
-    return { success: false, error: "Server error updating bookmark" } as const;
+    return { success: false, error: "Could not update bookmark" } as const;
   }
 }
 

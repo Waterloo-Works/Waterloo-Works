@@ -41,6 +41,7 @@ loaded["@/utils/prisma"] = {
         return [...(saved.get(where.userId) ?? [])].map((jobId) => ({ jobId }));
       },
       findUnique: async ({ where }: { where: { userId_jobId: { userId: string; jobId: string } } }) => {
+        if (readFails) throw new Error("bookmark read failed");
         const { userId, jobId } = where.userId_jobId;
         return saved.get(userId)?.has(jobId) ? { id: `${userId}:${jobId}` } : null;
       },
@@ -116,6 +117,25 @@ test("a press during an unreachable sign-in read asks to try again, not to sign 
   assert.deepEqual(await alertActions().setRegionAlert("ALL", true), { success: false, error: "Could not update alerts" });
 });
 
+test("a save the server cannot make says only that the bookmark was not updated", async () => {
+  account = "ada";
+  saved.set("ada", new Set());
+  const refused = { success: false, error: "Could not update bookmark" };
+  const both = async () => [await actions().setBookmark("infra", true), await actions().toggleBookmark("infra")];
+  readFails = true;
+  assert.deepEqual(await both(), [refused, refused]);
+  readFails = false;
+  const { prisma } = loaded["@/utils/prisma"] as { prisma: { bookmark?: object } };
+  const model = prisma.bookmark;
+  prisma.bookmark = undefined;
+  try {
+    assert.deepEqual(await both(), [refused, refused]);
+  } finally {
+    prisma.bookmark = model;
+  }
+  assert.equal(saved.get("ada")?.size, 0);
+});
+
 test("only the global alert can be set, and a first row stores the asked state", async () => {
   account = "ada";
   alerts.set("ada", new Map([["ALL", true], ["Ontario", true]]));
@@ -145,8 +165,9 @@ test("a missing session is not a failed read, and a refused connection is", () =
   assert.equal(sessionReadFailed(new AuthUnknownError("Unexpected token <", {})), true);
 });
 
-test("Save sends the state the button showed", async () => {
+test("Save sends the state the button showed and answers in one line", async () => {
   const sent: Array<{ jobId: string; wanted: boolean }> = [];
+  const said: unknown[][] = [];
   loaded["@/hooks/useBookmarks"] = {
     useBookmarkedIds: () => ({ data: undefined }),
     useToggleBookmark: () => ({
@@ -158,7 +179,7 @@ test("Save sends the state the button showed", async () => {
   };
   loaded["next/navigation"] = { useRouter: () => ({ push() {}, refresh() {} }) };
   loaded["lucide-react"] = { Bookmark: () => null, BookmarkCheck: () => null };
-  loaded["sonner"] = { toast: Object.assign(() => {}, { error() {} }) };
+  loaded["sonner"] = { toast: Object.assign((...words: unknown[]) => { said.push(words); }, { error() {} }) };
   loaded["posthog-js"] = { __esModule: true, default: { capture() {} } };
   const jsx = load("react/jsx-runtime");
   let press: (() => void) | undefined;
@@ -187,5 +208,6 @@ test("Save sends the state the button showed", async () => {
     { jobId: "infra", wanted: true },
     { jobId: "mobile", wanted: false },
   ]);
+  assert.deepEqual(said, [["Saved"], ["Removed"]]);
 });
 });
