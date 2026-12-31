@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check } from "lucide-react";
 import { confirmProof, hideCard, publishCard, sendProof } from "@/app/actions/directory";
-import { actionError } from "@/lib/actionError";
+import { actionError, outOfDate, outOfDateText } from "@/lib/actionError";
 import { eligible } from "@/lib/directory/policy";
 import type { DirectoryMember } from "@prisma/client";
 
@@ -67,7 +67,7 @@ export function MemberSettings({ member }: { member: DirectoryMember | null }) {
         const result = form ? await publishCard(Object.fromEntries(form)) : await hideCard();
         setMessage(result.message);
         if (result.ok) router.refresh();
-      } catch (error) { setMessage(actionError(error, "Please try again.")); }
+      } catch (error) { setMessage(actionError(error, "Please try again.", form ? outOfDateText : outOfDate)); }
     });
   }
   return <>
