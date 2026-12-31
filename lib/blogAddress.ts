@@ -37,9 +37,13 @@ export async function blogAnswer(request: Request, ask: (url: URL) => Promise<Re
   if (!slug || !["GET", "HEAD"].includes(request.method)) return null;
   const lookup = new URL("/api/blog/" + slug, url);
   for (let tries = 0; tries < 2; tries++) {
-    const status = await ask(lookup).then((answer) => answer.status, () => null);
-    if (status === 204) return null;
-    if (status === 404) return "missing";
+    try {
+      const { status } = await ask(lookup);
+      if (status === 204) return null;
+      if (status === 404) return "missing";
+    } catch {
+      // A call that fails is as uncertain as an error answer.
+    }
   }
   return postUnavailable();
 }

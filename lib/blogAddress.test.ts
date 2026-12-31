@@ -23,8 +23,14 @@ test("other addresses are never looked up", async () => {
   assert.deepEqual(asked, []);
 });
 
+// An error answer, a call that fails, and one that throws before it returns a promise, as the middleware's can.
+const failures: (() => Promise<Response>)[] = [
+  async () => new Response(null, { status: 500 }),
+  async () => { throw new TypeError("fetch failed"); },
+  () => { throw new TypeError("no binding"); },
+];
+
 test("one failed lookup is asked again, and the second answer decides", async () => {
-  const failures = [async () => new Response(null, { status: 500 }), async () => { throw new TypeError("fetch failed"); }];
   for (const fail of failures) {
     for (const [path, expected] of [["/blog/first-co-op", null], ["/blog/nope", "missing"]] as const) {
       let asked = 0;
@@ -35,12 +41,14 @@ test("one failed lookup is asked again, and the second answer decides", async ()
 });
 
 test("a lookup that fails twice answers 503, which no cache may keep", async () => {
-  let asked = 0;
-  const answer = await blogAnswer(visit("/blog/first-co-op"), async () => { asked++; return new Response(null, { status: 500 }); });
-  assert.ok(answer instanceof Response);
-  assert.equal(answer.status, 503);
-  assert.equal(answer.headers.get("Cache-Control"), "no-store");
-  assert.equal(asked, 2);
+  for (const fail of failures) {
+    let asked = 0;
+    const answer = await blogAnswer(visit("/blog/first-co-op"), () => { asked++; return fail(); });
+    assert.ok(answer instanceof Response);
+    assert.equal(answer.status, 503);
+    assert.equal(answer.headers.get("Cache-Control"), "no-store");
+    assert.equal(asked, 2);
+  }
 });
 
 test("the middleware sees every blog address, even one that ends like an image, but no image file", () => {
