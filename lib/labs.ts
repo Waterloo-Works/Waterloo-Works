@@ -1,6 +1,6 @@
 export const labs = [
-  { title: "Events", href: "/events", description: "Find meetups in Waterloo and the Bay Area." },
-  { title: "Directory", href: "/directory", description: "Find classmates and alumni by name, role or company." },
-  { title: "Resources", href: "/resources", description: "Browse tools and guides for your next co-op." },
-  { title: "Inbox", href: "/inbox", description: "Read your job alerts and notifications." },
+  { title: "Events", href: "/events" },
+  { title: "Directory", href: "/directory" },
+  { title: "Resources", href: "/resources" },
+  { title: "Inbox", href: "/inbox" },
 ] as const;
