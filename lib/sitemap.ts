@@ -20,7 +20,7 @@ const fixedPages: [path: string, changeFrequency: "hourly" | "daily" | "weekly" 
   ["/privacy", "yearly", 0.2],
 ];
 
-/** A failed read throws. Search engines keep the last good sitemap on an error, but drop pages missing from a short one. */
+/** A failed read throws, so an incomplete sitemap is never published as if it were whole. */
 export async function sitemapEntries(db: Database): Promise<MetadataRoute.Sitemap> {
   const [jobs, companies, posts, resources] = await Promise.all([
     db.job.findMany({ where: publicJobFilter, orderBy: { updatedAt: "desc" }, select: { id: true, company: true, updatedAt: true } }),
@@ -36,11 +36,9 @@ export async function sitemapEntries(db: Database): Promise<MetadataRoute.Sitema
       url: origin + jobPath(job.id, slugs.get(job.company)),
       lastModified: job.updatedAt, changeFrequency: "daily" as const, priority: 0.8,
     })),
+    // No date: company rows carry no time, and the newest open role's would move backwards when that role closes.
     ...companies.map(company => ({
-      url: origin + "/companies/" + encodeURIComponent(company.slug),
-      // Company rows carry no time. Their page lists the open roles, so the newest role's change is the page's.
-      lastModified: jobs.find(job => job.company === company.name)?.updatedAt,
-      changeFrequency: "daily" as const, priority: 0.7,
+      url: origin + "/companies/" + encodeURIComponent(company.slug), changeFrequency: "daily" as const, priority: 0.7,
     })),
     ...posts.map(post => ({
       url: origin + "/blog/" + encodeURIComponent(post.slug),

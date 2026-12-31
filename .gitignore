@@ -44,8 +44,7 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# content-collections
-/.content-collections/
+# Written by generate:content
 /content/
 
 # Built from reviewed company icons and local campus artwork

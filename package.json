@@ -7,9 +7,9 @@
 		"jobs:markdown": "node scripts/markdownify-jobs.ts",
 		"generate:share": "ts-node scripts/prepare-share-assets.ts",
 		"generate:content": "prisma generate && ts-node scripts/generate-content.ts",
-		"predev": "pnpm run generate:share && pnpm run generate:content",
+		"predev": "prisma generate && pnpm run generate:share",
 		"dev": "next dev --turbopack",
-		"build": "pnpm run generate:share && pnpm run generate:content && next build",
+		"build": "npx prisma generate && pnpm run generate:share && next build",
 		"start": "next start",
 		"lint": "node scripts/lintAttribution.ts && next lint",
 		"typecheck": "tsc --noEmit",
@@ -102,9 +102,6 @@
 		"zod": "^4.6.6"
 	},
 	"devDependencies": {
-		"@content-collections/core": "^0.15.6",
-		"@content-collections/markdown": "^0.1.4",
-		"@content-collections/next": "^0.2.13",
 		"@electric-sql/pglite": "^0.6.4",
 		"@eslint/eslintrc": "^3.3.1",
 		"@fontsource/libre-baskerville": "5.3.1",

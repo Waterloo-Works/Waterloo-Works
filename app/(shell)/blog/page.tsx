@@ -29,11 +29,11 @@ export default async function BlogIndexPage() {
             <article key={post.slug}>
               <Link href={`/blog/${encodeURIComponent(post.slug)}`} className="group block space-y-3">
                 {post.coverImage && <img src={post.coverImage} alt="" className="aspect-[2/1] w-full rounded-2xl object-cover" />}
-                {post.tags.length > 0 && <p className="text-sm text-muted-foreground">{post.tags.join(" · ")}</p>}
+                {post.tags.length > 0 && <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">{post.tags.map(tag => <span key={tag}>{tag}</span>)}</p>}
                 <h2 className="font-header text-2xl tracking-tight-02 text-foreground group-hover:underline md:text-3xl">{post.title}</h2>
                 {post.excerpt && <p className="line-clamp-3 text-lg leading-normal text-muted-foreground">{post.excerpt}</p>}
-                <p className="text-sm text-muted-foreground">
-                  {post.author && post.author + " · "}
+                <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+                  {post.author && <span>{post.author}</span>}
                   <time dateTime={date.toISOString()}>{format(date, "MMMM d, yyyy")}</time>
                 </p>
               </Link>

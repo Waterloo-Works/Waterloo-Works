@@ -1,9 +1,12 @@
-// Intent (SCR-694, items 1 and 2): the sitemap lists every public job, company and post at its canonical address with
+// Intent: the sitemap lists every public job, company and post at its canonical address with
 // its real update time, and nothing pending, archived or unpublished.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { openTestDatabase } from "./db/testDatabase.ts";
-import { sitemapEntries } from "./sitemap.ts";
+
+// Set before the sitemap loads, because it reads the site's address then and a build machine may name another.
+process.env.NEXT_PUBLIC_APP_URL = "https://waterloo.app";
+const { sitemapEntries } = await import("./sitemap.ts");
 
 let database: Awaited<ReturnType<typeof openTestDatabase>>;
 let entries: Awaited<ReturnType<typeof sitemapEntries>>;
@@ -52,9 +55,9 @@ test("only public jobs are listed, at their canonical address, with their own up
   ]);
 });
 
-test("every company is listed, dated by its newest public job", () => {
+test("every company is listed, with no update time, whether or not it has open jobs", () => {
   assert.deepEqual(listed(/\/companies\/[^/]+$/), [
-    ["https://waterloo.app/companies/mecka-ai", "2026-12-03T09:00:00.000Z"],
+    ["https://waterloo.app/companies/mecka-ai", undefined],
     ["https://waterloo.app/companies/orion-sleep", undefined],
   ]);
 });

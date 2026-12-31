@@ -42,10 +42,10 @@ export default async function BlogPostPage({ params }: Props) {
       <PageViewTracker pageType="blog" metadata={{ blog_title: post.title, author: post.author, tags: post.tags }} />
       <Link href="/blog" className="text-muted-foreground hover:underline">← Blog</Link>
       <article className="mt-8">
-        {post.tags.length > 0 && <p className="mb-4 text-sm text-muted-foreground">{post.tags.join(" · ")}</p>}
+        {post.tags.length > 0 && <p className="mb-4 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">{post.tags.map(tag => <span key={tag}>{tag}</span>)}</p>}
         <h1 className="font-header text-4xl tracking-tight-04 text-foreground sm:text-h2">{post.title}</h1>
-        <p className="mt-4 text-muted-foreground">
-          {post.author && post.author + " · "}
+        <p className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground">
+          {post.author && <span>{post.author}</span>}
           <time dateTime={date.toISOString()}>{format(date, "MMMM d, yyyy")}</time>
         </p>
         {post.coverImage && <img src={post.coverImage} alt="" className="mt-8 aspect-[2/1] w-full rounded-2xl object-cover" />}
