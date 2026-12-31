@@ -162,6 +162,9 @@ export async function approveJob(jobId: string, revision: string) {
 
 		return { success: true };
 	} catch (error) {
+		if (error && typeof error === "object" && "code" in error && error.code === "P2025") {
+			return { success: false, error: "This listing changed. Reload it." };
+		}
 		console.error("Error approving job:", error);
 		return { success: false, error: "Failed to approve job" };
 	}
@@ -209,6 +212,9 @@ export async function rejectJob(jobId: string, reason: string, revision: string)
 
 		return { success: true };
 	} catch (error) {
+		if (error && typeof error === "object" && "code" in error && error.code === "P2025") {
+			return { success: false, error: "This listing changed. Reload it." };
+		}
 		console.error("Error rejecting job:", error);
 		return { success: false, error: "Failed to reject job" };
 	}
