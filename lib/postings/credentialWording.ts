@@ -31,7 +31,8 @@ const eligibility = /\b(?:citizens?|residents?|permits?|visas?|eligib\w+|entitle
 const plainWords = /^[\p{L} ,/'’()&-]+[.!]?$/u;
 const eligibleBefore = /\b(?:work|employment|legal|government) $/i;
 const eligibleNext = /^ to (?:work|live|be employed)\b/i;
-const anyRole = new RegExp(`\\b${role}\\b`, "i");
+// Words that make "Identity and Authorization – Toronto" a job title. A listing whose title is dropped goes unavailable.
+const titleWords = new RegExp(`\\b(?:${role}|leads?|head|director|principal|staff|senior|junior|associate|team)\\b|\\b(?:identity|authentication|access|security|privacy)(?:,| and| &)* $`, "i");
 const authorizationNext = new RegExp(
   `^ (?:${work}|${role}|and|or|for|across|in|is|are|was|required|needed|must|may|will|checks?|models?|rules?|logic|layers?|frameworks?|code|decisions?)\\b|${states.source}`, "i",
 );
@@ -74,7 +75,7 @@ function plainlyWork(name: string, before: string, ending: string) {
   if (clauses.some(clause => givenAfter.test(clause) && (states.test(rest) || clause.split(" ").length <= 5))) return false;
   if (authorization) {
     if (grants.test(rest) && !workNext.test(rest.replace(grants, ""))) return false;
-    if (/ [-–—]+ /.test(rest) && !anyRole.test(before + rest)) return false;
+    if (/ [-–—]+ /.test(rest) && !titleWords.test(before) && !titleWords.test(rest)) return false;
     // "Improve authorization performance" is ordinary mid-sentence. A capital letter there reads as a label.
     const labels = /(?:^|[.!?]) *$/.test(before) ? /^ \p{Ll}/u : /^A/.test(name) && /^ \p{Ll}+[.!]?$/u;
     if (labels && labels.test(rest) && !authorizationNext.test(rest)) return false;

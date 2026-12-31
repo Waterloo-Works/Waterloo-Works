@@ -84,6 +84,19 @@ const ordinary = [
   "Requisition 716034810258", "Job ID: JR-2026-0012345", "Process 100000000000 events a day",
 ];
 
+const titles = [
+  "Software Engineer, Authorization – Toronto", "Identity and Authorization – Toronto", "Head of Authorization – Remote",
+  "Password Security Engineer", "API Key Platform Engineer", "Authorization OAuth2 Engineer", "Password Manager Product Lead",
+];
+
+test("a job whose title names a credential keeps its title and its public page", async () => {
+  for (const position of titles) {
+    const row = { ...job, position, notes: "Build tools with us." };
+    const [doc] = await readDescriptions([row], {});
+    assert.match(renderJob(row, doc) ?? "", new RegExp(`^# ${position} — Lakeside Radar\n`), position);
+  }
+});
+
 test("ordinary requirements, titles, dates, pay and posting numbers stay word for word", async () => {
   for (const line of ordinary) {
     assert.equal(descriptionMarkdown(line), line);
