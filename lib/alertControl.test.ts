@@ -18,7 +18,7 @@ function inShell(signedIn: boolean, view: ReactElement) {
   const { AppRouterContext } = load("next/dist/shared/lib/app-router-context.shared-runtime");
   const { QueryClient, QueryClientProvider } = load("@tanstack/react-query");
   const { SignedInProvider } = load("@/components/SignedIn");
-  return el(AppRouterContext.Provider, { value: { refresh() {} } }, el(QueryClientProvider, { client: new QueryClient() },
+  return el(AppRouterContext.Provider, { value: { refresh: () => {} } }, el(QueryClientProvider, { client: new QueryClient() },
     el(SignedInProvider, { signedIn }, view)));
 }
 const drawnByServer = (signedIn: boolean, initialActive: boolean) =>
