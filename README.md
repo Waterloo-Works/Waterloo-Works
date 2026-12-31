@@ -51,9 +51,9 @@ Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/bui
 
 For up to a minute after a deploy, Cloudflare serves the old and the new version side by side. Each holds only its own scripts, styles and pictures, so a page from one can ask the other for a file it does not have and end on an error screen. Every deploy therefore first copies its files to a Workers KV store, `RELEASE_FILES`, and the Worker answers from there for a file its own version lacks (`lib/releaseFiles.ts`). waterloo.app and preview each have their own store.
 
-`wrangler deploy` does the copying: `build.command` in both Wrangler configs runs `scripts/storeReleaseFiles.ts` before anything is uploaded. If the store cannot be written, the deploy stops and the live version stays. `--dry-run` writes nothing. The token or sign-in that deploys needs edit rights on Workers KV storage.
+`wrangler deploy` does the copying: `build.command` in both Wrangler configs runs `scripts/storeReleaseFiles.ts` before anything is uploaded. It then reads the store back. If the store cannot be written or lacks a file, the deploy stops and the live version stays. `--dry-run` writes nothing. The token or sign-in that deploys needs edit rights on Workers KV storage.
 
-A file stays for 180 days after the last deploy that included it, so pages left open keep working too. If no deploy happens for longer than that, the next one is only half covered. A file removed from `public/` still answers for an hour after the deploy that removes it. To take it down sooner, delete it from the store:
+A file stays for 30 days after the last deploy that included it, so pages left open keep working too. If no deploy happens for longer than that, the next one is only half covered. A file removed from `public/` still answers for an hour after the deploy that removes it. To take it down sooner, delete it from the store:
 
 ```bash
 npx wrangler kv key delete "/path/of/the/file.png" --binding RELEASE_FILES --remote --config wrangler.jsonc

@@ -8,8 +8,10 @@ export const builtFiles = "/_next/static/";
 
 function fileKey(request: Request) {
   if (request.method !== "GET") return undefined;
+  const { pathname, searchParams } = new URL(request.url);
   try {
-    const path = decodeURIComponent(new URL(request.url).pathname);
+    // `next/image` asks for a picture through one address, which names the file in `url`.
+    const path = decodeURIComponent(pathname === "/_next/image" ? searchParams.get("url") ?? "" : pathname);
     return /\.\w+$/.test(path) ? path : undefined;
   } catch {
     // Not valid percent-encoding, so no stored file has this address.
@@ -37,8 +39,9 @@ async function storedFile(key: string, store: ReleaseFileStore) {
 export async function withStoredFiles(request: Request, store: ReleaseFileStore, site: () => Promise<Response>) {
   const key = fileKey(request);
   if (!key) return site();
-  if (key.startsWith(builtFiles)) return (await storedFile(key, store)) ?? site();
-  // A route can take over a removed public file's address, so the site answers first.
+  if (new URL(request.url).pathname.startsWith(builtFiles)) return (await storedFile(key, store)) ?? site();
+  // A route can take over a removed public file's address, and `next/image` requests come here even for a file this
+  // release has, so the site answers first.
   const response = await site();
   return response.status === 404 ? (await storedFile(key, store)) ?? response : response;
 }

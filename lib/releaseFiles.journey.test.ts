@@ -6,7 +6,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, write
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, before, test } from "node:test";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { getPlatformProxy, type PlatformProxy } from "wrangler";
 import { withStoredFiles, type ReleaseFileStore } from "./releaseFiles.ts";
@@ -42,8 +42,8 @@ function release(name: string, files: Record<string, string>, publicFiles: strin
   return root;
 }
 
-const deploy = (root: string) =>
-  run([script, "wrangler.json", "--local", "--persist-to", state], root, { WRANGLER_COMMAND: "deploy" });
+const deploy = (root: string, store = state, extra = {}) =>
+  run([script, "wrangler.json", "--local", "--persist-to", store], root, { WRANGLER_COMMAND: "deploy", ...extra });
 
 let next: string;
 type LocalStore = ReleaseFileStore & { list(): Promise<{ keys: { name: string; expiration: number }[] }> };
@@ -75,16 +75,18 @@ test("a page from either release gets the scripts, styles and pictures only the 
     const response = await ask(path);
     assert.deepEqual([response.status, response.headers.get("content-type"), await response.text()], [200, type, text], path);
   }
-  const picture = await ask(icon);
-  assert.equal(picture.headers.get("content-type"), "image/png");
-  assert.deepEqual(Buffer.from(await picture.arrayBuffer()), readFileSync(join(repository, "public", icon)));
+  for (const path of [icon, `/_next/image?url=${encodeURIComponent(icon)}&w=640&q=75`]) {
+    const picture = await ask(path);
+    assert.equal(picture.headers.get("content-type"), "image/png", path);
+    assert.deepEqual(Buffer.from(await picture.arrayBuffer()), readFileSync(join(repository, "public", icon)));
+  }
 });
 
 test("a removed public file goes an hour after the deploy that removed it, and gives way to a page at its address", async () => {
   const expirations = async () => Object.fromEntries((await store.list()).keys.map(({ name, expiration }) => [name, expiration]));
   const left = Object.fromEntries(Object.entries(await expirations()).map(([name, at]) => [name, at - Date.now() / 1000]));
   assert.ok(left[icon] > 3000 && left[icon] <= 3600, `${left[icon]} seconds left`);
-  for (const path of ["/favicon.ico", oldSearch, newSearch]) assert.ok(left[path] > 179 * 24 * 60 * 60, path);
+  for (const path of ["/favicon.ico", oldSearch, newSearch]) assert.ok(left[path] > 29 * 24 * 60 * 60, path);
   const goes = (await expirations())[icon];
   await deploy(next);
   assert.equal((await expirations())[icon], goes, "another deploy within the hour must not keep it longer");
@@ -100,6 +102,26 @@ test("a file no release has and a failed store read leave the site's own answer"
   // The store refuses a key over 512 bytes.
   assert.equal((await ask(`/_next/static/${"a".repeat(600)}.js`)).status, 404);
   assert.equal(errors.mock.callCount(), 1);
+});
+
+test("a store that leaves a file out gets it again, and stops the deploy if it still does", async () => {
+  // Cloudflare calls such a write done, and so does Wrangler. This loses a file on its way into `kv bulk put`.
+  const hook = join(folder, "lose-a-file.mjs");
+  writeFileSync(hook, `
+    import { existsSync, readFileSync, writeFileSync } from "node:fs";
+    const list = process.argv[process.argv.indexOf("bulk") + 2];
+    const lost = process.env.LOST_ONCE;
+    if (process.argv.includes("bulk") && !(lost && existsSync(lost))) {
+      const files = JSON.parse(readFileSync(list, "utf8")).map((file) => file.key === "${newJob}" ? { ...file, key: "/lost" } : file);
+      writeFileSync(list, JSON.stringify(files));
+      if (lost) writeFileSync(lost, "");
+    }`);
+  const losing = { NODE_OPTIONS: `--import=${pathToFileURL(hook)}` };
+  const root = release("lossy", { [newSearch]: "new search", [newJob]: "new job" }, []);
+  await Promise.all([
+    deploy(root, join(folder, "lost-once"), { ...losing, LOST_ONCE: join(folder, "lost") }),
+    assert.rejects(deploy(root, join(folder, "lost-always"), losing), /did not keep 1 of 2 files, such as .*97ea371bab22c49b\.js/),
+  ]);
 });
 
 test("a dry run stores nothing", async () => {
