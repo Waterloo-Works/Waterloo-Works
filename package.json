@@ -6,10 +6,10 @@
 	"scripts": {
 		"jobs:markdown": "node scripts/markdownify-jobs.ts",
 		"generate:share": "ts-node scripts/prepare-share-assets.ts",
-		"generate:content": "ts-node scripts/generate-content.ts",
-		"predev": "prisma generate && pnpm run generate:share && pnpm run generate:content",
+		"generate:content": "prisma generate && ts-node scripts/generate-content.ts",
+		"predev": "pnpm run generate:share && pnpm run generate:content",
 		"dev": "next dev --turbopack",
-		"build": "npx prisma generate && pnpm run generate:share && pnpm run generate:content && next build",
+		"build": "pnpm run generate:share && pnpm run generate:content && next build",
 		"start": "next start",
 		"lint": "node scripts/lintAttribution.ts && next lint",
 		"typecheck": "tsc --noEmit",
