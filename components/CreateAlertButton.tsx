@@ -6,13 +6,15 @@ import { useRouter } from "next/navigation";
 import { Switch } from "glisse";
 import { useToggleRegionAlert } from "@/hooks/useAlerts";
 import { actionError } from "@/lib/actionError";
-import { useSession } from "@/providers/SessionProvider";
+import { useSignedIn } from "@/components/SignedIn";
 import posthog from "posthog-js";
 
 const failed = "Couldn’t update alerts. Try again.";
 
 export default function AlertControl({ region, initialActive }: { region: string; initialActive: boolean }) {
-  const { user, loading } = useSession();
+  // The server's answer, never the browser's own session check: this part of the page streams in, so that
+  // check can finish first, and React then finds a different control than the server drew (error 418).
+  const signedIn = useSignedIn();
   const [active, setActive] = useState(initialActive);
   const [error, setError] = useState("");
   const { mutateAsync, isPending } = useToggleRegionAlert();
@@ -34,8 +36,7 @@ export default function AlertControl({ region, initialActive }: { region: string
     } catch (err) { setError(actionError(err, failed)); }
   }
 
-  if (loading) return <span className="h-11 w-16" />;
-  if (!user) return <Link href="/login?next=/labs" className="inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-4">Sign in</Link>;
+  if (!signedIn) return <Link href="/login?next=/labs" className="inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-4">Sign in</Link>;
   return <div className="flex flex-col items-end gap-1">
     <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
       <span>{active ? "On" : "Off"}</span>
