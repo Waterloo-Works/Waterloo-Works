@@ -27,16 +27,17 @@ const tabs = [
   { value: "code", label: tab(<Terminal className="size-4 shrink-0" aria-hidden />, "Coding agents") },
 ];
 
-type App = { icon: Provider; name: string; detail: string; href: string };
+type App = { icon: Provider; name: string; detail?: string; href: string };
 const coding: App[] = [
-  { icon: "Claude", name: "Claude Code", detail: "Opens in your terminal", href: agentLinks.claudeCode },
-  { icon: "Codex", name: "Codex", detail: "Opens in the Codex app", href: agentLinks.codex },
-  { icon: "Cursor", name: "Cursor", detail: "Opens in the Cursor agent", href: agentLinks.cursor },
+  { icon: "Claude", name: "Claude Code", href: agentLinks.claudeCode },
+  { icon: "Codex", name: "Codex", href: agentLinks.codex },
+  { icon: "Cursor", name: "Cursor", href: agentLinks.cursor },
 ];
 const chat: App[] = [
-  { icon: "Claude", name: "Claude", detail: "From the Claude directory", href: claudeDirectoryURL },
+  { icon: "Claude", name: "Claude", href: claudeDirectoryURL },
+  // The copy control does not say where the URL goes.
   { icon: "ChatGPT", name: "ChatGPT", detail: "Paste the URL in Plugins", href: chatgptPluginsURL },
-  { icon: "Cursor", name: "Cursor", detail: "One-click install from Cursor", href: cursorInstallURL },
+  { icon: "Cursor", name: "Cursor", href: cursorInstallURL },
 ];
 
 const row = "flex min-h-[3.25rem] shrink-0 items-center gap-2 rounded-[0.625rem] px-2.5 sm:gap-3";
@@ -57,7 +58,7 @@ function Name({ app }: { app: App }) {
     <Badge icon={app.icon} />
     <span className="min-w-0 flex-1 leading-tight">
       <span className="block truncate font-medium">{app.name}</span>
-      <span className="block text-pretty text-xs text-muted-foreground">{app.detail}</span>
+      {app.detail && <span className="block text-pretty text-xs text-muted-foreground">{app.detail}</span>}
     </span>
   </>;
 }
