@@ -54,6 +54,7 @@ test("validation identifies overlong text, individual entries and invalid web li
     ["headline", headline, /300 characters/],
     ["desiredRoles", ["Developer", headline], /300 characters.*entry 2/],
     ["personalWebsite", "ftp://portfolio.example.org", /https/],
+    ["minSalary", 72_500_000_000_000_000, /up to 2,147,483,647\.$/],
   ] as const) {
     const result = profileFields.safeParse({ [field]: value });
     assert.ok(!result.success);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -14,7 +14,6 @@ import { SkillsInput } from "@/components/profile/SkillsInput";
 import { EmploymentType } from "@prisma/client";
 import { formatEmploymentType } from "@/lib/formatEmploymentType";
 
-type ProfileFormData = ProfileDraft;
 const emptyDraft = profileDraft();
 
 type Notice = { field?: string; error: string };
@@ -30,21 +29,22 @@ function FieldNote({ notice, name }: { notice: Notice | null; name: string }) {
 
 export default function EditProfilePage() {
   const router = useRouter();
-  const [formData, setFormData] = useState<ProfileFormData>(emptyDraft);
-  const [base, setBase] = useState<ProfileFormData>(emptyDraft);
+  const [formData, setFormData] = useState<ProfileDraft>(emptyDraft);
+  const [base, setBase] = useState<ProfileDraft>(emptyDraft);
   const [staged, setStaged] = useState<{
     attachment: Attachment;
-    previous: ProfileFormData;
+    previous: ProfileDraft;
     applied: Partial<Editable>;
   } | null>(null);
   const [reviewing, setReviewing] = useState(false);
   const [revision, setRevision] = useState("");
   const [notice, setNotice] = useState<Notice | null>(null);
-  const [focusTick, setFocusTick] = useState(0);
+  const saveButton = useRef<HTMLButtonElement>(null);
+  // The message above Save pushes the button down, often off the screen, so bring it back into view.
   useEffect(() => {
-    if (!notice?.field) return;
-    document.querySelector<HTMLElement>(`[name="${notice.field}"]`)?.focus();
-  }, [notice, focusTick]);
+    if (notice?.field) document.querySelector<HTMLElement>(`[name="${notice.field}"]`)?.focus();
+    else if (notice) saveButton.current?.scrollIntoView({ block: "nearest" });
+  }, [notice]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -140,7 +140,6 @@ export default function EditProfilePage() {
       }
       if (result?.field) {
         setNotice({ field: result.field, error: result.error });
-        setFocusTick((tick) => tick + 1);
         return;
       }
       if (response.status === 409 || !result) {
@@ -586,9 +585,10 @@ export default function EditProfilePage() {
               Cancel
             </Link>
             <button
+              ref={saveButton}
               type="submit"
               disabled={saving || reviewing}
-              className="flex-1 rounded-lg border border-primary bg-primary px-6 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+              className="flex-1 scroll-mb-8 rounded-lg border border-primary bg-primary px-6 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
             >
               {saving ? "Saving…" : "Save"}
             </button>

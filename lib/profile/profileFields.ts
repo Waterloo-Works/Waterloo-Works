@@ -5,7 +5,8 @@ const singleLine = z.string().regex(/^[^\p{Cc}]*$/u);
 const shortText = singleLine.max(lineLimit).nullable().optional();
 const list = z.array(singleLine.max(lineLimit)).max(200).optional();
 const summary = z.string().max(summaryLimit).regex(/^(?:[^\p{Cc}]|[\r\n\t])*$/u);
-const integer = z.number().int().min(0).max(2_147_483_647).nullable().optional();
+// The limit comes first: int() refuses unsafe integers itself and would report its own, far larger limit.
+const integer = z.number().max(2_147_483_647).int().min(0).nullable().optional();
 const website = singleLine
   .max(urlLimit)
   .refine((value) => {

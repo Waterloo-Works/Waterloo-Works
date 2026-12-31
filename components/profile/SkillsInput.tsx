@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState, KeyboardEvent } from "react";
+import { addEntry } from "@/lib/profile/editor";
 
 interface SkillsInputProps {
 	skills: string[];
@@ -32,23 +33,7 @@ export function SkillsInput({
 	};
 
 	const addSkill = () => {
-		const trimmed = inputValue.trim();
-
-		if (!trimmed) return;
-
-		// Check if skill already exists (case-insensitive)
-		if (skills.some((s) => s.toLowerCase() === trimmed.toLowerCase())) {
-			setInputValue("");
-			return;
-		}
-
-		// Check max skills limit
-		if (maxSkills && skills.length >= maxSkills) {
-			setInputValue("");
-			return;
-		}
-
-		onChange([...skills, trimmed]);
+		if (!maxSkills || skills.length < maxSkills) onChange(addEntry(skills, inputValue));
 		setInputValue("");
 	};
 

@@ -31,7 +31,6 @@ export function profileDraft(profile: Partial<UserProfile> = {}) {
 
 export type ProfileDraft = ReturnType<typeof profileDraft>;
 const lists = ["skills", "primarySkills", "desiredRoles", "desiredLocations"] as const;
-export type ProfileList = (typeof lists)[number];
 
 export function addEntry(entries: string[], input: string) {
   const value = input.trim();
