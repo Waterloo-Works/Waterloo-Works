@@ -52,7 +52,7 @@ export default async function ProfilePage() {
 			</div>
 
 			<Link className="mb-8 block rounded-xl border bg-card p-4 font-medium hover:underline" href="/directory">
-        Your directory card →
+        Your directory card
       </Link>
       {/* Profile Completeness */}
 			<div className="mb-8 rounded-lg border border-border bg-card p-6">
