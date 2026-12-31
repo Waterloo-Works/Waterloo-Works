@@ -29,11 +29,11 @@ export function TourGate({ replay }: { replay: boolean }) {
     void import("driver.js").then(({ driver }) => {
       if (cancelled) return;
       const targets: DriveStep[] = [];
-      for (const { target, title, body } of steps) {
+      for (const { target, title } of steps) {
         const element = visibleTarget(target);
         if (element) targets.push({
           element,
-          popover: { title, description: body, side: "bottom", align: "center" },
+          popover: { title, side: "bottom", align: "center" },
         });
       }
       if (!targets.length) return;
@@ -41,7 +41,9 @@ export function TourGate({ replay }: { replay: boolean }) {
         steps: targets, animate: false, showProgress: true, disableActiveInteraction: true,
         stagePadding: 5, stageRadius: 15, popoverOffset: 12, popoverClass: "job-tour",
         nextBtnText: "Next", prevBtnText: "Back", doneBtnText: "Done",
-        onPopoverRender: ({ closeButton, nextButton }) => {
+        onPopoverRender: ({ wrapper, closeButton, nextButton }) => {
+          // Driver.js links title-only dialogs to its hidden placeholder description.
+          wrapper.removeAttribute("aria-describedby");
           closeButton.setAttribute("aria-label", "Close tour");
           requestAnimationFrame(() => nextButton.focus({ preventScroll: true }));
         },

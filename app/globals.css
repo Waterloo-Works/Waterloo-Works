@@ -589,9 +589,6 @@ html [data-sonner-toaster][data-theme="dark"] {
   font-family: "205 Tf Exposure 0", Georgia, serif;
   padding-right: 1.75rem;
 }
-.job-tour .driver-popover-description {
-  @apply mt-2 text-sm leading-relaxed text-muted-foreground;
-}
 .job-tour .driver-popover-progress-text { @apply text-xs tabular-nums text-muted-foreground; }
 .job-tour .driver-popover-close-btn {
   @apply right-1 top-1 size-11 rounded-full text-2xl text-muted-foreground;
