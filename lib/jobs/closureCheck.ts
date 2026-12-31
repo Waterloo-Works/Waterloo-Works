@@ -3,6 +3,10 @@ import { providerFor } from "../postings/providers.ts";
 import { agent, readCapped, type Get } from "../postings/publicFetch.ts";
 
 export type Verdict = "open" | "closed" | "uncertain";
+// Admin's words for a closure and the reason an archived job keeps. They say what was read, and never quote
+// "Job not found", which Ashby writes only in a visitor's browser.
+export const closureReason = "Page and board entry gone";
+export const closureEvidence = "Ashby's page for this job was gone and the employer's board no longer listed it.";
 export type ClosureTarget = {
   id: string; employer: string; posting: string; application: string; board: string;
 };

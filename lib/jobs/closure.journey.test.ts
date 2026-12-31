@@ -31,9 +31,9 @@ test("a daily run flags the two closed Mecka AI roles and changes no job", async
   assert.deepEqual(await runClosureCheck({ query, ...day("2026-12-30", ashby().get) }),
     { ran: true, counts: { open: 1, closed: 2, uncertain: 0 } });
   assert.deepEqual(await activeClosures(query), [
-    { jobId: "electronics", sourceUrl: electronics, revision: "2026-12-29T17:00:00.123Z", reason: "Job not found",
+    { jobId: "electronics", sourceUrl: electronics, revision: "2026-12-29T17:00:00.123Z", reason: "Page and board entry gone",
       checkedAt: "2026-12-30T10:17:00.000Z", position: "Electronics Engineer", company: "Mecka AI" },
-    { jobId: "it", sourceUrl: itManager, revision: "2026-12-29T17:00:00.123Z", reason: "Job not found",
+    { jobId: "it", sourceUrl: itManager, revision: "2026-12-29T17:00:00.123Z", reason: "Page and board entry gone",
       checkedAt: "2026-12-30T10:17:00.000Z", position: "IT Manager", company: "Mecka AI" },
   ]);
   assert.deepEqual(await jobs(), before);
@@ -126,7 +126,7 @@ test("Archive reads the link again and archives only a job that is still closed"
   assert.deepEqual(await archiveReviewed(query, electronicsFlag, fresh(ashby().get), () => now), { success: true });
   const archived = (await jobs()).find(job => job.id === "electronics")!;
   assert.deepEqual([archived.status, archived.archiveReason, archived.reviewedBy, archived.rejectionReason],
-    ["ARCHIVED", "Ashby showed \"Job not found\" on the application page.", null, null]);
+    ["ARCHIVED", "Ashby's page for this job was gone and the employer's board no longer listed it.", null, null]);
   assert.equal((archived.archivedAt as Date).getTime(), (archived.updatedAt as Date).getTime());
   assert.deepEqual(await activeClosures(query), []);
   assert.equal((await archiveReviewed(query, electronicsFlag, fresh(ashby().get))).success, false);

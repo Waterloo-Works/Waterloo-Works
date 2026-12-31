@@ -1,9 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Get } from "../postings/publicFetch.ts";
-import { checkClosure, closureTarget } from "./closureCheck.ts";
+import { checkClosure, closureReason, closureTarget } from "./closureCheck.ts";
 import { approvedListings, claimRun, clearClosure, finishRun, flagClosure, type Query, type RunCounts } from "./closureStore.ts";
-
-export const closureReason = "Job not found";
 
 // A Worker holds six connections at once: four checks and the database stay under it. Cloudflare stops a daily
 // schedule after 15 minutes, and a check started at the last moment makes four requests of eight seconds at most,

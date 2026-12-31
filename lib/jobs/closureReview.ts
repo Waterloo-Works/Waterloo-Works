@@ -1,5 +1,4 @@
-import { CLOSURE_EVIDENCE } from "./archiveConversion.ts";
-import { closureTarget, type ClosureTarget, type Verdict } from "./closureCheck.ts";
+import { closureEvidence, closureTarget, type ClosureTarget, type Verdict } from "./closureCheck.ts";
 import { archiveClosure, clearClosure, dismissClosure, hasActiveClosure, type ListingVersion, type Query } from "./closureStore.ts";
 
 // `reopened` keeps the row on screen with its message. Refreshing would drop it, as if the job had been archived.
@@ -29,7 +28,7 @@ export async function archiveReviewed(query: Query, listing: ListingVersion | un
     return { success: false, error: "This job is open again, so it stays up.", reopened: true };
   }
   if (verdict !== "closed") return { success: false, error: "Ashby didn't confirm this job is closed. Try again later." };
-  return await archiveClosure(query, listing, CLOSURE_EVIDENCE, clock()) ? { success: true } : changed;
+  return await archiveClosure(query, listing, closureEvidence, clock()) ? { success: true } : changed;
 }
 
 export async function dismissReviewed(query: Query, listing: ListingVersion | undefined, now = new Date()): Promise<ReviewResult> {
