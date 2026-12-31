@@ -223,7 +223,7 @@ function parseBounded(html: string, fragment: boolean) {
 
 export const parsePage = (html: string) => parseBounded(html, false);
 
-export { unescapeText } from "./postingText.ts";
+export { unescapeText } from "./unescapeText.ts";
 
 export function elements(root: Tree.ParentNode) {
   const found: Tree.Element[] = [];

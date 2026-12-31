@@ -1,5 +1,3 @@
-export const unescapeText = (body: string) => body.replace(/\\([\\\x60*_[\]~|<>#+-])/g, "$1");
-
 // NFKC expands ½ and flattens raised digits. Mark the number boundaries first.
 export function normalizePosting(value: string) {
   return value.replace(/\p{Cf}/gu, "")

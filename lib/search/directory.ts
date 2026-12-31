@@ -1,5 +1,5 @@
 import { companyKey } from "../company.ts";
-import { unescapeText } from "../postings/postingText.ts";
+import { unescapeText } from "../postings/unescapeText.ts";
 import { byTitle, type CorePick } from "../postings/core.ts";
 import { escapeRegExp as escape, startsWord } from "./words.ts";
 import { classify, filterByRole, selectedRoles, type Role } from "./rolePresets.ts";
