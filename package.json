@@ -122,6 +122,9 @@
 		"wrangler": "^4.169.1"
 	},
 	"pnpm": {
+		"patchedDependencies": {
+			"next@15.5.31": "patches/next@15.5.31.patch"
+		},
 		"overrides": {
 			"@humanfs/node@0.16": "^0.16.8",
 			"@prisma/config>deepmerge-ts": "^8.0.0",
