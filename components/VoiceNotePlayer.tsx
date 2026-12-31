@@ -37,15 +37,15 @@ export function VoiceNotePlayer({ url, authorName, context, jobId }: VoiceNotePl
   }
 
   return (
-    <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4">
-      {authorName && (
+    <div className="rounded-xl border bg-card p-4">
+      {context === 'candidate_vouch' && authorName && (
         <div className="flex items-center gap-3 mb-3">
           <div className="w-10 h-10 rounded-full bg-zinc-900 text-white flex items-center justify-center font-semibold text-sm">
             {authorName[0].toUpperCase()}
           </div>
           <div>
-            <p className="font-semibold text-zinc-900">{authorName}</p>
-            {context === 'candidate_vouch' && <p className="text-sm text-zinc-600">Vouched</p>}
+            <p className="font-semibold">{authorName}</p>
+            <p className="text-sm text-muted-foreground">Vouched</p>
           </div>
         </div>
       )}
@@ -109,19 +109,19 @@ export function VoiceNotePlayer({ url, authorName, context, jobId }: VoiceNotePl
             onPlay={handlePlay}
           />
           {parsed.videoUrls && parsed.videoUrls.length > 1 && (
-            <p className="text-xs text-zinc-500 mt-2">
+            <p className="text-xs text-muted-foreground mt-2">
               This video has {parsed.videoUrls.length} parts. Playing part 1.
             </p>
           )}
         </div>
       )}
 
-      <div className="mt-2 text-xs text-zinc-500">
+      <div className="mt-2 text-xs text-muted-foreground">
         <a
           href={parsed.url}
           target="_blank"
           rel="noopener noreferrer"
-          className="hover:text-zinc-700 underline"
+          className="hover:text-foreground underline"
         >
           View original
         </a>

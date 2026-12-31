@@ -42,7 +42,7 @@ function Detail() {
     <Line box="mt-3 h-[26px]" bar="h-4 w-2/3" />
     <div className="mt-4 flex gap-5"><Line box="h-5" bar="h-3.5 w-40" /><Line box="h-5" bar="h-3.5 w-20" /><Line box="h-5" bar="h-3.5 w-20" /></div>
     <Skeleton className="mt-4 h-[26px] w-24 rounded-full" />
-    <div className="mt-5 flex items-center gap-4"><Skeleton className="h-11 w-32 rounded-full" /><Line box="h-5" bar="h-3.5 w-24" /></div>
+    <div className="mt-5 flex items-center gap-4"><Skeleton className="h-11 w-28 rounded-full" /><Line box="h-5" bar="h-3.5 w-24" /></div>
     <div className="mt-7 border-t border-border pt-6">
       <Line box="h-8" bar="h-6 w-40" />
       <Line box="mt-2 h-[26px]" bar="h-4 w-3/4" />
