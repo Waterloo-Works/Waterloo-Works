@@ -63,13 +63,13 @@ export function ResumeUploader({ current, pending, disabled, onReview, onStage }
         return;
       }
       if (/\.doc$/i.test(file.name)) {
-        fail("DOC files can't be read. Use a PDF or DOCX, or attach this one as is.");
+        fail("DOC files can't be read. Use a PDF or DOCX.");
         return;
       }
       const reader = new Worker(new URL("../../lib/resume/review/worker.ts", import.meta.url));
       worker.current = reader;
       timer.current = setTimeout(() => fail("Reading took too long. Try a smaller file."), 25000);
-      reader.onerror = () => fail("Couldn't read this file. Try another, or attach it as is.");
+      reader.onerror = () => fail("Couldn't read this file.");
       reader.onmessage = ({ data }: MessageEvent<(Preview | { error: string }) & { type: string }>) => {
         // PDF.js also posts internal startup messages on the worker port.
         if (id !== sequence.current || data?.type !== "resume") return;
@@ -82,7 +82,7 @@ export function ResumeUploader({ current, pending, disabled, onReview, onStage }
       };
       reader.postMessage(file);
     } catch {
-      fail("Couldn't read this file. Try another, or attach it as is.");
+      fail("Couldn't read this file.");
     }
   }
   const { getRootProps, getInputProps, isDragActive } = useDropzone({

@@ -107,7 +107,7 @@ function fromWord(bytes: Uint8Array) {
   let inText = false;
   let body = "";
   parser.on("doctype", () => {
-    throw new PreviewError("Unsupported document XML.");
+    throw new PreviewError("Couldn't read this file.");
   });
   parser.on("opentag", (el) => {
     if (el.local === "t") inText = true;
