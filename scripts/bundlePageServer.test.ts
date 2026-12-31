@@ -13,7 +13,8 @@ import { createTestHarness } from "wrangler";
 
 const repository = fileURLToPath(new URL("../", import.meta.url));
 const folder = mkdtempSync(join(tmpdir(), "page-server-test-"));
-const env = { ...process.env, HOME: folder, XDG_CONFIG_HOME: folder, WRANGLER_SEND_METRICS: "false" };
+// The configs name the live file stores, so nothing here may hold a Cloudflare sign-in: only PATH comes from outside.
+const env = { PATH: process.env.PATH, HOME: folder, XDG_CONFIG_HOME: folder, WRANGLER_SEND_METRICS: "false" };
 after(() => rmSync(folder, { recursive: true }));
 
 // (module (func (export "add") (param i32 i32) (result i32) local.get 0 local.get 1 i32.add))
@@ -51,19 +52,20 @@ function site(name: string, config: string, load = "handler.mjs") {
   return root;
 }
 
-const bundle = (root: string, config: string, output: string) => promisify(execFile)(process.execPath, [
+/** Bundles with the two settings Cloudflare's builds add: the Worker they expect, and the file they read afterwards. */
+const bundle = (root: string, config: string, output: string, worker: string) => promisify(execFile)(process.execPath, [
   join(repository, "node_modules/wrangler/bin/wrangler.js"), "deploy", "--dry-run", "--config", config, "--outdir", output,
-], { cwd: root, env: { ...env, WRANGLER_OUTPUT_FILE_PATH: join(root, "deployed.ndjson") } });
+], { cwd: root, env: { ...env, WRANGLER_CI_OVERRIDE_NAME: worker, WRANGLER_OUTPUT_FILE_PATH: join(root, "deployed.ndjson") } });
 
-for (const config of ["wrangler.jsonc", "wrangler.preview.jsonc"]) {
+for (const [config, worker] of [["wrangler.jsonc", "waterloo-works"], ["wrangler.preview.jsonc", "waterloo-labs-preview"]]) {
   test(`${config} uploads the page server beside a main script without it, and pages still work`, async () => {
     const root = site(config, config);
-    await bundle(root, config, "first");
+    const { stdout, stderr } = await bundle(root, config, "first", worker);
+    assert.doesNotMatch(stdout + stderr, /Failed to match Worker name/);
     const deployed = readFileSync(join(root, "deployed.ndjson"), "utf8").trim().split("\n").map((line) => JSON.parse(line))
       .filter(({ type }) => type === "deploy").map(({ worker_name }) => worker_name);
-    assert.deepEqual(deployed, [config === "wrangler.jsonc" ? "waterloo-works" : "waterloo-labs-preview"],
-      "Cloudflare's builds must read about this deploy only");
-    await bundle(root, config, "second");
+    assert.deepEqual(deployed, [worker], "Cloudflare's builds must read about this deploy only");
+    await bundle(root, config, "second", worker);
     const modules = (output: string) => Object.fromEntries(readdirSync(join(root, output))
       .filter((name) => /\.(js|wasm|bin)$/.test(name))
       .map((name) => [name, createHash("sha256").update(readFileSync(join(root, output, name))).digest("hex")]));
@@ -95,5 +97,5 @@ for (const config of ["wrangler.jsonc", "wrangler.preview.jsonc"]) {
 
 test("a build that loads its page server some other way stops the deploy", async () => {
   const root = site("moved", "wrangler.jsonc", "server.mjs");
-  await assert.rejects(bundle(root, "wrangler.jsonc", "output"), /no longer loads .*handler\.mjs/);
+  await assert.rejects(bundle(root, "wrangler.jsonc", "output", "waterloo-works"), /no longer loads .*handler\.mjs/);
 });

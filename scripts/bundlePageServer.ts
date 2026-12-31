@@ -17,12 +17,12 @@ if (!readFileSync(join(built, "worker.js"), "utf8").includes(`import("${server}"
   throw new Error(`.open-next/worker.js no longer loads ${server}. Update scripts/bundlePageServer.ts and "alias" in ${config}.`);
 }
 
-const { compatibility_date, compatibility_flags, keep_names } = unstable_readConfig({ config });
+const { name, compatibility_date, compatibility_flags, keep_names } = unstable_readConfig({ config });
 const output = join(built, "page-server");
 // Wrangler takes a file without a default export for the old Worker format.
 writeFileSync(join(built, "server.mjs"), `export { handler } from "${server}";\nexport default {};\n`);
 writeFileSync(join(built, "server.json"), JSON.stringify({
-  name: "page-server", main: "server.mjs", compatibility_date, compatibility_flags, keep_names,
+  name, main: "server.mjs", compatibility_date, compatibility_flags, keep_names,
 }));
 // Cloudflare's builds read these files to learn what was deployed, and this deploys nothing.
 const { WRANGLER_OUTPUT_FILE_PATH: _path, WRANGLER_OUTPUT_FILE_DIRECTORY: _directory, ...env } = process.env;
