@@ -1,4 +1,5 @@
-import { defaultTreeAdapter, Parser, parseFragment, type DefaultTreeAdapterTypes as Tree } from "parse5";
+import { defaultTreeAdapter, html, Parser, parseFragment, type DefaultTreeAdapterTypes as Tree } from "parse5";
+import { normalizePosting, withoutCredentials, withoutPhones } from "./postingText.ts";
 
 const excluded = new Set([
   "script", "style", "title", "meta", "link", "svg", "math", "template", "noscript",
@@ -6,7 +7,7 @@ const excluded = new Set([
   "object", "audio", "video", "picture", "canvas", "address", "dialog",
 ]);
 const block = /^(p|div|section|article|main|header|blockquote|pre|li|ol|ul|dl|dt|dd|tr|table|h[1-6])$/;
-const unsafe = /(?:\b(?:bearer|password|authorization|api[_ -]?key|access[_ -]?token|refresh[_ -]?token)\s*[:= ]|ww_submit_|sb_secret_|sk-[\w-]{15}|gh[pousr]_\w{10}|eyJ[\w-]{12}\.|-----BEGIN|ignore (?:all |any )?(?:previous|prior|above) instructions)/i;
+const unsafe = /-----BEGIN|ignore (?:all |any )?(?:previous|prior|above) instructions/i;
 
 // Markdown can start a new block after each list number. Escape the marker, not the digits.
 const blockMarker = /^((?:\d+[.)] )*)((?:#{1,6}|[-+])(?= |$)|(?:- ?){3,}$|(?:_ ?){3,}$)/;
@@ -30,17 +31,27 @@ function labelsOnly(line: string) {
   return kept + line.slice(done);
 }
 
-// Only visible text crosses the boundary. Never reuse HTML attributes or Markdown destinations.
-export function cleanText(value: string) {
-  let s = value.normalize("NFKC").replace(/\p{Cf}/gu, "").replace(/[\s\p{Cc}]+/gu, " ").trim();
-  if (!s || unsafe.test(s)) return "";
-  s = labelsOnly(s)
+// Direct Markdown fields bypass the description walker. Never copy their HTML
+// attributes, or fall back to the original markup when parsing is refused.
+function fieldText(value: string) {
+  const text = withoutComments(value);
+  const source = descriptionMarkup(text);
+  if (!source) return text;
+  const fragment = parseBounded(source, true);
+  return fragment ? visibleText(fragment) : "";
+}
+
+export const cleanText = (value: string) => escapedText(fieldText(value));
+
+function escapedText(value: string) {
+  const line = normalizePosting(value).replace(/[\s\p{Cc}]+/gu, " ").trim();
+  if (!line || unsafe.test(line)) return "";
+  const visible = withoutCredentials(labelsOnly(line))
     .replace(/(?:https?:\/\/|mailto:|tel:|www\.)\S+/gi, "")
-    .replace(/\S{1,120}\s*(?:@|\[at\])\s*\S+/gi, "")
-    .replace(/(?:\+?\d[\s().-]*){10,15}/g, "")
-    .replace(/\s+/g, " ").trim();
-  if (!s || /[@<>]|%40|javascript:|data:text|[a-z0-9_-]{60}/i.test(s)) return "";
-  return s.replace(/([\\\x60*[\]~|])/g, "\\$1")
+    .replace(/<?[^\s<>]{1,120}\s*(?:@|\[at\])\s*[^\s<>]+>?/gi, "");
+  const s = withoutPhones(visible).replace(/\s+/g, " ").trim();
+  if (!s || /@|%40|javascript:|data:text/i.test(s)) return "";
+  return s.replace(/([\\\x60*[\]~|<>])/g, "\\$1")
     .replace(blockMarker, "$1\\$2");
 }
 
@@ -51,16 +62,48 @@ function hidden(el: Tree.Element) {
     (name === "class" && /(?:^|\s)(?:sr-only|hidden|visually-hidden)(?:\s|$)/i.test(value)));
 }
 
+// Comments can occur between plain list items; they are not evidence that the
+// surrounding newlines should be collapsed as HTML whitespace.
+const withoutComments = (input: string) => input.replace(/<!--[\s\S]*?(?:-->|$)/g, "");
+
+// parse5 only assigns IDs to some elements. Paired tags and attributes must
+// still go through the parser even without an ID.
+function descriptionMarkup(input: string) {
+  const end = input.lastIndexOf(">");
+  if (end < 0) return;
+  const paired = new Set(Array.from(input.matchAll(/<\/([a-z][\w:.-]*)\s*>/gi), tag => tag[1].toLowerCase()));
+  let markup = paired.size > 0;
+  const source = input.replace(/<([a-z][\w:.-]*)(?=[\s/>])/gi, (open, name, at) => {
+    const tag = name.toLowerCase();
+    const next = input[at + open.length];
+    // Protect attached type arguments even inside HTML. An unclosed <Object>
+    // would otherwise hide the rest of a listing as embedded content.
+    if (next === ">" && at > 0 && /\w/.test(input[at - 1]) && /^[A-Z]/.test(name) &&
+        !paired.has(tag) && (tag === "object" || (!excluded.has(tag) && !/^(br|hr|wbr)$/.test(tag)))) {
+      return "&lt;" + name;
+    }
+    if (at < end && (next !== ">" || html.getTagID(tag) !== html.TAG_ID.UNKNOWN)) markup = true;
+    return open;
+  });
+  if (markup) return source;
+}
+
+const tooManyTags = (text: string) => (text.match(/</g)?.length ?? 0) > 20_000;
+
 // Markup past the parser's limits reads as nothing, which a caller must tell apart from empty text.
-export const parses = (input: string) => !/<\/?[a-z]/i.test(input) || !!parseBounded(input, true);
+export function parses(input: string) {
+  if (tooManyTags(input)) return false;
+  const source = descriptionMarkup(withoutComments(input));
+  return !source || !!parseBounded(source, true);
+}
 
 // `bounded` is for text read from a pasted link; saved listings keep every line they had.
 export function descriptionMarkdown(input: string, bounded = false) {
-  if (!input || input.length > 160_000) return "";
-  // Two linear scans: one expression for a whole tag rescans the text from every unterminated "<".
-  const tag = input.search(/<\/?[a-z]/i);
-  if (tag < 0 || input.indexOf(">", tag) < 0) return markdown(input.split(/\r?\n/));
-  return markdown(bounded ? parseBounded(input, true)?.childNodes ?? [] : parseFragment(input).childNodes);
+  if (!input || input.length > 160_000 || (bounded && tooManyTags(input))) return "";
+  const text = withoutComments(input);
+  const source = descriptionMarkup(text);
+  if (!source) return markdown(text.split(/\r?\n/));
+  return markdown(bounded ? parseBounded(source, true)?.childNodes ?? [] : parseFragment(source).childNodes);
 }
 
 // Parsed nodes, or plain text lines. `skip` drops page furniture that is visible but not the role.
@@ -71,7 +114,7 @@ export function markdown(input: Tree.ChildNode[] | string[], skip?: (el: Tree.El
     const raw = buffer.trim();
     const title = heading || (strong && raw.length < 100) || /^#{1,6}\s+/.test(raw);
     const list = bullet || (/^[-*•]\s/.test(raw) ? 1 : 0);
-    const text = cleanText(raw.replace(/^#{1,6}\s+|^[-*•]\s+|^\*\*|\*\*$/g, ""));
+    const text = escapedText(raw.replace(/^#{1,6}\s+|^[-*•]\s+|^\*\*|\*\*$/g, ""));
     if (text && /[\p{N}\p{L}]/u.test(text)) {
       const prefix = list ? "  ".repeat(Math.min(list - 1, 3)) + "- " : title ? "## " : "";
       const line = prefix + text;
@@ -145,7 +188,7 @@ export function structuredDescription(page: string, expected: { url: string; tit
 function parseBounded(html: string, fragment: true): Tree.DocumentFragment | undefined;
 function parseBounded(html: string, fragment: false): Tree.Document | undefined;
 function parseBounded(html: string, fragment: boolean) {
-  if ((html.match(/</g)?.length ?? 0) > 20_000) return;
+  if (tooManyTags(html)) return;
   let depth = 0, pushed = 0;
   const options = { treeAdapter: {
     ...defaultTreeAdapter,
@@ -169,7 +212,7 @@ function parseBounded(html: string, fragment: boolean) {
 export const parsePage = (html: string) => parseBounded(html, false);
 
 // Suggestions go into a text field, which shows Markdown escapes literally.
-export const unescapeText = (body: string) => body.replace(/\\([\\\x60*_[\]~|#+-])/g, "$1");
+export const unescapeText = (body: string) => body.replace(/\\([\\\x60*_[\]~|<>#+-])/g, "$1");
 
 export function elements(root: Tree.ParentNode) {
   const found: Tree.Element[] = [];

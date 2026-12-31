@@ -1,5 +1,6 @@
 import { systemEvidence, type CorePick } from "./core.ts";
-import { cleanText } from "./parse.ts";
+import { fold } from "./jobFacts.ts";
+import { cleanText, unescapeText } from "./parse.ts";
 import { payText, type Pay } from "./pay.ts";
 import { production, markdownUrl } from "./links.ts";
 import { formatEmploymentType } from "../formatEmploymentType.ts";
@@ -12,12 +13,11 @@ export type PublicJob = {
 } & Pay;
 type Description = { body: string; fetched?: string; source?: string };
 import { startsWord } from "../search/words.ts";
-const normal = (s: string) => s.normalize("NFKC").toLowerCase().replace(/\s+/gu, " ").trim();
 
 export function includesTerms(row: PublicJob, body: string, query: string) {
-  const text = normal([row.position, row.company, row.location, ...row.tags, row.employmentType.replaceAll("_", " "),
-    body.replace(/\\([\\\x60*[\]~|])/g, "$1")].join(" "));
-  return normal(query).split(" ").every(term => startsWord(text, term));
+  const text = fold([row.position, row.company, row.location, ...row.tags, row.employmentType.replaceAll("_", " "),
+    unescapeText(body)].join(" "));
+  return fold(query).split(" ").every(term => startsWord(text, term));
 }
 
 export function renderJob(job: PublicJob, doc: Description) {
