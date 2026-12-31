@@ -1,6 +1,6 @@
 import type { TestContext } from "node:test";
 
-// Node has no page for React to draw on, so this stands in for one: it only keeps elements, their attributes and their words.
+// Node has no page for React to draw on, so this stands in for one: it only keeps elements, their attributes, their words and React's listeners.
 export class PageNode {
   nodeType = 1;
   namespaceURI = "http://www.w3.org/1999/xhtml";
@@ -8,13 +8,17 @@ export class PageNode {
   style = {};
   attributes: Record<string, string> = {};
   children: PageNode[] = [];
+  listeners: Record<string, (event: object) => void> = {};
   words = "";
   tagName: string;
   constructor(tagName: string) { this.tagName = tagName; }
-  addEventListener() {}
+  addEventListener(name: string, listener: (event: object) => void, capture: boolean) { if (!capture) this.listeners[name] = listener; }
   setAttribute(name: string, value: string) { this.attributes[name] = value; }
   removeAttribute(name: string) { delete this.attributes[name]; }
+  // React empties a form once its action is done.
+  reset() {}
   appendChild(child: PageNode) { this.children.push(child); }
+  insertBefore(child: PageNode, next: PageNode) { this.children.splice(this.children.indexOf(next), 0, child); }
   removeChild(child: PageNode) { this.children.splice(this.children.indexOf(child), 1); }
   get textContent(): string { return this.words + this.children.map(child => child.textContent).join(""); }
   set textContent(words) { this.words = words; this.children = []; }

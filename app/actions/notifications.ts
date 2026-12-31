@@ -18,12 +18,15 @@ export async function listNotifications(limit = 50) {
   return await models.notification.findMany({ where: { userId: user.id, type: "job_alert" }, orderBy: { createdAt: "desc" }, take: limit });
 }
 
-export async function markAllRead() {
+/** Says whose alerts it marked as read and when, or nothing when nobody is signed in. */
+export async function markAllRead(): Promise<{ userId: string; readAt: Date } | undefined> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return;
   const models = prisma as unknown as { notification?: NotificationModel };
   if (!models.notification) return;
-  await models.notification.updateMany({ where: { userId: user.id, readAt: null }, data: { readAt: new Date() } });
+  const readAt = new Date();
+  await models.notification.updateMany({ where: { userId: user.id, readAt: null }, data: { readAt } });
   revalidatePath("/inbox");
+  return { userId: user.id, readAt };
 }
