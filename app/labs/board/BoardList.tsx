@@ -68,7 +68,7 @@ export function BoardList({ jobs, saved }: { jobs: Job[]; saved: Set<string> }) 
   return (
     <section className="mx-auto max-w-[1360px] px-4 pb-12 pt-2 md:px-8" aria-label="Job board">
       <div role="search" className="grid grid-cols-2 gap-2 sm:grid-cols-[minmax(12rem,1fr)_minmax(10rem,19%)_minmax(10rem,18%)]">
-        <SearchField size="lg" aria-label="Search jobs" placeholder="Search jobs, companies or skills" ref={search}
+        <SearchField size="lg" aria-label="Search jobs" placeholder="Search" ref={search}
           className="col-span-2 min-w-0 !max-w-none sm:col-span-1" value={filters.q} onValueChange={q => update({ q })}
           trailing={!filters.q && <kbd className="hidden md:inline">/</kbd>} />
         <Select size="lg" aria-label="Location" className="min-w-0" value={filters.city} onValueChange={city => update({city})}
@@ -78,8 +78,7 @@ export function BoardList({ jobs, saved }: { jobs: Job[]; saved: Set<string> }) 
       </div>
       <div className="flex min-h-14 items-center justify-between gap-3 text-sm">
         <p className="font-medium tabular-nums" aria-live="polite">{results.length} {results.length === 1 ? "opening" : "openings"}</p>
-        {filtered ? <button className="min-h-11 underline underline-offset-4" onClick={() => update(empty)}>Clear filters</button>
-          : <span className="text-muted-foreground">Newest first</span>}
+        {filtered && <button className="min-h-11 underline underline-offset-4" onClick={() => update(empty)}>Clear filters</button>}
       </div>
       {results.length ? (
         <ul className="divide-y border-y">

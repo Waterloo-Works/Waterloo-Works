@@ -109,7 +109,7 @@ export function SearchHeader({ options, resultCount, companyCount, tab, filters,
       <div className="flex flex-col gap-2 md:flex-row md:items-center">
         <div className="min-w-0 md:flex-1" data-tour="search-input">
           <SearchField size="lg" aria-label="Search jobs" className="w-full !max-w-none"
-            value={q} placeholder="Search roles, companies or cities"
+            value={q} placeholder="Search"
             onValueChange={value => onChange({ q: value })} />
         </div>
         <div data-tour="job-filters" className="flex items-center gap-1.5 max-md:[&>button]:grow sm:gap-2">

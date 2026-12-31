@@ -30,9 +30,11 @@ export default async function CompaniesIndexPage() {
               {company.name}
             </h2>
             <p className="text-muted-foreground leading-normal">{company.summary}</p>
-            <span className="mt-auto pt-2 text-sm font-medium">
-              {company.count ? company.count + (company.count === 1 ? " opening" : " openings") : "Company profile"} →
-            </span>
+            {company.count > 0 && (
+              <span className="mt-auto pt-2 text-sm font-medium">
+                {company.count} {company.count === 1 ? "opening" : "openings"}
+              </span>
+            )}
           </Link>
         ))}
       </div>

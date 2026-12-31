@@ -17,7 +17,7 @@ export default async function JobsIndexPage() {
     <PageViewTracker pageType="jobs_index" metadata={{ total_jobs: jobs.length }} />
     <h1 className="font-header text-h2 tracking-tight-04">All jobs</h1>
     <p className="mb-6 mt-4 flex flex-wrap gap-5 text-sm underline underline-offset-4">
-      <Link href="/job-search">Filter roles</Link><Link href="/agents">Search or submit jobs with an agent</Link>
+      <Link href="/job-search">Filter roles</Link><Link href="/agents">For agents</Link>
     </p>
     {jobs.map(job => (
       <Link key={job.id} href={jobPath(job.id, slugs.get(job.company))}
