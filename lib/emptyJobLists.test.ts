@@ -29,6 +29,6 @@ test("the Board shows no count, message or box when there are no jobs", () => {
 
 test("the Board says when a search or filter matches no job", () => {
   for (const address of ["q=welder", "city=Remote", "type=INTERNSHIP"]) {
-    assert.match(board(address), /0 openings.*Clear filters.*<h2[^>]*>No jobs match those filters<\/h2>.*Show all openings/s);
+    assert.match(board(address), /0 openings.*Clear filters.*<h2[^>]*>No jobs match those filters<\/h2>.*Show all openings/);
   }
 });
