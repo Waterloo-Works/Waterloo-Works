@@ -75,7 +75,6 @@ export default function EditProfilePage() {
         setFormData(draft);
       } catch (error) {
         console.error("Error fetching profile:", error);
-        toast.error("Failed to load profile");
       } finally {
         setLoading(false);
       }
@@ -510,7 +509,6 @@ export default function EditProfilePage() {
                   {...marked(notice, "linkedinUrl")}
                   value={formData.linkedinUrl}
                   onChange={(e) => setFormData({ ...formData, linkedinUrl: e.target.value })}
-                  placeholder="https://linkedin.com/in/yourprofile"
                   className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
                 />
                 <FieldNote notice={notice} name="linkedinUrl" />
@@ -526,7 +524,6 @@ export default function EditProfilePage() {
                   {...marked(notice, "githubUrl")}
                   value={formData.githubUrl}
                   onChange={(e) => setFormData({ ...formData, githubUrl: e.target.value })}
-                  placeholder="https://github.com/yourusername"
                   className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
                 />
                 <FieldNote notice={notice} name="githubUrl" />
@@ -542,7 +539,6 @@ export default function EditProfilePage() {
                   {...marked(notice, "portfolioUrl")}
                   value={formData.portfolioUrl}
                   onChange={(e) => setFormData({ ...formData, portfolioUrl: e.target.value })}
-                  placeholder="https://yourportfolio.com"
                   className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
                 />
                 <FieldNote notice={notice} name="portfolioUrl" />
@@ -558,7 +554,6 @@ export default function EditProfilePage() {
                   {...marked(notice, "personalWebsite")}
                   value={formData.personalWebsite}
                   onChange={(e) => setFormData({ ...formData, personalWebsite: e.target.value })}
-                  placeholder="https://yourwebsite.com"
                   className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
                 />
                 <FieldNote notice={notice} name="personalWebsite" />
