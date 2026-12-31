@@ -2,10 +2,10 @@
 
 import { prisma } from "@/utils/prisma";
 import { createClient } from "@/utils/supabase/server";
+import { revalidatePath } from "next/cache";
 
 type NotificationModel = {
-  createMany(args: { data: { userId: string; type: string; payload: unknown }[] }): Promise<unknown>;
-  findMany(args: { where: { userId: string }; orderBy: { createdAt: "desc" }; take?: number }): Promise<{ id: string; type: string; payload: unknown; createdAt: Date; readAt: Date | null }[]>;
+  findMany(args: { where: { userId: string; type: string }; orderBy: { createdAt: "desc" }; take?: number }): Promise<{ id: string; type: string; payload: unknown; createdAt: Date; readAt: Date | null }[]>;
   updateMany(args: { where: { userId: string; readAt: null }; data: { readAt: Date } }): Promise<unknown>;
 };
 
@@ -15,7 +15,7 @@ export async function listNotifications(limit = 50) {
   if (!user) return [] as { id: string; type: string; payload: unknown; createdAt: Date; readAt: Date | null }[];
   const models = prisma as unknown as { notification?: NotificationModel };
   if (!models.notification) return [] as { id: string; type: string; payload: unknown; createdAt: Date; readAt: Date | null }[];
-  return await models.notification.findMany({ where: { userId: user.id }, orderBy: { createdAt: "desc" }, take: limit });
+  return await models.notification.findMany({ where: { userId: user.id, type: "job_alert" }, orderBy: { createdAt: "desc" }, take: limit });
 }
 
 export async function markAllRead() {
@@ -25,4 +25,5 @@ export async function markAllRead() {
   const models = prisma as unknown as { notification?: NotificationModel };
   if (!models.notification) return;
   await models.notification.updateMany({ where: { userId: user.id, readAt: null }, data: { readAt: new Date() } });
+  revalidatePath("/inbox");
 }

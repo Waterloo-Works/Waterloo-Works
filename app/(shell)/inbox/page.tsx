@@ -27,23 +27,23 @@ export default async function InboxPage() {
 
   const notifications = await listNotifications();
   const alerts = await getRegionAlertMap();
+  const unread = notifications.some((n) => !n.readAt);
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-8 md:px-8 md:py-14">
       <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <h1 className="font-header text-h2 tracking-tight-04 text-foreground">Inbox</h1>
-        {user && notifications.length > 0 && (
+        {unread && (
           <form action={markAllRead}>
             <button className="rounded-full border border-border bg-card px-3 py-1.5 text-sm text-muted-foreground shadow-sm hover:bg-muted">
               Mark all as read
             </button>
           </form>
         )}
+        {notifications.length === 0 && (
+          <Link className="text-sm underline underline-offset-4" href="/labs#alerts">Manage job alerts</Link>
+        )}
       </header>
-
-      {(!user || notifications.length === 0) && (
-        <EmptyState />
-      )}
 
       {/* Show active job alerts so users can see subscriptions */}
       {user && Array.from(alerts.values()).some(Boolean) && (
@@ -60,52 +60,32 @@ export default async function InboxPage() {
       )}
 
       <ul className="space-y-3">
-        {notifications.map((n) => (
-          <li key={n.id} className="rounded-2xl border border-border bg-card p-4">
-            <div className="flex items-start justify-between gap-3">
+        {notifications.map((n) => {
+          const job = n.payload as { jobId: string; company: string; position: string; location: string };
+          return (
+            <li key={n.id} className="flex items-start justify-between gap-3 rounded-2xl border border-border bg-card p-4">
               <div className="min-w-0">
-                <div className="font-header text-foreground">
-                  {n.type === "job_alert" ? "New job posted" : "Notification"}
-                </div>
-                <div className="font-body text-sm text-muted-foreground">
-                  {renderBody(n)}
-                </div>
-                <div className="font-body text-xs text-zinc-500 mt-1">{timeAgo(n.createdAt)}</div>
+                <h2 className={`font-header ${n.readAt ? "text-muted-foreground" : "text-foreground"}`}>
+                  {job.position}
+                  {!n.readAt && (
+                    <span className="ml-2 inline-block size-2 rounded-full bg-sidebar-primary align-middle">
+                      <span className="sr-only">Unread</span>
+                    </span>
+                  )}
+                </h2>
+                <p className="text-sm text-muted-foreground">{job.company} · {job.location}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{timeAgo(n.createdAt)}</p>
               </div>
-              {n.type === "job_alert" && (
-                <Link
-                  href={{ pathname: "/job-search", query: { selected: (n.payload as { jobId: string }).jobId } }}
-                  className="rounded-full bg-zinc-900 px-3 py-1.5 text-sm text-white hover:bg-zinc-800"
-                >
-                  View job
-                </Link>
-              )}
-            </div>
-          </li>
-        ))}
+              <Link
+                href={{ pathname: "/job-search", query: { selected: job.jobId } }}
+                className="shrink-0 rounded-full bg-primary px-3 py-1.5 text-sm text-primary-foreground hover:bg-primary/90"
+              >
+                View job
+              </Link>
+            </li>
+          );
+        })}
       </ul>
-    </div>
-  );
-}
-
-function renderBody(n: { type: string; payload: unknown }) {
-  if (n.type === "job_alert") {
-    const p = n.payload as { company: string; position: string; location: string };
-    return (
-      <span>
-        {p.position} at {p.company} · {p.location}
-      </span>
-    );
-  }
-  return null;
-}
-
-function EmptyState() {
-  return (
-    <div className="rounded-2xl bg-card p-6 text-center ring-1 ring-border">
-      <InboxArt className="mx-auto mb-3 w-20"/>
-      <div className="font-header text-lg text-foreground">No notifications</div>
-      <div className="font-body text-muted-foreground">New job alerts will appear here. <Link className="underline" href="/labs#alerts">Manage job alerts</Link></div>
     </div>
   );
 }

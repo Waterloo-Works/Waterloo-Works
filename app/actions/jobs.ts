@@ -1,12 +1,12 @@
 "use server";
 
 import { hideArchiveReason } from "@/lib/jobs/archive";
+import { recordPublished, sendNewJobAlerts, wasPublished } from "@/lib/jobs/newJobAlerts";
 import { prisma } from "@/utils/prisma";
 import { createClient } from "@/utils/supabase/server";
 import { revalidatePath } from "next/cache";
 import { publicJobs } from "@/lib/publicListings";
 import { getFaviconUrl } from "@/lib/favicon";
-import { prisma as prismaClient } from "@/utils/prisma";
 import { provisionOAuthUser } from "@/lib/auth/provision-user";
 import { readJobSubmission, staleJob } from "@/lib/postings/jobSubmission";
 import { publicPay } from "@/lib/postings/pay";
@@ -61,6 +61,12 @@ async function saveJob(form: FormData, jobId?: string) {
   try {
     // Change file references and return the job to review in the same write.
     if (previous) {
+      // Archived jobs were public too. The record comes before the save, so no approval can miss it, and it stays true
+      // if the save fails. Alerts never stop a poster from saving.
+      if (previous.status === "APPROVED" || previous.status === "ARCHIVED") {
+        await recordPublished(prisma, { id: previous.id, postedBy: user.id })
+          .catch(error => console.warn("Could not record that the job was public:", error));
+      }
       await prisma.job.update({
         where: { id: previous.id, postedBy: user.id, updatedAt: previous.updatedAt },
         data: {
@@ -115,6 +121,12 @@ export async function approveJob(jobId: string, revision: string) {
 			return { success: false, error: "You must be an admin to approve jobs" };
 		}
 
+		// An unreadable answer counts as public, because a missed alert is better than a repeated one.
+		const publicBefore = await wasPublished(prisma, jobId).catch(error => {
+			console.warn("Could not read whether the job was public:", error);
+			return true;
+		});
+
 		const updatedJob = await prisma.job.update({
 			where: { id: jobId, status: "PENDING", updatedAt: new Date(revision) },
 			data: {
@@ -123,37 +135,8 @@ export async function approveJob(jobId: string, revision: string) {
 			},
 		});
 
-		// Notify users with global job alerts (region = 'ALL') if models exist
-		try {
-			const models = prismaClient as unknown as {
-				jobAlert?: {
-					findMany: (args: { where: { active: boolean } }) => Promise<{ userId: string }[]>;
-				};
-				notification?: {
-					createMany: (args: { data: { userId: string; type: string; payload: unknown }[] }) => Promise<unknown>;
-				};
-			};
-			if (models.jobAlert && models.notification) {
-				const alerts = await models.jobAlert.findMany({ where: { active: true } });
-				if (alerts.length > 0) {
-					const data = alerts
-						.filter(a => a.userId !== updatedJob.postedBy)
-						.map(a => ({
-							userId: a.userId,
-							type: "job_alert",
-							payload: {
-								jobId: updatedJob.id,
-								company: updatedJob.company,
-								position: updatedJob.position,
-								location: updatedJob.location,
-								createdAt: new Date().toISOString(),
-							},
-						}));
-					if (data.length) await models.notification.createMany({ data });
-				}
-			}
-		} catch (e) {
-			console.warn("Notifications not initialized or failed:", e);
+		if (!publicBefore) {
+			await sendNewJobAlerts(prisma, updatedJob).catch(error => console.warn("Could not send job alerts:", error));
 		}
 
 		revalidatePath("/admin");
