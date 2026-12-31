@@ -2,15 +2,43 @@ name: CI
 
 on:
   push:
-    branches: [main, preview]
+    branches: [main, preview, 'inf/**']
   pull_request:
     branches: [main, preview]
 
 permissions:
   contents: read
 
+# A newer run replaces the older one of its branch or pull request. Every commit on main and preview keeps its own run,
+# so a break there can be traced to the merge that caused it.
+concurrency:
+  group: ci-${{ github.event_name }}-${{ (github.ref_name == 'main' || github.ref_name == 'preview') && github.run_id || github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  # A push to a branch with an open pull request already runs these jobs for the pull request. When this job is skipped
+  # or cannot tell, the others run.
+  pull-request:
+    if: github.event_name == 'push' && startsWith(github.ref_name, 'inf/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      pull-requests: read
+    outputs:
+      open: ${{ steps.find.outputs.open }}
+    steps:
+      - id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          open=$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls" -f state=open -f head="$GITHUB_REPOSITORY_OWNER:$BRANCH" \
+            --jq 'any(.[]; .base.ref == "main" or .base.ref == "preview")')
+          echo "open=$open" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: pull-request
+    if: ${{ !cancelled() && needs.pull-request.outputs.open != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -31,6 +59,8 @@ jobs:
   # Beside the build above, so none of these makes a pull request wait longer. The builds never deploy: the key is a
   # placeholder and the database address is unreachable on purpose.
   checks:
+    needs: pull-request
+    if: ${{ !cancelled() && needs.pull-request.outputs.open != 'true' }}
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
