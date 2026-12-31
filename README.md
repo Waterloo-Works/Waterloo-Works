@@ -26,7 +26,7 @@ codex mcp add waterloo --url http://localhost:3000/api/mcp
 
 The server exposes `search_jobs`, `get_job`, and `create_shortlist_link` for approved public listings. Shortlist links open Job Search for the user to review and bookmark. Bookmarks use the existing Waterloo sign-in flow.
 
-`submit_feedback` saves a user's note in the `Feedback` table, which also receives notes from the feedback form at `/feedback`. A note sent from the form while signed in records the sender's user id; signed-out and MCP notes record none. The two share a site-wide limit of 200 notes a day. Create that table once with `prisma/migrations/manual_feedback.sql` before deploying code that sends feedback.
+`submit_feedback` saves a user's note in the `Feedback` table, which also receives notes from the feedback form at `/feedback`. A note from the form records the sender's user id only when that sign-in still matches the account the page showed. If it does not, the note stays on the page and is not saved. Signed-out and MCP notes record none. The two share a site-wide limit of 200 notes a day. Create that table once with `prisma/migrations/manual_feedback.sql` before deploying code that sends feedback.
 
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 

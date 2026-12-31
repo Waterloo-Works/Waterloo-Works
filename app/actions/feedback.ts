@@ -13,7 +13,12 @@ export async function sendFeedback(_previous: FeedbackState, form: FormData): Pr
   }
   try {
     const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const { data: { user }, error } = await supabase.auth.getUser();
+    const shown = form.get("shownAccount");
+    // A page that does not send the account it showed has nothing to compare. Open pages keep the previous save.
+    if (typeof shown === "string" && (error || (user?.id ?? "") !== shown)) {
+      return { status: "error", error: "Could not match the account on this page. Your note is still here." };
+    }
     await saveFeedback({ message: note.data, source: "web", userId: user?.id ?? null });
     return { status: "sent" };
   } catch {

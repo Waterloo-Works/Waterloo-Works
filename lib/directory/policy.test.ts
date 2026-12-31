@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { eligible, mailbox, publicCard, publicFields } from "./policy.ts";
+import { cardRefusal, eligible, mailbox, publicCard, publicFields } from "./policy.ts";
 import { canonicalApplyUrl, listing, jobQuery, pageOf } from "../listings.ts";
 import { authMessages } from "../auth/mail.ts";
 import { Webhook } from "standardwebhooks";
@@ -25,13 +25,46 @@ test("normalizes mailboxes and forbids excessive verification fields", () => {
   assert.equal(mailbox.parse({ slot: "campus", address: " STUDENT@UWATERLOO.CA " }).address, campus);
   assert.equal(mailbox.safeParse({ slot: "other", address: other, verified: true }).success, false);
 });
+const card = { name: "Jane Doe", headline: "", organization: "", linkedin: "" };
+
 test("public directory selection excludes private fields", () => {
   assert.deepEqual(Object.keys(publicFields).sort(), ["headline", "linkedin", "name", "organization"]);
-  const card = { name: "Member", headline: "", organization: "", linkedin: "" };
-  assert.equal(publicCard.safeParse(card).success, true);
+  assert.equal(publicCard.safeParse({ ...card, name: "Member" }).success, true);
   for (const item of [{ userId: "fake" }, { campus }, { name: other }, { linkedin: "javascript:void(0)" }]) {
     assert.equal(publicCard.safeParse({ ...card, ...item }).success, false);
   }
+});
+
+test("ordinary role text is kept, and an email is refused by the field that holds it", () => {
+  const role = publicCard.safeParse({ ...card, headline: "Software intern @ Acme", organization: "Women@Waterloo" });
+  assert.equal(role.success, true);
+  const email = publicCard.safeParse({ ...card, headline: "intern@acme.com" });
+  assert.equal(email.success, false);
+  if (!email.success) assert.equal(cardRefusal(email.error), "The role contains an email address.");
+  const named = publicCard.safeParse({ ...card, name: other });
+  assert.equal(named.success, false);
+  if (!named.success) assert.equal(cardRefusal(named.error), "The name contains an email address.");
+  const organization = publicCard.safeParse({ ...card, organization: "jobs@acme.com" });
+  assert.equal(organization.success, false);
+  if (!organization.success) assert.equal(cardRefusal(organization.error), "The organization contains an email address.");
+});
+
+test("a LinkedIn share link, regional host or accented slug is stored as a profile link", () => {
+  const accepted = [
+    ["https://www.linkedin.com/in/jane-doe?utm_source=share&utm_medium=ios_app", "https://www.linkedin.com/in/jane-doe"],
+    ["https://ca.linkedin.com/in/jane-doe", "https://ca.linkedin.com/in/jane-doe"],
+    ["https://uk.linkedin.com/in/jane-doe/", "https://uk.linkedin.com/in/jane-doe"],
+    ["https://www.linkedin.com/in/ren%C3%A9e-c%C3%B4t%C3%A9-1a2b3c", "https://www.linkedin.com/in/ren%C3%A9e-c%C3%B4t%C3%A9-1a2b3c"],
+    ["https://www.linkedin.com/in/" + encodeURIComponent("renée-côté"), "https://www.linkedin.com/in/" + encodeURIComponent("renée-côté")],
+  ] as const;
+  for (const [input, stored] of accepted) {
+    const parsed = publicCard.safeParse({ ...card, linkedin: input });
+    assert.equal(parsed.success, true, input);
+    if (parsed.success) assert.equal(parsed.data.linkedin, stored);
+  }
+  const company = publicCard.safeParse({ ...card, linkedin: "https://www.linkedin.com/company/acme" });
+  assert.equal(company.success, false);
+  if (!company.success) assert.equal(cardRefusal(company.error), "Use a LinkedIn profile link, or leave it blank.");
 });
 const job = { company: "Example", position: "Engineer", location: "Remote", employmentType: "FULL_TIME", applyUrl: "https://example.com/jobs/42" };
 test("submission never accepts ownership, approval or unsafe URLs", () => {

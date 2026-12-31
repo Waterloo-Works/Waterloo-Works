@@ -18,7 +18,7 @@ async function send(previous: FeedbackState, form: FormData): Promise<FeedbackSt
   }
 }
 
-export function FeedbackForm({ labelledBy, senderEmail }: { labelledBy: string; senderEmail: string | null }) {
+export function FeedbackForm({ labelledBy, senderEmail, senderId }: { labelledBy: string; senderEmail: string | null; senderId: string | null }) {
   const [state, action, pending] = useActionState(send, idle);
   // Controlled, so a refused or failed send keeps what the person wrote.
   const [text, setText] = useState("");
@@ -31,6 +31,7 @@ export function FeedbackForm({ labelledBy, senderEmail }: { labelledBy: string; 
   }
 
   return <form action={action} className="mt-6 space-y-3">
+    <input type="hidden" name="shownAccount" value={senderId ?? ""} />
     <Textarea id="feedback-message" name="message" required rows={6} maxLength={maxFeedbackLength}
       value={text} onChange={event => setText(event.target.value)}
       placeholder="A role, company or city you couldn’t find" className="bg-card"
