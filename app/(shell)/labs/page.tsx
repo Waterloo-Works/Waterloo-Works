@@ -54,7 +54,7 @@ export default async function Labs() {
           Get new openings in your <Link className="underline underline-offset-2" href="/inbox">Inbox</Link>.
         </p>
       </div>
-      <AlertControl region="ALL" initialActive={alerts.get("ALL") ?? false} />
+      <AlertControl region="ALL" saved={{ active: alerts.get("ALL") ?? false }} />
     </section>
     <TourSettings />
   </section>;

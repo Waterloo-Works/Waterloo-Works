@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { startTransition, useOptimistic, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Switch } from "glisse";
 import { useToggleRegionAlert } from "@/hooks/useAlerts";
@@ -11,13 +11,19 @@ import posthog from "posthog-js";
 
 const failed = "Couldn’t update alerts. Try again.";
 
-export default function AlertControl({ region, initialActive }: { region: string; initialActive: boolean }) {
+export default function AlertControl({ region, saved }: { region: string; saved: { active: boolean } }) {
   // The server's answer, never the browser's own session check: this part of the page streams in, so that
   // check can finish first, and React then finds a different control than the server drew (error 418).
   const signedIn = useSignedIn();
-  // Never a useState copy: SessionProvider refreshes this page after a sign-in or account change in another tab, and a
-  // copy would keep the earlier account's state. A press shows its result until the refresh it starts lands.
-  const [active, setActive] = useOptimistic(initialActive);
+  // Every answer from the server is a new object, so a press's result stays until the next one. SessionProvider asks for
+  // one after a sign-in or account change in another tab. Compare the objects, not their values: the next account's value
+  // can equal the last one's, and going Back can cancel a refresh and draw the same answer again.
+  const [active, setActive] = useState(saved.active);
+  const [drawnFrom, setDrawnFrom] = useState(saved);
+  if (drawnFrom !== saved) {
+    setDrawnFrom(saved);
+    setActive(saved.active);
+  }
   const [error, setError] = useState("");
   const { mutateAsync, isPending } = useToggleRegionAlert();
   const router = useRouter();
@@ -32,11 +38,9 @@ export default function AlertControl({ region, initialActive }: { region: string
         else setError(failed);
         return;
       }
-      startTransition(() => {
-        setActive(Boolean(result.active));
-        router.refresh();
-      });
+      setActive(Boolean(result.active));
       posthog.capture("job_alert_toggled", { region, active: result.active });
+      router.refresh();
     } catch (err) { setError(actionError(err, failed)); }
   }
 
