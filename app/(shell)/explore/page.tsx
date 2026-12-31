@@ -52,7 +52,7 @@ export default async function ExplorePage() {
           </section>
         ))}
         <p className="text-sm text-muted-foreground">
-          Not what you&apos;re looking for? <Link href="/feedback" className="underline">Let us know!</Link>
+          <Link href="/feedback" className="underline">Send feedback</Link>
         </p>
       </div>
     </div>
