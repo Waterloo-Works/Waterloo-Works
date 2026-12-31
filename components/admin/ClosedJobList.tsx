@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { archiveClosedJob, dismissClosedJob } from "@/app/actions/closures";
 import { actionError } from "@/lib/actionError";
+import { unconfirmed } from "@/lib/jobs/unconfirmed";
 import type { ReviewResult } from "@/lib/jobs/closureReview";
 import type { ActiveClosure } from "@/lib/jobs/closureStore";
 import { nearbyFocusTargets, restoreLostFocus } from "@/lib/nearbyFocus";
@@ -70,7 +71,10 @@ function ClosedJobRow({ job, preview }: { job: ClosedJob; preview: boolean }) {
         // A page from another release gets no redrawn list with the answer.
         if (result.success) router.refresh();
         else showFailure(result);
-      } catch (error) { showFailure({ success: false, error: actionError(error, `Could not ${next} this job. Try again.`) }); }
+      } catch (error) {
+        const message = next === "archive" ? unconfirmed.archive : "Could not dismiss this job. Try again.";
+        showFailure({ success: false, error: actionError(error, message) });
+      }
     });
   }
 

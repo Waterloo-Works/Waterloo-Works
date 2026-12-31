@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { unconfirmed } from "@/lib/jobs/unconfirmed";
 import posthog from "posthog-js";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -169,7 +169,7 @@ export default function JobForm({ mode, initialData, attachmentsOffered }: JobFo
       const result = await response.json();
       if (!response.ok || !result.success) {
         posthog.capture("job_form_submission_failed", { mode, jobId, error: result.error });
-        setError(result.error || "Could not save the job.");
+        setError(result.error || unconfirmed.save);
         setSubmitting(false);
         return;
       }
@@ -181,7 +181,7 @@ export default function JobForm({ mode, initialData, attachmentsOffered }: JobFo
       router.replace("/my-jobs");
       router.refresh();
     } catch {
-      setError("Could not confirm the save. Check My submissions before retrying.");
+      setError(unconfirmed.save);
       setSubmitting(false);
     }
   };
@@ -190,7 +190,9 @@ export default function JobForm({ mode, initialData, attachmentsOffered }: JobFo
     <main className="mx-auto max-w-3xl px-5 py-8 sm:px-6">
       <header className="mb-6 flex scroll-mt-20 flex-wrap items-center justify-between gap-3">
         <h1 className="font-header text-h3 tracking-tight-02">{mode === "edit" ? "Edit job" : "Post a job"}</h1>
-        <Link href="/my-jobs" className="inline-flex min-h-11 items-center text-sm underline underline-offset-4">My submissions</Link>
+        <a href="/my-jobs" target="_blank" rel="noopener" className="inline-flex min-h-11 items-center text-sm underline underline-offset-4">
+          My submissions<span className="sr-only"> (opens in a new tab)</span>
+        </a>
       </header>
       <form
         ref={formRef}

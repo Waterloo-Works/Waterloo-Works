@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
 import { approveJob, rejectJob } from "@/app/actions/jobs";
+import { unconfirmed } from "@/lib/jobs/unconfirmed";
 import { actionError, outOfDateText } from "@/lib/actionError";
 import { nearbyFocusTargets, restoreLostFocus } from "@/lib/nearbyFocus";
 
@@ -54,10 +55,10 @@ export default function ApprovalButtons({ jobId, revision }: { jobId: string; re
 			const result = await approveJob(jobId, revision);
 			// A page from another release gets no redrawn list with the answer.
 			if (result.success) router.refresh();
-			else showFailure(result.error || "Failed to approve job");
+			else showFailure(result.error || unconfirmed.approval);
 		} catch (error) {
 			// The answer can be lost after the job was approved, so this never says it was not.
-			showFailure(actionError(error, "Could not confirm the approval. Try again or reload."));
+			showFailure(actionError(error, unconfirmed.approval));
 		}
 		setLoading(null);
 	};
@@ -79,10 +80,10 @@ export default function ApprovalButtons({ jobId, revision }: { jobId: string; re
 				setRejectionReason("");
 				router.refresh();
 			} else {
-				showFailure(result.error || "Failed to reject job");
+				showFailure(result.error || unconfirmed.rejection);
 			}
 		} catch (error) {
-			showFailure(actionError(error, "Could not confirm the rejection. Try again or reload.", outOfDateText));
+			showFailure(actionError(error, unconfirmed.rejection, outOfDateText));
 		}
 		setLoading(null);
 	};
