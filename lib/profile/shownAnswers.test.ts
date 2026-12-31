@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { load, loaded } from "../loadTsx.ts";
 
 const saved = {
-  completionScore: 0, resumeUrl: null as string | null, resumeFileName: null, resumeUploadedAt: null as string | null,
+  completionScore: 0, resumeUrl: null as string | null, resumeFileName: null as string | null, resumeUploadedAt: null as string | null,
   headline: null, location: null, openToRemote: false, openToRelocation: false,
   currentRole: null, yearsOfExperience: null, experienceSummary: null, skills: [] as string[], primarySkills: [] as string[],
   degree: null, school: null, graduationYear: null as number | null, desiredRoles: [] as string[], desiredLocations: [] as string[],
