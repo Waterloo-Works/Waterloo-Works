@@ -1,4 +1,5 @@
 import { defaultTreeAdapter, html, Parser, parseFragment, type DefaultTreeAdapterTypes as Tree } from "parse5";
+import { withoutEmail } from "./jobFacts.ts";
 import { isCredentialLabel, normalizePosting, withoutCredentials, withoutPhones } from "./postingText.ts";
 
 const excluded = new Set([
@@ -49,9 +50,9 @@ const decodeColon = (value: string) => value.replace(/&colon;|&#(?:58|x0*3a);/gi
 function escapedText(value: string) {
   const line = decodeColon(normalizePosting(value).replace(/[\s\p{Cc}]+/gu, " ")).trim();
   if (!line || unsafe.test(line)) return "";
-  const visible = withoutCredentials(labelsOnly(line))
+  const visible = withoutEmail(withoutCredentials(labelsOnly(line))
     .replace(/(?:https?:\/\/|mailto:|tel:|www\.)\S+/gi, "")
-    .replace(/<?[^\s<>]{1,120}\s*(?:@|\[at\]|\(at\))\s*[^\s<>]+>?/gi, "");
+    .replace(/<?[^\s<>]{1,120}\s*(?:@|\[at\])\s*[^\s<>]+>?/gi, ""));
   const s = withoutPhones(visible).replace(/\s+/g, " ").trim();
   if (!s || /@|%40|javascript:|data:text/i.test(s)) return "";
   return s.replace(/([\\\x60*[\]~|<>])/g, "\\$1")

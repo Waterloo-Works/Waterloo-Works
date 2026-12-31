@@ -25,7 +25,8 @@ export class ImportError extends Error {
 const unsafeText = /[<>]|https?:\/\/|www\.|javascript:|data:text|\S@\S+\.\S|\b(?:ignore (?:all |any )?(?:previous|prior|above) instructions)\b/i;
 // Includes addresses spelled to dodge the plain form.
 const email = /[\w.+-]{1,64}(?:@| ?[[({] ?at ?[\])}] ?)[\w-]{1,64}(?:\.[\w-]{1,64}){0,8}?(?:\.| ?[[({] ?dot ?[\])}] ?| dot )[a-z]{2,}(?:\.[a-z]{2,8}){0,3}|[\w.+-]{1,64} at [\w-]{1,64} dot [a-z]{2,}/gi;
-export const withoutContact = (text: string) => withoutPhones(text).replace(email, "");
+export const withoutEmail = (text: string) => text.replace(email, "");
+export const withoutContact = (text: string) => withoutPhones(withoutEmail(text));
 
 // "Open until the position is filled" is the usual way to say a role is open, so a condition before the notice voids it.
 const closedNotice = new RegExp([
