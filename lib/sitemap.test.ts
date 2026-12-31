@@ -29,6 +29,7 @@ before(async () => {
   ] });
   await prisma.job.createMany({ data: [
     job("mecka-older", "Mecka AI", "APPROVED", "2026-12-01T09:00:00Z"),
+    job("mecka-variant", " mecka ai ", "APPROVED", "2026-11-30T09:00:00Z"),
     job("mecka-newer", "Mecka AI", "APPROVED", "2026-12-03T09:00:00Z"),
     job("mecka-pending", "Mecka AI", "PENDING", "2026-12-20T09:00:00Z"),
     job("mecka-rejected", "Mecka AI", "REJECTED", "2026-12-20T09:00:00Z"),
@@ -52,6 +53,7 @@ test("only public jobs are listed, at their canonical address, with their own up
     ["https://waterloo.app/companies/mecka-ai/jobs/mecka-newer", "2026-12-03T09:00:00.000Z"],
     ["https://waterloo.app/jobs/no-profile", "2026-12-02T09:00:00.000Z"],
     ["https://waterloo.app/companies/mecka-ai/jobs/mecka-older", "2026-12-01T09:00:00.000Z"],
+    ["https://waterloo.app/companies/mecka-ai/jobs/mecka-variant", "2026-11-30T09:00:00.000Z"],
   ]);
 });
 

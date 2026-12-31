@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/utils/prisma";
 import { createClient } from "@/utils/supabase/server";
 import { getFaviconUrl } from "@/lib/favicon";
+import { companyKey } from "@/lib/company";
 import { companyWebsites } from "@/lib/publicListings";
 import { adminArchiveRows, priorArchiveSelect, privateArchiveSummary, type ArchiveSummary } from "@/lib/jobs/archive";
 
@@ -36,7 +37,7 @@ export async function privateArchivedBookmarks(): Promise<ArchiveRead<ArchiveSum
       const summary = privateArchiveSummary({
         bookmarkedAt: row.bookmarkedAt instanceof Date ? row.bookmarkedAt : new Date(row.bookmarkedAt),
         job: { ...row, archivedAt: row.archivedAt instanceof Date ? row.archivedAt : new Date(row.archivedAt) },
-        companyImageUrl: getFaviconUrl(websites.get(row.company) ?? row.companyUrl),
+        companyImageUrl: getFaviconUrl(websites.get(companyKey(row.company)) ?? row.companyUrl),
       });
       return summary ? [summary] : [];
     }).sort((a, b) => (a.archivedAt < b.archivedAt ? 1 : -1));

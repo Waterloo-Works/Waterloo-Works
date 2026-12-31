@@ -141,11 +141,17 @@ function ashbyPay(name: string, compensation: Row, description: string): { cash?
   return { cash: agreed(cash), equity: agreed(equity) };
 }
 
+// The form drops a location longer than 300 characters, so later places stop before that and the first place stays.
 function statedPlaces(job: Row) {
+  const seen = new Set<string>();
   const places: string[] = [];
   for (const value of [job.location, ...list(job.secondaryLocations).map(place => place.location)]) {
     const text = plain(value);
-    if (text) places.push(text);
+    if (!text || seen.has(text)) continue;
+    const joined = places.length ? `${places.join("; ")}; ${text}` : text;
+    if (places.length && joined.length > 300) break;
+    seen.add(text);
+    places.push(text);
   }
   return places.join("; ") || undefined;
 }

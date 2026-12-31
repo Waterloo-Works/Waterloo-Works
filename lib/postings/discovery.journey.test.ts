@@ -88,3 +88,18 @@ test("Ashby imports all stated locations and never infers Remote from the hybrid
   assert.equal(await location(engineer), "New York, NY (HQ); Remote (Canada); Remote (US); Miami, FL");
   assert.equal(await location(account), "San Francisco, CA");
 });
+
+test("Ashby keeps the first place when later places would empty the field, and does not repeat a place", async () => {
+  const board = structuredClone(ashby);
+  const row = board.jobs.find((item: { id: string }) => item.id === engineer);
+  row.location = "London";
+  row.secondaryLocations = [{ location: "London" }, { location: "Berlin" }];
+  const read = () => job(ashbyUrl(engineer), { [ashbyApi]: json(board), [ashbyUrl(engineer)]: pageDown });
+  assert.equal((await read()).job.location, "London; Berlin");
+  const cities = Array.from({ length: 40 }, (_, i) => `Springfield ${String(i).padStart(2, "0")}, MA`);
+  row.secondaryLocations = cities.map(location => ({ location }));
+  const joined = (await read()).job.location ?? "";
+  assert.equal(joined.startsWith("London"), true);
+  assert.ok(joined.length <= 300, joined.length);
+  assert.equal(joined.includes(cities.at(-1)!), false);
+});

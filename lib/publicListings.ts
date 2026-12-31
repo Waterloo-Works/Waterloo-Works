@@ -14,7 +14,7 @@ import { visibleAttachments } from "./postings/attachments";
 export const publicCompanies = cache(() => prisma.company.findMany({ orderBy: { name: "asc" } }));
 
 // A company profile is the single logo source even if a job has a different careers URL.
-export const companyWebsites = cache(async () => new Map((await publicCompanies()).map(c => [c.name, c.website])));
+export const companyWebsites = cache(async () => new Map((await publicCompanies()).map(c => [companyKey(c.name), c.website])));
 
 // The reviewer id only tells the description reader which notes were approved. It never leaves this module.
 const approvedJobs = cache(async () => {
@@ -30,7 +30,7 @@ const approvedJobs = cache(async () => {
       attachments: { select: { id: true, name: true }, orderBy: { name: "asc" } },
     },
   })]);
-  return jobs.map(job => ({ ...publicPay(job), attachments: visibleAttachments(job.attachments, process.env.SUPABASE_SECRET_KEY), companyImageUrl: getFaviconUrl(websites.get(job.company) ?? job.companyUrl) }));
+  return jobs.map(job => ({ ...publicPay(job), attachments: visibleAttachments(job.attachments, process.env.SUPABASE_SECRET_KEY), companyImageUrl: getFaviconUrl(websites.get(companyKey(job.company)) ?? job.companyUrl) }));
 });
 
 const published = <T extends { reviewedBy: string | null; updatedAt: Date }>({ reviewedBy: _reviewer, updatedAt: _updated, ...job }: T) => job;
@@ -61,7 +61,7 @@ const summary = { id: true, company: true, companyUrl: true, position: true, loc
 export const jobListing = cache(async (id: string) => {
   const job = await prisma.job.findFirst({ where: { id, ...publicJobFilter }, select: summary });
   if (!job) return null;
-  const website = (await companyWebsites()).get(job.company) ?? job.companyUrl;
+  const website = (await companyWebsites()).get(companyKey(job.company)) ?? job.companyUrl;
   return { ...job, companyImageUrl: getFaviconUrl(website) };
 });
 

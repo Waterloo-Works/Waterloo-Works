@@ -1,6 +1,7 @@
 "use client";
 
 import { parseJobShortlist } from "@/lib/mcp/jobLinks";
+import { companyKey } from "@/lib/company";
 import { jobCard, touchIcon } from "@/lib/listingBrand";
 import posthog from "posthog-js";
 import { useEffect, useMemo, useState, useDeferredValue, useRef } from "react";
@@ -186,7 +187,7 @@ export default function JobSearchClient({ jobs, teams, archived = [], archiveFai
     const related = folders.find(group => group.some(j => j.id === job.id)) ?? [];
     return <JobDetail key={job.id} job={job}
       initialSaved={bookmarkedIds.has(job.id)} onSelect={onSelect} focusToken={picked?.id === job.id ? picked.token : 0}
-      team={teams.find(t => t.name === job.company)}
+      team={teams.find(t => companyKey(t.name) === companyKey(job.company))}
       related={related.filter(other => other.id !== job.id).slice(0, 3)}
     />;
   };

@@ -134,6 +134,7 @@ test("locations outside the fixed cities become options, most common first", () 
     { ...real[0], id: "d", location: "Austin, TX" }, { ...real[0], id: "e", location: "Austin, TX (Hybrid)" },
     { ...real[0], id: "f", location: "London, UK" }];
   assert.deepEqual(locationOptions(rows).slice(-2), [{ value: "austin", label: "Austin" }, { value: "london", label: "London" }]);
+  assert.equal(locationOptions([{ location: "London; Berlin", tags: [] }]).some(o => o.label.includes(";")), false);
   assert.equal(locationOptions(rows).length, 8);
   assert.equal(optionCounts(rows, filtersFrom(new URLSearchParams("focus=all"))).loc.austin, 2);
 });

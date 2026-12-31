@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import type { PrismaClient } from "@prisma/client";
 import { publicJobFilter } from "./jobs/archive.ts";
+import { companyKey } from "./company.ts";
 import { jobPath, origin } from "./listingBrand.ts";
 
 type Database = Pick<PrismaClient, "job" | "company" | "blog" | "resource">;
@@ -28,12 +29,12 @@ export async function sitemapEntries(db: Database): Promise<MetadataRoute.Sitema
     db.blog.findMany({ where: { published: true }, orderBy: { updatedAt: "desc" }, select: { slug: true, updatedAt: true } }),
     db.resource.findMany({ where: { published: true }, orderBy: { updatedAt: "desc" }, select: { slug: true, updatedAt: true } }),
   ]);
-  const slugs = new Map(companies.map(company => [company.name, company.slug]));
+  const slugs = new Map(companies.map(company => [companyKey(company.name), company.slug]));
 
   return [
     ...fixedPages.map(([path, changeFrequency, priority]) => ({ url: origin + path, changeFrequency, priority })),
     ...jobs.map(job => ({
-      url: origin + jobPath(job.id, slugs.get(job.company)),
+      url: origin + jobPath(job.id, slugs.get(companyKey(job.company))),
       lastModified: job.updatedAt, changeFrequency: "daily" as const, priority: 0.8,
     })),
     // No date: company rows carry no time, and the newest open role's would move backwards when that role closes.

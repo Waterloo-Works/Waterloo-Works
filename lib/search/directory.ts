@@ -138,7 +138,7 @@ export function locationOptions(jobs: Pick<Listing, "location" | "tags">[], sele
   const extra = new Map<string, { label: string; n: number }>();
   for (const job of jobs) {
     if (fixedLocations.some(l => atLocation(job, l.value))) continue;
-    const label = job.location.split(/[,·(]/)[0].trim();
+    const label = job.location.split(/[,·;(]/)[0].trim();
     const value = label.toLowerCase();
     if (!value) continue;
     extra.set(value, { label, n: (extra.get(value)?.n ?? 0) + 1 });

@@ -17,7 +17,7 @@ const empty = { q: "", city: "", type: "" };
 const date = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
 function locations(job: Job) {
-  return job.location.split("·").map(part => part.split(",")[0].trim())
+  return job.location.split(/[·;]/).map(part => part.split(",")[0].trim())
     .map(city => /^remote\b/i.test(city) ? "Remote" : city).filter(Boolean);
 }
 
