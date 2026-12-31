@@ -54,28 +54,43 @@ function hidden(el: Tree.Element) {
     (name === "class" && /(?:^|\s)(?:sr-only|hidden|visually-hidden)(?:\s|$)/i.test(value)));
 }
 
-// Look for a complete element name, not an address or a type like List<Result>.
-// Check for the closing bracket once rather than rescanning from each unfinished tag.
-function hasMarkup(input: string) {
+// parse5 only assigns IDs to some elements. Even without an ID, paired tags,
+// attributes and comments must go through the parser, never into visible text.
+function descriptionMarkup(input: string) {
   const end = input.lastIndexOf(">");
-  if (end < 0) return false;
-  for (const tag of input.matchAll(/<\/?([a-z][a-z0-9-]*)(?=[\s/>])/gi)) {
-    if (tag.index >= end) break;
-    if (html.getTagID(tag[1].toLowerCase()) !== html.TAG_ID.UNKNOWN) return true;
-  }
-  return false;
+  if (end < 0 && !input.includes("<!--")) return;
+  const paired = new Set(Array.from(input.matchAll(/<\/([a-z][\w:.-]*)\s*>/gi), tag => tag[1].toLowerCase()));
+  let markup = paired.size > 0 || input.includes("<!--");
+  const source = input.replace(/<([a-z][\w:.-]*)(?=[\s/>])/gi, (open, name, at) => {
+    const tag = name.toLowerCase();
+    const next = input[at + open.length];
+    // Protect attached type arguments even inside HTML. An unclosed <Object>
+    // would otherwise hide the rest of a listing as embedded content.
+    if (next === ">" && at > 0 && /\w/.test(input[at - 1]) && /^[A-Z]/.test(name) &&
+        !paired.has(tag) && (tag === "object" || (!excluded.has(tag) && !/^(br|hr|wbr)$/.test(tag)))) {
+      return "&lt;" + name;
+    }
+    if (at < end && (next !== ">" || html.getTagID(tag) !== html.TAG_ID.UNKNOWN)) markup = true;
+    return open;
+  });
+  if (markup) return source;
 }
 
 const tooManyTags = (text: string) => (text.match(/</g)?.length ?? 0) > 20_000;
 
 // Markup past the parser's limits reads as nothing, which a caller must tell apart from empty text.
-export const parses = (input: string) => hasMarkup(input) ? !!parseBounded(input, true) : !tooManyTags(input);
+export function parses(input: string) {
+  if (tooManyTags(input)) return false;
+  const source = descriptionMarkup(input);
+  return !source || !!parseBounded(source, true);
+}
 
 // `bounded` is for text read from a pasted link; saved listings keep every line they had.
 export function descriptionMarkdown(input: string, bounded = false) {
-  if (!input || input.length > 160_000) return "";
-  if (!hasMarkup(input)) return bounded && tooManyTags(input) ? "" : markdown(input.split(/\r?\n/));
-  return markdown(bounded ? parseBounded(input, true)?.childNodes ?? [] : parseFragment(input).childNodes);
+  if (!input || input.length > 160_000 || (bounded && tooManyTags(input))) return "";
+  const source = descriptionMarkup(input);
+  if (!source) return markdown(input.split(/\r?\n/));
+  return markdown(bounded ? parseBounded(source, true)?.childNodes ?? [] : parseFragment(source).childNodes);
 }
 
 // Parsed nodes, or plain text lines. `skip` drops page furniture that is visible but not the role.
