@@ -7,8 +7,10 @@
     // Serves private job drafts at /draft-job; /post-job stays the posting form.
     "DRAFT_JOB_PAGE": "1",
     // Off switch for the daily check in README, "Closed job checks". Only "1" is on.
-    "ASHBY_CLOSURE_CHECK_ENABLED": "0"
+    "ASHBY_CLOSURE_CHECK_ENABLED": "1"
   },
+  // UTC. To stop the schedule, leave "crons": []: without this key, a deploy keeps the old one running.
+  "triggers": { "crons": ["17 10 * * *"] },
   "main": "worker.mjs",
   "compatibility_date": "2026-11-30",
   // Wrangler bundles the worker with esbuild keepNames by default. That injects

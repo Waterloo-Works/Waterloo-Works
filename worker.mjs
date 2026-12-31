@@ -17,8 +17,8 @@ async function connect(connectionString) {
 }
 
 export default {
-  // Only a Cloudflare Cron Trigger calls this; no web address does. README, "Closed job checks", has the steps
-  // to turn it on. The import waits until then, so page requests never load it.
+  // Only a Cloudflare Cron Trigger calls this; no web address does. README, "Closed job checks", covers the
+  // switch, the schedule and turning it off. The import waits for that call, so page requests never load it.
   async scheduled(controller, env) {
     const { scheduledClosureCheck } = await import("./lib/jobs/closureSchedule.ts");
     await scheduledClosureCheck(env, controller.scheduledTime, connect);

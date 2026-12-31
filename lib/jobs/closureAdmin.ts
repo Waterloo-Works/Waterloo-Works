@@ -16,7 +16,7 @@ export async function closuresForAdmin(): Promise<ArchiveRead<ActiveClosure & { 
     // Formatted here because a browser's own time format can differ from the server's and break hydration.
     return { ok: true, jobs: rows.map(row => ({ ...row, checked: formatCheckTime(new Date(row.checkedAt)) })) };
   } catch (error) {
-    // Preview deploys before the tables exist, and no check can have run without them.
+    // A database without the migration has no tables, and no check can have run there.
     if (/\b42P01\b/.test(String(error))) return { ok: true, jobs: [] };
     return { ok: false };
   }
