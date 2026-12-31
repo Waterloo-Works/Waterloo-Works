@@ -97,15 +97,16 @@ test("a password label with an encoded colon stays out of a saved description", 
   assert.match(out, /Build roads\.[\s\S]*Ship it\./);
 });
 
-test("an address written with parentheses stays out of a saved description", () => {
-  const parenthetical = savedDescription("Write to ada(at)example.test about the role.");
-  assert.equal(parenthetical.includes("ada(at)example.test"), false);
-  assert.match(parenthetical, /Write to[\s\S]*about the role\./);
+test("an obscured address leaves nothing behind in a saved description", () => {
+  for (const address of [
+    "ada(at)example.test", "ada (at) example (dot) test", "ada [at] example [dot] co [dot] test",
+    "ada [at] example dot test", "josé(at)example.test", "<ada(at)example.test>",
+  ]) assert.equal(savedDescription(`Write to ${address} about the role.`), "Write to about the role.", address);
 });
 
-test("a job title and a skill sentence keep the word at", () => {
-  assert.equal(cleanText("Software Engineer at Cal.com"), "Software Engineer at Cal.com");
-  assert.equal(savedDescription("You are good at Next.js and Vue.js."), "You are good at Next.js and Vue.js.");
+test("job titles and skill sentences keep the words at and dot", () => {
+  for (const title of ["Software Engineer at Cal.com", "Software Engineer at Green Dot Corporation"]) assert.equal(cleanText(title), title);
+  for (const line of ["You are good at Next.js and Vue.js.", "You will look at the dot product of two vectors."]) assert.equal(savedDescription(line), line);
 });
 
 test("a sentence after a bare label keeps the label's list marker and blank line", () => {
