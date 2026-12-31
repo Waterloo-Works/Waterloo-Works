@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 
-export default function ShellError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+export default function ShellError({ error }: { error: Error & { digest?: string } }) {
   useEffect(() => {
     // Log for debugging; in production this could send to an error service
     // but we avoid external calls here.
@@ -11,20 +11,20 @@ export default function ShellError({ error, reset }: { error: Error & { digest?:
 
   return (
     <div className="mx-auto max-w-3xl px-8 py-20">
-      <h1 className="font-header text-2xl font-semibold text-zinc-900 dark:text-foreground">Something went wrong</h1>
-      <p className="mt-2 font-body text-zinc-600 dark:text-muted-foreground">
-        Try reloading this page. If you use Safari, temporarily disable extensions and refresh.
+      <h1 className="font-header text-2xl font-semibold text-foreground">Something went wrong</h1>
+      <p className="mt-2 font-body text-muted-foreground">
+        If it keeps happening in Safari, turn off extensions.
       </p>
       <div className="mt-6 flex items-center gap-3">
-        <button onClick={reset} className="rounded-full border border-zinc-200 bg-white px-4 py-2 text-sm text-zinc-800 hover:bg-zinc-50">
-          Reload section
+        <button onClick={() => window.location.reload()} className="rounded-full border border-border bg-card px-4 py-2 text-sm text-foreground hover:bg-muted">
+          Reload page
         </button>
-        <a href="/explore" className="rounded-full border border-zinc-200 bg-white px-4 py-2 text-sm text-zinc-800 hover:bg-zinc-50">
+        <a href="/explore" className="rounded-full border border-border bg-card px-4 py-2 text-sm text-foreground hover:bg-muted">
           Back to Explore
         </a>
       </div>
       {process.env.NODE_ENV !== "production" && (
-        <pre className="mt-6 overflow-auto rounded-xl border border-zinc-200 bg-white p-4 text-xs text-zinc-700 shadow-sm">
+        <pre className="mt-6 overflow-auto rounded-xl border border-border bg-card p-4 text-xs text-foreground shadow-sm">
           {String(error?.stack || error?.message)}
         </pre>
       )}

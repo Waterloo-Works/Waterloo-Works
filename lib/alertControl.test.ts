@@ -1,27 +1,11 @@
 import { strict as assert } from "node:assert";
-import { existsSync, readFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import test from "node:test";
 import { createElement as el } from "react";
 import { renderToString } from "react-dom/server";
-import ts from "typescript";
+import { load, loaded } from "./loadTsx.ts";
 
-const nodeRequire = createRequire(import.meta.url);
 // The switch saves through this action, which opens the database. Drawing the control never calls it.
-const loaded: Record<string, object> = { "@/app/actions/alerts": {} };
-
-// Node cannot run JSX or resolve "@/", so TypeScript compiles the site's own files first. Packages load
-// the same way for the test and the site's files, because a second copy of one has its own React contexts.
-function load(name: string) {
-  if (!name.startsWith("@/")) return nodeRequire(name);
-  if (loaded[name]) return loaded[name];
-  const file = [".ts", ".tsx"].map(end => new URL(`../${name.slice(2)}${end}`, import.meta.url)).find(url => existsSync(url))!;
-  const { outputText } = ts.transpileModule(readFileSync(file, "utf8"), {
-    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, esModuleInterop: true },
-  });
-  new Function("require", "exports", outputText)(load, loaded[name] = {});
-  return loaded[name];
-}
+loaded["@/app/actions/alerts"] = {};
 
 function drawnByServer(signedIn: boolean, initialActive: boolean) {
   const { AppRouterContext } = load("next/dist/shared/lib/app-router-context.shared-runtime");

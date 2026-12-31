@@ -1,10 +1,11 @@
 import { signOutEverywhere } from "@/app/actions/auth";
+import { LogOutForm } from "@/components/LogOutForm";
 import { Button } from "@/components/ui/button";
 
 export function LogoutButton() {
   return (
-    <form action={signOutEverywhere}>
+    <LogOutForm action={signOutEverywhere}>
       <Button type="submit">Logout</Button>
-    </form>
+    </LogOutForm>
   );
 }

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { signOut } from "@/app/actions/auth";
+import { logOut } from "@/lib/auth/logOut";
 
 interface SidebarProfileMenuProps {
   user: {
@@ -60,9 +61,7 @@ export function SidebarProfileMenu({ user, isAdmin }: SidebarProfileMenuProps) {
   })();
 
   const handleLogOut = () => {
-    startLogOut(async () => {
-      await signOut();
-    });
+    startLogOut(() => logOut(signOut));
   };
 
   if (!user) {
