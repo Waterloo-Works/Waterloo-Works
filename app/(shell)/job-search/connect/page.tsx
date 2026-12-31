@@ -13,17 +13,12 @@ export default function ConnectAssistantPage() {
       </Link>
       <header className="space-y-3">
         <h1 className="font-header text-h2 tracking-tight-04 text-foreground">Connect your assistant</h1>
-        <p className="text-muted-foreground">
-          Search Waterloo jobs from chat and open a shortlist here to review and save.
-        </p>
       </header>
 
       <section aria-labelledby="setup" className="space-y-5 border-t border-border pt-6">
         <h2 id="setup" className="font-header text-h3 tracking-tight-02">Server URL</h2>
         <code className="block select-all break-all rounded-xl bg-muted px-4 py-3 text-sm">{endpoint}</code>
-        <p className="text-muted-foreground">
-          Add this URL as a Streamable HTTP MCP server in your assistant. Public job search requires no sign-in.
-        </p>
+        <p className="text-muted-foreground">Streamable HTTP, no sign-in needed.</p>
         <div className="space-y-2">
           <p className="text-sm font-medium">Codex CLI</p>
           <pre className="overflow-x-auto rounded-xl bg-muted px-4 py-3 text-sm">

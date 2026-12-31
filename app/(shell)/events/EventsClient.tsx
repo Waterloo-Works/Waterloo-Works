@@ -20,7 +20,6 @@ export default function EventsClient({ empty }: { empty: string[] }) {
     <div className="mb-7 flex items-center justify-between gap-4">
       <div>
         <h1 className="font-header text-4xl tracking-tight-04 sm:text-h2">Events</h1>
-        <p className="mt-3 leading-relaxed text-muted-foreground">Meet Waterloo students and alumni in your area.</p>
       </div>
       <EventsArt className="w-20 shrink-0 sm:w-28" />
     </div>

@@ -16,11 +16,9 @@ export default async function InboxPage() {
 
   if (!user) return <section className="mx-auto max-w-3xl px-5 py-9 sm:px-10 sm:py-16">
     <h1 className="font-header text-h2 tracking-tight-04">Inbox</h1>
-    <p className="mt-3 text-muted-foreground">Your job alerts and notifications.</p>
     <div className="mt-8 rounded-2xl border bg-card p-8 text-center">
       <InboxArt className="mx-auto mb-4 w-24"/>
       <h2 className="font-header text-2xl tracking-tight-02">See your job alerts</h2>
-      <p className="mx-auto mt-2 max-w-xs text-sm leading-relaxed text-muted-foreground">Sign in to read your notifications.</p>
       <Link className="mt-5 inline-flex rounded-full bg-primary px-6 py-3 text-sm text-primary-foreground" href="/login?next=/inbox">Sign in</Link>
     </div>
   </section>;

@@ -18,7 +18,6 @@ export default async function Resources() {
     <header className="mb-8 flex items-center justify-between gap-3">
       <div>
         <h1 className="font-header text-4xl tracking-tight-04 sm:text-h2">Resources</h1>
-        <p className="mt-3 leading-relaxed text-muted-foreground">Tools and guides for your next co-op.</p>
       </div>
       <ResourcesArt className="w-20 shrink-0 sm:w-28" />
     </header>

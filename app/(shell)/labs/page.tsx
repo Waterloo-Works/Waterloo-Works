@@ -26,24 +26,18 @@ export default async function Labs() {
       </div>
     </header>
     <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
-      {labs.map(({title, href, description}) => {
+      {labs.map(({title, href}) => {
         const [Art, tint] = styles[title];
         return <Link key={href} href={href} className={`group relative flex items-center gap-4 rounded-2xl border bg-card bg-gradient-to-br to-transparent px-4 py-5 pr-8 transition-all motion-safe:hover:-translate-y-0.5 sm:flex-col sm:items-start sm:gap-2 sm:px-6 ${tint}`}>
           <Art className="w-14 shrink-0 sm:mb-1 sm:w-[76px]"/>
-          <ArrowRight aria-hidden className="absolute right-3 top-5 size-[18px] text-muted-foreground transition-transform group-hover:translate-x-0.5 sm:right-5"/>
-          <div>
-            <h2 className="font-header text-2xl tracking-tight-02">{title}</h2>
-            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{description}</p>
-          </div>
+          <ArrowRight aria-hidden className="absolute right-3 top-1/2 size-[18px] -translate-y-1/2 text-muted-foreground transition-transform group-hover:translate-x-0.5 sm:right-5 sm:top-5 sm:translate-y-0"/>
+          <h2 className="font-header text-2xl tracking-tight-02">{title}</h2>
         </Link>;
       })}
     </div>
     <Link href="/labs/board" className="mt-3 flex items-center gap-4 rounded-2xl border bg-card bg-gradient-to-r from-amber-100/40 px-5 py-4 transition-colors hover:border-sidebar-primary sm:mt-4 sm:px-6 dark:from-amber-950/30">
       <Rows3 className="size-7 shrink-0 text-sidebar-primary" aria-hidden />
-      <div>
-        <h2 className="font-header text-2xl tracking-tight-02">Board</h2>
-        <p className="mt-1 text-sm text-muted-foreground">Compare openings in a compact list with the same jobs and bookmarks.</p>
-      </div>
+      <h2 className="font-header text-2xl tracking-tight-02">Board</h2>
       <ArrowRight aria-hidden className="ml-auto size-[18px] shrink-0 text-muted-foreground" />
     </Link>
     <section id="alerts" aria-labelledby="alerts-title" className="mt-3 flex scroll-mt-20 flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border bg-card px-5 py-4 sm:mt-4 sm:px-6">
