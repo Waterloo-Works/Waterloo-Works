@@ -44,9 +44,9 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# content-collections
-/.content-collections/
+# Written by generate:content, and by the content compiler that older checkouts ran
 /content/
+/.content-collections/
 
 # Built from reviewed company icons and local campus artwork
 /public/share-assets/

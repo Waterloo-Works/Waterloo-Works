@@ -57,7 +57,7 @@ jobs:
       - run: pnpm exec prisma generate
       - run: pnpm test
       - run: pnpm exec next build
-      # The build ignores type errors in test files. This needs the content modules the build generates.
+      # The build ignores type errors in test files. This needs files the build writes, such as the job snapshot.
       - run: pnpm typecheck
 
   # Separate jobs, so these do not wait for one another. The builds never deploy: the key is a placeholder and the

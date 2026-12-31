@@ -1,5 +1,4 @@
 import type { NextConfig } from "next";
-import { withContentCollections } from "@content-collections/next";
 
 import { existsSync, writeFileSync } from "node:fs";
 
@@ -41,4 +40,4 @@ const nextConfig: NextConfig = {
 	skipTrailingSlashRedirect: true,
 };
 
-export default withContentCollections(nextConfig);
+export default nextConfig;
