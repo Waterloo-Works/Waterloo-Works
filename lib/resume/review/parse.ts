@@ -1,5 +1,5 @@
 import { linesOf, buildIndex, type Line } from "./index.ts";
-
+import { listedSkills } from "./skills.ts";
 import { detailsForJobs, readProjects, skillMentions } from "./sections.ts";
 import type { DocumentLink } from "./extract.ts";
 
@@ -21,7 +21,12 @@ const split = (s: string) =>
     .split(/\s*(?:[|•·・]|\s+at\s+|\s+@\s+|\s+[-–—]\s+)\s*/i)
     .map((x) => x.trim())
     .filter(Boolean);
-const clean = (s: string) => s.replace(/^[-•*]\s*/, "").trim();
+
+// MA and MS after a city are also state codes.
+const hasDegree = (s: string) => degree.test(s.replace(/,\s*(?:MA|MS|BA|BS)\b/gi, ""));
+
+const place = /^[\p{L} .’'-]{2,36},\s*[\p{L} .’'-]{2,25}$/u;
+const site = /(?:^|\s)(https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,})(\/\S*)?(?=$|\s)/gi;
 
 function jobParts(line: Line) {
   if (
@@ -95,16 +100,22 @@ export function parse(pages: string[], links: DocumentLink[] = []) {
     !/resume|curriculum vitae/i.test(name.text)
   )
     add("fullName", name.text, name.id);
+  let bareSite: { url: string; id: number } | undefined;
   for (const { text, id } of contact) {
     add("email", text.match(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/i)?.[0], id);
     add("phone", text.match(/\+?\d?[ (.-]*\d{3}[ ).-]*\d{3}[ .-]*\d{4}\b/)?.[0]?.trim(), id);
-    const personal = text.match(
-      /(?:^|\s)(?:https?:\/\/)?(?:www\.)?([a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,})\/?(?=$|[\s|])/i,
-    );
-    if (personal && !/^(?:github|linkedin|x|twitter)\.com$/i.test(personal[1]))
-      add("personalWebsite", "https://" + personal[1], id);
     for (const part of split(text)) {
-      if (/^[\p{L} .'-]{2,36},\s*[\p{L} .'-]{2,25}$/u.test(part)) add("location", part, id);
+      const description = school.test(part) || hasDegree(part) || role.test(part);
+      if (!description && place.test(part) && !/\.\p{L}{2,}/u.test(part)) add("location", part, id);
+      for (const [, protocol, host, path] of part.matchAll(site)) {
+        if (/^(?:www\.)?(?:github|linkedin|x|twitter)\.com$/i.test(host)) continue;
+        const explicit = protocol || /^www\./i.test(host);
+        if (!explicit && (description || /\.(?:js|ts|jsx|tsx|py)$|^asp\.net$/i.test(host))) continue;
+        const url = (protocol || "https://") + host + (path || "");
+        if (url.length > 2048) continue;
+        if (explicit || path) add("personalWebsite", url, id);
+        else bareSite ??= { url, id };
+      }
     }
     for (const [key, re] of [
       ["xUrl", /\b(?:x|twitter)\.com\/[\w-]+/i],
@@ -115,28 +126,14 @@ export function parse(pages: string[], links: DocumentLink[] = []) {
       if (url) add(key, "https://" + url, id);
     }
   }
+  if (bareSite) add("personalWebsite", bareSite.url, bareSite.id);
   const workHistory = readJobs(group("Experience"));
   const current = workHistory.find((job) => /present|current|now/i.test(job.endDate));
   if (current) {
     fields.currentRole = current.position;
     evidence.currentRole = current.evidence;
   }
-  const skills: string[] = [];
-  const ids = new Set<number>();
-  const seen = new Set<string>();
-  for (const { text, id } of group("Skills")) {
-    if (/^(technical )?skills( & tools)?$|^technologies$/i.test(text.replace(/:$/, ""))) continue;
-    const values = clean(text)
-      .replace(/^[^:]{1,40}:\s*/, "")
-      .split(/[,;|•·・]/);
-    for (const raw of values) {
-      const item = raw.trim();
-      if (!item || item.length > 48 || seen.has(item.toLowerCase()) || skills.length >= 100) continue;
-      seen.add(item.toLowerCase());
-      skills.push(item);
-      ids.add(id);
-    }
-  }
+  const { skills, ids } = listedSkills(group("Skills"));
   const mentions = skillMentions(lines);
   const suggestions = !skills.length && mentions.length > 0;
   if (suggestions) {
@@ -153,6 +150,7 @@ export function parse(pages: string[], links: DocumentLink[] = []) {
   const education: { startDate?: string; endDate?: string; courses?: string[]; evidence: number[] } = {
     evidence: [],
   };
+  let inferredYear: { year: number; id: number } | undefined;
   for (const { text, id } of group("Education")) {
     const courses = text.match(/^(?:(?:relevant|selected) )?(?:coursework|courses)\s*:\s*(.+)$/i);
     if (courses) {
@@ -172,15 +170,19 @@ export function parse(pages: string[], links: DocumentLink[] = []) {
     for (const part of split(text)) {
       const desc = part.replace(span, "").replace(graduation, "").trim();
       if (school.test(desc)) add("school", desc, id);
-      else if (degree.test(desc)) add("degree", desc, id);
+      else if (hasDegree(desc)) add("degree", desc, id);
     }
-    const year = text.match(/\b20\d{2}\b/g)?.at(-1);
-    if (
-      year &&
-      (degree.test(text) || school.test(text) || span.test(text) || /expected|graduat|class of/i.test(text))
-    )
-      add("graduationYear", Number(year), id);
+    // An explicit year can follow the enrollment range, even on a later line.
+    const label = text.replace(span, "");
+    if (/\b(?:expected|graduating|graduation|graduated|class of)\b/i.test(label)) {
+      const explicit = label.match(/\b20\d{2}\b/g)?.at(-1);
+      if (explicit) add("graduationYear", Number(explicit), id);
+    }
+    const year = (dates?.[2] ?? text).match(/\b20\d{2}\b/g)?.at(-1);
+    if (year && (dates || hasDegree(text) || school.test(text)))
+      inferredYear ??= { year: Number(year), id };
   }
+  if (inferredYear) add("graduationYear", inferredYear.year, inferredYear.id);
   const warnings: string[] = [];
   if (!workHistory.length) warnings.push("No dated roles matched. Check the original experience section.");
   if (!skills.length) warnings.push("No explicit skills list found.");

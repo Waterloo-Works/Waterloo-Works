@@ -1,3 +1,5 @@
+import { followsSkills } from "./skills.ts";
+
 export type Line = { id: number; text: string; page: number; section: string };
 export type Index = Record<string, number[]>;
 const sections: Record<string, string> = {
@@ -28,12 +30,13 @@ export function linesOf(pages: string[]) {
   const lines: Line[] = [];
   let section = "Contact";
   for (const [page, source] of pages.entries()) {
-    for (const raw of source.split(/\r?\n/)) {
-      const text = raw.normalize("NFKC").replace(/\s+/g, " ").trim();
+    for (const raw of source.split(/\r\n?|\n/)) {
+      const text = raw.normalize("NFKC").replace(/\s+/g, " ").replace(/\p{Cc}/gu, "").trim();
       if (!text) continue;
       const heading = text.toLowerCase().replace(/:$/, "");
       if (Object.hasOwn(sections, heading)) section = sections[heading];
       else if (/^(?:technical )?skills\s*:/i.test(text)) section = "Skills";
+      else if (section === "Skills" && followsSkills(text)) section = text.replace(/:$/, "");
       lines.push({ id: lines.length, text, page: page + 1, section });
     }
   }
