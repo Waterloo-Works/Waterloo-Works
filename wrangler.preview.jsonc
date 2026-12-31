@@ -32,7 +32,7 @@
   // Every deploy first copies its files here, so the old and new versions can both serve them while Cloudflare
   // switches over. README, "Files during a deploy".
   "build": { "command": "node --experimental-strip-types scripts/storeReleaseFiles.ts wrangler.preview.jsonc" },
-  "kv_namespaces": [{ "binding": "RELEASE_FILES", "id": "waterloo-labs-preview-release-files" }],
+  "kv_namespaces": [{ "binding": "RELEASE_FILES", "id": "3f59fd8745094c699c325676033721a7" }],
   "send_email": [{
     "name": "VERIFICATION_EMAIL",
     "allowed_sender_addresses": ["directory@verify.waterloo.app"]
