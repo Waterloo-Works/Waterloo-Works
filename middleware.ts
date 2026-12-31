@@ -2,8 +2,21 @@ import { cacheCookie, cacheResetLifetime, cacheVersion } from "@/lib/browserCach
 import { draftPath } from "@/lib/drafts/config"
 import { draftGuide } from "@/lib/drafts/guide"
 import { guideResponse, guideVary, wantsMarkdown } from "@/lib/agentGuide"
+import { unknownBlogPost } from "@/lib/blogAddress"
 import { updateSession } from '@/utils/supabase/middleware'
+import { getCloudflareContext } from "@opennextjs/cloudflare"
 import { NextResponse, type NextRequest } from 'next/server'
+
+// The Worker calls itself through its binding, so no Cloudflare rule on the public address can stop the call.
+function askSite(url: URL): Promise<Response> {
+  let site: { fetch: typeof fetch } | undefined
+  try {
+    site = (getCloudflareContext().env as { WORKER_SELF_REFERENCE?: { fetch: typeof fetch } }).WORKER_SELF_REFERENCE
+  } catch {
+    // Node's server has no bindings.
+  }
+  return site ? site.fetch(url) : fetch(url)
+}
 
 export async function middleware(request: NextRequest) {
   // Keep old preview links working while using a single origin for sign-in.
@@ -34,6 +47,7 @@ export async function middleware(request: NextRequest) {
   const draft = page === draftPath()
   // The page's own notFound() would answer 200, because the shell streams its loading view first.
   if (page === "/draft-job" && !draft) return NextResponse.rewrite(new URL("/_not-found", request.url))
+  if (await unknownBlogPost(request, askSite)) return NextResponse.rewrite(new URL("/_not-found", request.url))
   if (draft && wantsMarkdown(request)) return draftGuide(request)
   const response = await updateSession(request)
   const maxAge = cacheResetLifetime(request, request.cookies.get(cacheCookie)?.value)
