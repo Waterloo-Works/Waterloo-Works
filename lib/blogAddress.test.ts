@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { blogAnswer } from "./blogAddress.ts";
-import { load, loaded } from "./loadTsx.ts";
+import { load } from "./loadTsx.ts";
 
 // Answers as app/api/blog/[slug]/route.ts does for one public post.
 const site = async (url: URL) =>
@@ -53,8 +53,6 @@ test("a lookup that fails twice answers 503, which no cache may keep", async () 
 
 test("the middleware sees every blog address, even one that ends like an image, but no image file", () => {
   const { unstable_doesMiddlewareMatch: matches } = load("next/experimental/testing/server");
-  // The matcher uses neither file, and the loader cannot follow their own relative imports.
-  for (const file of ["@/lib/drafts/guide", "@/utils/supabase/middleware"]) loaded[file] = {};
   const { config } = load("@/middleware");
   for (const url of ["/blog/nope", "/blog/nope/", "/blog/nope.png", "/blog/nope.webp?ref=x"]) assert.equal(matches({ config, url }), true, url);
   for (const url of ["/logo.png", "/blog/covers/first.png"]) assert.equal(matches({ config, url }), false, url);

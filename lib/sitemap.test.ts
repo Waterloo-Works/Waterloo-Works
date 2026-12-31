@@ -2,13 +2,13 @@
 // unpublished. Only jobs, posts and resources carry a time, because only they record one.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { openTestDatabase } from "./db/testDatabase.ts";
+import { siteDatabase } from "./siteDatabase.ts";
 
 // Set before the sitemap loads, because it reads the site's address then and a build machine may name another.
 process.env.NEXT_PUBLIC_APP_URL = "https://waterloo.app";
 const { sitemapEntries } = await import("./sitemap.ts");
 
-let database: Awaited<ReturnType<typeof openTestDatabase>>;
+let database: Awaited<ReturnType<typeof siteDatabase>>;
 let entries: Awaited<ReturnType<typeof sitemapEntries>>;
 
 const job = (id: string, company: string, status: "APPROVED" | "PENDING" | "REJECTED" | "ARCHIVED", updatedAt: string) => ({
@@ -20,7 +20,7 @@ const post = (slug: string, published: boolean) => ({
 });
 
 before(async () => {
-  database = await openTestDatabase();
+  database = await siteDatabase();
   const { prisma } = database;
   await prisma.user.create({ data: { id: "poster", email: "poster@example.com" } });
   await prisma.company.createMany({ data: [
