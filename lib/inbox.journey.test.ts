@@ -5,18 +5,17 @@ import { after, before, beforeEach, test } from "node:test";
 import type { PrismaClient } from "@prisma/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { ReactElement } from "react";
-import { siteDatabase } from "./testing/siteDatabase.ts";
-import { siteModules } from "./testing/siteModules.ts";
+import { load, loaded } from "./loadTsx.ts";
+import { siteDatabase } from "./siteDatabase.ts";
 
 let prisma: PrismaClient;
 let close: () => Promise<void>;
-let load: ReturnType<typeof siteModules>;
 let signedIn = "";
 let redrawn: string[] = [];
 
 before(async () => {
   ({ prisma, close } = await siteDatabase());
-  load = siteModules({
+  Object.assign(loaded, {
     "@/utils/prisma": { prisma },
     "@/utils/supabase/server": { createClient: async () => ({
       auth: { getUser: async () => ({ data: { user: { id: signedIn } } }) },
@@ -38,7 +37,7 @@ const alert = (userId: string, position: string, readAt: Date | null = null) => 
 
 async function inbox(person: string) {
   signedIn = person;
-  const { default: InboxPage } = load("@/app/(shell)/inbox/page") as { default: () => Promise<ReactElement> };
+  const { default: InboxPage } = load<{ default: () => Promise<ReactElement> }>("@/app/(shell)/inbox/page");
   const html = renderToStaticMarkup(await InboxPage());
   const unread = html.split("<li").slice(1).filter(item => item.includes("Unread")).map(item => /<h2[^>]*>([^<]*)/.exec(item)?.[1]);
   return { html, unread, button: html.includes("Mark all as read") };
@@ -51,7 +50,7 @@ test("Mark all as read clears the mark on this person's unread alerts only", asy
   const opened = await inbox("ada");
   assert.deepEqual([opened.unread, opened.button], [["Firmware Developer"], true]);
 
-  const { markAllRead } = load("@/app/actions/notifications") as typeof import("../app/actions/notifications.ts");
+  const { markAllRead } = load<typeof import("../app/actions/notifications.ts")>("@/app/actions/notifications");
   await markAllRead();
   assert.deepEqual(redrawn, ["/inbox"]);
   const pressed = await inbox("ada");

@@ -3,8 +3,8 @@
 import assert from "node:assert/strict";
 import { after, before, beforeEach, test } from "node:test";
 import type { PrismaClient } from "@prisma/client";
-import { siteDatabase } from "../testing/siteDatabase.ts";
-import { siteModules } from "../testing/siteModules.ts";
+import { load, loaded } from "../loadTsx.ts";
+import { siteDatabase } from "../siteDatabase.ts";
 
 let prisma: PrismaClient;
 let close: () => Promise<void>;
@@ -15,7 +15,7 @@ let signedIn = "";
 before(async () => {
   ({ prisma, close } = await siteDatabase());
   const getUser = async () => ({ data: { user: { id: signedIn, is_anonymous: false } }, error: null });
-  const load = siteModules({
+  Object.assign(loaded, {
     "@/utils/prisma": { prisma },
     "@/utils/supabase/server": { createClient: async () => ({ auth: { getUser } }) },
     "next/cache": { revalidatePath() {} },
@@ -23,8 +23,8 @@ before(async () => {
     // Lists public jobs from a file each build generates. Approving and editing never call it.
     "@/lib/publicListings": {},
   });
-  actions = load("@/app/actions/jobs") as typeof actions;
-  ({ archiveJob } = load("@/app/actions/archive") as { archiveJob: typeof archiveJob });
+  actions = load<typeof actions>("@/app/actions/jobs");
+  ({ archiveJob } = load<{ archiveJob: typeof archiveJob }>("@/app/actions/archive"));
 });
 after(() => close());
 
