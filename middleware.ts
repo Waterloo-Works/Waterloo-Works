@@ -2,7 +2,7 @@ import { cacheCookie, cacheResetLifetime, cacheVersion } from "@/lib/browserCach
 import { draftPath } from "@/lib/drafts/config"
 import { draftGuide } from "@/lib/drafts/guide"
 import { guideResponse, guideVary, wantsMarkdown } from "@/lib/agentGuide"
-import { blogAnswer } from "@/lib/blogAddress"
+import { blogAnswer, listingAnswer } from "@/lib/blogAddress"
 import { updateSession } from '@/utils/supabase/middleware'
 import { getCloudflareContext } from "@opennextjs/cloudflare"
 import { NextResponse, type NextRequest } from 'next/server'
@@ -47,8 +47,8 @@ export async function middleware(request: NextRequest) {
   const draft = page === draftPath()
   // The page's own notFound() would answer 200, because the shell streams its loading view first.
   if (page === "/draft-job" && !draft) return NextResponse.rewrite(new URL("/_not-found", request.url))
-  const blog = await blogAnswer(request, askSite)
-  if (blog) return blog === "missing" ? NextResponse.rewrite(new URL("/_not-found", request.url)) : blog
+  const answer = await blogAnswer(request, askSite) ?? await listingAnswer(request, askSite)
+  if (answer) return answer === "missing" ? NextResponse.rewrite(new URL("/_not-found", request.url)) : answer
   if (draft && wantsMarkdown(request)) return draftGuide(request)
   const response = await updateSession(request)
   const maxAge = cacheResetLifetime(request, request.cookies.get(cacheCookie)?.value)
@@ -81,9 +81,13 @@ export const config = {
      * - favicon.ico (favicon file)
      * - images - .svg, .png, .jpg, .jpeg, .gif, .webp
      * Feel free to modify this pattern to include more paths.
-     * A post's address may end like an image, so blog addresses are matched on their own.
+     * A public address may end like an image, so those pages are matched on their own.
      */
     '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
     '/blog/:slug',
+    '/jobs/:id',
+    '/companies/:slug',
+    '/companies/:slug/jobs/:id',
+    '/resources/:slug',
   ],
 }
