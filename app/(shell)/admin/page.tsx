@@ -16,6 +16,8 @@ import { archivedJobExists } from "@/lib/jobs/savedArchive";
 import { ClosedJobList } from "@/components/admin/ClosedJobList";
 import { closuresForAdmin } from "@/lib/jobs/closureAdmin";
 
+export const metadata = { title: "Admin | Waterloo.app" };
+
 export default async function AdminPage() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -47,7 +49,8 @@ export default async function AdminPage() {
   return (
     <main className="mx-auto max-w-6xl px-6 py-12">
       <div className="mb-8 flex flex-wrap items-end justify-between gap-3">
-        <h1 className="font-header text-3xl font-semibold tracking-tight text-foreground md:text-4xl">Admin Dashboard</h1>
+        {/* ApprovalButtons moves the focus to this heading or a job's when a decision removes a job. */}
+        <h1 tabIndex={-1} className="font-header text-3xl font-semibold tracking-tight text-foreground md:text-4xl">Admin Dashboard</h1>
         {archived.ok && showArchivedLink(archived.exists ? 1 : 0) && (
           <Link href="/admin/archived" className="text-sm underline underline-offset-4">Archived jobs</Link>
         )}
@@ -64,7 +67,7 @@ export default async function AdminPage() {
                   <div className="flex flex-col items-start gap-2 sm:flex-row sm:justify-between sm:gap-4">
                     <div className="flex items-start gap-3 sm:flex-1">
                       <FaviconImage src={getFaviconUrl(job.companyUrl)} company={job.company} />
-                      <h3 className="font-header text-xl md:text-2xl font-semibold text-foreground">{job.position}</h3>
+                      <h3 id={`pending-${job.id}`} tabIndex={-1} className="font-header text-xl md:text-2xl font-semibold text-foreground">{job.position}</h3>
                     </div>
                     <span className="px-3 py-1 bg-yellow-100 text-yellow-800 rounded-full text-xs font-medium">Pending Review</span>
                   </div>

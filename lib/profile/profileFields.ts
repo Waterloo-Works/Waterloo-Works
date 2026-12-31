@@ -67,7 +67,8 @@ export function calculateCompletionScore(data: Record<string, unknown>): number 
   };
   const score = Object.entries(weights).reduce((total, [field, weight]) => {
     const value = data[field];
-    return (Array.isArray(value) ? value.length > 0 : Boolean(value)) ? total + weight : total;
+    const answered = Array.isArray(value) ? value.length > 0 : value === 0 || Boolean(value);
+    return answered ? total + weight : total;
   }, 0);
   return Math.min(score, 100);
 }

@@ -39,6 +39,11 @@ overrides:
   ws@8: ^8.23.0
   yaml@2: ^2.8.3
 
+patchedDependencies:
+  next@15.5.31:
+    hash: 95cb7b43d0745537747b34b6e1994a1bae554ffe18d874434c03647f802264b2
+    path: patches/next@15.5.31.patch
+
 importers:
 
   .:
@@ -51,7 +56,7 @@ importers:
         version: 2.6.0
       '@opennextjs/cloudflare':
         specifier: ^1.20.19
-        version: 1.20.19(next@15.5.31(@opentelemetry/api@1.9.1)(@types/node@22.20.8)(react-dom@19.1.10(react@19.1.10))(react@19.1.10))(wrangler@4.169.1(@types/node@22.20.8))
+        version: 1.20.19(next@15.5.31(patch_hash=95cb7b43d0745537747b34b6e1994a1bae554ffe18d874434c03647f802264b2)(@opentelemetry/api@1.9.1)(@types/node@22.20.8)(react-dom@19.1.10(react@19.1.10))(react@19.1.10))(wrangler@4.169.1(@types/node@22.20.8))
       '@prisma/adapter-pg':
         specifier: ^6.16.3
         version: 6.16.3
@@ -210,7 +215,7 @@ importers:
         version: 1.66.8
       next:
         specifier: 15.5.31
-        version: 15.5.31(@opentelemetry/api@1.9.1)(@types/node@22.20.8)(react-dom@19.1.10(react@19.1.10))(react@19.1.10)
+        version: 15.5.31(patch_hash=95cb7b43d0745537747b34b6e1994a1bae554ffe18d874434c03647f802264b2)(@opentelemetry/api@1.9.1)(@types/node@22.20.8)(react-dom@19.1.10(react@19.1.10))(react@19.1.10)
       next-themes:
         specifier: ^0.4.6
         version: 0.4.6(react-dom@19.1.10(react@19.1.10))(react@19.1.10)
@@ -6181,7 +6186,7 @@ snapshots:
 
   '@nolyfill/is-core-module@1.0.39': {}
 
-  '@opennextjs/aws@4.2.1(next@15.5.31(@opentelemetry/api@1.9.1)(@types/node@22.20.8)(react-dom@19.1.10(react@19.1.10))(react@19.1.10))':
+  '@opennextjs/aws@4.2.1(next@15.5.31(patch_hash=95cb7b43d0745537747b34b6e1994a1bae554ffe18d874434c03647f802264b2)(@opentelemetry/api@1.9.1)(@types/node@22.20.8)(react-dom@19.1.10(react@19.1.10))(react@19.1.10))':
     dependencies:
       '@ast-grep/napi': 0.45.3
       '@aws-sdk/client-cloudfront': 3.984.0
@@ -6197,25 +6202,25 @@ snapshots:
       cookie: 1.1.1
       esbuild: 0.28.2
       express: 5.3.0
-      next: 15.5.31(@opentelemetry/api@1.9.1)(@types/node@22.20.8)(react-dom@19.1.10(react@19.1.10))(react@19.1.10)
+      next: 15.5.31(patch_hash=95cb7b43d0745537747b34b6e1994a1bae554ffe18d874434c03647f802264b2)(@opentelemetry/api@1.9.1)(@types/node@22.20.8)(react-dom@19.1.10(react@19.1.10))(react@19.1.10)
       path-to-regexp: 6.3.0
       urlpattern-polyfill: 10.1.0
       yaml: 2.9.1
     transitivePeerDependencies:
       - supports-color
 
-  '@opennextjs/cloudflare@1.20.19(next@15.5.31(@opentelemetry/api@1.9.1)(@types/node@22.20.8)(react-dom@19.1.10(react@19.1.10))(react@19.1.10))(wrangler@4.169.1(@types/node@22.20.8))':
+  '@opennextjs/cloudflare@1.20.19(next@15.5.31(patch_hash=95cb7b43d0745537747b34b6e1994a1bae554ffe18d874434c03647f802264b2)(@opentelemetry/api@1.9.1)(@types/node@22.20.8)(react-dom@19.1.10(react@19.1.10))(react@19.1.10))(wrangler@4.169.1(@types/node@22.20.8))':
     dependencies:
       '@ast-grep/napi': 0.45.3
       '@dotenvx/dotenvx': 2.38.2
-      '@opennextjs/aws': 4.2.1(next@15.5.31(@opentelemetry/api@1.9.1)(@types/node@22.20.8)(react-dom@19.1.10(react@19.1.10))(react@19.1.10))
+      '@opennextjs/aws': 4.2.1(next@15.5.31(patch_hash=95cb7b43d0745537747b34b6e1994a1bae554ffe18d874434c03647f802264b2)(@opentelemetry/api@1.9.1)(@types/node@22.20.8)(react-dom@19.1.10(react@19.1.10))(react@19.1.10))
       ci-info: 4.5.0
       cloudflare: 4.5.0
       comment-json: 4.6.2
       enquirer: 2.4.1
       esbuild: 0.28.2
       glob: 14.0.7
-      next: 15.5.31(@opentelemetry/api@1.9.1)(@types/node@22.20.8)(react-dom@19.1.10(react@19.1.10))(react@19.1.10)
+      next: 15.5.31(patch_hash=95cb7b43d0745537747b34b6e1994a1bae554ffe18d874434c03647f802264b2)(@opentelemetry/api@1.9.1)(@types/node@22.20.8)(react-dom@19.1.10(react@19.1.10))(react@19.1.10)
       resolve.exports: 2.0.4
       ts-tqdm: 0.8.6
       wrangler: 4.169.1(@types/node@22.20.8)
@@ -9434,7 +9439,7 @@ snapshots:
       react: 19.1.10
       react-dom: 19.1.10(react@19.1.10)
 
-  next@15.5.31(@opentelemetry/api@1.9.1)(@types/node@22.20.8)(react-dom@19.1.10(react@19.1.10))(react@19.1.10):
+  next@15.5.31(patch_hash=95cb7b43d0745537747b34b6e1994a1bae554ffe18d874434c03647f802264b2)(@opentelemetry/api@1.9.1)(@types/node@22.20.8)(react-dom@19.1.10(react@19.1.10))(react@19.1.10):
     dependencies:
       '@next/env': 15.5.31
       '@swc/helpers': 0.5.15

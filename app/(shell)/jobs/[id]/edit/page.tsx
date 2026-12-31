@@ -4,6 +4,8 @@ import { getJobById } from "@/app/actions/jobs";
 import JobForm from "@/components/JobForm";
 import { filesOffered, visibleAttachments } from "@/lib/postings/attachments";
 
+export const metadata = { title: "Edit job | Waterloo.app" };
+
 export default async function EditJobPage({
 	params,
 }: {

@@ -296,7 +296,7 @@ export default function EditProfilePage() {
                 <input
                   id="profile-years-of-experience"
                   type="number"
-                  value={formData.yearsOfExperience || ""}
+                  value={formData.yearsOfExperience ?? ""}
                   onChange={(e) =>
                     setFormData({
                       ...formData,

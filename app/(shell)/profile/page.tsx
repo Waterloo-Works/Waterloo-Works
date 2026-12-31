@@ -5,6 +5,8 @@ import { prisma } from "@/utils/prisma";
 import { getResumePath, resumeDownloadUrl } from "@/lib/profile/resume-upload-server";
 import { formatEmploymentType } from "@/lib/formatEmploymentType";
 
+export const metadata = { title: "Profile | Waterloo.app" };
+
 function formatSalary(min: number | null, max: number | null) {
 	const dollars = (n: number) => `$${n.toLocaleString("en-US")}`;
 	if (min && max) return `${dollars(min)}–${dollars(max)}`;
@@ -144,7 +146,7 @@ export default async function ProfilePage() {
 			)}
 
 			{/* Experience */}
-			{(profile.currentRole || profile.experienceSummary) && (
+			{(profile.currentRole || profile.yearsOfExperience !== null || profile.experienceSummary) && (
 				<section className="mb-8 rounded-lg border border-border bg-card p-6">
 					<h2 className="mb-4 text-lg font-semibold text-foreground">Experience</h2>
 					<dl className="space-y-3">
@@ -154,7 +156,7 @@ export default async function ProfilePage() {
 								<dd className="mt-1 text-sm text-foreground">{profile.currentRole}</dd>
 							</div>
 						)}
-						{profile.yearsOfExperience && (
+						{profile.yearsOfExperience !== null && (
 							<div>
 								<dt className="text-sm font-medium text-muted-foreground">
 									Years of experience
