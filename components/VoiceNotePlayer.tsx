@@ -45,9 +45,7 @@ export function VoiceNotePlayer({ url, authorName, context, jobId }: VoiceNotePl
           </div>
           <div>
             <p className="font-semibold text-zinc-900">{authorName}</p>
-            <p className="text-sm text-zinc-600">
-              {context === 'employer_intro' ? 'Hiring Manager' : 'Vouched'}
-            </p>
+            {context === 'candidate_vouch' && <p className="text-sm text-zinc-600">Vouched</p>}
           </div>
         </div>
       )}
@@ -118,9 +116,7 @@ export function VoiceNotePlayer({ url, authorName, context, jobId }: VoiceNotePl
         </div>
       )}
 
-      <div className="mt-2 flex items-center gap-2 text-xs text-zinc-500">
-        <span className="capitalize">{parsed.platform === 'gist' ? 'GitHub Gist' : parsed.platform.replace('-', ' ')}</span>
-        <span>•</span>
+      <div className="mt-2 text-xs text-zinc-500">
         <a
           href={parsed.url}
           target="_blank"
