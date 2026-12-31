@@ -4,7 +4,7 @@ import { formatCheckTime } from "./archive";
 import { activeClosures, type ActiveClosure, type Query } from "./closureStore";
 import type { ArchiveRead } from "./savedArchive";
 
-// The production client forwards $queryRaw only, which takes its values between pieces of SQL.
+// The production client does not forward $queryRawUnsafe, the one call that takes this text and its values as they are.
 export const closureQuery: Query = (text, values) => {
   const order = Array.from(text.matchAll(/\$(\d+)/g), match => values[Number(match[1]) - 1]);
   return prisma.$queryRaw(Prisma.sql(text.split(/\$\d+/), ...order));

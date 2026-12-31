@@ -153,7 +153,8 @@ test("the lease lets one run in at a time and one finish each day", async () => 
   assert.deepEqual(runs.map(run => run.ran).sort(), [false, false, true]);
   const sent = requests.length;
   assert.deepEqual(await runClosureCheck({ query, ...day("2026-12-30", get) }), { ran: false });
-  assert.deepEqual(await runClosureCheck({ query, ...day("2026-12-29", get) }), { ran: false });
+  const late = { ...day("2026-12-29", get), clock: at("2026-12-30T10:18:00.000Z") };
+  assert.deepEqual(await runClosureCheck({ query, ...late }), { ran: false }, "yesterday's event, delivered late");
   assert.equal(requests.length, sent);
 
   await db.query(`UPDATE public."JobClosureRun" SET "finishedAt" = NULL, "leaseUntil" = '2026-12-31 10:20:00', "runDate" = '2026-12-31'`);

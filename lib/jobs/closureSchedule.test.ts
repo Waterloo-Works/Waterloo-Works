@@ -49,7 +49,7 @@ test("the schedule does nothing on preview, off production or without the switch
   const production = config("wrangler.jsonc").vars, preview = config("wrangler.preview.jsonc").vars;
   const on = { ...production, ASHBY_CLOSURE_CHECK_ENABLED: "1" };
   for (const env of [
-    production, preview, {}, { ...production, ASHBY_CLOSURE_CHECK_ENABLED: undefined },
+    { ...production, ASHBY_CLOSURE_CHECK_ENABLED: "0" }, preview, {}, { ...production, ASHBY_CLOSURE_CHECK_ENABLED: undefined },
     { ...production, ASHBY_CLOSURE_CHECK_ENABLED: "true" },
     { ...preview, ASHBY_CLOSURE_CHECK_ENABLED: "1" }, { ...on, NEXT_PUBLIC_IS_PREVIEW: "1" },
     { ...on, NEXT_PUBLIC_APP_URL: "http://localhost:3000" }, { ...on, NEXT_PUBLIC_APP_URL: undefined },
@@ -71,10 +71,9 @@ test("switched on in production, the schedule checks once and closes its connect
   await assert.rejects(worker.scheduled(controller, { ...env, HYPERDRIVE: undefined }, {}), /HYPERDRIVE/);
 });
 
-test("neither site has a schedule yet", () => {
-  assert.equal(config("wrangler.jsonc").vars.ASHBY_CLOSURE_CHECK_ENABLED, "0");
-  assert.equal(config("wrangler.preview.jsonc").vars.ASHBY_CLOSURE_CHECK_ENABLED, undefined);
-  for (const name of ["wrangler.jsonc", "wrangler.preview.jsonc"]) assert.equal(config(name).triggers.crons?.length ?? 0, 0, name);
+test("preview has neither the switch nor a schedule", () => {
+  const { vars, triggers } = config("wrangler.preview.jsonc");
+  assert.deepEqual([vars.ASHBY_CLOSURE_CHECK_ENABLED, triggers.crons ?? []], [undefined, []]);
 });
 
 test("no web address starts a check", async t => {
