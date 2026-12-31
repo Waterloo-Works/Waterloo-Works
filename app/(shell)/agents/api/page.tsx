@@ -15,9 +15,9 @@ export default async function Agents() {
   const active = !!token && token.expires.getTime() > Date.now();
   return <div className="mx-auto w-full min-w-0 max-w-3xl px-6 py-12 leading-relaxed">
     <Terminal size={24} className="mb-4" />
-    <Link href="/agents?format=html" className="underline">Connect your AI</Link>
+    <Link href="/agents?format=html" className="underline">For agents</Link>
     <h1 className="font-header text-4xl sm:text-5xl tracking-tight mt-4">Developer API</h1>
-    <p className="mt-4 text-muted-foreground">Search public jobs and member cards, or submit a job for review. Only submissions need a token.</p>
+    <p className="mt-4 text-muted-foreground">Only submissions need a token.</p>
     <div className="flex gap-5 mt-4 text-sm underline">
       <a href="/developer-api.txt">Agent instructions</a><a href="/openapi.json">OpenAPI schema</a>
     </div>
@@ -41,7 +41,7 @@ export default async function Agents() {
       <div className="rounded-2xl border bg-card p-5 text-sm">
         <h3 className="font-semibold text-base mb-2">Submission token</h3>
         <p>Valid for 30 days, up to 60 submissions per hour. This token cannot publish jobs or access private profiles. Keep it out of prompts and source control.</p>
-        {userId ? <TokenControl active={active}/> : <Link className="mt-4 inline-block underline" href="/login?next=/agents/api">Sign in to create a token →</Link>}
+        {userId ? <TokenControl active={active}/> : <Link className="mt-4 inline-block underline" href="/login?next=/agents/api">Sign in to create a token</Link>}
       </div>
     </section>
   </div>;
