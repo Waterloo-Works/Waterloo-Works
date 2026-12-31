@@ -12,22 +12,20 @@ export default function BookmarkButton({ jobId, initial, onAccent }: { jobId: st
   // Local fallback until query loads
   const [local, setLocal] = useState(initial);
   useEffect(() => { setLocal(initial); }, [initial]);
-  const { data } = useBookmarkedIds();
+  const { data, waiting } = useBookmarkedIds();
   const isInCache = useMemo(() => (data?.ids ? data.ids.includes(jobId) : undefined), [data, jobId]);
-  const bookmarked = isInCache ?? local;
+  const pressed = waiting.filter((press) => press.jobId === jobId).pop()?.wanted;
+  const bookmarked = isInCache ?? pressed ?? local;
   const { mutateAsync } = useToggleBookmark();
   const router = useRouter();
 
   const onClick = () => {
     const next = !bookmarked;
     posthog.capture('job_bookmark_toggled', { job_id: jobId, bookmarked: next });
-    // Optimistic local flip only when cache not yet hydrated
-    if (isInCache === undefined) setLocal(next);
     (async () => {
       try {
         const res = await mutateAsync({ jobId, wanted: next });
         if (!res.success) {
-          if (isInCache === undefined) setLocal(!next);
           if (res.error === "Not authenticated") {
             toast("Sign in to save");
             router.push("/login?next=" + encodeURIComponent(window.location.pathname + window.location.search));
@@ -38,9 +36,9 @@ export default function BookmarkButton({ jobId, initial, onAccent }: { jobId: st
           }
           return;
         }
+        setLocal(res.bookmarked);
         toast(res.bookmarked ? "Saved" : "Removed");
       } catch (e) {
-        if (isInCache === undefined) setLocal(!next);
         toast.error(actionError(e, "Could not update bookmark"));
       }
     })();
@@ -51,7 +49,6 @@ export default function BookmarkButton({ jobId, initial, onAccent }: { jobId: st
       aria-label={bookmarked ? "Remove bookmark" : "Save job"}
       aria-pressed={bookmarked}
       onClick={onClick}
-      // interactive during optimistic update; Query cache handles UI state
       className={"rounded-full p-2 hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300 transition active:scale-95 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:focus-visible:ring-zinc-600 " +
         (onAccent ? "text-accent-foreground hover:text-zinc-700" : "text-zinc-700")}
     >

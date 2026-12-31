@@ -3,6 +3,7 @@ import test, { type TestContext } from "node:test";
 import { act, createElement as el, type ReactElement } from "react";
 import { renderToString } from "react-dom/server";
 import { load, loaded } from "./loadTsx.ts";
+import { openTestPage } from "./testPage.ts";
 
 // The alerts action reads the visitor's cookies and opens the database. These answer for both.
 let account: string | undefined, saved: Record<string, boolean> = {};
@@ -38,31 +39,8 @@ test("the server draws the sign-in link for a signed-out person", () => {
   assert.doesNotMatch(html, /role="switch"/);
 });
 
-// Node has no page for React to draw on, so this stands in for one: it only keeps elements and their words.
-class PageNode {
-  nodeType = 1;
-  namespaceURI = "http://www.w3.org/1999/xhtml";
-  ownerDocument: unknown = globalThis.document;
-  style = {};
-  children: PageNode[] = [];
-  words = "";
-  tagName: string;
-  constructor(tagName: string) { this.tagName = tagName; }
-  addEventListener() {}
-  setAttribute() {}
-  appendChild(child: PageNode) { this.children.push(child); }
-  removeChild(child: PageNode) { this.children.splice(this.children.indexOf(child), 1); }
-  get textContent(): string { return this.words + this.children.map(child => child.textContent).join(""); }
-  set textContent(words) { this.words = words; this.children = []; }
-}
-
 function openLabs(t: TestContext) {
-  const document = {
-    createElement: (name: string) => new PageNode(name),
-    createTextNode: (words: string) => Object.assign(new PageNode("text"), { words }),
-    addEventListener() {},
-  };
-  Object.assign(globalThis, { document, window: { document, HTMLIFrameElement: class {} }, IS_REACT_ACT_ENVIRONMENT: true });
+  const place = openTestPage(t);
   let onPress = async () => {};
   // Once drawn, the real switch, link and tour settings watch the page, which PageNode cannot answer. Node cannot load the icons.
   const standIns = {
@@ -80,9 +58,8 @@ function openLabs(t: TestContext) {
   Object.assign(loaded, standIns);
   t.after(() => {
     for (const name of [...again, ...Object.keys(standIns)]) delete loaded[name];
-    for (const name of ["document", "window", "IS_REACT_ACT_ENVIRONMENT"]) Reflect.deleteProperty(globalThis, name);
   });
-  const place = new PageNode("div"), root = load("react-dom/client").createRoot(place);
+  const root = load("react-dom/client").createRoot(place);
   const shown = async (change: () => void | Promise<void>) => {
     await act(async () => change());
     return place.textContent.match(/(On|Off), switch (on|off)|Sign in/)?.[0];

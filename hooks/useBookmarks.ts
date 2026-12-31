@@ -1,38 +1,51 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMemo } from "react";
+import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
 import { setBookmark } from "@/app/actions/bookmarks";
 
+type Press = { jobId: string; wanted: boolean };
+
+const idsKey = ["bookmarks", "ids"];
+const pressKey = ["bookmarks", "press"];
+
+function withPress(ids: string[], { jobId, wanted }: Press) {
+  const others = ids.filter((id) => id !== jobId);
+  return wanted ? [...others, jobId] : others;
+}
+
+// The cached list holds only what the server stored. Unanswered presses are laid over it, so a refused
+// press uncovers the stored state by itself, even while the list cannot be read again.
 export function useBookmarkedIds() {
-  return useQuery<{ ids: string[] }>({
-    queryKey: ["bookmarks", "ids"],
+  const { data } = useQuery<{ ids: string[] }>({
+    queryKey: idsKey,
     queryFn: async () => {
       const res = await fetch("/api/bookmarks/ids", { cache: "no-store" });
       if (!res.ok) throw new Error("Failed to load bookmarks");
       return res.json();
     },
   });
+  const waiting = useMutationState({
+    filters: { mutationKey: pressKey, status: "pending" },
+    select: (mutation) => mutation.state.variables as Press,
+  });
+  return useMemo(() => ({ data: data && { ids: waiting.reduce(withPress, data.ids) }, waiting }), [data, waiting]);
 }
 
 export function useToggleBookmark() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ jobId, wanted }: { jobId: string; wanted: boolean }) => await setBookmark(jobId, wanted),
-    onMutate: async ({ jobId, wanted }) => {
-      await qc.cancelQueries({ queryKey: ["bookmarks", "ids"] });
-      const prev = qc.getQueryData<{ ids: string[] }>(["bookmarks", "ids"]);
-      if (prev) {
-        const next = wanted ? [...new Set([...prev.ids, jobId])] : prev.ids.filter((id) => id !== jobId);
-        qc.setQueryData(["bookmarks", "ids"], { ids: next });
+    mutationKey: pressKey,
+    mutationFn: async ({ jobId, wanted }: Press) => await setBookmark(jobId, wanted),
+    // A list read before this press is stored must not land after it.
+    onMutate: () => qc.cancelQueries({ queryKey: idsKey }),
+    onSuccess: (res, press) => {
+      if (res.success) {
+        qc.setQueryData<{ ids: string[] }>(idsKey, (list) => list && { ids: withPress(list.ids, press) });
       }
-      return { prev } as const;
-    },
-    onError: (_err, _jobId, ctx) => {
-      if (ctx?.prev) qc.setQueryData(["bookmarks", "ids"], ctx.prev);
     },
     onSettled: () => {
-      qc.invalidateQueries({ queryKey: ["bookmarks", "ids"] });
+      qc.invalidateQueries({ queryKey: idsKey });
     },
   });
 }
-

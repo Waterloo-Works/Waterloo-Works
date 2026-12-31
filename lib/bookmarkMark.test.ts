@@ -1,0 +1,125 @@
+import { strict as assert } from "node:assert";
+import { beforeEach, test, type TestContext } from "node:test";
+import { act, createElement as el, type ReactElement } from "react";
+import { load, loaded } from "./loadTsx.ts";
+import { openTestPage, type PageNode } from "./testPage.ts";
+
+// Source: a save or removal answered as not done left the mark on the state that was not stored until the
+// saved list loaded again, and that list cannot load while the database is down.
+
+type Answer = { success: true; bookmarked: boolean } | { success: false; error: string };
+const refused: Answer = { success: false, error: "Could not update bookmark" };
+const answers: Array<(answer: Answer | Error) => void> = [];
+const said: string[] = [];
+let list: string[] | null = [];
+
+const ask = () => new Promise<Answer>((resolve, reject) => {
+  answers.push(answer => answer instanceof Error ? reject(answer) : resolve(answer));
+});
+const say = (words: string) => { said.push(words); };
+// Node cannot load the icons. The rest reach the server, another page or the visitor's browser.
+Object.assign(loaded, {
+  "@/app/actions/bookmarks": { setBookmark: ask, removeBookmark: ask },
+  "next/navigation": { useRouter: () => ({ push() {}, refresh() {} }), unstable_isUnrecognizedActionError: () => false },
+  "lucide-react": { Bookmark: () => null, BookmarkCheck: () => null },
+  "sonner": { toast: Object.assign(say, { error: say }) },
+  "posthog-js": { __esModule: true, default: { capture() {} } },
+  "@/components/FaviconImage": { __esModule: true, default: () => null },
+});
+globalThis.fetch = async () => list ? Response.json({ ids: list }) : new Response(null, { status: 500 });
+
+const all = (node: PageNode): PageNode[] => [node, ...node.children.flatMap(all)];
+
+async function open(t: TestContext, view: ReactElement) {
+  const place = openTestPage(t);
+  const { QueryClient, QueryClientProvider } = load("@tanstack/react-query");
+  // Without an end to their keep time, its timers do not hold the test open.
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { gcTime: Infinity } } });
+  const root = load("react-dom/client").createRoot(place);
+  // React draws when act ends, and only a drawn button reads the saved list. That read is waited for in a second act.
+  const settle = async (change: () => void) => {
+    await act(async () => change());
+    await act(async () => {
+      do await new Promise(done => setTimeout(done, 5)); while (client.isFetching());
+    });
+  };
+  await settle(() => root.render(el(QueryClientProvider, { client }, view)));
+  const buttons = () => all(place).filter(node => node.tagName === "button");
+  return {
+    marks: () => buttons().map(node => node.attributes["aria-label"]),
+    press: (index = 0) => settle(() => {
+      const button = buttons()[index] as unknown as Record<string, { onClick: () => void }>;
+      button[Object.keys(button).find(key => key.startsWith("__reactProps$"))!].onClick();
+    }),
+    answer: (answer: Answer | Error) => settle(() => answers.shift()!(answer)),
+  };
+}
+const job = (jobId: string, initial = false) => el(load("@/components/BookmarkButton").default, { key: jobId, jobId, initial });
+
+beforeEach(() => { answers.length = 0; said.length = 0; list = []; });
+
+test("a refused or failed press shows the stored state while the saved list cannot be read", async t => {
+  for (const answer of [refused, new Error("connection lost")]) {
+    for (const [stored, shown, pressed] of [[[], "Save job", "Remove bookmark"], [["infra"], "Remove bookmark", "Save job"]] as const) {
+      list = [...stored];
+      const page = await open(t, job("infra"));
+      assert.deepEqual(page.marks(), [shown]);
+      list = null;
+      await page.press();
+      assert.deepEqual(page.marks(), [pressed]);
+      await page.answer(answer);
+      assert.deepEqual(page.marks(), [shown]);
+    }
+  }
+  assert.deepEqual(said, Array(4).fill("Could not update bookmark"));
+});
+
+test("two quick presses that are both refused show the stored state, with or without the saved list", async t => {
+  for (const atFirst of [["infra"], null]) {
+    list = atFirst;
+    const page = await open(t, job("infra", true));
+    list = null;
+    await page.press();
+    assert.deepEqual(page.marks(), ["Save job"]);
+    await page.press();
+    assert.deepEqual(page.marks(), ["Remove bookmark"]);
+    await page.answer(refused);
+    await page.answer(refused);
+    assert.deepEqual(page.marks(), ["Remove bookmark"]);
+  }
+});
+
+test("a refused press leaves another job's mark alone", async t => {
+  const page = await open(t, el("div", null, job("infra"), job("mobile")));
+  list = null;
+  await page.press(0);
+  await page.press(1);
+  await page.answer(refused);
+  assert.deepEqual(page.marks(), ["Save job", "Remove bookmark"]);
+  await page.answer({ success: true, bookmarked: true });
+  assert.deepEqual(page.marks(), ["Save job", "Remove bookmark"]);
+});
+
+test("a stored press keeps its mark before the saved list loads again", async t => {
+  for (const atFirst of [[], null]) {
+    list = atFirst;
+    const page = await open(t, job("infra"));
+    list = null;
+    await page.press();
+    assert.deepEqual(page.marks(), ["Remove bookmark"]);
+    await page.answer({ success: true, bookmarked: true });
+    assert.deepEqual(page.marks(), ["Remove bookmark"]);
+    await page.press();
+    await page.answer({ success: true, bookmarked: false });
+    assert.deepEqual(page.marks(), ["Save job"]);
+  }
+});
+
+test("removing an archived job while signed out asks to sign in", async t => {
+  const archived = { id: "old", position: "Designer", company: "Northwind", location: "Remote", label: "Archived", archivedAt: "2026-12-29", tags: [] };
+  const page = await open(t, el(load("@/components/ArchivedSavedCard").ArchivedSavedCard, { job: archived }));
+  await page.press();
+  await page.answer({ success: false, error: "Not authenticated" });
+  assert.deepEqual(said, ["Sign in to remove"]);
+  assert.deepEqual(page.marks(), ["Remove Designer from Saved"]);
+});
