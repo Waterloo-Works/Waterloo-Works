@@ -1,0 +1,68 @@
+name: Browser pictures
+
+# A temporary ref works before this workflow reaches the default branch.
+on:
+  push:
+    branches: ['tmp/browser/*/**']
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  browser:
+    if: github.event.deleted == false && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check requested widths
+        id: request
+        run: |
+          widths=${GITHUB_REF_NAME#tmp/browser/}
+          widths=${widths%%/*}
+          [[ $widths =~ ^[1-9][0-9]{2,3}(-[1-9][0-9]{2,3}){0,5}$ ]]
+          for width in ${widths//-/ }; do
+            (( width >= 320 && width <= 2560 ))
+          done
+          echo "widths=$widths" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Install build and browser dependencies
+        run: |
+          npm install --global pnpm@10
+          pnpm install --frozen-lockfile
+          pnpm exec prisma generate
+          npm install --prefix scripts/browser --no-save --ignore-scripts playwright-core@1.66.1
+      - name: Build once and check each width offline
+        env:
+          WIDTHS: ${{ steps.request.outputs.widths }}
+        run: |
+          sudo unshare --net bash -ec '
+            ip link set lo up
+            exec setpriv --reuid="$SUDO_UID" --regid="$SUDO_GID" --init-groups --no-new-privs \
+              env -i PATH="$1" HOME="$2" bash scripts/browser/offline.sh "$3" "$4"
+          ' bash "$PATH" "$HOME" "$WIDTHS" "$GITHUB_SHA"
+      - name: Check artifact space
+        if: ${{ !cancelled() && hashFiles('pictures/results.json') != '' }}
+        id: space
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -o pipefail
+          used=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts" --jq '.artifacts[].size_in_bytes' | jq -s 'add // 0')
+          (( used < 400000000 ))
+          echo 'upload=true' >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && steps.space.outputs.upload == 'true' }}
+        with:
+          name: browser-${{ github.sha }}-${{ steps.request.outputs.widths }}
+          retention-days: 1
+          if-no-files-found: error
+          path: |
+            pictures/*.png
+            pictures/results.json

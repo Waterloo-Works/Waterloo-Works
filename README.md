@@ -14,6 +14,21 @@ bun dev
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
+## Browser pictures on GitHub
+
+From a committed task branch, push its revision to a temporary branch. The numbers are viewport widths in pixels (one to six, 320–2560). Repeat after the change with the same widths and fixture.
+
+```bash
+ref=tmp/browser/390-1280/$(git rev-parse HEAD)
+git push origin HEAD:refs/heads/$ref
+```
+
+Open **Actions → Browser pictures** for that commit. Download the `browser-` artifact within a day, then delete the temporary branch with `git push origin --delete "$ref"`. `results.json` lists the commit, each width and its PNG or failure stage. A failed check fails the job. The pictures share an 8 MB limit.
+
+The default check fills the sign-in form without submitting it. To check another page, set `path` and the Playwright steps in `scripts/browser/journey.ts`. For a page that needs data, render its components with made-up props in `scripts/browser/page.tsx` using `@/` imports and set `path` to `/browser-check`. Only the browser job copies that file into the app. Keep temporary fixtures and journey edits out of the final change.
+
+Branches, logs and artifacts are public. Use invented data only. GitHub builds once and runs Chrome with only loopback available. Nothing deploys. Use a separate check for real accounts or external services.
+
 ## Waterloo MCP
 
 The Streamable HTTP endpoint is `/api/mcp`. The setup page at `/job-search/connect` displays the URL for the configured `NEXT_PUBLIC_APP_URL`.
