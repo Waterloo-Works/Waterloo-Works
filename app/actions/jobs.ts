@@ -1,5 +1,6 @@
 "use server";
 
+import { hideArchiveReason } from "@/lib/jobs/archive";
 import { prisma } from "@/utils/prisma";
 import { createClient } from "@/utils/supabase/server";
 import { revalidatePath } from "next/cache";
@@ -63,7 +64,7 @@ async function saveJob(form: FormData, jobId?: string) {
       await prisma.job.update({
         where: { id: previous.id, postedBy: user.id, updatedAt: previous.updatedAt },
         data: {
-          ...fields, status: "PENDING", rejectionReason: null, reviewedBy: null,
+          ...fields, status: "PENDING", rejectionReason: null, reviewedBy: null, archivedAt: null, archiveReason: null,
           attachments: { create: uploaded, deleteMany: { id: { in: remove } } },
         },
       });
@@ -226,7 +227,7 @@ export async function getMyJobs() {
     },
     orderBy: { createdAt: "desc" },
   });
-  return jobs.map(job => ({ ...publicPay(job), attachments: visibleAttachments(job.attachments, process.env.SUPABASE_SECRET_KEY), companyImageUrl: getFaviconUrl(job.companyUrl) }));
+  return jobs.map(job => ({ ...publicPay(hideArchiveReason(job)), attachments: visibleAttachments(job.attachments, process.env.SUPABASE_SECRET_KEY), companyImageUrl: getFaviconUrl(job.companyUrl) }));
 }
 
 export async function getJobById(jobId: string) {
@@ -250,7 +251,7 @@ export async function getJobById(jobId: string) {
 			return null;
 		}
 
-		return { ...publicPay(job), attachments: visibleAttachments(job.attachments, process.env.SUPABASE_SECRET_KEY), companyImageUrl: getFaviconUrl(job.companyUrl) };
+		return { ...publicPay(hideArchiveReason(job)), attachments: visibleAttachments(job.attachments, process.env.SUPABASE_SECRET_KEY), companyImageUrl: getFaviconUrl(job.companyUrl) };
 	} catch (error) {
 		console.error("Error fetching job:", error);
 		return null;

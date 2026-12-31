@@ -10,6 +10,9 @@ import { visibleAttachments } from "@/lib/postings/attachments";
 import { formatEmploymentType } from "@/lib/formatEmploymentType";
 import { timeAgo } from "@/lib/timeAgo";
 import { paySelect, payReview, payText, publicPay } from "@/lib/postings/pay";
+import { RECENT_DECISION_STATUSES, showArchivedLink } from "@/lib/jobs/archive";
+import { ArchiveReadRetry } from "@/components/ArchiveReadRetry";
+import { archivedJobExists } from "@/lib/jobs/savedArchive";
 
 export default async function AdminPage() {
   const supabase = await createClient();
@@ -37,10 +40,17 @@ export default async function AdminPage() {
 
   // Resolve the replacement list before returning the page so the last decision swaps out the whole queue.
   const recentJobs = pendingJobs.length === 0 ? await getRecentlyUpdatedJobs() : null;
+  const archived = await archivedJobExists();
 
   return (
     <main className="mx-auto max-w-6xl px-6 py-12">
-      <h1 className="font-header text-3xl md:text-4xl font-semibold tracking-tight text-foreground mb-8">Admin Dashboard</h1>
+      <div className="mb-8 flex flex-wrap items-end justify-between gap-3">
+        <h1 className="font-header text-3xl font-semibold tracking-tight text-foreground md:text-4xl">Admin Dashboard</h1>
+        {archived.ok && showArchivedLink(archived.exists ? 1 : 0) && (
+          <Link href="/admin/archived" className="text-sm underline underline-offset-4">Archived jobs</Link>
+        )}
+        {!archived.ok && <ArchiveReadRetry />}
+      </div>
 
       {recentJobs !== null ? <RecentlyUpdated jobs={recentJobs} /> : (
         <div>
@@ -128,7 +138,7 @@ export default async function AdminPage() {
 
 function getRecentlyUpdatedJobs() {
   return prisma.job.findMany({
-    where: { status: { in: ["APPROVED", "REJECTED"] } },
+    where: { status: { in: [...RECENT_DECISION_STATUSES] } },
     orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
     take: 10,
     select: {
