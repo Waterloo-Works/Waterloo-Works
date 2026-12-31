@@ -3,7 +3,7 @@
  * Setup Supabase Storage Policies for Resume Uploads
  *
  * This script creates the necessary RLS policies for the resumes bucket.
- * Run with: pnpm tsx scripts/setup-storage-policies.ts
+ * It is not a package script.
  */
 
 import { createClient } from '@supabase/supabase-js';

@@ -4,10 +4,7 @@
  *
  * Creates UserProfile records for any users who don't have one yet.
  * This is useful when the profile feature was added after users already signed up.
- *
- * Usage:
- *   pnpm tsx scripts/backfill-user-profiles.ts
- *   pnpm tsx scripts/backfill-user-profiles.ts --dry-run  # Preview without making changes
+ * It is not a package script. Pass --dry-run to list missing profiles without writing.
  */
 
 import { prisma } from "../../utils/prisma";
