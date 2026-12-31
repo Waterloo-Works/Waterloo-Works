@@ -1,4 +1,4 @@
-import { normalizePosting, withoutPhones } from "./postingText.ts";
+import { normalizePosting, withoutCredentials, withoutPhones } from "./postingText.ts";
 
 // Suggestions for the posting form. A field is present only when the source states it unambiguously.
 export type Cash = { min?: string; max?: string; currency: "CAD" | "USD"; period: "HOUR" | "YEAR" };
@@ -44,7 +44,8 @@ export const saysClosed = (text: string) => closedNotice.test(fold(text.replace(
 export function plain(value: unknown, max = 200) {
   if (typeof value !== "string" || value.length > max * 4) return;
   const text = normalizePosting(value).replace(/[\s\p{Cc}]+/gu, " ").trim();
-  if (text && text.length <= max && !unsafeText.test(text) && withoutContact(text) === text) return text;
+  if (text && text.length <= max && !unsafeText.test(text) &&
+      withoutContact(text) === text && withoutCredentials(text, true) === text) return text;
 }
 
 export const sameWords = (a: string, b: string) => fold(a) === fold(b);

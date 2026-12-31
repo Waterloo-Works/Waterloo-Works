@@ -61,7 +61,8 @@ test("pasting conflicting labels keeps both choices and the contact pass leaves 
 test("credentials and phones are removed in place, not the rest of a listing", () => {
   const examples = [
     "Authorization: Bearer example.42.demo", "Authorization: Basic ZGVtbzpkZW1v", "password=staging-only",
-    'password: "example passphrase"', "API key: demo_74x2", "access_token=example-42", "refresh token sample_3981",
+    'password: "example passphrase"', 'password is "demo passphrase"', "password is ‘example phrase’",
+    "API key: demo_74x2", "access_token=example-42", "refresh token sample_3981",
     "**Password:** demo78451", "Bearer exampleToken", "Authorization: example_42", "Authorization: Token sample_3981",
     "sb_secret_example", "ww_submit_example", "ghp_demonstration123", "sk-example1234567890",
     "+1 (519) 555-0106", "519-555-0119 ext. 3", "519.555.0134", "5195550170", "519 - 555 - 0134", "519 555-0106", "+44 20 7946 0958",
@@ -71,8 +72,10 @@ test("credentials and phones are removed in place, not the rest of a listing", (
     assert.equal(descriptionMarkdown(line), "Design sensors. Test firmware.", example);
     assert.equal(readJobText(line).description, "Design sensors. Test firmware.", example);
   }
-  const prose = "Work authorization: required. Build API key management, bearer authentication and access token rotation tools.";
+  const prose = "Work authorization: required. Build API key management, bearer authentication and access token rotation tools. " +
+    "Implement authorization token validation for clients. A password is required.";
   assert.equal(descriptionMarkdown(prose), prose);
+  assert.equal(readJobText(prose).description, prose);
 });
 
 test("work eligibility, grouped salaries and dotted dates survive publication and paste", t => {
@@ -84,11 +87,21 @@ test("work eligibility, grouped salaries and dotted dates survive publication an
   t.diagnostic(body);
 });
 
-test("a phone label distinguishes a contact from a pay range in public text and suggested fields", t => {
-  for (const phone of ["07700 900123", "07700-900123"]) {
-    const notes = `Location: London. Phone: ${phone} Remote work available.`;
+test("hourly ranges keep decimal bounds alongside structured pay", t => {
+  const notes = "Pay: CAD 120.00-145.00 per hour";
+  const suggestion = readJobText(notes);
+  assert.equal(descriptionMarkdown(notes), notes);
+  assert.deepEqual(suggestion, {
+    description: notes, cash: { min: "120", max: "145", currency: "CAD", period: "HOUR" },
+  });
+  t.diagnostic(JSON.stringify(suggestion));
+});
+
+test("phone labels and domestic dialing prefixes distinguish contacts from pay ranges", t => {
+  for (const [label, phone] of [["Phone:", "07700 900123"], ["Phone:", "07700-900123"], ["Call us on", "07700 900123"]]) {
+    const notes = `Location: London. ${label} ${phone} Remote work available.`;
     const body = descriptionMarkdown(notes);
-    assert.equal(body, "Location: London. Phone: Remote work available.");
+    assert.equal(body, `Location: London. ${label} Remote work available.`);
     assert.deepEqual(readJobText(notes), { description: body });
     t.diagnostic(body);
   }
@@ -109,13 +122,36 @@ test("private destinations, hidden elements and comments stay out without losing
   }
 });
 
+test("comments do not collapse plain bullet lines", () => {
+  const notes = "- Build sensors\n<!-- <b>Internal</b> -->\n- Check readings\n<!-- staff only -->";
+  const expected = "- Build sensors\n- Check readings";
+  assert.equal(descriptionMarkdown(notes), expected);
+  assert.equal(readJobText(notes).description, expected);
+});
+
 test("explicit credentials in a role name never reach the public Markdown entry or index", t => {
-  for (const secret of ["Bearer exampleToken", "password: moonlight", "Authorization: Token sample_3981"]) {
+  for (const secret of ["Bearer exampleToken", "password: moonlight", 'password is "demo passphrase"', "Authorization: Token sample_3981"]) {
     const row = { ...job, position: `[Firmware](/invite?token=demo) ${secret} Engineer` };
     const entry = renderJob(row, { body: job.notes }), index = renderIndex([row], null);
     assert.ok(entry.startsWith(`# Firmware Engineer — ${job.company}\n`));
     assert.ok(index.includes(`[Firmware Engineer — ${job.company}]`));
-    assert.doesNotMatch(entry + index, /invite\?token|exampleToken|moonlight|sample_3981/);
+    assert.doesNotMatch(entry + index, /invite\?token|exampleToken|moonlight|passphrase|sample_3981/);
     t.diagnostic(JSON.stringify({ entry, index }));
   }
+  assert.deepEqual(readJobText('Title: Firmware password is "demo passphrase" Engineer'), {
+    description: "Title: Firmware Engineer",
+  });
+});
+
+test("direct Markdown fields publish link labels but not private attributes", t => {
+  const link = (label: string) => `<a href="/invite?token=demo">${label}</a>`;
+  const row = { ...job, position: `${link("Firmware")} Engineer`, company: link(job.company),
+    location: link(job.location), tags: [link("Embedded")], salaryMin: link("CAD 90000"), salaryMax: link("CAD 120000") };
+  const entry = renderJob(row, { body: job.notes }), index = renderIndex([row], null);
+  for (const doc of [entry, index]) {
+    for (const text of ["Firmware Engineer", job.company, job.location, "Embedded"]) assert.ok(doc.includes(text));
+    assert.doesNotMatch(doc, /href|invite|token=demo/);
+  }
+  assert.match(entry, /CAD 90000[\s\S]*CAD 120000/);
+  t.diagnostic(JSON.stringify({ entry, index }));
 });

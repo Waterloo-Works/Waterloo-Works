@@ -6,18 +6,20 @@ export function normalizePosting(value: string) {
     .normalize("NFKC");
 }
 
-// A labeled phone wins over a possible pay range. Otherwise consume dates and pay
-// first. Separators must not join numbers on different lines in the posting form.
+// An explicit label or domestic dialing prefix takes priority over a possible pay
+// range. Separators must not join numbers on different lines in the posting form.
 const labeled = /(?<=\b(?:call|tel|telephone|phone|mobile|fax|text)[:. ]{1,3})\d(?:[ ()-]{0,3}\d|\.\d){9,14}/;
+const domestic = /0\d{4}[ .-]?\d{3}[ .-]?\d{3}/;
 const date = /\d{4}-\d{2}-\d{2}|\d{1,2}\.\d{1,2}\.\d{4}/;
-// A four-digit upper bound would also protect the last group of 519 555-0106.
-const amount = /(?:\d{2,3} \d{3}|\d \d{3} \d{3}|\d{5,7})(?:\.\d{1,2})?/;
+// Short amounts need a decimal point or a four-digit upper bound could also
+// protect the last group of 519 555-0106.
+const amount = /(?:(?:\d{2,3} \d{3}|\d \d{3} \d{3}|\d{5,7})(?:\.\d{1,2})?|\d{1,4}\.\d{1,2})/;
 const range = `${amount.source} *- *${amount.source}`;
 const northAmerican = /(?:\+?1[ .-]?)?(?:\(\d{3}\)|\d{3})(?: *[.-] *| ?)\d{3}(?: *[.-] *| ?)\d{4}/;
 const international = /\+\d(?:[ ()-]{0,3}\d|\.\d){8,14}/;
 const grouped = /\d{1,4}(?:[ .-]\d{2,4}){2,5}/;
 const phones = [northAmerican, international, grouped].map(pattern => pattern.source).join("|");
-const number = new RegExp(String.raw`(?<!\d)(?:${labeled.source}|(${date.source}|${range})|(${phones}))` +
+const number = new RegExp(String.raw`(?<!\d)(?:${labeled.source}|${domestic.source}|(${date.source}|${range})|(${phones}))` +
   String.raw`(?: *(?:ext\.?|x) *\d+)?(?!\d)`, "gi");
 
 export function withoutPhones(text: string) {
@@ -30,17 +32,17 @@ export function withoutPhones(text: string) {
 
 const token = /(?:ww_submit_|sb_secret_|sk-[\w-]{15}|gh[pousr]_\w{10}|eyJ[\w-]{12}\.|[a-z0-9_-]{60})[^ ,;]*/gi;
 const label = /(?:\*\*|["'])?\b(authorization|password|bearer|api[_ -]?key|(?:access|refresh)[_ -]?token)(?:\*\*|["'])?/;
-const assignedValue = /( *[:=] *(?:\*\* *)?| +)((?:bearer|basic|token) +)?("[^"]*"|'[^']*'|[^ ,;]+)/;
+const assignedValue = /( *[:=] *(?:\*\* *)?| +is +(?=["'“‘])| +)((?:bearer|basic|token) +)?("[^"]*"|'[^']*'|“[^”]*”|‘[^’]*’|[^ ,;]+)/;
 const credential = new RegExp(label.source + assignedValue.source, "gi");
 
 export function withoutCredentials(text: string, title: boolean) {
   return text.replace(credential, (match, name, separator, scheme, value, at) => {
     // Only Authorization introduces an auth scheme. “Bearer token validation” is prose.
     const authorization = /^authorization$/i.test(name);
-    if (separator.includes("=")) return "";
+    if (separator.includes("=") || / is /i.test(separator)) return "";
     const mixed = /[a-z]/i.test(value) && /[\d_+/=!@#$%]/.test(value);
     const opaque = /^["']|^\d{6,}$/.test(value) || (mixed && value.length >= 6) || value.length >= 24;
-    if (authorization && scheme && (!title || separator.includes(":") || opaque || /^bearer /i.test(scheme))) return "";
+    if (authorization && scheme && (separator.includes(":") || opaque || !/^token /i.test(scheme))) return "";
     if (separator.includes(":")) {
       const work = /\b(?:work|employment) $/i.test(text.slice(Math.max(0, at - 12), at));
       if (authorization && !opaque && (work || /^(?:not|required|needed|must|eligible|yes|no)[.,;:]?$/i.test(value))) return match;

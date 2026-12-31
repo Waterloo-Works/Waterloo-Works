@@ -31,9 +31,18 @@ function labelsOnly(line: string) {
   return kept + line.slice(done);
 }
 
-// Only visible text crosses the boundary. Never reuse HTML attributes or Markdown destinations.
-export const cleanText = (value: string) => escapedText(value, false);
-export const cleanTitle = (value: string) => escapedText(value, true);
+// Direct Markdown fields bypass the description walker. Never copy their HTML
+// attributes, or fall back to the original markup when parsing is refused.
+function fieldText(value: string) {
+  const text = withoutComments(value);
+  const source = descriptionMarkup(text);
+  if (!source) return text;
+  const fragment = parseBounded(source, true);
+  return fragment ? visibleText(fragment) : "";
+}
+
+export const cleanText = (value: string) => escapedText(fieldText(value), false);
+export const cleanTitle = (value: string) => escapedText(fieldText(value), true);
 
 function escapedText(value: string, title: boolean) {
   const line = normalizePosting(value).replace(/[\s\p{Cc}]+/gu, " ").trim();
@@ -54,13 +63,17 @@ function hidden(el: Tree.Element) {
     (name === "class" && /(?:^|\s)(?:sr-only|hidden|visually-hidden)(?:\s|$)/i.test(value)));
 }
 
-// parse5 only assigns IDs to some elements. Even without an ID, paired tags,
-// attributes and comments must go through the parser, never into visible text.
+// Comments can occur between plain list items; they are not evidence that the
+// surrounding newlines should be collapsed as HTML whitespace.
+const withoutComments = (input: string) => input.replace(/<!--[\s\S]*?(?:-->|$)/g, "");
+
+// parse5 only assigns IDs to some elements. Paired tags and attributes must
+// still go through the parser even without an ID.
 function descriptionMarkup(input: string) {
   const end = input.lastIndexOf(">");
-  if (end < 0 && !input.includes("<!--")) return;
+  if (end < 0) return;
   const paired = new Set(Array.from(input.matchAll(/<\/([a-z][\w:.-]*)\s*>/gi), tag => tag[1].toLowerCase()));
-  let markup = paired.size > 0 || input.includes("<!--");
+  let markup = paired.size > 0;
   const source = input.replace(/<([a-z][\w:.-]*)(?=[\s/>])/gi, (open, name, at) => {
     const tag = name.toLowerCase();
     const next = input[at + open.length];
@@ -81,15 +94,16 @@ const tooManyTags = (text: string) => (text.match(/</g)?.length ?? 0) > 20_000;
 // Markup past the parser's limits reads as nothing, which a caller must tell apart from empty text.
 export function parses(input: string) {
   if (tooManyTags(input)) return false;
-  const source = descriptionMarkup(input);
+  const source = descriptionMarkup(withoutComments(input));
   return !source || !!parseBounded(source, true);
 }
 
 // `bounded` is for text read from a pasted link; saved listings keep every line they had.
 export function descriptionMarkdown(input: string, bounded = false) {
   if (!input || input.length > 160_000 || (bounded && tooManyTags(input))) return "";
-  const source = descriptionMarkup(input);
-  if (!source) return markdown(input.split(/\r?\n/));
+  const text = withoutComments(input);
+  const source = descriptionMarkup(text);
+  if (!source) return markdown(text.split(/\r?\n/));
   return markdown(bounded ? parseBounded(source, true)?.childNodes ?? [] : parseFragment(source).childNodes);
 }
 
@@ -101,7 +115,7 @@ export function markdown(input: Tree.ChildNode[] | string[], skip?: (el: Tree.El
     const raw = buffer.trim();
     const title = heading || (strong && raw.length < 100) || /^#{1,6}\s+/.test(raw);
     const list = bullet || (/^[-*•]\s/.test(raw) ? 1 : 0);
-    const text = cleanText(raw.replace(/^#{1,6}\s+|^[-*•]\s+|^\*\*|\*\*$/g, ""));
+    const text = escapedText(raw.replace(/^#{1,6}\s+|^[-*•]\s+|^\*\*|\*\*$/g, ""), false);
     if (text && /[\p{N}\p{L}]/u.test(text)) {
       const prefix = list ? "  ".repeat(Math.min(list - 1, 3)) + "- " : title ? "## " : "";
       const line = prefix + text;
