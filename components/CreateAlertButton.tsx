@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { startTransition, useOptimistic, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Switch } from "glisse";
 import { useToggleRegionAlert } from "@/hooks/useAlerts";
@@ -15,7 +15,9 @@ export default function AlertControl({ region, initialActive }: { region: string
   // The server's answer, never the browser's own session check: this part of the page streams in, so that
   // check can finish first, and React then finds a different control than the server drew (error 418).
   const signedIn = useSignedIn();
-  const [active, setActive] = useState(initialActive);
+  // Never a useState copy: SessionProvider refreshes this page after a sign-in or account change in another tab, and a
+  // copy would keep the earlier account's state. A press shows its result until the refresh it starts lands.
+  const [active, setActive] = useOptimistic(initialActive);
   const [error, setError] = useState("");
   const { mutateAsync, isPending } = useToggleRegionAlert();
   const router = useRouter();
@@ -30,9 +32,11 @@ export default function AlertControl({ region, initialActive }: { region: string
         else setError(failed);
         return;
       }
-      setActive(Boolean(result.active));
+      startTransition(() => {
+        setActive(Boolean(result.active));
+        router.refresh();
+      });
       posthog.capture("job_alert_toggled", { region, active: result.active });
-      router.refresh();
     } catch (err) { setError(actionError(err, failed)); }
   }
 
