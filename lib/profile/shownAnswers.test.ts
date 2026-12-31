@@ -1,4 +1,4 @@
-// Intent: WAW-286 profile audit. Saved top skills, a lone graduation year and a lone salary stay on the profile, evening dates use the Toronto day, and the profile is masked from replay.
+// Saved top skills, a lone graduation year and a lone salary stay on the profile, evening dates use the Toronto day, and the profile is masked from replay.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ReactElement } from "react";

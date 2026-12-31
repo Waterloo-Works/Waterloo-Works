@@ -6,6 +6,7 @@ import { production, markdownUrl } from "./links.ts";
 import { formatEmploymentType } from "../formatEmploymentType.ts";
 import { referred } from "../referral.ts";
 import { jobIdPattern } from "../mcp/jobLinks.ts";
+import { torontoYmd } from "../torontoDate.ts";
 
 export type PublicJob = {
   id: string; position: string; company: string; employmentType: string; tags: string[];
@@ -32,7 +33,7 @@ export function renderJob(job: PublicJob, doc: Description) {
     ...(job.cash || job.equity ? [["Pay", cleanText(payText(job)!)]] : [
       ["Salary minimum", cleanText(job.salaryMin || "")], ["Salary maximum", cleanText(job.salaryMax || "")],
     ]),
-    ["Listed on Waterloo", job.createdAt.toISOString().slice(0, 10)],
+    ["Listed on Waterloo", torontoYmd(job.createdAt)],
     ["Source retrieved", doc.fetched?.slice(0, 10)], ["Job ID", job.id],
   ];
   const links = ["[View on Waterloo](" + production + "/jobs/" + encodeURIComponent(job.id) + "?ref=waterloo.app)"];

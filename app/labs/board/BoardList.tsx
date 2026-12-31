@@ -9,12 +9,12 @@ import BookmarkButton from "@/components/BookmarkButton";
 import FaviconImage from "@/components/FaviconImage";
 import { formatEmploymentType } from "@/lib/formatEmploymentType";
 import { normalizeText } from "@/lib/search/normalize";
+import { torontoShort } from "@/lib/torontoDate";
 
 type Job = Pick<Awaited<ReturnType<typeof import("@/app/actions/jobs").getJobs>>[number],
   "id" | "company" | "position" | "companyImageUrl" | "location" | "employmentType" | "tags" | "createdAt">;
 type Filters = { q: string; city: string; type: string };
 const empty = { q: "", city: "", type: "" };
-const date = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
 function locations(job: Job) {
   return job.location.split("·").map(part => part.split(",")[0].trim())
@@ -101,7 +101,7 @@ export function BoardList({ jobs, saved }: { jobs: Job[]; saved: Set<string> }) 
               {formatEmploymentType(job.employmentType)}
             </span>
             <time className="col-start-3 row-start-3 text-right text-xs tabular-nums text-muted-foreground md:col-start-5 md:row-start-1 md:text-sm" dateTime={job.createdAt.toISOString()}>
-              {date.format(job.createdAt)}
+              {torontoShort.format(job.createdAt)}
             </time>
             <div className="relative col-start-3 row-start-1 justify-self-end md:col-start-6">
               <BookmarkButton jobId={job.id} initial={saved.has(job.id)} />

@@ -2,10 +2,10 @@ import { cache } from "react";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { format } from "date-fns";
 import Markdown from "react-markdown";
 import { PageViewTracker } from "@/components/PageViewTracker";
 import { prisma } from "@/utils/prisma";
+import { torontoLong } from "@/lib/torontoDate";
 
 export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ slug: string }> };
@@ -46,7 +46,7 @@ export default async function BlogPostPage({ params }: Props) {
         <h1 className="font-header text-4xl tracking-tight-04 text-foreground sm:text-h2">{post.title}</h1>
         <p className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground">
           {post.author && <span>{post.author}</span>}
-          <time dateTime={date.toISOString()}>{format(date, "MMMM d, yyyy")}</time>
+          <time dateTime={date.toISOString()}>{torontoLong.format(date)}</time>
         </p>
         {post.coverImage && <img src={post.coverImage} alt="" className="mt-8 aspect-[2/1] w-full rounded-2xl object-cover" />}
         <div className="prose prose-lg prose-zinc mt-10 max-w-none dark:prose-invert"><Markdown>{post.content}</Markdown></div>

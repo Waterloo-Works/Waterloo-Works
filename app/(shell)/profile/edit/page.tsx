@@ -5,9 +5,9 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
 import { undoImport, type Attachment, type Editable } from "@/lib/resume/review/choices";
-import { lineLimit, summaryLimit, urlLimit } from "@/lib/profile/draftText";
+import { lineLimit, saveAgain, summaryLimit, urlLimit } from "@/lib/profile/draftText";
 import { keepEdits, profileDraft, profileSubmission, type ProfileDraft } from "@/lib/profile/editor";
-import { saveAgain } from "@/lib/profile/profileFields";
+import { SignInLink } from "@/components/job-form/fields";
 import { EditProfileSkeleton } from "@/components/profile/EditProfileSkeleton";
 import { ResumeUploader } from "@/components/profile/ResumeUploader";
 import { SkillsInput } from "@/components/profile/SkillsInput";
@@ -17,8 +17,15 @@ import { formatEmploymentType } from "@/lib/formatEmploymentType";
 type ProfileFormData = ProfileDraft;
 const emptyDraft = profileDraft();
 
-function marked(fieldError: string, name: string) {
-  return fieldError === name ? { "aria-invalid": true as const, "aria-describedby": "profile-save-error" } : {};
+type Notice = { field?: string; error: string };
+
+function marked(notice: Notice | null, name: string) {
+  return notice?.field === name ? { "aria-invalid": true as const, "aria-describedby": `${name}-error` } : {};
+}
+
+function FieldNote({ notice, name }: { notice: Notice | null; name: string }) {
+  if (notice?.field !== name) return null;
+  return <p id={`${name}-error`} className="mt-1.5 break-words text-sm text-red-700 dark:text-red-300">{notice.error}</p>;
 }
 
 export default function EditProfilePage() {
@@ -32,13 +39,12 @@ export default function EditProfilePage() {
   } | null>(null);
   const [reviewing, setReviewing] = useState(false);
   const [revision, setRevision] = useState("");
-  const [saveError, setSaveError] = useState("");
-  const [fieldError, setFieldError] = useState("");
+  const [notice, setNotice] = useState<Notice | null>(null);
   const [focusTick, setFocusTick] = useState(0);
   useEffect(() => {
-    if (!fieldError) return;
-    document.querySelector<HTMLElement>(`[name="${fieldError}"]`)?.focus();
-  }, [fieldError, focusTick]);
+    if (!notice?.field) return;
+    document.querySelector<HTMLElement>(`[name="${notice.field}"]`)?.focus();
+  }, [notice, focusTick]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -79,7 +85,7 @@ export default function EditProfilePage() {
   }, [router]);
 
   function stage(attachment: Attachment, changes: Partial<Editable>) {
-    setSaveError("");
+    setNotice(null);
     if (!attachment && staged) {
       setFormData((draft) => undoImport(draft, staged.previous, staged.applied));
       setStaged(null);
@@ -89,12 +95,16 @@ export default function EditProfilePage() {
     setFormData((draft) => ({ ...draft, ...changes }));
   }
 
-  async function adoptLatest(pending: FormData) {
+  async function adoptLatest() {
     const response = await fetch("/api/profile");
+    if (response.status === 404) {
+      setRevision("new");
+      return;
+    }
     if (!response.ok) return;
     const profile = await response.json();
     const latest = profileDraft(profile);
-    setFormData(keepEdits(base, formData, latest, pending));
+    setFormData(keepEdits(base, formData, latest));
     setBase(latest);
     if (profile.updatedAt) setRevision(profile.updatedAt);
   }
@@ -106,8 +116,7 @@ export default function EditProfilePage() {
     const pending = new FormData(form);
     const fields = profileSubmission(formData, pending);
     setSaving(true);
-    setSaveError("");
-    setFieldError("");
+    setNotice(null);
     try {
       const attachment = staged?.attachment;
       const body = new FormData();
@@ -126,23 +135,22 @@ export default function EditProfilePage() {
       });
       const result = await response.json().catch(() => null);
       if (response.status === 401) {
-        setSaveError("Your session expired. Sign in again before saving.");
+        setNotice({ error: "signed-out" });
         return;
       }
       if (result?.field) {
-        setFieldError(result.field);
+        setNotice({ field: result.field, error: result.error });
         setFocusTick((tick) => tick + 1);
-        setSaveError(result.error);
         return;
       }
       if (response.status === 409 || !result) {
-        await adoptLatest(pending);
-        setSaveError(saveAgain);
+        await adoptLatest();
+        setNotice({ error: saveAgain });
         return;
       }
       if (!response.ok) {
-        if (response.status >= 500) await adoptLatest(pending);
-        setSaveError(result.error || saveAgain);
+        if (response.status >= 500) await adoptLatest();
+        setNotice({ error: result.error || saveAgain });
         return;
       }
       if (result.cleanupWarning)
@@ -151,7 +159,8 @@ export default function EditProfilePage() {
       router.push("/profile");
       router.refresh();
     } catch {
-      setSaveError(saveAgain);
+      await adoptLatest().catch(() => undefined);
+      setNotice({ error: saveAgain });
     } finally {
       setSaving(false);
     }
@@ -186,7 +195,7 @@ export default function EditProfilePage() {
           onStage={stage}
         />
       </section>
-      <form onSubmit={handleSubmit} className="ph-no-capture ph-mask [&_[aria-invalid=true]]:border-red-800">
+      <form onSubmit={handleSubmit} className="ph-no-capture ph-mask [&_[aria-invalid=true]]:scroll-mt-20 [&_[aria-invalid=true]]:border-red-700 dark:[&_[aria-invalid=true]]:border-red-300">
         <fieldset className="min-w-0 space-y-8 disabled:opacity-60" disabled={saving || reviewing}>
           {/* Basic Info */}
           <section className="rounded-lg border border-border bg-card p-6">
@@ -199,11 +208,12 @@ export default function EditProfilePage() {
                   name="headline"
                   type="text"
                   maxLength={lineLimit}
-                  {...marked(fieldError, "headline")}
+                  {...marked(notice, "headline")}
                   value={formData.headline}
                   onChange={(e) => setFormData({ ...formData, headline: e.target.value })}
                   className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
                 />
+                <FieldNote notice={notice} name="headline" />
               </div>
 
               <div>
@@ -213,11 +223,12 @@ export default function EditProfilePage() {
                   name="location"
                   type="text"
                   maxLength={lineLimit}
-                  {...marked(fieldError, "location")}
+                  {...marked(notice, "location")}
                   value={formData.location}
                   onChange={(e) => setFormData({ ...formData, location: e.target.value })}
                   className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
                 />
+                <FieldNote notice={notice} name="location" />
               </div>
 
               <div className="space-y-2">
@@ -260,11 +271,12 @@ export default function EditProfilePage() {
                   name="currentRole"
                   type="text"
                   maxLength={lineLimit}
-                  {...marked(fieldError, "currentRole")}
+                  {...marked(notice, "currentRole")}
                   value={formData.currentRole}
                   onChange={(e) => setFormData({ ...formData, currentRole: e.target.value })}
                   className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
                 />
+                <FieldNote notice={notice} name="currentRole" />
               </div>
 
               <div>
@@ -273,7 +285,7 @@ export default function EditProfilePage() {
                   id="profile-years-of-experience"
                   name="yearsOfExperience"
                   type="number"
-                  {...marked(fieldError, "yearsOfExperience")}
+                  {...marked(notice, "yearsOfExperience")}
                   value={formData.yearsOfExperience ?? ""}
                   onChange={(e) =>
                     setFormData({
@@ -284,6 +296,7 @@ export default function EditProfilePage() {
                   min="0"
                   className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
                 />
+                <FieldNote notice={notice} name="yearsOfExperience" />
               </div>
 
               <div>
@@ -292,12 +305,13 @@ export default function EditProfilePage() {
                   id="profile-experience-summary"
                   name="experienceSummary"
                   maxLength={summaryLimit}
-                  {...marked(fieldError, "experienceSummary")}
+                  {...marked(notice, "experienceSummary")}
                   value={formData.experienceSummary}
                   onChange={(e) => setFormData({ ...formData, experienceSummary: e.target.value })}
                   rows={4}
                   className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
                 />
+                <FieldNote notice={notice} name="experienceSummary" />
               </div>
             </div>
           </section>
@@ -312,9 +326,10 @@ export default function EditProfilePage() {
                 label="All skills"
                 name="skills"
                 maxLength={lineLimit}
-                invalid={fieldError === "skills"}
-                describedBy="profile-save-error"
+                invalid={notice?.field === "skills"}
+                describedBy={notice?.field === "skills" ? "skills-error" : undefined}
               />
+              <FieldNote notice={notice} name="skills" />
 
               <SkillsInput
                 skills={formData.primarySkills}
@@ -323,9 +338,10 @@ export default function EditProfilePage() {
                 maxSkills={5}
                 name="primarySkills"
                 maxLength={lineLimit}
-                invalid={fieldError === "primarySkills"}
-                describedBy="profile-save-error"
+                invalid={notice?.field === "primarySkills"}
+                describedBy={notice?.field === "primarySkills" ? "primarySkills-error" : undefined}
               />
+              <FieldNote notice={notice} name="primarySkills" />
             </div>
           </section>
 
@@ -340,11 +356,12 @@ export default function EditProfilePage() {
                   name="degree"
                   type="text"
                   maxLength={lineLimit}
-                  {...marked(fieldError, "degree")}
+                  {...marked(notice, "degree")}
                   value={formData.degree}
                   onChange={(e) => setFormData({ ...formData, degree: e.target.value })}
                   className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
                 />
+                <FieldNote notice={notice} name="degree" />
               </div>
 
               <div>
@@ -354,11 +371,12 @@ export default function EditProfilePage() {
                   name="school"
                   type="text"
                   maxLength={lineLimit}
-                  {...marked(fieldError, "school")}
+                  {...marked(notice, "school")}
                   value={formData.school}
                   onChange={(e) => setFormData({ ...formData, school: e.target.value })}
                   className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
                 />
+                <FieldNote notice={notice} name="school" />
               </div>
 
               <div>
@@ -367,7 +385,7 @@ export default function EditProfilePage() {
                   id="profile-graduation-year"
                   name="graduationYear"
                   type="number"
-                  {...marked(fieldError, "graduationYear")}
+                  {...marked(notice, "graduationYear")}
                   value={formData.graduationYear ?? ""}
                   onChange={(e) =>
                     setFormData({
@@ -379,6 +397,7 @@ export default function EditProfilePage() {
                   max={new Date().getFullYear() + 10}
                   className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
                 />
+                <FieldNote notice={notice} name="graduationYear" />
               </div>
             </div>
           </section>
@@ -393,9 +412,10 @@ export default function EditProfilePage() {
                 label="Roles"
                 name="desiredRoles"
                 maxLength={lineLimit}
-                invalid={fieldError === "desiredRoles"}
-                describedBy="profile-save-error"
+                invalid={notice?.field === "desiredRoles"}
+                describedBy={notice?.field === "desiredRoles" ? "desiredRoles-error" : undefined}
               />
+              <FieldNote notice={notice} name="desiredRoles" />
 
               <SkillsInput
                 skills={formData.desiredLocations}
@@ -403,9 +423,10 @@ export default function EditProfilePage() {
                 label="Locations"
                 name="desiredLocations"
                 maxLength={lineLimit}
-                invalid={fieldError === "desiredLocations"}
-                describedBy="profile-save-error"
+                invalid={notice?.field === "desiredLocations"}
+                describedBy={notice?.field === "desiredLocations" ? "desiredLocations-error" : undefined}
               />
+              <FieldNote notice={notice} name="desiredLocations" />
 
               <fieldset>
                 <legend className="block text-sm font-medium text-foreground">Employment types</legend>
@@ -445,7 +466,7 @@ export default function EditProfilePage() {
                     id="profile-min-salary"
                     name="minSalary"
                     type="number"
-                    {...marked(fieldError, "minSalary")}
+                    {...marked(notice, "minSalary")}
                     value={formData.minSalary ?? ""}
                     onChange={(e) =>
                       setFormData({
@@ -457,6 +478,7 @@ export default function EditProfilePage() {
                     step="1"
                     className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
                   />
+                <FieldNote notice={notice} name="minSalary" />
                 </div>
 
                 <div>
@@ -465,7 +487,7 @@ export default function EditProfilePage() {
                     id="profile-max-salary"
                     name="maxSalary"
                     type="number"
-                    {...marked(fieldError, "maxSalary")}
+                    {...marked(notice, "maxSalary")}
                     value={formData.maxSalary ?? ""}
                     onChange={(e) =>
                       setFormData({
@@ -477,6 +499,7 @@ export default function EditProfilePage() {
                     step="1"
                     className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
                   />
+                <FieldNote notice={notice} name="maxSalary" />
                 </div>
               </div>
             </div>
@@ -493,12 +516,13 @@ export default function EditProfilePage() {
                   name="linkedinUrl"
                   type="url"
                   maxLength={urlLimit}
-                  {...marked(fieldError, "linkedinUrl")}
+                  {...marked(notice, "linkedinUrl")}
                   value={formData.linkedinUrl}
                   onChange={(e) => setFormData({ ...formData, linkedinUrl: e.target.value })}
                   placeholder="https://linkedin.com/in/yourprofile"
                   className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
                 />
+                <FieldNote notice={notice} name="linkedinUrl" />
               </div>
 
               <div>
@@ -508,12 +532,13 @@ export default function EditProfilePage() {
                   name="githubUrl"
                   type="url"
                   maxLength={urlLimit}
-                  {...marked(fieldError, "githubUrl")}
+                  {...marked(notice, "githubUrl")}
                   value={formData.githubUrl}
                   onChange={(e) => setFormData({ ...formData, githubUrl: e.target.value })}
                   placeholder="https://github.com/yourusername"
                   className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
                 />
+                <FieldNote notice={notice} name="githubUrl" />
               </div>
 
               <div>
@@ -523,12 +548,13 @@ export default function EditProfilePage() {
                   name="portfolioUrl"
                   type="url"
                   maxLength={urlLimit}
-                  {...marked(fieldError, "portfolioUrl")}
+                  {...marked(notice, "portfolioUrl")}
                   value={formData.portfolioUrl}
                   onChange={(e) => setFormData({ ...formData, portfolioUrl: e.target.value })}
                   placeholder="https://yourportfolio.com"
                   className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
                 />
+                <FieldNote notice={notice} name="portfolioUrl" />
               </div>
 
               <div>
@@ -538,19 +564,20 @@ export default function EditProfilePage() {
                   name="personalWebsite"
                   type="url"
                   maxLength={urlLimit}
-                  {...marked(fieldError, "personalWebsite")}
+                  {...marked(notice, "personalWebsite")}
                   value={formData.personalWebsite}
                   onChange={(e) => setFormData({ ...formData, personalWebsite: e.target.value })}
                   placeholder="https://yourwebsite.com"
                   className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
                 />
+                <FieldNote notice={notice} name="personalWebsite" />
               </div>
             </div>
           </section>
 
-          {saveError && (
-            <p id="profile-save-error" role="alert" className="rounded-lg bg-red-50 p-4 text-sm text-red-800 dark:bg-red-950/40 dark:text-red-300">
-              {saveError}
+          {notice && !notice.field && (
+            <p role="alert" className="rounded-lg bg-red-50 p-4 text-sm text-red-800 dark:bg-red-950/40 dark:text-red-300">
+              {notice.error === "signed-out" ? <SignInLink next="/profile/edit">Sign in again before saving.</SignInLink> : notice.error}
             </p>
           )}
           {reviewing && (

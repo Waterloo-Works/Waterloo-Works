@@ -1,8 +1,8 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { format } from "date-fns";
 import { PageViewTracker } from "@/components/PageViewTracker";
 import { prisma } from "@/utils/prisma";
+import { torontoLong } from "@/lib/torontoDate";
 
 // Builds run without the database, so posts are read on each visit.
 export const dynamic = "force-dynamic";
@@ -34,7 +34,7 @@ export default async function BlogIndexPage() {
                 {post.excerpt && <p className="line-clamp-3 text-lg leading-normal text-muted-foreground">{post.excerpt}</p>}
                 <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
                   {post.author && <span>{post.author}</span>}
-                  <time dateTime={date.toISOString()}>{format(date, "MMMM d, yyyy")}</time>
+                  <time dateTime={date.toISOString()}>{torontoLong.format(date)}</time>
                 </p>
               </Link>
             </article>

@@ -51,8 +51,6 @@ export const profileFields = z
   })
   .strict();
 
-export const saveAgain = "Press Save again.";
-
 export function profileFieldError(error: z.ZodError) {
   const issue = error.issues[0];
   const [field, index] = issue.path;

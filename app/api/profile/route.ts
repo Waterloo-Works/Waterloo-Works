@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
 import { prisma } from "@/utils/prisma";
-import { calculateCompletionScore, profileFieldError, profileFields, saveAgain } from "@/lib/profile/profileFields";
+import { calculateCompletionScore, profileFieldError, profileFields } from "@/lib/profile/profileFields";
 import { deleteResumeServer, getResumePath, publicProfile } from "@/lib/profile/resume-upload-server";
 
 export async function GET() {
@@ -52,7 +52,7 @@ async function saveProfile(request: NextRequest, allowCreate: boolean) {
 
     const revision = request.headers.get("x-profile-revision");
     if (revision && revision !== (existing?.updatedAt.toISOString() ?? "new")) {
-      return NextResponse.json({ error: saveAgain }, { status: 409 });
+      return NextResponse.json({ error: "Your profile changed. Reload before saving." }, { status: 409 });
     }
 
     const completionScore = calculateCompletionScore({ ...existing, ...fields.data });
@@ -71,7 +71,7 @@ async function saveProfile(request: NextRequest, allowCreate: boolean) {
       "code" in error &&
       (error.code === "P2025" || error.code === "P2002")
     ) {
-      return NextResponse.json({ error: saveAgain }, { status: 409 });
+      return NextResponse.json({ error: "Profile changed. Please retry." }, { status: 409 });
     }
     console.error("Error saving profile:");
     return NextResponse.json({ error: "Failed to save profile" }, { status: 500 });

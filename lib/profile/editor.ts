@@ -48,11 +48,11 @@ export function profileSubmission(draft: ProfileDraft, form: FormData) {
   return fields;
 }
 
-// Only take newer values for untouched fields. Text still in a chip box is an
-// edit too, but must stay in that box until the person adds it or saves.
-export function keepEdits(base: ProfileDraft, draft: ProfileDraft, latest: ProfileDraft, form: FormData) {
+// Text waiting in a chip box is not part of the draft. Comparing the draft
+// itself keeps another tab's list, and the box still joins the next save.
+export function keepEdits(base: ProfileDraft, draft: ProfileDraft, latest: ProfileDraft) {
   const next = { ...latest };
-  const fields = profileSubmission(draft, form);
+  const { resumeUrl: _url, resumeFileName: _file, ...fields } = draft;
   for (const key of Object.keys(fields) as (keyof typeof fields)[]) {
     if (JSON.stringify(fields[key]) !== JSON.stringify(base[key])) {
       Object.assign(next, { [key]: draft[key] });

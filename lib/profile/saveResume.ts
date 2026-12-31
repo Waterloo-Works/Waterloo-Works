@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { PrismaClient } from "@prisma/client";
-import { profileFields, profileFieldError, saveAgain, calculateCompletionScore } from "./profileFields.ts";
+import { saveAgain } from "./draftText.ts";
+import { profileFields, profileFieldError, calculateCompletionScore } from "./profileFields.ts";
 import {
   getResumePath,
   deleteResumeServer,
@@ -15,7 +16,7 @@ const reply = (body: object, status: number) =>
     status,
     headers: { "Cache-Control": "private, no-store" },
   });
-const changed = () => reply({ error: saveAgain }, 409);
+const changed = () => reply({ error: "Your profile changed in another tab. Reload before saving." }, 409);
 
 // A profile change and the new reference share one database write. Never delete
 // a previous attachment until its replacement is committed.
@@ -58,7 +59,6 @@ export async function saveResume(request: Request, userId: string, supabase: Sup
   const where = { userId };
   const previous = await store.findUnique({ where });
   if (revision !== (previous?.updatedAt.toISOString() ?? "new")) return changed();
-  if (!previous?.resumeUrl && action === "remove") return changed();
   const oldPath = getResumePath(previous?.resumeUrl ?? null, userId);
   let uploaded: { path: string; fileName: string } | undefined;
   if (file instanceof File) {
