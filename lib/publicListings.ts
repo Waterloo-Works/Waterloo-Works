@@ -1,6 +1,7 @@
 import { rankCore } from "./postings/core";
 import { mentions } from "./postings/keywords";
-import { readDescriptions } from "./postings/documents";
+import { descriptionBeforeRename, readDescriptions } from "./postings/documents";
+import type { SourceRow } from "./postings/sources";
 import seed from "./postings/snapshot.generated.json";
 import { cache } from "react";
 import { prisma } from "@/utils/prisma";
@@ -84,6 +85,8 @@ export const publicPosting = cache(async (key: string, slug?: string) => {
     related,
   };
 });
+
+export const renamedDescription = (job: SourceRow, contactUrl: string | null) => descriptionBeforeRename(job, contactUrl, seed);
 
 export async function getCard(kind: string, id: string) {
   if (kind === "collection") return collectionCard(id);

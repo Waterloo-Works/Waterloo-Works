@@ -1,9 +1,10 @@
-import { descriptionMarkdown } from "./parse.ts";
+import { descriptionMarkdown, unescapeText } from "./parse.ts";
 import { matches, scrape, sourceFor, type Document, type Snapshot, type SourceRow } from "./sources.ts";
 
 type Entry = { until: number; doc?: Document };
 const day = 86_400_000;
 const local = new Map<string, Entry>();
+const entryKey = (row: SourceRow, url: string) => JSON.stringify([row.id, row.company, row.position, url]);
 
 // Rows always come from a fresh APPROVED query. A cached document cannot make a job visible.
 export async function readDescriptions(rows: (SourceRow & { notes: string | null; reviewedBy: string | null })[], seed: Snapshot,
@@ -16,7 +17,7 @@ export async function readDescriptions(rows: (SourceRow & { notes: string | null
     // Token submissions save no notes and catalog rows have no reviewer, so both still refresh.
     const src = row.reviewedBy && row.notes !== null ? undefined : sourceFor(row.contactUrl);
     if (!src) continue;
-    const key = JSON.stringify([row.id, row.company, row.position, src.url]);
+    const key = entryKey(row, src.url);
     keys.set(row.id, key);
     const cached = local.get(key);
     if (cached && cached.until > now) {
@@ -44,4 +45,17 @@ export async function readDescriptions(rows: (SourceRow & { notes: string | null
     const body = doc?.body ?? (row.notes ? descriptionMarkdown(row.notes) : "");
     return { body, fetched: doc?.fetched, source: doc?.source };
   });
+}
+
+// Board text is matched by title, so a new title loses it unless the save keeps a copy. The copy is a description
+// field value, without Markdown escapes. Undefined means the board did not answer and no good copy is left.
+export async function descriptionBeforeRename(row: SourceRow, contactUrl: string | null, seed: Snapshot, load = scrape) {
+  const src = sourceFor(row.contactUrl);
+  // Another link is another posting, which the old text may not describe.
+  if (!src || src.url !== sourceFor(contactUrl)?.url) return null;
+  const { docs, failed } = await load([row]);
+  const previous = local.get(entryKey(row, src.url))?.doc ?? seed[row.id];
+  const doc = docs[row.id] ?? (failed.has(row.id) && matches(previous, row) ? previous : undefined);
+  if (doc) return unescapeText(doc.body);
+  return failed.has(row.id) ? undefined : null;
 }

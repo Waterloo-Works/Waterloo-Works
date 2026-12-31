@@ -5,7 +5,7 @@ import { recordPublished, sendNewJobAlerts, wasPublished } from "@/lib/jobs/newJ
 import { prisma } from "@/utils/prisma";
 import { createClient } from "@/utils/supabase/server";
 import { revalidatePath } from "next/cache";
-import { publicJobs } from "@/lib/publicListings";
+import { publicJobs, renamedDescription } from "@/lib/publicListings";
 import { getFaviconUrl } from "@/lib/favicon";
 import { provisionOAuthUser } from "@/lib/auth/provision-user";
 import { readJobSubmission, staleJob } from "@/lib/postings/jobSubmission";
@@ -42,12 +42,22 @@ async function saveJob(form: FormData, jobId?: string): Promise<{ status: number
 
   const previous = jobId ? await prisma.job.findUnique({
     where: { id: jobId, postedBy: user.id },
-    select: { id: true, updatedAt: true, status: true, notes: true, attachments: true },
+    select: {
+      id: true, updatedAt: true, status: true, notes: true, attachments: true,
+      company: true, position: true, contactUrl: true,
+    },
   }) : null;
   if (jobId && !previous) return { status: 404, error: "Job not found." };
   const submission = await readJobSubmission(form, previous, filesOffered(process.env.SUPABASE_SECRET_KEY));
   if ("error" in submission) return submission;
   const { fields, files, remove } = submission;
+  if (previous && fields.notes === null && fields.position !== previous.position) {
+    const notes = await renamedDescription(previous, fields.contactUrl);
+    if (notes === undefined) {
+      return { status: 502, error: "Could not read the description at the application link. Try again, or write one." };
+    }
+    fields.notes = notes;
+  }
   if (!previous) {
     await provisionOAuthUser(user, async account => {
       await prisma.user.upsert({ where: { id: user.id }, create: account, update: {} });
