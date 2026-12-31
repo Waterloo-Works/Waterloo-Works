@@ -1,4 +1,5 @@
-import { linesOf, buildIndex, sectionContent, type Line } from "./index.ts";
+import { linesOf, sectionContent, describesEntry } from "./headings.ts";
+import { buildIndex, type Line } from "./index.ts";
 import { listedSkills } from "./skills.ts";
 import { detailsForJobs, readProjects, skillMentions } from "./sections.ts";
 import type { DocumentLink } from "./extract.ts";
@@ -20,10 +21,14 @@ const statedYear = new RegExp(
   "i",
 );
 
-// A range or label can wrap. A match starting on the next line belongs to that line instead.
+const rangeEnd = new RegExp("^[-–—]\\s*(?:" + dateToken + "|present|current|now)$", "i");
+
+// A range or label can wrap. A match starting on the next line belongs to that line instead, and a
+// dash that opens the next line is a bullet unless the end of the range is all that follows it.
 function educationDate(pattern: RegExp, line: Line, next?: Line) {
   const { text, id } = line;
-  const match = pattern.exec(next?.id === id + 1 ? text + " " + next.text : text);
+  const wraps = next?.id === id + 1 && (!/^[-–—]/.test(next.text) || rangeEnd.test(next.text));
+  const match = pattern.exec(wraps ? text + " " + next.text : text);
   if (!match || match.index >= text.length) return;
   const ids = match.index + match[0].length > text.length ? [id, id + 1] : [id];
   return { match, ids };
@@ -45,8 +50,9 @@ const entryYear = /\b(?:19|20)\d{2}\b/;
 const degreeName = (value: string) => value.replace(/[\s,.;]+$/, "").toLowerCase();
 
 function educationEntry(line: Line) {
+  // Removing a date leaves what joined it to the name: "Bachelor of Science," or "Bachelor of Science ()".
   const parts = split(line.text.replace(span, "")).map((part) =>
-    part.replace(statedYear, "").replace(graduation, "").trim(),
+    part.replace(statedYear, "").replace(graduation, "").replace(/\s*\(\s*\)?\s*$|[\s,;]+$/, ""),
   );
   return {
     ...line,
@@ -83,12 +89,15 @@ function readJobs(lines: Line[]) {
     evidence: number[];
   }[] = [];
   let last = -1;
-  for (const [i, line] of lines.entries()) {
+  const entries = new Map(lines.filter((line) => !describesEntry(line)).map((line) => [line.id, line]));
+  for (const line of entries.values()) {
     const date = span.exec(line.text);
     if (!date) continue;
-    const nearby = [line, lines[i - 1], lines[i + 1], lines[i - 2]].filter(
-      (l) => l && l.id > last && (l === line || !span.test(l.text)),
-    );
+    // By place in the file, so a labelled line between two jobs keeps the next title out of this one.
+    const nearby = [0, -1, 1, -2]
+      .map((offset) => entries.get(line.id + offset))
+      .filter((l) => l !== undefined)
+      .filter((l) => l.id > last && (l === line || !span.test(l.text)));
     const candidates = nearby.map((l) => ({ id: l.id, parts: jobParts(l) })).filter((c) => c.parts.length);
     const together = candidates.find((c) => c.parts.length >= 2 && c.parts.some((part) => role.test(part)));
     const title = together ?? candidates.find((c) => c.parts.length === 1 && role.test(c.parts[0]));
@@ -106,8 +115,13 @@ function readJobs(lines: Line[]) {
   return detailsForJobs(jobs, lines);
 }
 
+function startsEntry(section: string, text: string) {
+  if (section === "Education") return school.test(text) || hasDegree(text);
+  return section === "Experience" && span.test(text);
+}
+
 export function parse(pages: string[], links: DocumentLink[] = []) {
-  const lines = linesOf(pages);
+  const lines = linesOf(pages, startsEntry);
   const group = (section: string) => lines.filter((l) => l.section === section).map(sectionContent);
   const contact = group("Contact").slice(0, 8);
   const fields: Record<string, string | number | string[]> = {};
@@ -178,12 +192,13 @@ export function parse(pages: string[], links: DocumentLink[] = []) {
     fields.skills = skills;
     evidence.skills = [...ids].sort((a, b) => a - b);
   }
-  const projects = readProjects(group("Projects"), links);
+  const entriesOf = (section: string) => group(section).filter((line) => !describesEntry(line));
+  const projects = readProjects(entriesOf("Projects"), links);
   const education: { startDate?: string; endDate?: string; courses?: string[]; evidence: number[] } = {
     evidence: [],
   };
   let inferredYear: { year: number; ids: number[] } | undefined;
-  const entries = group("Education").map(educationEntry);
+  const entries = entriesOf("Education").map(educationEntry);
   for (const [i, line] of entries.entries()) {
     const { text, id, institution, credential } = line;
     const next = entries[i + 1];

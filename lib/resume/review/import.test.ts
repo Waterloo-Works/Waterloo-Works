@@ -99,6 +99,34 @@ test("wrapped dates retain both source lines and never turn an open range into a
   assert.deepEqual(completed.evidence.graduationYear, [1, 2]);
 });
 
+// A bullet's dash used to join the line above, as if "May 2024 - 2022" were one range.
+test("a dash bullet that starts with a year never replaces the graduation year", () => {
+  const entry = "Education\nNorthlake University\nBachelor of Science | May 2024";
+  for (const bullet of ["- 2022 Hackathon winner", "– 2022 exchange term in Oslo", "- 2025 | Alumni award"]) {
+    const review = parse([`${entry}\n${bullet}`]);
+    assert.equal(review.fields.graduationYear, 2024, bullet);
+    assert.deepEqual(review.evidence.graduationYear, [2]);
+    assert.equal(review.education.endDate, undefined);
+  }
+  const wrapped = parse(["Education\nNorthlake University | Sep 2022\n– May 2026"]);
+  assert.equal(wrapped.fields.graduationYear, 2026);
+  assert.deepEqual(wrapped.evidence.graduationYear, [1, 2]);
+});
+
+test("a school or degree drops the comma or brackets that held its date", () => {
+  for (const [line, name] of [
+    ["Bachelor of Science, 2027", "Bachelor of Science"],
+    ["Bachelor of Science (Expected 2027)", "Bachelor of Science"],
+    ["Bachelor of Science (Honours), Sep 2023 – Apr 2027", "Bachelor of Science (Honours)"],
+    ["Ph.D., 2027", "Ph.D."],
+  ]) {
+    const review = parse([`Education\nNorthlake University, Class of 2027\n${line}`]);
+    assert.equal(review.fields.school, "Northlake University");
+    assert.equal(review.fields.degree, name);
+    assert.equal(review.fields.graduationYear, 2027);
+  }
+});
+
 // A wrap or a comma inside a skill must not create extra preselected chips.
 test("keep grouped and wrapped skills whole without merging distinct rows", () => {
   const review = parse([`Skills
@@ -164,6 +192,86 @@ test("the next section stays searchable but never becomes a listed skill", () =>
     assert.deepEqual(search(review.index, "Debate club"), [3]);
     assert.notEqual(review.lines[3].section, "Skills");
   }
+});
+
+// A skill that reads like a heading used to end the list and drop itself and every later skill.
+test("a skill that reads like a heading stays in the list with every skill after it", () => {
+  const lists = [
+    ["JavaScript", "HTML & CSS", "Git & GitHub", "React"],
+    ["Python", "Data Structures & Algorithms", "Testing & Debugging", "Communication"],
+    ["TYPESCRIPT", "REACT NATIVE", "DOCKER"],
+    ["SPRING BOOT", "DOCKER", "POSTGRESQL", "REACT NATIVE"],
+    ["JavaScript", "REACT NATIVE", "Express", "Git"],
+    ["Figma", "User Experience", "Prototyping"],
+    ["Communication", "Leadership & Teamwork", "Problem Solving"],
+  ];
+  for (const rows of lists) {
+    const review = parse([`Skills\n${rows.join("\n")}\nHobbies\nChess\nEducation\nNorthlake University`]);
+    assert.deepEqual(review.fields.skills, rows);
+    assert.equal(review.fields.school, "Northlake University");
+  }
+  const columns = parse(["Skills\nJavaScript, TypeScript\nHTML & CSS\nExpress, Koa"]);
+  assert.deepEqual(columns.fields.skills, ["JavaScript", "TypeScript", "HTML & CSS", "Express", "Koa"]);
+  const groups = parse(["Skills\nFrontend:\nSvelte\nLanguages\nPython, Java\nMarkup Languages: HTML, CSS"]);
+  assert.deepEqual(groups.fields.skills, ["Svelte", "Python", "Java", "HTML", "CSS"]);
+});
+
+test("a heading with no known name ends the skills when what follows is not more of the list", () => {
+  for (const section of [
+    "Leadership & Community\nCaptain, Debate Club | 2021 – 2023",
+    "Sports & Recreation\nVarsity rowing",
+    "COMMUNITY OUTREACH\nFOOD BANK | 2021 – 2023",
+    "Languages\nEnglish, French",
+    "Certifications & Training\nFirst aid",
+  ]) {
+    const review = parse([`Skills\nPython, SQL\n${section}`]);
+    assert.deepEqual(review.fields.skills, ["Python", "SQL"], section);
+    assert.notEqual(review.lines.at(-1)?.section, "Skills");
+  }
+});
+
+test("a labelled line between skills leaves the skills below it in the list", () => {
+  const review = parse(["Skills\nLanguages: Python\nCertifications: First aid\nTools: Git, Jira\nInterests: Chess"]);
+  assert.deepEqual(review.fields.skills, ["Python", "Git", "Jira"]);
+});
+
+// A labelled line used to open a new section, so the next job or the degree was never read.
+test("a labelled line inside a job keeps the jobs around it", () => {
+  const jobs = (text: string) => parse([text]).workHistory.map((job) => `${job.position}, ${job.company}`);
+  for (const label of [
+    "Awards: Employee of the month",
+    "Leadership: Team Lead, Debate Club | 2021 – 2022",
+    "Projects: Billing – moved to Go",
+    "Skills: React, SQL",
+  ]) {
+    const rows = ["Experience", "Developer at Kite Works | 2024 – Present", label, "Intern at Walnut Press | 2022 – 2023"];
+    const review = parse([rows.join("\n")]);
+    assert.deepEqual(jobs(rows.join("\n")), ["Developer, Kite Works", "Intern, Walnut Press"], label);
+    assert.equal(review.fields.currentRole, "Developer");
+    const stacked = `Experience\nDeveloper\nKite Works\n2024 – Present\n${label}\nIntern\nWalnut Press\n2022 – 2023`;
+    assert.deepEqual(jobs(stacked), ["Developer, Kite Works", "Intern, Walnut Press"], label);
+  }
+  const listed = parse(["Experience\nDeveloper at Kite Works | 2024 – Present\nSkills: React, SQL,\nKanban"]);
+  assert.deepEqual(listed.fields.skills, ["React", "SQL", "Kanban"]);
+});
+
+test("a labelled line inside a school keeps the degree and year below it", () => {
+  for (const label of ["Awards: Westbridge College Medal 2021", "Interests: Robotics", "Projects: Compiler, ray tracer"]) {
+    const review = parse([`Education\nNorthlake University\n${label}\nBachelor of Science | 2022 – 2026`]);
+    assert.equal(review.fields.school, "Northlake University", label);
+    assert.equal(review.fields.degree, "Bachelor of Science", label);
+    assert.equal(review.fields.graduationYear, 2026, label);
+  }
+  const skills = parse(["Education\nNorthlake University\nSkills: Go, SQL\nBachelor of Science | 2022 – 2026"]);
+  assert.deepEqual(skills.fields.skills, ["Go", "SQL"]);
+  assert.equal(skills.fields.degree, "Bachelor of Science");
+  assert.equal(skills.fields.graduationYear, 2026);
+  const mixed = parse([`Experience
+Developer at Kite Works | 2024 – Present
+Education: Northlake University
+Bachelor of Science | 2022 – 2026`]);
+  assert.equal(mixed.fields.degree, "Bachelor of Science");
+  assert.equal(mixed.fields.graduationYear, 2026);
 });
 
 test("inline technologies belong to the project or job, not a new list of skills", () => {

@@ -114,6 +114,7 @@ const vocabulary = [
   "NIST 800-171",
 ];
 const names = new Map(vocabulary.map((s) => [s.toLowerCase(), s]));
+export const isTechnology = (name: string) => names.has(name.toLowerCase());
 const pattern = new RegExp(
   "(?<![\\p{L}\\p{N}_])(" +
     vocabulary.map((s) => s.replace(/[.+]/g, "\\$&")).join("|") +
