@@ -53,12 +53,16 @@ function site(name: string, config: string, load = "handler.mjs") {
 
 const bundle = (root: string, config: string, output: string) => promisify(execFile)(process.execPath, [
   join(repository, "node_modules/wrangler/bin/wrangler.js"), "deploy", "--dry-run", "--config", config, "--outdir", output,
-], { cwd: root, env });
+], { cwd: root, env: { ...env, WRANGLER_OUTPUT_FILE_PATH: join(root, "deployed.ndjson") } });
 
 for (const config of ["wrangler.jsonc", "wrangler.preview.jsonc"]) {
   test(`${config} uploads the page server beside a main script without it, and pages still work`, async () => {
     const root = site(config, config);
     await bundle(root, config, "first");
+    const deployed = readFileSync(join(root, "deployed.ndjson"), "utf8").trim().split("\n").map((line) => JSON.parse(line))
+      .filter(({ type }) => type === "deploy").map(({ worker_name }) => worker_name);
+    assert.deepEqual(deployed, [config === "wrangler.jsonc" ? "waterloo-works" : "waterloo-labs-preview"],
+      "Cloudflare's builds must read about this deploy only");
     await bundle(root, config, "second");
     const modules = (output: string) => Object.fromEntries(readdirSync(join(root, output))
       .filter((name) => /\.(js|wasm|bin)$/.test(name))
