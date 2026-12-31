@@ -41,7 +41,9 @@ export function TourGate({ replay }: { replay: boolean }) {
         steps: targets, animate: false, showProgress: true, disableActiveInteraction: true,
         stagePadding: 5, stageRadius: 15, popoverOffset: 12, popoverClass: "job-tour",
         nextBtnText: "Next", prevBtnText: "Back", doneBtnText: "Done",
-        onPopoverRender: ({ closeButton, nextButton }) => {
+        onPopoverRender: ({ wrapper, closeButton, nextButton }) => {
+          // Driver.js links title-only dialogs to its hidden placeholder description.
+          wrapper.removeAttribute("aria-describedby");
           closeButton.setAttribute("aria-label", "Close tour");
           requestAnimationFrame(() => nextButton.focus({ preventScroll: true }));
         },
