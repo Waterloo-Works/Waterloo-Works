@@ -1,6 +1,6 @@
 import ICAL from "ical.js";
 
-// Only replace the Google agenda when every event is known to have ended.
+// Only hide the Google agenda when every event is known to have ended.
 // Let Google handle recurrence, all-day events and non-UTC timezones.
 export function isPastCalendar(ics: string, now = Date.now()): boolean {
   try {
