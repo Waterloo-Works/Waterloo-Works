@@ -7,6 +7,11 @@ import { lastSearchHref } from "@/lib/search/lastSearch";
 export function useJobsHref() {
   const [href, setHref] = useState("/job-search");
   const path = typeof window === "undefined" ? "" : window.location.pathname;
-  useEffect(() => setHref(lastSearchHref() ?? "/job-search"), [path]);
+  useEffect(() => {
+    const read = () => setHref(lastSearchHref() ?? "/job-search");
+    read();
+    window.addEventListener("job-search-remembered", read);
+    return () => window.removeEventListener("job-search-remembered", read);
+  }, [path]);
   return href;
 }

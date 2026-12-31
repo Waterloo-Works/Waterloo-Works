@@ -12,7 +12,11 @@ export function jobsHref(stored: string | null | undefined) {
 }
 
 export function rememberSearch(search: string) {
-  try { sessionStorage.setItem(key, "/job-search" + search); } catch {}
+  try {
+    sessionStorage.setItem(key, "/job-search" + search);
+    // Same-tab storage writes do not notify listeners, so the Jobs link has to be told.
+    window.dispatchEvent(new Event("job-search-remembered"));
+  } catch {}
 }
 
 // Null when this tab has not searched yet.

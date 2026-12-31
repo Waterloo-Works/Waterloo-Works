@@ -3,7 +3,7 @@
 import { parseJobShortlist } from "@/lib/mcp/jobLinks";
 import { jobCard, touchIcon } from "@/lib/listingBrand";
 import posthog from "posthog-js";
-import { useEffect, useMemo, useState, useDeferredValue } from "react";
+import { useEffect, useMemo, useState, useDeferredValue, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { Sheet } from "glisse";
@@ -20,6 +20,10 @@ import { useBookmarkedIds } from "@/hooks/useBookmarks";
 import { ArchiveReadRetry } from "@/components/ArchiveReadRetry";
 import { ArchivedSavedCard } from "@/components/ArchivedSavedCard";
 import type { ArchiveSummary } from "@/lib/jobs/archive";
+
+function queryKey(params: URLSearchParams) {
+  return [...params.entries()].map(([key, value]) => key + "=" + value).sort().join("&");
+}
 
 export default function JobSearchClient({ jobs, teams, archived = [], archiveFailed = false }: {
   teams: Team[]; jobs: Job[]; archived?: ArchiveSummary[]; archiveFailed?: boolean;
@@ -40,6 +44,8 @@ export default function JobSearchClient({ jobs, teams, archived = [], archiveFai
   const shortlist = sp.get("shortlist");
   const [filters, setFilters] = useState(() => filtersFrom(sp));
   const [selectedId, setSelectedId] = useState(sp.get("selected"));
+  const [picked, setPicked] = useState<{ id: string; token: number } | null>(null);
+  const wrote = useRef(queryKey(new URLSearchParams(sp.toString())));
   const query = useDeferredValue(filters.q);
   const { data } = useBookmarkedIds();
   const bookmarkedIds = useMemo(() => new Set(data?.ids ?? []), [data]);
@@ -58,20 +64,33 @@ export default function JobSearchClient({ jobs, teams, archived = [], archiveFai
     changeSearch(url.searchParams, changes);
     if (Object.keys(changes).some(key => key !== "selected")) setFilters(filtersFrom(url.searchParams));
     setSelectedId(url.searchParams.get("selected"));
+    wrote.current = queryKey(url.searchParams);
     const sheet = !!url.searchParams.get("selected") && (push || inSheetEntry());
     window.history[push ? "pushState" : "replaceState"](sheet ? { [sheetEntry]: true } : null, "", url);
     rememberSearch(url.search);
   }
+  function followAddress(params: URLSearchParams) {
+    setFilters(filtersFrom(params));
+    setSelectedId(params.get("selected"));
+    setPicked(null);
+    wrote.current = queryKey(params);
+  }
+  const follow = useRef(followAddress);
+  follow.current = followAddress;
   function closeSheet() {
     if (inSheetEntry()) window.history.back();
     else update({ selected: "" });
   }
 
+  const address = sp.toString();
+  useEffect(() => {
+    const params = new URLSearchParams(address);
+    if (wrote.current === queryKey(params)) return;
+    follow.current(params);
+  }, [address]);
   useEffect(() => {
     function restore() {
-      const params = new URLSearchParams(window.location.search);
-      setFilters(filtersFrom(params));
-      setSelectedId(params.get("selected"));
+      follow.current(new URLSearchParams(window.location.search));
     }
     window.addEventListener("popstate", restore);
     return () => window.removeEventListener("popstate", restore);
@@ -106,6 +125,7 @@ export default function JobSearchClient({ jobs, teams, archived = [], archiveFai
   }, [base, facetRows, filters, query, shortlist, tab]);
 
   function onChange(changes: Changes) {
+    setPicked(null);
     update({ ...changes, selected: "" });
   }
   function clearFilters() {
@@ -121,6 +141,7 @@ export default function JobSearchClient({ jobs, teams, archived = [], archiveFai
     onSelect(id, !!isMobile && !selectedJob && !inSheetEntry());
   }
   function onSelect(id: string, push = false) {
+    setPicked(current => ({ id, token: (current?.token ?? 0) + 1 }));
     update({ selected: id }, push);
     const job = results.find(j => j.id === id);
     if (job) posthog.capture("job_search_result_selected", {
@@ -136,7 +157,9 @@ export default function JobSearchClient({ jobs, teams, archived = [], archiveFai
     suggestion: filters.q.trim() ? didYouMean(facetRows, filters.q) : null,
   }, [results.length, facetRows, filters, query]);
 
-  const selectedJob = results.find(j => j.id === selectedId);
+  const namedJob = selectedId ? jobs.find(job => job.id === selectedId) : undefined;
+  const missingJob = Boolean(selectedId) && !namedJob;
+  const selectedJob = namedJob;
   // The phone's sheet keeps showing its job while it slides closed, rather than emptying and collapsing first.
   const [sheetJob, setSheetJob] = useState(selectedJob);
   if (selectedJob && selectedJob !== sheetJob) setSheetJob(selectedJob);
@@ -156,11 +179,13 @@ export default function JobSearchClient({ jobs, teams, archived = [], archiveFai
     return () => icons.forEach(icon => icon.remove());
   }, [selectedJob]);
 
-  const displayJob = selectedJob ?? (isMobile === false ? folders[0]?.[0] : undefined);
+  const displayJob = namedJob ?? (selectedId || isMobile !== false ? undefined : folders[0]?.[0]);
+  const gone = <p className="border-b border-border px-4 py-2 text-sm text-muted-foreground">This job is no longer listed.</p>;
+  const widePanes = isMobile === false && (folders.length > 0 || Boolean(selectedId));
   const detailFor = (job: Job) => {
     const related = folders.find(group => group.some(j => j.id === job.id)) ?? [];
     return <JobDetail key={job.id} job={job}
-      initialSaved={bookmarkedIds.has(job.id)} onSelect={onSelect}
+      initialSaved={bookmarkedIds.has(job.id)} onSelect={onSelect} focusToken={picked?.id === job.id ? picked.token : 0}
       team={teams.find(t => t.name === job.company)}
       related={related.filter(other => other.id !== job.id).slice(0, 3)}
     />;
@@ -184,17 +209,17 @@ export default function JobSearchClient({ jobs, teams, archived = [], archiveFai
     : folders.length;
   // Public search keeps this list as the scroll owner. Archives join it only inside the shared scroller below.
   const savedResults = <>
-    {!hideEmptyDirectory && (isMobile !== false || !folders.length) && <div className={"min-h-32 min-w-0" + (savedArchive.length ? " shrink-0" : " flex-1") + (folders.length ? " md:hidden" : "")}>{directory}</div>}
+    {!hideEmptyDirectory && !widePanes && (isMobile !== false || !folders.length) && <div className={"min-h-32 min-w-0" + (savedArchive.length ? " shrink-0" : " flex-1") + (folders.length ? " md:hidden" : "")}>{directory}</div>}
     {/* Until hydration tells the layouts apart, a wide screen shows the panes' placeholders, not an empty body. */}
     {isMobile === undefined && folders.length > 0 && <JobPanesSkeleton className="max-md:hidden" />}
-    {isMobile === false && folders.length > 0 && (
+    {widePanes && (
       <ResizablePanelGroup direction="horizontal" className="min-h-32 flex-1 bg-background">
         <ResizablePanel defaultSize={36} minSize={28} maxSize={50} className="min-w-[220px] border-r border-border">
           {directory}
         </ResizablePanel>
-        <ResizableHandle withHandle />
+        <ResizableHandle withHandle aria-label="Resize job list" />
         <ResizablePanel defaultSize={64} minSize={40} className="min-w-0">
-          <div key={displayJob?.id} className="h-full overflow-y-auto">{detail}</div>
+          <div key={displayJob?.id ?? (missingJob ? "gone" : "empty")} className="h-full overflow-y-auto">{detail ?? (missingJob ? gone : null)}</div>
         </ResizablePanel>
       </ResizablePanelGroup>
     )}
@@ -213,6 +238,7 @@ export default function JobSearchClient({ jobs, teams, archived = [], archiveFai
         </div>
       )}
       {tab === "saved" && archiveFailed && <div className="border-b border-border px-4 py-2"><ArchiveReadRetry /></div>}
+      {missingJob && isMobile === true && gone}
       {savedArchive.length > 0 ? (
         <div key={directoryKey} className="flex min-h-0 flex-1 flex-col overflow-y-auto">
           <div className={folders.length
@@ -222,7 +248,7 @@ export default function JobSearchClient({ jobs, teams, archived = [], archiveFai
         </div>
       ) : savedResults}
       {isMobile && (
-        <Sheet aria-label={selectedJob?.position ?? "Job details"} closeButton open={!!selectedJob}
+        <Sheet aria-label={namedJob?.position ?? "Job details"} closeButton open={!!namedJob}
           onOpenChange={open => { if (!open) closeSheet(); }}>
           {selectedJob ? detail : sheetJob && detailFor(sheetJob)}
         </Sheet>
