@@ -1,0 +1,99 @@
+import assert from "node:assert/strict";
+import { test, type TestContext } from "node:test";
+import { load, loaded } from "../loadTsx.ts";
+import { authCookieName } from "../../utils/supabase/env.ts";
+import { visitorAuth } from "../../utils/supabase/visitorAuth.ts";
+import { authMessages } from "./mail.ts";
+
+const site = "https://waterloo.app";
+const auth = "https://auth.waterloo.app";
+const current = "student@example.test";
+const email = "invited+student@example.test";
+const { NextRequest } = load<typeof import("next/server")>("next/server");
+const calls: string[] = [];
+let failSave = false;
+loaded["@/lib/config"] = { PUBLIC_APP_URL: site };
+loaded["@/utils/supabase/visitorAuth"] = { visitorAuth };
+loaded["@/utils/supabase/env"] = {
+  ...load("@/utils/supabase/env"), readSupabasePublicEnv: () => ({ url: auth, anonKey: "fixture" }),
+};
+loaded["@/lib/auth/account"] = {
+  async saveAccount(user: { email: string }) {
+    calls.push("save " + user.email);
+    if (failSave) throw new Error("unavailable");
+  },
+};
+const { POST } = load<typeof import("@/app/auth/confirm/accept/route")>("@/app/auth/confirm/accept/route");
+
+const session = (address: string) => ({
+  access_token: "fixture-access", refresh_token: "fixture-refresh", token_type: "bearer",
+  expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600,
+  user: { id: address, email: address, app_metadata: {}, user_metadata: {} },
+});
+
+function setup(t: TestContext) {
+  calls.length = 0;
+  failSave = false;
+  t.mock.method(globalThis, "fetch", async (input: string, init: RequestInit) => {
+    const path = new URL(input).pathname;
+    calls.push(path);
+    if (path === "/auth/v1/user") return Response.json(session(current).user);
+    if (path === "/auth/v1/logout") return Response.json({});
+    if (path === "/auth/v1/verify" && JSON.parse(String(init.body)).token_hash === "invite-hash") {
+      return Response.json(session(email));
+    }
+    return Response.json({ message: "Expired" }, { status: 403 });
+  });
+}
+
+function submit(changes: Record<string, string> = {}, origin: string | null = site) {
+  const headers = new Headers({ cookie: authCookieName(auth) + "=base64-" + Buffer.from(JSON.stringify(session(current))).toString("base64url") });
+  if (origin) headers.set("origin", origin);
+  const body = new URLSearchParams({ type: "invite", token_hash: "invite-hash", current, email, next: "/profile", ...changes });
+  return POST(new NextRequest(site + "/auth/confirm/accept", { method: "POST", headers, body }));
+}
+
+test("invitation keeps the intended address and one-time value out of GET", () => {
+  const [mail] = authMessages({ user: { email }, email_data: { email_action_type: "invite", token_hash: "invite-hash" } });
+  const url = new URL(mail.text.split("\n")[0].split(" ").at(-1)!);
+  assert.equal(url.origin + url.pathname + url.search, site + "/auth/confirm?type=invite");
+  assert.deepEqual(Object.fromEntries(new URLSearchParams(url.hash.slice(1))), { email, token_hash: "invite-hash" });
+});
+
+test("only a same-origin form for the current account can spend the link", async t => {
+  setup(t);
+  for (const origin of ["https://other.example", null, "null"]) assert.equal((await submit({}, origin)).status, 403);
+  assert.deepEqual(calls, []);
+  const invalid: Record<string, string>[] = [{ current: "" }, { current: "old@example.test" }, { email: "" }, { type: "unknown" }];
+  for (const changes of invalid) {
+    const reply = await submit(changes);
+    assert.equal(reply.cookies.getAll().length, 0);
+    assert.match(reply.headers.get("location")!, /\/auth\/error/);
+  }
+  assert.deepEqual(calls, ["/auth/v1/user", "/auth/v1/user"]);
+});
+
+test("an address mismatch, a dead link and a failed save leave the prior cookies alone", async t => {
+  setup(t);
+  const mismatch = await submit({ email: current });
+  assert.equal(mismatch.cookies.getAll().length, 0);
+  assert.deepEqual(calls, ["/auth/v1/user", "/auth/v1/verify", "/auth/v1/logout"]);
+  assert.equal((await submit({ token_hash: "expired" })).cookies.getAll().length, 0);
+  failSave = true;
+  const failed = await submit();
+  assert.equal(failed.cookies.getAll().length, 0);
+  assert.equal(new URL(failed.headers.get("location")!).searchParams.get("error"), "Account setup failed");
+  assert.deepEqual(calls.slice(-2), ["save " + email, "/auth/v1/logout"]);
+});
+
+test("a verified switch returns the new account cookie only after saving and redirects locally", async t => {
+  setup(t);
+  for (const [next, expected] of [["/profile", "/profile"], ["//other.example", "/explore"]]) {
+    const reply = await submit({ next });
+    assert.equal(reply.status, 303);
+    assert.equal(reply.headers.get("location"), site + expected);
+    const cookie = reply.cookies.get(authCookieName(auth))!;
+    assert.equal(JSON.parse(Buffer.from(cookie.value.slice(7), "base64url").toString()).user.email, email);
+    assert.equal(calls.at(-1), "save " + email);
+  }
+});

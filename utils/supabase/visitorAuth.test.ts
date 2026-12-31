@@ -1,3 +1,4 @@
+import { withoutBrowserAuth } from "./authUrl.ts";
 import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { createBrowserClient, createServerClient } from "@supabase/ssr";
@@ -232,3 +233,12 @@ for (const [moment, tries] of [["before the retry", 1], ["while the retry is ans
     assert.ok(!events.includes("SIGNED_OUT"));
   });
 }
+
+test("browser URLs keep the page, message, search and anchors but never session credentials or implicit errors", () => {
+  const base = "https://waterloo.app/auth/auth-code-error?error=no_code&next=%2Fjobs%20list";
+  for (const suffix of ["&error_description=cancel", "&access_token=x&access_token=y", "#error_description=cancel", "#access_token=x&refresh_token=y", "&%61ccess_token=x#code=x"]) {
+    assert.equal(withoutBrowserAuth(base + suffix), base);
+  }
+  assert.equal(withoutBrowserAuth(base + "&access_token=a#chapter-2"), base + "#chapter-2");
+  assert.equal(withoutBrowserAuth(base + "#keep=a%20b&error_description=x&keep=c"), base + "#keep=a%20b&keep=c");
+});

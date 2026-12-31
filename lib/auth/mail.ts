@@ -24,8 +24,11 @@ export function authMessages(input: unknown) {
   function link(hash?: string | null) {
     if (!hash) throw new Error("Missing confirmation");
     const url = new URL("https://waterloo.app/auth/confirm");
-    url.searchParams.set("token_hash", hash);
     url.searchParams.set("type", type);
+    // Keep the address and one-time token out of the initial request and its referrers.
+    if (type === "invite" || type === "recovery") {
+      url.hash = new URLSearchParams({ email: user.email, token_hash: hash }).toString();
+    } else url.searchParams.set("token_hash", hash);
     return url.href;
   }
   if (type === "email_change") {

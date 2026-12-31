@@ -24,7 +24,9 @@ async function takeSlot(tx: Prisma.TransactionClient, scope: string, { burst, re
 // pass together before calling Auth, and never refund a send whose outcome is uncertain.
 export async function chargeCodeRequest(tx: Prisma.TransactionClient, requester: string, address: string, pool: "public" | "checked") {
   const to = address.toLowerCase();
-  for (const [scope, max] of codeBuckets(requester, address)) await charge(tx, scope, max, 3600);
+  const [network, pair, destination] = codeBuckets(requester, address);
+  await charge(tx, ...network, 3600);
+  const personal = [await charge(tx, ...pair, 3600), await charge(tx, ...destination, 3600)];
   const allocation = allocationOf(requester);
   // Track the prefix even when not enforcing it. Once full it stays capped, so a busy
   // campus never builds up an unbounded debt while the site has room.
@@ -35,12 +37,29 @@ export async function chargeCodeRequest(tx: Prisma.TransactionClient, requester:
     const debt = await takeSlot(tx, "code:public", publicCodes);
     if (!publicSlotAllowed(debt, prefixAvailable)) throw new ReserveRequired();
   }
-  await tx.$executeRaw`
+  const pass = hash("pass:" + to);
+  const [ticket] = await tx.$queryRaw<{ expires: string }[]>`
     INSERT INTO public."MailLimit" AS b (bucket, count, expires)
-    VALUES (${hash("pass:" + to)}, 1, now() + interval '2 minutes')
+    VALUES (${pass}, 1, now() + interval '2 minutes')
     ON CONFLICT (bucket) DO UPDATE SET
       count = CASE WHEN b.expires <= now() THEN 1 ELSE b.count + 1 END,
-      expires = excluded.expires`;
+      expires = excluded.expires RETURNING expires::text`;
+  return { personal, pass, passExpires: ticket.expires };
+}
+
+// A late refusal must never subtract from a new hour. Keep the database's full timestamp
+// precision and take locks in the same order as admission. Network and site counts are attempts.
+export async function refundCodeRequest(tx: Prisma.TransactionClient, receipt: Awaited<ReturnType<typeof chargeCodeRequest>>) {
+  for (const { key, expires } of receipt.personal) {
+    await tx.$executeRaw`
+      UPDATE public."MailLimit" SET count = count - 1,
+        expires = CASE WHEN count = 1 THEN now() ELSE expires END
+      WHERE bucket = ${key} AND expires = ${expires}::timestamptz AND count > 0`;
+  }
+  // Another request can extend this address's shared pass. Withdraw one only during our own lifetime.
+  await tx.$executeRaw`
+    UPDATE public."MailLimit" SET count = count - 1
+    WHERE bucket = ${receipt.pass} AND now() < ${receipt.passExpires}::timestamptz AND count > 0`;
 }
 
 export async function redeemPass(tx: Prisma.TransactionClient, address: string) {
