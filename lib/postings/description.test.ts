@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import Markdown from "react-markdown";
 import { readDescriptions } from "./documents.ts";
 import { readJobText } from "./jobText.ts";
-import { descriptionMarkdown, structuredDescription } from "./parse.ts";
+import { descriptionMarkdown, savedDescription, structuredDescription } from "./parse.ts";
 import { renderIndex, renderJob } from "./render.ts";
 
 const job = {
@@ -76,6 +76,35 @@ test("credentials and phones are removed in place, not the rest of a listing", (
     "Implement authorization token validation for clients. A password is required.";
   assert.equal(descriptionMarkdown(prose), prose);
   assert.equal(readJobText(prose).description, prose);
+});
+
+test("a password on the following line stays out of a saved description", () => {
+  const out = savedDescription("Build roads.\n\nPassword:\n\nlaneExample481\n\nShip it.");
+  assert.equal(out.includes("laneExample481"), false);
+  assert.match(out, /Build roads\.[\s\S]*Ship it\./);
+  assert.match(savedDescription("Password:\n\nCheck the final route."), /Check the final route\./);
+});
+
+test("a passwd line stays out of a saved description", () => {
+  const out = savedDescription("Build roads.\n\npasswd: shelfExample902\n\nShip it.");
+  assert.equal(out.includes("shelfExample902"), false);
+  assert.match(out, /Build roads\.[\s\S]*Ship it\./);
+});
+
+test("a password label with an encoded colon stays out of a saved description", () => {
+  const out = savedDescription("Build roads.\n\nPassword&#58; harborExample617\n\nShip it.");
+  assert.equal(out.includes("harborExample617"), false);
+  assert.match(out, /Build roads\.[\s\S]*Ship it\./);
+});
+
+test("an address written with parentheses or the word at stays out of a saved description", () => {
+  const parenthetical = savedDescription("Write to ada(at)example.test about the role.");
+  const spaced = savedDescription("Write to ada at example.test about the role.");
+  assert.equal(parenthetical.includes("ada(at)example.test"), false);
+  assert.equal(spaced.includes("example.test"), false);
+  assert.match(parenthetical, /Write to[\s\S]*about the role\./);
+  assert.match(spaced, /Write to[\s\S]*about the role\./);
+  assert.match(savedDescription("Meet the team at headquarters. Apply at the office."), /Meet the team at headquarters\.[\s\S]*Apply at the office\./);
 });
 
 test("work eligibility, grouped salaries and dotted dates survive publication and paste", t => {

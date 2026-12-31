@@ -1,5 +1,5 @@
 import { defaultTreeAdapter, html, Parser, parseFragment, type DefaultTreeAdapterTypes as Tree } from "parse5";
-import { normalizePosting, withoutCredentials, withoutPhones } from "./postingText.ts";
+import { isCredentialLabel, normalizePosting, withoutCredentials, withoutPhones } from "./postingText.ts";
 
 const excluded = new Set([
   "script", "style", "title", "meta", "link", "svg", "math", "template", "noscript",
@@ -43,12 +43,15 @@ function fieldText(value: string) {
 
 export const cleanText = (value: string) => escapedText(fieldText(value));
 
+// &#58; is still the label separator. Decoding every entity would turn markup back into tags.
+const decodeColon = (value: string) => value.replace(/&colon;|&#(?:58|x0*3a);/gi, ":");
+
 function escapedText(value: string) {
-  const line = normalizePosting(value).replace(/[\s\p{Cc}]+/gu, " ").trim();
+  const line = decodeColon(normalizePosting(value).replace(/[\s\p{Cc}]+/gu, " ")).trim();
   if (!line || unsafe.test(line)) return "";
   const visible = withoutCredentials(labelsOnly(line))
     .replace(/(?:https?:\/\/|mailto:|tel:|www\.)\S+/gi, "")
-    .replace(/<?[^\s<>]{1,120}\s*(?:@|\[at\])\s*[^\s<>]+>?/gi, "");
+    .replace(/<?[^\s<>]{1,120}\s*(?:@|\[at\]|\(at\))\s*[^\s<>]+>?|\b[a-z0-9._+-]{1,64}\s+at\s+[a-z0-9.-]+\.[a-z]{2,24}\b/gi, "");
   const s = withoutPhones(visible).replace(/\s+/g, " ").trim();
   if (!s || /@|%40|javascript:|data:text/i.test(s)) return "";
   return s.replace(/([\\\x60*[\]~|<>])/g, "\\$1")
@@ -122,12 +125,35 @@ export function markdown(input: Tree.ChildNode[] | string[], skip?: (el: Tree.El
 
 function fullMarkdown(input: Tree.ChildNode[] | string[], skip?: (el: Tree.Element) => boolean) {
   const lines: string[] = [];
-  let buffer = "", heading = false, strong = false, bullet = 0;
+  let buffer = "", pending = "", heading = false, strong = false, bullet = 0;
   function flush() {
     const raw = buffer.trim();
+    buffer = "";
+    // A blank line does not separate a label from the value on the next line.
+    if (!raw) {
+      strong = false;
+      heading = false;
+      bullet = 0;
+      return;
+    }
+    const unmarked = raw.replace(/^#{1,6}\s+|^[-*•]\s+|^\*\*|\*\*$/g, "");
+    if (!pending && isCredentialLabel(decodeColon(unmarked))) {
+      pending = decodeColon(unmarked);
+      strong = false;
+      heading = false;
+      bullet = 0;
+      return;
+    }
     const title = heading || (strong && raw.length < 100) || /^#{1,6}\s+/.test(raw);
     const list = bullet || (/^[-*•]\s/.test(raw) ? 1 : 0);
-    const text = escapedText(raw.replace(/^#{1,6}\s+|^[-*•]\s+|^\*\*|\*\*$/g, ""));
+    // A sentence after a bare label is not the value. Joining it would drop its first word.
+    if (pending && unmarked.includes(" ")) {
+      const labelText = escapedText(pending);
+      if (labelText) lines.push(labelText);
+      pending = "";
+    }
+    const text = escapedText(pending ? `${pending} ${unmarked}` : unmarked);
+    pending = "";
     if (text && /[\p{N}\p{L}]/u.test(text)) {
       const prefix = list ? "  ".repeat(Math.min(list - 1, 3)) + "- " : title ? "## " : "";
       const line = prefix + text;
@@ -136,7 +162,6 @@ function fullMarkdown(input: Tree.ChildNode[] | string[], skip?: (el: Tree.Eleme
         lines.push(line);
       }
     }
-    buffer = "";
     strong = false;
     heading = false;
     bullet = 0;
@@ -170,6 +195,8 @@ function fullMarkdown(input: Tree.ChildNode[] | string[], skip?: (el: Tree.Eleme
     else walk(item);
   }
   flush();
+  const labelText = pending ? escapedText(pending) : "";
+  if (labelText) lines.push(labelText);
   return lines.join("\n");
 }
 
