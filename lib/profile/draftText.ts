@@ -1,3 +1,7 @@
+export const lineLimit = 300;
+export const summaryLimit = 20_000;
+export const urlLimit = 2048;
+
 // Older profiles may contain controls. Clean those values on load, before the editor can
 // resubmit an untouched field along with an attachment. Direct writes still need validation.
 export function draftLine(value?: string | null) {

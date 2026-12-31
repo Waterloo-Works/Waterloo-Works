@@ -7,6 +7,10 @@ interface SkillsInputProps {
 	onChange: (skills: string[]) => void;
 	label?: string;
 	maxSkills?: number;
+	name: string;
+	maxLength: number;
+	invalid?: boolean;
+	describedBy?: string;
 }
 
 export function SkillsInput({
@@ -14,6 +18,10 @@ export function SkillsInput({
 	onChange,
 	label = "Skills",
 	maxSkills,
+	name,
+	maxLength,
+	invalid,
+	describedBy,
 }: SkillsInputProps) {
 	const [inputValue, setInputValue] = useState("");
 	const inputId = useId();
@@ -102,10 +110,14 @@ export function SkillsInput({
 				<input
 					id={inputId}
 					type="text"
+					name={name}
+					maxLength={maxLength}
 					value={inputValue}
 					onChange={(e) => setInputValue(e.target.value)}
 					onKeyDown={handleKeyDown}
 					disabled={maxSkills ? skills.length >= maxSkills : false}
+					aria-invalid={invalid || undefined}
+					aria-describedby={invalid ? describedBy : undefined}
 					className="flex-1 rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring disabled:bg-muted disabled:cursor-not-allowed"
 				/>
 				<button

@@ -8,7 +8,7 @@ import { calculateCompletionScore } from "./profileFields.ts";
 
 const saved = {
   completionScore: 0, resumeUrl: null, headline: null, location: null, openToRemote: false, openToRelocation: false,
-  currentRole: null, yearsOfExperience: null as number | null, experienceSummary: null, skills: [], degree: null, school: null,
+  currentRole: null, yearsOfExperience: null as number | null, experienceSummary: null, skills: [], primarySkills: [] as string[], degree: null, school: null,
   graduationYear: null, desiredRoles: [], desiredLocations: [], employmentTypes: [], minSalary: null, maxSalary: null,
   linkedinUrl: null, githubUrl: null, portfolioUrl: null, personalWebsite: null,
 };

@@ -5,68 +5,26 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
 import { undoImport, type Attachment, type Editable } from "@/lib/resume/review/choices";
-import { draftLine, draftList, draftSummary, draftUrl } from "@/lib/profile/draftText";
+import { lineLimit, summaryLimit, urlLimit } from "@/lib/profile/draftText";
+import { keepEdits, profileDraft, profileSubmission, type ProfileDraft } from "@/lib/profile/editor";
+import { saveAgain } from "@/lib/profile/profileFields";
 import { EditProfileSkeleton } from "@/components/profile/EditProfileSkeleton";
 import { ResumeUploader } from "@/components/profile/ResumeUploader";
 import { SkillsInput } from "@/components/profile/SkillsInput";
 import { EmploymentType } from "@prisma/client";
 import { formatEmploymentType } from "@/lib/formatEmploymentType";
 
-interface ProfileFormData {
-  headline: string;
-  location: string;
-  openToRemote: boolean;
-  openToRelocation: boolean;
-  resumeUrl: string;
-  resumeFileName: string;
-  currentRole: string;
-  yearsOfExperience: number | null;
-  experienceSummary: string;
-  skills: string[];
-  primarySkills: string[];
-  degree: string;
-  school: string;
-  graduationYear: number | null;
-  desiredRoles: string[];
-  desiredLocations: string[];
-  employmentTypes: EmploymentType[];
-  minSalary: number | null;
-  maxSalary: number | null;
-  linkedinUrl: string;
-  githubUrl: string;
-  portfolioUrl: string;
-  personalWebsite: string;
-}
+type ProfileFormData = ProfileDraft;
+const emptyDraft = profileDraft();
 
-const INITIAL_FORM_DATA: ProfileFormData = {
-  headline: "",
-  location: "",
-  openToRemote: true,
-  openToRelocation: false,
-  resumeUrl: "",
-  resumeFileName: "",
-  currentRole: "",
-  yearsOfExperience: null,
-  experienceSummary: "",
-  skills: [],
-  primarySkills: [],
-  degree: "",
-  school: "",
-  graduationYear: null,
-  desiredRoles: [],
-  desiredLocations: [],
-  employmentTypes: [],
-  minSalary: null,
-  maxSalary: null,
-  linkedinUrl: "",
-  githubUrl: "",
-  portfolioUrl: "",
-  personalWebsite: "",
-};
+function marked(fieldError: string, name: string) {
+  return fieldError === name ? { "aria-invalid": true as const, "aria-describedby": "profile-save-error" } : {};
+}
 
 export default function EditProfilePage() {
   const router = useRouter();
-  const [formData, setFormData] = useState<ProfileFormData>(INITIAL_FORM_DATA);
+  const [formData, setFormData] = useState<ProfileFormData>(emptyDraft);
+  const [base, setBase] = useState<ProfileFormData>(emptyDraft);
   const [staged, setStaged] = useState<{
     attachment: Attachment;
     previous: ProfileFormData;
@@ -75,6 +33,12 @@ export default function EditProfilePage() {
   const [reviewing, setReviewing] = useState(false);
   const [revision, setRevision] = useState("");
   const [saveError, setSaveError] = useState("");
+  const [fieldError, setFieldError] = useState("");
+  const [focusTick, setFocusTick] = useState(0);
+  useEffect(() => {
+    if (!fieldError) return;
+    document.querySelector<HTMLElement>(`[name="${fieldError}"]`)?.focus();
+  }, [fieldError, focusTick]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -99,33 +63,10 @@ export default function EditProfilePage() {
         }
 
         const profile = await response.json();
+        const draft = profileDraft(profile);
         setRevision(profile.updatedAt);
-
-        setFormData({
-          headline: draftLine(profile.headline),
-          location: draftLine(profile.location),
-          openToRemote: profile.openToRemote ?? true,
-          openToRelocation: profile.openToRelocation ?? false,
-          resumeUrl: profile.resumeUrl || "",
-          resumeFileName: profile.resumeFileName || "",
-          currentRole: draftLine(profile.currentRole),
-          yearsOfExperience: profile.yearsOfExperience,
-          experienceSummary: draftSummary(profile.experienceSummary),
-          skills: draftList(profile.skills),
-          primarySkills: draftList(profile.primarySkills),
-          degree: draftLine(profile.degree),
-          school: draftLine(profile.school),
-          graduationYear: profile.graduationYear,
-          desiredRoles: draftList(profile.desiredRoles),
-          desiredLocations: draftList(profile.desiredLocations),
-          employmentTypes: profile.employmentTypes || [],
-          minSalary: profile.minSalary,
-          maxSalary: profile.maxSalary,
-          linkedinUrl: draftUrl(profile.linkedinUrl),
-          githubUrl: draftUrl(profile.githubUrl),
-          portfolioUrl: draftUrl(profile.portfolioUrl),
-          personalWebsite: draftUrl(profile.personalWebsite),
-        });
+        setBase(draft);
+        setFormData(draft);
       } catch (error) {
         console.error("Error fetching profile:", error);
         toast.error("Failed to load profile");
@@ -148,13 +89,26 @@ export default function EditProfilePage() {
     setFormData((draft) => ({ ...draft, ...changes }));
   }
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  async function adoptLatest(pending: FormData) {
+    const response = await fetch("/api/profile");
+    if (!response.ok) return;
+    const profile = await response.json();
+    const latest = profileDraft(profile);
+    setFormData(keepEdits(base, formData, latest, pending));
+    setBase(latest);
+    if (profile.updatedAt) setRevision(profile.updatedAt);
+  }
+
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (saving || reviewing || !revision) return;
+    const form = e.currentTarget;
+    const pending = new FormData(form);
+    const fields = profileSubmission(formData, pending);
     setSaving(true);
     setSaveError("");
+    setFieldError("");
     try {
-      const { resumeUrl: _url, resumeFileName: _file, ...fields } = formData;
       const attachment = staged?.attachment;
       const body = new FormData();
       if (attachment) {
@@ -171,12 +125,24 @@ export default function EditProfilePage() {
         body: attachment ? body : JSON.stringify(fields),
       });
       const result = await response.json().catch(() => null);
-      if (!response.ok || !result) {
-        setSaveError(
-          response.status === 401
-            ? "Your session expired. Sign in again before saving."
-            : result?.error || "Could not save. Your edits are still here.",
-        );
+      if (response.status === 401) {
+        setSaveError("Your session expired. Sign in again before saving.");
+        return;
+      }
+      if (result?.field) {
+        setFieldError(result.field);
+        setFocusTick((tick) => tick + 1);
+        setSaveError(result.error);
+        return;
+      }
+      if (response.status === 409 || !result) {
+        await adoptLatest(pending);
+        setSaveError(saveAgain);
+        return;
+      }
+      if (!response.ok) {
+        if (response.status >= 500) await adoptLatest(pending);
+        setSaveError(result.error || saveAgain);
         return;
       }
       if (result.cleanupWarning)
@@ -185,7 +151,7 @@ export default function EditProfilePage() {
       router.push("/profile");
       router.refresh();
     } catch {
-      setSaveError("Could not confirm the save. Check your connection and reload to verify.");
+      setSaveError(saveAgain);
     } finally {
       setSaving(false);
     }
@@ -204,7 +170,7 @@ export default function EditProfilePage() {
     );
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
+    <div className="ph-no-capture ph-mask mx-auto max-w-4xl px-4 py-8 sm:px-6" data-private>
       <h1 className="mb-8 text-3xl font-bold text-foreground">Edit profile</h1>
 
       <section
@@ -220,7 +186,7 @@ export default function EditProfilePage() {
           onStage={stage}
         />
       </section>
-      <form onSubmit={handleSubmit} className="ph-no-capture ph-mask">
+      <form onSubmit={handleSubmit} className="ph-no-capture ph-mask [&_[aria-invalid=true]]:border-red-800">
         <fieldset className="min-w-0 space-y-8 disabled:opacity-60" disabled={saving || reviewing}>
           {/* Basic Info */}
           <section className="rounded-lg border border-border bg-card p-6">
@@ -230,7 +196,10 @@ export default function EditProfilePage() {
                 <label htmlFor="profile-headline" className="block text-sm font-medium text-foreground">Headline</label>
                 <input
                   id="profile-headline"
+                  name="headline"
                   type="text"
+                  maxLength={lineLimit}
+                  {...marked(fieldError, "headline")}
                   value={formData.headline}
                   onChange={(e) => setFormData({ ...formData, headline: e.target.value })}
                   className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
@@ -241,7 +210,10 @@ export default function EditProfilePage() {
                 <label htmlFor="profile-location" className="block text-sm font-medium text-foreground">Location</label>
                 <input
                   id="profile-location"
+                  name="location"
                   type="text"
+                  maxLength={lineLimit}
+                  {...marked(fieldError, "location")}
                   value={formData.location}
                   onChange={(e) => setFormData({ ...formData, location: e.target.value })}
                   className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
@@ -285,7 +257,10 @@ export default function EditProfilePage() {
                 <label htmlFor="profile-current-role" className="block text-sm font-medium text-foreground">Current role</label>
                 <input
                   id="profile-current-role"
+                  name="currentRole"
                   type="text"
+                  maxLength={lineLimit}
+                  {...marked(fieldError, "currentRole")}
                   value={formData.currentRole}
                   onChange={(e) => setFormData({ ...formData, currentRole: e.target.value })}
                   className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
@@ -296,7 +271,9 @@ export default function EditProfilePage() {
                 <label htmlFor="profile-years-of-experience" className="block text-sm font-medium text-foreground">Years of experience</label>
                 <input
                   id="profile-years-of-experience"
+                  name="yearsOfExperience"
                   type="number"
+                  {...marked(fieldError, "yearsOfExperience")}
                   value={formData.yearsOfExperience ?? ""}
                   onChange={(e) =>
                     setFormData({
@@ -313,6 +290,9 @@ export default function EditProfilePage() {
                 <label htmlFor="profile-experience-summary" className="block text-sm font-medium text-foreground">Summary</label>
                 <textarea
                   id="profile-experience-summary"
+                  name="experienceSummary"
+                  maxLength={summaryLimit}
+                  {...marked(fieldError, "experienceSummary")}
                   value={formData.experienceSummary}
                   onChange={(e) => setFormData({ ...formData, experienceSummary: e.target.value })}
                   rows={4}
@@ -330,6 +310,10 @@ export default function EditProfilePage() {
                 skills={formData.skills}
                 onChange={(skills) => setFormData({ ...formData, skills })}
                 label="All skills"
+                name="skills"
+                maxLength={lineLimit}
+                invalid={fieldError === "skills"}
+                describedBy="profile-save-error"
               />
 
               <SkillsInput
@@ -337,6 +321,10 @@ export default function EditProfilePage() {
                 onChange={(skills) => setFormData({ ...formData, primarySkills: skills })}
                 label="Top skills"
                 maxSkills={5}
+                name="primarySkills"
+                maxLength={lineLimit}
+                invalid={fieldError === "primarySkills"}
+                describedBy="profile-save-error"
               />
             </div>
           </section>
@@ -349,7 +337,10 @@ export default function EditProfilePage() {
                 <label htmlFor="profile-degree" className="block text-sm font-medium text-foreground">Degree</label>
                 <input
                   id="profile-degree"
+                  name="degree"
                   type="text"
+                  maxLength={lineLimit}
+                  {...marked(fieldError, "degree")}
                   value={formData.degree}
                   onChange={(e) => setFormData({ ...formData, degree: e.target.value })}
                   className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
@@ -360,7 +351,10 @@ export default function EditProfilePage() {
                 <label htmlFor="profile-school" className="block text-sm font-medium text-foreground">School</label>
                 <input
                   id="profile-school"
+                  name="school"
                   type="text"
+                  maxLength={lineLimit}
+                  {...marked(fieldError, "school")}
                   value={formData.school}
                   onChange={(e) => setFormData({ ...formData, school: e.target.value })}
                   className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
@@ -371,8 +365,10 @@ export default function EditProfilePage() {
                 <label htmlFor="profile-graduation-year" className="block text-sm font-medium text-foreground">Graduation year</label>
                 <input
                   id="profile-graduation-year"
+                  name="graduationYear"
                   type="number"
-                  value={formData.graduationYear || ""}
+                  {...marked(fieldError, "graduationYear")}
+                  value={formData.graduationYear ?? ""}
                   onChange={(e) =>
                     setFormData({
                       ...formData,
@@ -395,12 +391,20 @@ export default function EditProfilePage() {
                 skills={formData.desiredRoles}
                 onChange={(roles) => setFormData({ ...formData, desiredRoles: roles })}
                 label="Roles"
+                name="desiredRoles"
+                maxLength={lineLimit}
+                invalid={fieldError === "desiredRoles"}
+                describedBy="profile-save-error"
               />
 
               <SkillsInput
                 skills={formData.desiredLocations}
                 onChange={(locations) => setFormData({ ...formData, desiredLocations: locations })}
                 label="Locations"
+                name="desiredLocations"
+                maxLength={lineLimit}
+                invalid={fieldError === "desiredLocations"}
+                describedBy="profile-save-error"
               />
 
               <fieldset>
@@ -439,8 +443,10 @@ export default function EditProfilePage() {
                   <label htmlFor="profile-min-salary" className="block text-sm font-medium text-foreground">Minimum salary ($)</label>
                   <input
                     id="profile-min-salary"
+                    name="minSalary"
                     type="number"
-                    value={formData.minSalary || ""}
+                    {...marked(fieldError, "minSalary")}
+                    value={formData.minSalary ?? ""}
                     onChange={(e) =>
                       setFormData({
                         ...formData,
@@ -448,7 +454,7 @@ export default function EditProfilePage() {
                       })
                     }
                     min="0"
-                    step="1000"
+                    step="1"
                     className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
                   />
                 </div>
@@ -457,8 +463,10 @@ export default function EditProfilePage() {
                   <label htmlFor="profile-max-salary" className="block text-sm font-medium text-foreground">Maximum salary ($)</label>
                   <input
                     id="profile-max-salary"
+                    name="maxSalary"
                     type="number"
-                    value={formData.maxSalary || ""}
+                    {...marked(fieldError, "maxSalary")}
+                    value={formData.maxSalary ?? ""}
                     onChange={(e) =>
                       setFormData({
                         ...formData,
@@ -466,7 +474,7 @@ export default function EditProfilePage() {
                       })
                     }
                     min="0"
-                    step="1000"
+                    step="1"
                     className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
                   />
                 </div>
@@ -482,7 +490,10 @@ export default function EditProfilePage() {
                 <label htmlFor="profile-linkedin" className="block text-sm font-medium text-foreground">LinkedIn</label>
                 <input
                   id="profile-linkedin"
+                  name="linkedinUrl"
                   type="url"
+                  maxLength={urlLimit}
+                  {...marked(fieldError, "linkedinUrl")}
                   value={formData.linkedinUrl}
                   onChange={(e) => setFormData({ ...formData, linkedinUrl: e.target.value })}
                   placeholder="https://linkedin.com/in/yourprofile"
@@ -494,7 +505,10 @@ export default function EditProfilePage() {
                 <label htmlFor="profile-github" className="block text-sm font-medium text-foreground">GitHub</label>
                 <input
                   id="profile-github"
+                  name="githubUrl"
                   type="url"
+                  maxLength={urlLimit}
+                  {...marked(fieldError, "githubUrl")}
                   value={formData.githubUrl}
                   onChange={(e) => setFormData({ ...formData, githubUrl: e.target.value })}
                   placeholder="https://github.com/yourusername"
@@ -506,7 +520,10 @@ export default function EditProfilePage() {
                 <label htmlFor="profile-portfolio" className="block text-sm font-medium text-foreground">Portfolio</label>
                 <input
                   id="profile-portfolio"
+                  name="portfolioUrl"
                   type="url"
+                  maxLength={urlLimit}
+                  {...marked(fieldError, "portfolioUrl")}
                   value={formData.portfolioUrl}
                   onChange={(e) => setFormData({ ...formData, portfolioUrl: e.target.value })}
                   placeholder="https://yourportfolio.com"
@@ -518,7 +535,10 @@ export default function EditProfilePage() {
                 <label htmlFor="profile-website" className="block text-sm font-medium text-foreground">Website</label>
                 <input
                   id="profile-website"
+                  name="personalWebsite"
                   type="url"
+                  maxLength={urlLimit}
+                  {...marked(fieldError, "personalWebsite")}
                   value={formData.personalWebsite}
                   onChange={(e) => setFormData({ ...formData, personalWebsite: e.target.value })}
                   placeholder="https://yourwebsite.com"
@@ -529,7 +549,7 @@ export default function EditProfilePage() {
           </section>
 
           {saveError && (
-            <p role="alert" className="rounded-lg bg-red-50 p-4 text-sm text-red-800 dark:bg-red-950/40 dark:text-red-300">
+            <p id="profile-save-error" role="alert" className="rounded-lg bg-red-50 p-4 text-sm text-red-800 dark:bg-red-950/40 dark:text-red-300">
               {saveError}
             </p>
           )}

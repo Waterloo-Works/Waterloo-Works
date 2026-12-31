@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { PrismaClient } from "@prisma/client";
-import { profileFields, calculateCompletionScore } from "./profileFields.ts";
+import { profileFields, profileFieldError, saveAgain, calculateCompletionScore } from "./profileFields.ts";
 import {
   getResumePath,
   deleteResumeServer,
@@ -15,7 +15,7 @@ const reply = (body: object, status: number) =>
     status,
     headers: { "Cache-Control": "private, no-store" },
   });
-const changed = () => reply({ error: "Your profile changed in another tab. Reload before saving." }, 409);
+const changed = () => reply({ error: saveAgain }, 409);
 
 // A profile change and the new reference share one database write. Never delete
 // a previous attachment until its replacement is committed.
@@ -50,7 +50,7 @@ export async function saveResume(request: Request, userId: string, supabase: Sup
     draft = null;
   }
   const fields = profileFields.safeParse(draft);
-  if (!fields.success) return reply({ error: "Check your profile fields and links." }, 400);
+  if (!fields.success) return reply(profileFieldError(fields.error), 400);
   if (file instanceof File) {
     const issue = await validateFile(file);
     if (issue) return reply({ error: issue }, 400);
@@ -101,10 +101,7 @@ export async function saveResume(request: Request, userId: string, supabase: Sup
       (error.code === "P2025" || error.code === "P2002")
     )
       return changed();
-    return reply(
-      { error: "Could not confirm the save. Reload to check your profile before retrying." },
-      500,
-    );
+    return reply({ error: saveAgain }, 500);
   }
   let cleanupWarning = false;
   if (oldPath && oldPath !== saved.resumeUrl) {

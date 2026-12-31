@@ -4,13 +4,15 @@ import { createClient } from "@/utils/supabase/server";
 import { prisma } from "@/utils/prisma";
 import { getResumePath, resumeDownloadUrl } from "@/lib/profile/resume-upload-server";
 import { formatEmploymentType } from "@/lib/formatEmploymentType";
+import { torontoDate } from "@/lib/torontoDate";
 
 export const metadata = { title: "Profile | Waterloo.app" };
 
 function formatSalary(min: number | null, max: number | null) {
 	const dollars = (n: number) => `$${n.toLocaleString("en-US")}`;
-	if (min && max) return `${dollars(min)}–${dollars(max)}`;
-	return min ? `From ${dollars(min)}` : `Up to ${dollars(max ?? 0)}`;
+	if (min != null && max != null) return `${dollars(min)}–${dollars(max)}`;
+	if (min != null) return `From ${dollars(min)}`;
+	return `Up to ${dollars(max ?? 0)}`;
 }
 
 export default async function ProfilePage() {
@@ -37,7 +39,7 @@ export default async function ProfilePage() {
 	}
 
 	return (
-		<div className="mx-auto max-w-4xl px-6 py-8">
+		<div className="ph-no-capture ph-mask mx-auto max-w-4xl px-6 py-8" data-private>
 			{/* Header */}
 			<div className="mb-8 flex items-start justify-between gap-4">
 				<h1 className="text-3xl font-bold text-foreground">Profile</h1>
@@ -91,7 +93,7 @@ export default async function ProfilePage() {
 									{profile.resumeFileName}
 								</p>
 								<p className="text-xs text-muted-foreground">
-									Uploaded {new Date(profile.resumeUploadedAt!).toLocaleDateString()}
+									Uploaded {torontoDate.format(new Date(profile.resumeUploadedAt!))}
 								</p>
 							</div>
 						</div>
@@ -193,8 +195,24 @@ export default async function ProfilePage() {
 				</section>
 			)}
 
+			{profile.primarySkills.length > 0 && (
+				<section className="mb-8 rounded-lg border border-border bg-card p-6">
+					<h2 className="mb-4 text-lg font-semibold text-foreground">Top skills</h2>
+					<div className="flex flex-wrap gap-2">
+						{profile.primarySkills.map((skill) => (
+							<span
+								key={skill}
+								className="inline-flex items-center rounded-full bg-primary px-3 py-1 text-xs font-medium text-primary-foreground"
+							>
+								{skill}
+							</span>
+						))}
+					</div>
+				</section>
+			)}
+
 			{/* Education */}
-			{(profile.degree || profile.school) && (
+			{(profile.degree || profile.school || profile.graduationYear != null) && (
 				<section className="mb-8 rounded-lg border border-border bg-card p-6">
 					<h2 className="mb-4 text-lg font-semibold text-foreground">Education</h2>
 					<dl className="space-y-3">
@@ -210,7 +228,7 @@ export default async function ProfilePage() {
 								<dd className="mt-1 text-sm text-foreground">{profile.school}</dd>
 							</div>
 						)}
-						{profile.graduationYear && (
+						{profile.graduationYear != null && (
 							<div>
 								<dt className="text-sm font-medium text-muted-foreground">
 									Graduation year
@@ -227,7 +245,9 @@ export default async function ProfilePage() {
 			{/* Job Preferences */}
 			{(profile.desiredRoles.length > 0 ||
 				profile.desiredLocations.length > 0 ||
-				profile.employmentTypes.length > 0) && (
+				profile.employmentTypes.length > 0 ||
+				profile.minSalary != null ||
+				profile.maxSalary != null) && (
 				<section className="mb-8 rounded-lg border border-border bg-card p-6">
 					<h2 className="mb-4 text-lg font-semibold text-foreground">
 						Job preferences
@@ -284,7 +304,7 @@ export default async function ProfilePage() {
 								</dd>
 							</div>
 						)}
-						{(profile.minSalary || profile.maxSalary) && (
+						{(profile.minSalary != null || profile.maxSalary != null) && (
 							<div>
 								<dt className="text-sm font-medium text-muted-foreground">Salary</dt>
 								<dd className="mt-1 text-sm text-foreground">

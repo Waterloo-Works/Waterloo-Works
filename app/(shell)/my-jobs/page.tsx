@@ -7,6 +7,7 @@ import { JobAttachmentLinks } from "@/components/JobAttachmentLinks";
 import { formatEmploymentType } from "@/lib/formatEmploymentType";
 import { payText } from "@/lib/postings/pay";
 import { posterListing } from "@/lib/jobs/archive";
+import { torontoDate } from "@/lib/torontoDate";
 
 export const metadata = { title: "My job submissions | Waterloo.app" };
 
@@ -69,7 +70,7 @@ export default async function MyJobsPage() {
           {job.notes && <p className="mt-5 whitespace-pre-wrap text-sm leading-relaxed">{job.notes}</p>}
           <JobAttachmentLinks files={visibleAttachments(job.attachments, process.env.SUPABASE_SECRET_KEY)} />
           <footer className="ds-divider mt-5 flex items-center justify-between gap-3 pt-3 text-sm">
-            <span className="text-muted-foreground">Submitted {job.createdAt.toLocaleDateString()}</span>
+            <span className="text-muted-foreground">Submitted {torontoDate.format(job.createdAt)}</span>
             <Link href={`/jobs/${job.id}/edit`} className="inline-flex min-h-11 items-center font-medium underline underline-offset-4">Edit</Link>
           </footer>
         </article>

@@ -33,3 +33,12 @@ test("fetching a page that lists or edits an unpublished job loses both bodies",
   assert.equal(maskJobRequests(exchange("/job-search?tab=search&tab=saved")).responseBody, '{"ok":true}');
   assert.equal(maskJobRequests(exchange("https://waterloo.app/job-search?tab=saved%20jobs")).responseBody, '{"ok":true}');
 });
+
+// Profile privacy audit: replay may capture navigation and upload bodies as well as the visible profile.
+test("profile pages and nested profile routes lose both bodies, without masking unrelated paths", () => {
+  for (const path of ["/profile?_rsc=1", "/profile/edit/", "/api/profile", "/api/profile/resume/", "/api/profile/resume/employer"]) {
+    const masked = maskJobRequests(exchange("https://waterloo.app" + path));
+    assert.deepEqual([masked.requestBody, masked.responseBody], [undefined, undefined], path);
+  }
+  assert.equal(maskJobRequests(exchange("https://waterloo.app/profiles")).responseBody, '{"ok":true}');
+});
