@@ -29,8 +29,10 @@ function ClosedJobRow({ job, preview }: { job: ClosedJob; preview: boolean }) {
     setAction(next);
     setRefused(undefined);
     startTransition(async () => {
-      const result = await (next === "archive" ? archiveClosedJob : dismissClosedJob)(job.jobId, job.revision, job.sourceUrl);
-      if (!result.success) setRefused(result);
+      try {
+        const result = await (next === "archive" ? archiveClosedJob : dismissClosedJob)(job.jobId, job.revision, job.sourceUrl);
+        if (!result.success) setRefused(result);
+      } catch { setRefused({ success: false, error: `Could not ${next} this job. Try again.` }); }
     });
   }
 
