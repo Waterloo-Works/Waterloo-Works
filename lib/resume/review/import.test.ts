@@ -75,6 +75,14 @@ Westbridge College`]);
   assert.equal(faculty.fields.graduationYear, 2027);
 });
 
+test("only the selected degree can update its graduation date at the same school", () => {
+  const entry = "Education\nNorthlake University\nMaster of Science | 2023–2025";
+  const review = parse([entry + "\nBachelor of Science | Graduated 2023"]);
+  assert.equal(review.fields.graduationYear, 2025);
+  assert.deepEqual(review.evidence.graduationYear, [2]);
+  assert.equal(parse([entry + "\nMaster of Science, Expected 2026"]).fields.graduationYear, 2026);
+});
+
 test("wrapped dates retain both source lines and never turn an open range into a graduation", () => {
   const current = "Education\nNorthlake University | Sep 2022 –\nPresent";
   const review = parse([current]);
@@ -153,6 +161,25 @@ test("the next section stays searchable but never becomes a listed skill", () =>
     assert.deepEqual(review.fields.skills, ["Go", "SQL"], heading);
     assert.deepEqual(search(review.index, "Debate club"), [3]);
     assert.notEqual(review.lines[3].section, "Skills");
+  }
+});
+
+test("inline technologies belong to the project or job, not a new list of skills", () => {
+  const page = `Projects
+Fern | Field guide
+Technologies: TypeScript, SQL
+Oak | Tree survey
+Experience
+Engineer at Kite Works | 2022–2024
+Technologies: React
+Developer at Walnut Press | 2024–Present`;
+  const review = parse([page]);
+  assert.deepEqual(review.projects.map((project) => project.name), ["Fern", "Oak"]);
+  assert.equal(review.fields.currentRole, "Developer");
+  assert.equal(review.skillSource, "mentions");
+  assert.deepEqual(review.fields.skills, ["TypeScript", "SQL", "React"]);
+  for (const list of ["Technologies\nRust", "Skills: Rust"]) {
+    assert.deepEqual(parse([page + "\n" + list]).fields.skills, ["Rust"]);
   }
 });
 

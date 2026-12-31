@@ -41,8 +41,13 @@ const split = (s: string) =>
 // MA and MS after a city are also state codes.
 const hasDegree = (s: string) => degree.test(s.replace(/,\s*(?:MA|MS|BA|BS)\.?$/i, ""));
 
+const entryYear = /\b(?:19|20)\d{2}\b/;
+const degreeName = (value: string) => value.replace(/[\s,.;]+$/, "").toLowerCase();
+
 function educationEntry(line: Line) {
-  const parts = split(line.text.replace(span, "")).map((part) => part.replace(graduation, "").trim());
+  const parts = split(line.text.replace(span, "")).map((part) =>
+    part.replace(statedYear, "").replace(graduation, "").trim(),
+  );
   return {
     ...line,
     institution: parts.find((part) => school.test(part)),
@@ -191,13 +196,15 @@ export function parse(pages: string[], links: DocumentLink[] = []) {
       education.evidence.push(id);
       continue;
     }
-    // The profile holds one entry. A second credential can precede its school, while a faculty
-    // immediately below the university still belongs to the selected entry.
+    // Two credentials can share a school. A later date can refine only the selected degree.
+    if (credential && typeof fields.degree === "string" && degreeName(credential) !== degreeName(fields.degree)) {
+      if (entryYear.test(text) || (next && entryYear.test(next.text))) break;
+    }
     if (fields.school) {
       const faculty =
         id === evidence.school[0] + 1 &&
         /^(?:school|college|institute) of\b/i.test(text) &&
-        !/\b(?:19|20)\d{2}\b/.test(text);
+        !entryYear.test(text);
       if (institution && institution !== fields.school && !faculty) break;
       if (credential && fields.degree && !institution && next?.institution && next.institution !== fields.school)
         break;

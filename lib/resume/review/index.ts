@@ -36,7 +36,10 @@ export function linesOf(pages: string[]) {
       if (!text) continue;
       const title = text.split(":", 1)[0].trim();
       const heading = title.toLowerCase();
-      if (Object.hasOwn(sections, heading)) section = sections[heading];
+      // A project's or job's technology list is evidence of use, not a new list of proficiencies.
+      const mentions =
+        heading === "technologies" && /:\s*\S/.test(text) && (section === "Projects" || section === "Experience");
+      if (!mentions && Object.hasOwn(sections, heading)) section = sections[heading];
       else if (section === "Skills" && followsSkills(title, text)) section = title;
       lines.push({ id: lines.length, text, page: page + 1, section });
     }
