@@ -1,12 +1,32 @@
 import { execFileSync } from "node:child_process";
-import { createServer, type AddressInfo } from "node:net";
 import { createRequire } from "node:module";
+import { Duplex } from "node:stream";
 import { PGlite } from "@electric-sql/pglite";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@prisma/client";
 
 const prismaCli = createRequire(import.meta.url).resolve("prisma/build/index.js");
-const sslRequest = 80877103;
+
+// pg talks to PGlite in memory. A port can be refused, and a network can cut a batch of messages in two, which PGlite
+// answers as two. pg corks each batch, so writev always gets a whole one.
+class PGliteStream extends Duplex {
+  constructor(postgres: PGlite) {
+    const answer = (data: Uint8Array, done: (error?: Error) => void) => {
+      postgres.execProtocolRaw(data).then(reply => { this.push(reply); done(); }, done);
+    };
+    super({
+      read() {},
+      write: (chunk, _encoding, done) => answer(new Uint8Array(chunk), done),
+      writev: (chunks, done) => answer(new Uint8Array(Buffer.concat(chunks.map(({ chunk }) => chunk))), done),
+    });
+  }
+  // What pg calls on a socket.
+  connect() { process.nextTick(() => this.emit("connect")); }
+  setNoDelay() {}
+  setKeepAlive() {}
+  ref() {}
+  unref() {}
+}
 
 /** The site's Prisma client on an empty, disposable Postgres that has every table in schema.prisma. */
 export async function siteDatabase() {
@@ -17,21 +37,13 @@ export async function siteDatabase() {
   const postgres = new PGlite();
   await postgres.exec(schema);
 
-  const server = createServer(socket => {
-    socket.on("data", async data => {
-      if (data.length === 8 && data.readInt32BE(4) === sslRequest) return socket.write("N");
-      socket.write(await postgres.execProtocolRaw(new Uint8Array(data)));
-    });
-  });
-  await new Promise<void>(ready => server.listen(0, "127.0.0.1", ready));
   // PGlite has a single session, so a second connection would join the first one's transaction.
-  const adapter = new PrismaPg({ host: "127.0.0.1", port: (server.address() as AddressInfo).port, user: "postgres", max: 1 });
+  const adapter = new PrismaPg({ user: "postgres", max: 1, stream: () => new PGliteStream(postgres) });
   const prisma = new PrismaClient({ adapter });
   return {
     prisma,
     async close() {
       await prisma.$disconnect();
-      server.close();
       await postgres.close();
     },
   };
