@@ -12,7 +12,7 @@ export const metadata = listingMetadata(collectionCard("board")!, "/labs/board")
 export default async function Board() {
   const supabase = await createClient();
   const [jobs, saved, {data: {user}}] = await Promise.all([
-    getJobs().catch(() => null), getBookmarkedJobIds(), supabase.auth.getUser(),
+    getJobs().catch(() => null), getBookmarkedJobIds().catch(() => new Set<string>()), supabase.auth.getUser(),
   ]);
   return <div className="shell-layout min-h-svh">
     <BoardHeader signedIn={!!user} />

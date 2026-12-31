@@ -23,7 +23,7 @@ export async function generateMetadata({ params }: Props) {
 
 export default async function JobPage({ params }: Props) {
   const { id, slug } = await params;
-  const [data, saved] = await Promise.all([publicPosting(id, slug), getBookmarkedJobIds()]);
+  const [data, saved] = await Promise.all([publicPosting(id, slug), getBookmarkedJobIds().catch(() => new Set<string>())]);
   if (!data) notFound();
   const { job, revision } = data;
   const archive = await archiveOffer(revision);

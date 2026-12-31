@@ -24,7 +24,7 @@ export default function AlertControl({ region, initialActive }: { region: string
     if (isPending) return;
     setError("");
     try {
-      const result = await mutateAsync(region);
+      const result = await mutateAsync({ region, active: !active });
       if (!result.success) {
         if (result.error === "Not authenticated") router.push("/login?next=/labs");
         else setError(failed);

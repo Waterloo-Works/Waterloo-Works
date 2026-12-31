@@ -4,12 +4,14 @@ import { prisma } from "@/utils/prisma";
 import { createClient } from "@/utils/supabase/server";
 import { Prisma } from "@prisma/client";
 import { bookmarkRemoval, canCreateBookmark } from "@/lib/jobs/archive";
+import { sessionReadFailed } from "@/lib/jobs/sessionRead";
 
 type BookmarkModel = {
   findUnique(args: { where: { userId_jobId: { userId: string; jobId: string } } }): Promise<{ id: string } | null>;
   delete(args: { where: { id: string } }): Promise<unknown>;
   create(args: { data: { userId: string; jobId: string } }): Promise<unknown>;
   findMany(args: { where: { userId: string }; select: { jobId: true } }): Promise<{ jobId: string }[]>;
+  deleteMany(args: { where: { userId: string; jobId: string } }): Promise<unknown>;
 };
 
 async function saveApprovedBookmark(userId: string, jobId: string) {
@@ -73,21 +75,47 @@ export async function toggleBookmark(jobId: string) {
 // One server-side lookup of the session's own bookmarks: null when signed out. The identity comes only
 // from the request's session cookie, never from the caller.
 export async function getSavedJobIds(): Promise<Set<string> | null> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+    error,
+  } = await supabase.auth.getUser();
+  if (sessionReadFailed(error)) throw error;
+  if (!user) return null;
+  const models = prisma as unknown as { bookmark?: BookmarkModel };
+  if (!models.bookmark) return new Set<string>();
+  const rows = await models.bookmark.findMany({
+    where: { userId: user.id },
+    select: { jobId: true },
+  });
+  return new Set(rows.map((r) => r.jobId));
+}
+
+export async function setBookmark(jobId: unknown, wanted: unknown) {
   try {
     const supabase = await createClient();
     const {
       data: { user },
     } = await supabase.auth.getUser();
-    if (!user) return null;
+    if (!user) return { success: false, error: "Not authenticated" } as const;
+    if (typeof wanted !== "boolean") return { success: false, error: "Could not update bookmark" } as const;
+    const where = bookmarkRemoval(user.id, jobId);
+    if (!where) return { success: false, error: "Could not save this job." } as const;
     const models = prisma as unknown as { bookmark?: BookmarkModel };
-    if (!models.bookmark) return new Set<string>();
-    const rows = await models.bookmark.findMany({
-      where: { userId: user.id },
-      select: { jobId: true },
-    });
-    return new Set(rows.map((r) => r.jobId));
+    if (!models.bookmark) return { success: false, error: "Bookmarks are not enabled" } as const;
+    if (!wanted) {
+      await models.bookmark.deleteMany({ where });
+      return { success: true, bookmarked: false } as const;
+    }
+    const existing = await models.bookmark.findUnique({ where: { userId_jobId: where } });
+    if (existing) return { success: true, bookmarked: true } as const;
+    const saved = await saveApprovedBookmark(user.id, where.jobId);
+    if (saved) return { success: true, bookmarked: true } as const;
+    const again = await models.bookmark.findUnique({ where: { userId_jobId: where } });
+    if (again) return { success: true, bookmarked: true } as const;
+    return { success: false, error: "Could not save this job." } as const;
   } catch {
-    return new Set<string>();
+    return { success: false, error: "Server error updating bookmark" } as const;
   }
 }
 

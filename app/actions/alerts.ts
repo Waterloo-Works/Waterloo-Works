@@ -16,6 +16,7 @@ export async function toggleRegionAlert(region: string) {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { success: false, error: "Not authenticated" };
+  if (region !== "ALL") return { success: false, error: "Could not update alerts" };
 
   const models = prisma as unknown as { jobAlert?: JobAlertModel };
   if (!models.jobAlert) return { success: false, error: "Alerts not initialized" };
@@ -53,4 +54,29 @@ export async function getAccountAlerts() {
     select: { region: true, active: true },
   });
   return { account: user.id, alerts: new Map(rows.map((r) => [r.region, r.active] as const)) };
+}
+
+export async function setRegionAlert(region: unknown, active: unknown) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { success: false, error: "Not authenticated" };
+  if (region !== "ALL" || typeof active !== "boolean") return { success: false, error: "Could not update alerts" };
+
+  const models = prisma as unknown as { jobAlert?: JobAlertModel };
+  if (!models.jobAlert) return { success: false, error: "Alerts not initialized" };
+  const existing = await models.jobAlert.findUnique({
+    where: { userId_region: { userId: user.id, region } },
+  });
+  if (!existing) {
+    await models.jobAlert.create({ data: { userId: user.id, region, active } });
+    return { success: true, active };
+  }
+  if (existing.active === active) return { success: true, active };
+  const updated = await models.jobAlert.update({
+    where: { id: existing.id },
+    data: { active },
+  });
+  return { success: true, active: updated.active };
 }
