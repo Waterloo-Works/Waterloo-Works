@@ -11,7 +11,6 @@ type BookmarkModel = {
   delete(args: { where: { id: string } }): Promise<unknown>;
   create(args: { data: { userId: string; jobId: string } }): Promise<unknown>;
   findMany(args: { where: { userId: string }; select: { jobId: true } }): Promise<{ jobId: string }[]>;
-  deleteMany(args: { where: { userId: string; jobId: string } }): Promise<unknown>;
 };
 
 async function saveApprovedBookmark(userId: string, jobId: string) {
@@ -95,6 +94,7 @@ export async function getSavedJobIds(): Promise<Set<string> | null> {
 }
 
 export async function setBookmark(jobId: unknown, wanted: unknown) {
+  if (wanted === false) return removeBookmark(jobId);
   try {
     const supabase = await createClient();
     const {
@@ -103,15 +103,11 @@ export async function setBookmark(jobId: unknown, wanted: unknown) {
     } = await supabase.auth.getUser();
     if (sessionReadFailed(error)) return { success: false, error: "Could not update bookmark" } as const;
     if (!user) return { success: false, error: "Not authenticated" } as const;
-    if (typeof wanted !== "boolean") return { success: false, error: "Could not update bookmark" } as const;
+    if (wanted !== true) return { success: false, error: "Could not update bookmark" } as const;
     const where = bookmarkRemoval(user.id, jobId);
     if (!where) return { success: false, error: "Could not save this job." } as const;
     const models = prisma as unknown as { bookmark?: BookmarkModel };
     if (!models.bookmark) return { success: false, error: "Bookmarks are not enabled" } as const;
-    if (!wanted) {
-      await models.bookmark.deleteMany({ where });
-      return { success: true, bookmarked: false } as const;
-    }
     const existing = await models.bookmark.findUnique({ where: { userId_jobId: where } });
     if (existing) return { success: true, bookmarked: true } as const;
     const saved = await saveApprovedBookmark(user.id, where.jobId);

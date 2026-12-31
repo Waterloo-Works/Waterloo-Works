@@ -27,33 +27,33 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 		// refresh then would only draw the page again and drop the links' prefetched loading views. Refresh
 		// only when the signed-in account changes after that, or its details do.
 		let knownUser: string | null | undefined;
-    const applyAccount = (id: string | null, detailsChanged = false) => {
-      const changed = knownUser !== undefined && id !== knownUser;
-      knownUser = id;
-      if (!changed && !detailsChanged) return;
-      if (changed) void queryClient.resetQueries({ queryKey: ["bookmarks"] });
-      router.refresh();
-    };
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((event, session) => {
-      setUser(session?.user ?? null);
-      applyAccount(session?.user?.id ?? null, event === "USER_UPDATED");
-    });
-    // The client already rereads the cookie when this tab is shown and reports a different account.
-    // A sign-out in another tab does not, so ask then, and apply the answer only when that read succeeds.
-    const onVisible = () => {
-      if (document.visibilityState !== "visible") return;
-      void supabase.auth.getSession().then(({ data: { session }, error }) => {
-        if (error) return;
-        applyAccount(session?.user?.id ?? null);
-      });
-    };
-    document.addEventListener("visibilitychange", onVisible);
+		const applyAccount = (id: string | null, detailsChanged = false) => {
+			const changed = knownUser !== undefined && id !== knownUser;
+			knownUser = id;
+			if (!changed && !detailsChanged) return;
+			if (changed) void queryClient.resetQueries({ queryKey: ["bookmarks"] });
+			router.refresh();
+		};
+		const {
+			data: { subscription },
+		} = supabase.auth.onAuthStateChange((event, session) => {
+			setUser(session?.user ?? null);
+			applyAccount(session?.user?.id ?? null, event === "USER_UPDATED");
+		});
+		// The client already rereads the cookie when this tab is shown and reports a different account.
+		// A sign-out in another tab does not, so ask then, and apply the answer only when that read succeeds.
+		const onVisible = () => {
+			if (document.visibilityState !== "visible") return;
+			void supabase.auth.getSession().then(({ data: { session }, error }) => {
+				if (error) return;
+				applyAccount(session?.user?.id ?? null);
+			});
+		};
+		document.addEventListener("visibilitychange", onVisible);
 
 		return () => {
 			subscription.unsubscribe();
-      document.removeEventListener("visibilitychange", onVisible);
+			document.removeEventListener("visibilitychange", onVisible);
 		};
 	}, [queryClient, router, supabase]);
 

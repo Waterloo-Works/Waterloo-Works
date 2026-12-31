@@ -1,5 +1,5 @@
 import { strict as assert } from "node:assert";
-import { describe, test } from "node:test";
+import { beforeEach, describe, test } from "node:test";
 import { AuthRetryableFetchError, AuthUnknownError } from "@supabase/supabase-js";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
@@ -49,23 +49,6 @@ loaded["@/utils/prisma"] = {
       },
     },
     jobAlert: {
-      findUnique: async ({ where }: { where: { userId_region: { userId: string; region: string } } }) => {
-        const { userId, region } = where.userId_region;
-        const active = alerts.get(userId)?.get(region);
-        return active === undefined ? null : { id: `${userId}:${region}`, active };
-      },
-      findMany: async ({ where }: { where: { userId: string } }) =>
-        [...(alerts.get(where.userId) ?? [])].map(([region, active]) => ({ region, active })),
-      create: async ({ data }: { data: { userId: string; region: string; active: boolean } }) => {
-        const map = alerts.get(data.userId) ?? new Map<string, boolean>();
-        map.set(data.region, data.active);
-        alerts.set(data.userId, map);
-      },
-      update: async ({ where, data }: { where: { id: string }; data: { active: boolean } }) => {
-        const [userId, region] = where.id.split(":");
-        alerts.get(userId)?.set(region, data.active);
-        return { active: data.active };
-      },
       upsert: async ({ where, create, update }: { where: { userId_region: { userId: string; region: string } }; create: { userId: string; region: string; active: boolean }; update: { active: boolean } }) => {
         const { userId, region } = where.userId_region;
         const map = alerts.get(userId) ?? new Map<string, boolean>();
@@ -81,6 +64,8 @@ const alertActions = () => load<typeof import("../app/actions/alerts")>("@/app/a
 const idsRoute = () => load<{ GET: () => Promise<Response> }>("@/app/api/bookmarks/ids/route");
 
 describe("chosen save and alert state", { concurrency: false }, () => {
+beforeEach(() => { authError = null; readFails = false; });
+
 test("a new save stays saved, and a second press does not add another row", async () => {
   account = "ada";
   saved.set("ada", new Set());
@@ -129,7 +114,6 @@ test("a press during an unreachable sign-in read asks to try again, not to sign 
   assert.deepEqual(await actions().setBookmark("infra", false), { success: false, error: "Could not update bookmark" });
   assert.equal(saved.get("ada")?.has("infra"), true);
   assert.deepEqual(await alertActions().setRegionAlert("ALL", true), { success: false, error: "Could not update alerts" });
-  authError = null;
 });
 
 test("only the global alert can be set, and a first row stores the asked state", async () => {
