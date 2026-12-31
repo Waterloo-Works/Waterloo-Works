@@ -1,25 +1,11 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { createClient } from "@/utils/supabase/client";
 import { useRouter } from "next/navigation";
 import { ENABLE_AUTO_REDIRECTS } from "@/lib/config";
 import posthog from "posthog-js";
-
-type AuthData = {
-	user: User | null;
-	loading: boolean;
-};
-
-const SessionContext = createContext<AuthData>({
-	user: null,
-	loading: true,
-});
-
-export const useSession = () => {
-	return useContext(SessionContext);
-};
 
 export function SessionProvider({ children }: { children: React.ReactNode }) {
 	const [user, setUser] = useState<User | null>(null);
@@ -60,11 +46,6 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 		}
 	}, [loading, user, router]);
 
-	const value = {
-		user,
-		loading,
-	};
-
   // Track login_success once a user is present (first time per mount)
   if (user) {
     try {
@@ -73,5 +54,5 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     } catch {}
   }
 
-  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
+  return children;
 }
