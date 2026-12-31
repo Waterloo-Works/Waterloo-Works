@@ -1,6 +1,10 @@
 // Older profiles may contain controls. Clean those values on load, before the editor can
 // resubmit an untouched field along with an attachment. Direct writes still need validation.
 export function draftLine(value?: string | null) {
+  return (value ?? "").replace(/[\t\r\n\f\v]+/g, " ").replace(/\p{Cc}/gu, "");
+}
+
+export function draftUrl(value?: string | null) {
   return (value ?? "").replace(/\p{Cc}/gu, "");
 }
 

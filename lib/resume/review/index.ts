@@ -34,15 +34,23 @@ export function linesOf(pages: string[]) {
     for (const raw of source.split(/\r\n?|\n/)) {
       const text = draftLine(raw.normalize("NFKC").replace(/\s+/g, " ")).trim();
       if (!text) continue;
-      const title = section === "Skills" ? text.split(":", 1)[0].trim() : text.replace(/:$/, "");
+      const title = text.split(":", 1)[0].trim();
       const heading = title.toLowerCase();
       if (Object.hasOwn(sections, heading)) section = sections[heading];
-      else if (/^(?:technical )?skills\s*:/i.test(text)) section = "Skills";
       else if (section === "Skills" && followsSkills(title, text)) section = title;
       lines.push({ id: lines.length, text, page: page + 1, section });
     }
   }
   return lines;
+}
+
+// Only parsers see the value without its label. Search and source evidence keep the original line.
+export function sectionContent(line: Line): Line {
+  const colon = line.text.indexOf(":");
+  if (colon < 0 || line.section === "Skills") return line;
+  const label = line.text.slice(0, colon).trim().toLowerCase();
+  if (sections[label] !== line.section) return line;
+  return { ...line, text: line.text.slice(colon + 1).trim() };
 }
 
 export function terms(text: string) {

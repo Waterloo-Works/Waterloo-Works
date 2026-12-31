@@ -4,6 +4,8 @@ const category = /^(?:(?:programming )?languages|tools|frameworks|libraries|data
 const sectionNoun =
   /\b(?:activities|achievements|awards|clubs|experience|extracurriculars|hobbies|honou?rs|interests|involvement|languages|publications|references|community service|volunteering)$/i;
 
+const compound = /^(?:Visual Studio(?: Code)?|Power BI|Machine Learning)(?:$|[,;|•·・])/i;
+
 function isCategory(text: string) {
   if (text.length > 50) return false;
   const names = text.replace(/:$/, "").split(/\s*(?:&|\/|\band\b)\s*/i);
@@ -15,7 +17,7 @@ function isCategory(text: string) {
 
 export function followsSkills(title: string, text: string) {
   const inline = title.length < text.length;
-  if (title.length > 50 || isCategory(inline ? title + ":" : title)) return false;
+  if (title.length > 50 || compound.test(title) || isCategory(inline ? title + ":" : title)) return false;
   if (!/^[\p{L}][\p{L} &/-]*$/u.test(title)) return false;
   // Short acronyms can be a skill on their own, and inline labels often name a group of skills.
   if (sectionNoun.test(title)) return true;
@@ -30,28 +32,34 @@ function continuesSkill(left: string, right: string) {
     /(?:\b(?:on|for|of|with|in|and)|[&/])$/i.test(left) ||
     /^(?:[([{&/]|(?:on|for|of|with|in|and)\s)/i.test(right) ||
     /^(?:Google|Microsoft|Adobe|Amazon(?: Web)?)$/i.test(left) ||
-    /^(?:Visual Studio(?: Code)?|Power BI|Machine Learning)(?:$|[,;|•·・])/i.test(left + " " + right)
+    compound.test(left + " " + right)
   );
 }
 
 const maxLength = 48;
 const closing = new Map([["(", ")"], ["[", "]"], ["{", "}"]]);
-const rowStart = /^(?:[-•▪●*]\s*|[\p{L}\d &/.-]{1,40}:\s*)/u;
 
-// An unmatched opener must not swallow later rows. A valid skill can span at most maxLength characters.
-function closesWithinSkill(lines: Line[], row: number, tail: string, open: string, close: string) {
-  while (tail.length < maxLength && row + 1 < lines.length) {
-    const next = lines[++row].text;
-    if (rowStart.test(next) || isCategory(next)) break;
-    tail += " " + next.slice(0, maxLength);
-  }
-  let depth = 1;
-  for (const char of tail.slice(0, maxLength)) {
-    if (char === open) depth++;
-    if (char === close) depth--;
-    if (!depth) return true;
-  }
-  return false;
+// Pair brackets before splitting. An unmatched opener must not swallow later rows, and a long
+// balanced group must reach the length check as one item, never as comma-separated fragments.
+function skillRows(lines: Line[]) {
+  const pending: { close: string; pos: number; paired: Set<number> }[] = [];
+  return lines.map(({ text, id }) => {
+    const heading = /^(?:technical )?skills(?: & tools)?:?$|^technologies:?$/i.test(text) || isCategory(text);
+    const values = heading ? "" : text.replace(/^[-•▪●*]\s*/, "").replace(/^[\p{L}\d &/.-]{1,40}:\s*/u, "");
+    const start = values !== text;
+    if (start) pending.length = 0;
+    const paired = new Set<number>();
+    for (let pos = 0; pos < values.length; pos++) {
+      const close = closing.get(values[pos]);
+      const open = pending.at(-1);
+      if (close) pending.push({ close, pos, paired });
+      else if (open && open.close === values[pos]) {
+        open.paired.add(open.pos);
+        pending.pop();
+      }
+    }
+    return { id, values, start, paired };
+  });
 }
 
 export function listedSkills(lines: Line[]) {
@@ -73,19 +81,13 @@ export function listedSkills(lines: Line[]) {
     sources.clear();
   }
 
-  for (const [row, { text, id }] of lines.entries()) {
-    if (/^(?:technical )?skills(?: & tools)?:?$|^technologies:?$/i.test(text) || isCategory(text)) {
-      finish();
-      continue;
-    }
-    const values = text.replace(/^[-•▪●*]\s*/, "").replace(rowStart, "");
-    if (values !== text || (!brackets.length && !continuesSkill(item, values))) finish();
+  for (const { id, values, start, paired } of skillRows(lines)) {
+    if (start || (!brackets.length && !continuesSkill(item, values))) finish();
     if (item) item += " ";
     for (let pos = 0; pos < values.length; pos++) {
       const char = values[pos];
       const close = closing.get(char);
-      if (close && closesWithinSkill(lines, row, values.slice(pos + 1, pos + maxLength), char, close))
-        brackets.push(close);
+      if (close && paired.has(pos)) brackets.push(close);
       else if (brackets.at(-1) === char) brackets.pop();
       if (!brackets.length && /[,;|•·・]/.test(char)) finish();
       else if (item || char !== " ") {

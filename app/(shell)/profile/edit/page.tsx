@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
 import { undoImport, type Attachment, type Editable } from "@/lib/resume/review/choices";
-import { draftLine, draftList, draftSummary } from "@/lib/profile/draftText";
+import { draftLine, draftList, draftSummary, draftUrl } from "@/lib/profile/draftText";
 import { EditProfileSkeleton } from "@/components/profile/EditProfileSkeleton";
 import { ResumeUploader } from "@/components/profile/ResumeUploader";
 import { SkillsInput } from "@/components/profile/SkillsInput";
@@ -121,10 +121,10 @@ export default function EditProfilePage() {
           employmentTypes: profile.employmentTypes || [],
           minSalary: profile.minSalary,
           maxSalary: profile.maxSalary,
-          linkedinUrl: draftLine(profile.linkedinUrl),
-          githubUrl: draftLine(profile.githubUrl),
-          portfolioUrl: draftLine(profile.portfolioUrl),
-          personalWebsite: draftLine(profile.personalWebsite),
+          linkedinUrl: draftUrl(profile.linkedinUrl),
+          githubUrl: draftUrl(profile.githubUrl),
+          portfolioUrl: draftUrl(profile.portfolioUrl),
+          personalWebsite: draftUrl(profile.personalWebsite),
         });
       } catch (error) {
         console.error("Error fetching profile:", error);

@@ -1,4 +1,4 @@
-import { linesOf, buildIndex, type Line } from "./index.ts";
+import { linesOf, buildIndex, sectionContent, type Line } from "./index.ts";
 import { listedSkills } from "./skills.ts";
 import { detailsForJobs, readProjects, skillMentions } from "./sections.ts";
 import type { DocumentLink } from "./extract.ts";
@@ -12,6 +12,7 @@ const span = new RegExp(
   "\\b(" + dateToken + ")\\s*(?:[-–—]|to)\\s*(" + dateToken + "|present|current|now)\\b",
   "i",
 );
+const openStart = new RegExp("\\b" + dateToken + "\\s*(?:[-–—]|to\\b)\\s*(?:date\\b|$|[|•·・])", "i");
 const graduation = new RegExp("\\s*(?:expected|graduating|class of)?\\s*" + dateToken + "$", "i");
 const statedYear = new RegExp(
   "\\b(?:expected(?: graduation| to graduate)?|graduating|graduation|graduated|class of)" +
@@ -39,6 +40,15 @@ const split = (s: string) =>
 
 // MA and MS after a city are also state codes.
 const hasDegree = (s: string) => degree.test(s.replace(/,\s*(?:MA|MS|BA|BS)\.?$/i, ""));
+
+function educationEntry(line: Line) {
+  const parts = split(line.text.replace(span, "")).map((part) => part.replace(graduation, "").trim());
+  return {
+    ...line,
+    institution: parts.find((part) => school.test(part)),
+    credential: parts.find((part) => !school.test(part) && hasDegree(part)),
+  };
+}
 
 const place = /^[\p{L} .’'-]{2,36},\s*[\p{L} .’'-]{2,25}$/u;
 const site = /(?:^|\s)(https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,})(\/\S*)?(?=$|\s)/gi;
@@ -93,7 +103,7 @@ function readJobs(lines: Line[]) {
 
 export function parse(pages: string[], links: DocumentLink[] = []) {
   const lines = linesOf(pages);
-  const group = (section: string) => lines.filter((l) => l.section === section);
+  const group = (section: string) => lines.filter((l) => l.section === section).map(sectionContent);
   const contact = group("Contact").slice(0, 8);
   const fields: Record<string, string | number | string[]> = {};
   const evidence: Record<string, number[]> = {};
@@ -168,9 +178,10 @@ export function parse(pages: string[], links: DocumentLink[] = []) {
     evidence: [],
   };
   let inferredYear: { year: number; ids: number[] } | undefined;
-  const entries = group("Education");
+  const entries = group("Education").map(educationEntry);
   for (const [i, line] of entries.entries()) {
-    const { text, id } = line;
+    const { text, id, institution, credential } = line;
+    const next = entries[i + 1];
     const courses = text.match(/^(?:(?:relevant|selected) )?(?:coursework|courses)\s*:\s*(.+)$/i);
     if (courses) {
       education.courses = courses[1]
@@ -180,24 +191,31 @@ export function parse(pages: string[], links: DocumentLink[] = []) {
       education.evidence.push(id);
       continue;
     }
-    const parts = split(text.replace(span, "")).map((part) => part.replace(graduation, "").trim());
-    const institution = parts.find((part) => school.test(part));
-    // The profile has just one school, degree and year. A later school's dates cannot fill this entry.
-    if (institution && fields.school && institution !== fields.school) break;
+    // The profile holds one entry. A second credential can precede its school, while a faculty
+    // immediately below the university still belongs to the selected entry.
+    if (fields.school) {
+      const faculty =
+        id === evidence.school[0] + 1 &&
+        /^(?:school|college|institute) of\b/i.test(text) &&
+        !/\b(?:19|20)\d{2}\b/.test(text);
+      if (institution && institution !== fields.school && !faculty) break;
+      if (credential && fields.degree && !institution && next?.institution && next.institution !== fields.school)
+        break;
+    }
     if (institution) add("school", institution, id);
-    const credential = parts.find((part) => !school.test(part) && hasDegree(part));
     if (credential) add("degree", credential, id);
 
-    const dates = educationDate(span, line, entries[i + 1]);
+    const dates = educationDate(span, line, next);
     if (dates && !education.startDate) {
       education.startDate = dates.match[1];
       education.endDate = dates.match[2];
       education.evidence.push(...dates.ids);
     }
-    const stated = educationDate(statedYear, line, entries[i + 1]);
+    const stated = educationDate(statedYear, line, next);
     const trailing = text.match(/\b(20\d{2})\s*\(?expected\b/i);
     if (stated) add("graduationYear", Number(stated.match[1].slice(-4)), ...stated.ids);
     else if (trailing) add("graduationYear", Number(trailing[1]), id);
+    if (!dates && openStart.test(text)) continue;
     const year = (dates?.match[2] ?? text).match(/\b20\d{2}\b/g)?.at(-1);
     if (year && (dates || credential || institution))
       inferredYear ??= { year: Number(year), ids: dates?.ids ?? [id] };
