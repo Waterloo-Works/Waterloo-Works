@@ -4,10 +4,11 @@ import type { Prisma } from "@prisma/client";
 import { registerHooks } from "node:module";
 import { test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
+import { createClient } from "@supabase/supabase-js";
 
 const db = new PGlite();
 const world = {
-  error: null as { status: number; code?: string } | null,
+  error: null as { status?: number; code?: string } | null,
   configured: true,
   requests: 0,
   save: true,
@@ -180,4 +181,24 @@ test("a verified code followed by a failed account save is not a wrong code", as
   assert.equal(await check(), "wrong");
   world.error = { status: 500 };
   assert.equal(await check(), "failed");
+});
+
+// The errors come from the real client, because it reports a web page in place of data without any status.
+test("a code check that fails is not a wrong code, even when the answer is a web page", async t => {
+  t.mock.method(console, "error", () => {});
+  const check = async (answer: () => Response) => {
+    const { auth } = createClient("https://auth.example", "key", {
+      auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: async () => answer() },
+    });
+    world.error = (await auth.verifyOtp({ email: address, token: "12345678", type: "email" })).error;
+    return verifyLoginCode(address, "12345678");
+  };
+  for (const status of [200, 403, 500, 503, 522]) {
+    assert.equal(await check(() => new Response("<!doctype html><title>Down</title>", { status })), "failed", `page with ${status}`);
+  }
+  for (const status of [429, 500]) {
+    assert.equal(await check(() => Response.json({ message: "Try later" }, { status })), "failed", `data with ${status}`);
+  }
+  assert.equal(await check(() => { throw new TypeError("fetch failed"); }), "failed");
+  assert.equal(await check(() => Response.json({ error_code: "otp_expired", msg: "Token has expired or is invalid" }, { status: 403 })), "wrong");
 });
