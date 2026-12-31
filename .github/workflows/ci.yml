@@ -27,3 +27,37 @@ jobs:
       - run: pnpm exec next build
       # The build ignores type errors in test files. This needs the content modules the build generates.
       - run: pnpm typecheck
+
+  # Beside the build above, so none of these makes a pull request wait longer. The builds never deploy: the key is a
+  # placeholder and the database address is unreachable on purpose.
+  checks:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: lint
+            run: pnpm lint
+          - name: preview Cloudflare build
+            run: bash scripts/build-preview.sh
+          - name: production Cloudflare build
+            run: pnpm exec opennextjs-cloudflare build
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - run: npm install --global pnpm@10
+      - run: pnpm install --frozen-lockfile
+      - run: ${{ matrix.run }}
+        env:
+          DATABASE_URL: postgresql://localhost:1/unused
+          DIRECT_URL: postgresql://localhost:1/unused
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: placeholder
+          NEXT_PUBLIC_SUPABASE_URL: https://auth.waterloo.app
+          NEXT_PUBLIC_APP_URL: https://waterloo.app
+          NEXT_PUBLIC_SITE_URL: https://waterloo.app
