@@ -35,17 +35,23 @@ const approvedJobs = cache(async () => {
   return jobs.map(job => ({ ...publicPay(job), attachments: visibleAttachments(job.attachments, process.env.SUPABASE_SECRET_KEY), companyImageUrl: getFaviconUrl(websites.get(companyKey(job.company)) ?? job.companyUrl) }));
 });
 
-const published = <T extends { reviewedBy: string | null; updatedAt: Date }>({ reviewedBy: _reviewer, updatedAt: _updated, ...job }: T) => job;
+// Summary rows, including related jobs, never need a description.
+function published(row: Awaited<ReturnType<typeof approvedJobs>>[number], body?: string) {
+  const { reviewedBy: _reviewer, updatedAt: _updated, notes: _notes, ...job } = row;
+  return { ...job, notes: body || null };
+}
 
-export const publicJobs = cache(async () => (await approvedJobs()).map(published));
+export const publicJobs = cache(async () => (await approvedJobs()).map(job => published(job)));
 
-// Send only compact ranking evidence to the browser. Full employer text stays on the detail page.
 export const searchDirectory = cache(async () => {
   const rows = await approvedJobs();
   const docs = await readDescriptions(rows, seed);
   const ranks = rankCore(rows, docs);
-  // Skills the posting mentions travel with the row, so searching "python" needs no description text in the browser.
-  return rows.map(published).map((job, i) => ({ ...job, core: ranks.get(job.id), mentions: mentions(job.position, job.tags, docs[i].body) }));
+  return rows.map((job, i) => ({
+    ...published(job, docs[i].body),
+    core: ranks.get(job.id),
+    mentions: mentions(job.position, job.tags, docs[i].body),
+  }));
 });
 
 export const companyListing = cache(async (slug: string) => {
@@ -74,12 +80,11 @@ export const publicPosting = cache(async (key: string, slug?: string) => {
   const { team } = match;
   const source = (await approvedJobs()).find(row => row.id === match.job.id);
   if (!source) return null;
-  const job = published(source);
-  const nameKey = companyKey(job.company);
-  const related = jobs.filter(j => companyKey(j.company) === nameKey && j.id !== job.id).slice(0, 5);
+  const nameKey = companyKey(source.company);
+  const related = jobs.filter(j => companyKey(j.company) === nameKey && j.id !== source.id).slice(0, 5);
   const [description] = await readDescriptions([source], seed);
   return {
-    job: { ...job, notes: description.body || null },
+    job: published(source, description.body),
     revision: source.updatedAt.toISOString(),
     team,
     related,
