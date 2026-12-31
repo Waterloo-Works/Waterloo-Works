@@ -24,7 +24,7 @@ test("every request is a fresh, anonymous read that follows no redirect", async 
   const { get, requests } = ashby();
   await verdict(itManager, get);
   assert.deepEqual(requests.map(request => request.url),
-    [itManager + "/application", itManager, meckaBoard, listedJob + "/application"]);
+    [itManager + "/application", meckaBoard, listedJob + "/application", itManager]);
   for (const { init } of requests) {
     assert.deepEqual([init?.method, init?.redirect, init?.credentials, init?.cache, init?.body],
       ["GET", "manual", "omit", "no-store", undefined]);
@@ -78,7 +78,16 @@ test("a missing job needs its employer's live board to agree", async () => {
   assert.equal(await verdict(itManager, ashby({ [meckaBoard]: () => boardPage(listedJob, itManager) }).get), "uncertain", "still listed");
   assert.equal(await verdict(itManager, ashby({ [listedJob + "/application"]: missingPage }).get), "uncertain", "every job page is failing");
   assert.equal(await verdict(itManager, ashby({ [itManager]: () => openPage(itManager) }).get), "uncertain", "its own page still opens");
-  assert.equal(await verdict(itManager, ashby({ [meckaBoard]: () => boardPage() }).get), "closed", "the employer's last job");
+});
+
+test("an outage that hides an open job never reads as a closure", async () => {
+  const hidden = { [mechanical]: missingPage, [mechanical + "/application"]: missingPage };
+  assert.equal(await verdict(mechanical, ashby(hidden).get), "closed", "the case each outage below must differ from");
+  assert.equal(await verdict(mechanical, ashby({ ...hidden, [meckaBoard]: () => boardPage() }).get), "uncertain", "boards list nothing");
+  assert.equal(await verdict(mechanical, ashby({ ...hidden, [listedJob + "/application"]: missingPage }).get), "uncertain", "no job opens");
+  const short = ashby(Object.fromEntries([mechanical, mechanical + "/application"].map(page =>
+    [page, () => short.requests.length <= 2 ? missingPage() : openPage(mechanical, { isListed: false })])));
+  assert.equal(await verdict(mechanical, short.get), "uncertain", "it ends after two requests");
 });
 
 test("only a link to one Ashby posting is checked", () => {

@@ -6,9 +6,6 @@ export type Verdict = "open" | "closed" | "uncertain";
 export type ClosureTarget = {
   id: string; employer: string; posting: string; application: string; board: string;
 };
-// The ids an employer's live board lists, or nothing when the board cannot vouch for a missing job.
-type Board = Set<string> | undefined;
-export type Boards = Map<string, Promise<Board>>;
 type AppData = {
   posting: { id?: unknown } | null;
   organization: { hostedJobsPageSlug?: unknown } | null;
@@ -74,29 +71,23 @@ async function readPosting(url: string, id: string, employer: string, reader: Re
 }
 
 // A missing job and a missing employer get the same 404, so only the employer's live board makes it about this job.
-// One job the board lists must also open. If it does not, Ashby's job pages are failing rather than closing.
-// A board with no jobs left has none to try, and its employer is still named.
-async function readBoard(target: ClosureTarget, reader: Reader): Promise<Board> {
+// One job the board lists must also open. If none does, Ashby may be failing rather than closing jobs, and an empty
+// board looks the same as one that failed to load its jobs.
+async function boardAgrees(target: ClosureTarget, reader: Reader) {
   const page = await readPage(target.board, reader);
   const listed = page?.data.jobBoard?.jobPostings;
-  if (page?.status !== 200 || !same(page.data.organization?.hostedJobsPageSlug, target.employer) || !Array.isArray(listed)) return;
+  if (page?.status !== 200 || !same(page.data.organization?.hostedJobsPageSlug, target.employer) || !Array.isArray(listed)) return false;
   const ids = listed.map(job => job?.id);
-  if (!ids.every(id => typeof id === "string" && uuid.test(id))) return;
-  if (ids.length) {
-    const open = await readPosting(target.board + "/" + ids[0] + "/application", ids[0].toLowerCase(), target.employer, reader);
-    if (open !== "open") return;
-  }
-  return new Set(ids.map(id => id.toLowerCase()));
+  if (!ids.length || !ids.every(id => typeof id === "string" && uuid.test(id)) || ids.some(id => same(id, target.id))) return false;
+  return await readPosting(target.board + "/" + ids[0] + "/application", ids[0].toLowerCase(), target.employer, reader) === "open";
 }
 
-// `boards` lets one run read each employer's board once. Leave it out for a fresh answer.
 // Requests go one at a time, so a run opens no more connections than it has jobs under way.
-export async function checkClosure(target: ClosureTarget, { boards = new Map(), ...reader }: Reader & { boards?: Boards }): Promise<Verdict> {
+// The board is read afresh between the two missing pages. A run lasts minutes, and an outage that starts or ends
+// partway would otherwise pass for a closure.
+export async function checkClosure(target: ClosureTarget, reader: Reader): Promise<Verdict> {
   const application = await readPosting(target.application, target.id, target.employer, reader);
   if (application !== "missing") return application ?? "uncertain";
-  if (await readPosting(target.posting, target.id, target.employer, reader) !== "missing") return "uncertain";
-  const board = boards.get(target.board) ?? readBoard(target, reader);
-  boards.set(target.board, board);
-  const listed = await board;
-  return listed && !listed.has(target.id) ? "closed" : "uncertain";
+  if (!await boardAgrees(target, reader)) return "uncertain";
+  return await readPosting(target.posting, target.id, target.employer, reader) === "missing" ? "closed" : "uncertain";
 }

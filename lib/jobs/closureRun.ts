@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Get } from "../postings/publicFetch.ts";
-import { checkClosure, closureTarget, type Boards } from "./closureCheck.ts";
+import { checkClosure, closureTarget } from "./closureCheck.ts";
 import { approvedListings, claimRun, clearClosure, finishRun, flagClosure, type Query, type RunCounts } from "./closureStore.ts";
 
 export const closureReason = "Job not found";
@@ -30,14 +30,13 @@ export async function runClosureCheck({ query, get, date, clock = Date.now, limi
   const next = listings.findIndex(listing => listing.jobId > claimed.cursor);
   const queue = [...listings.slice(Math.max(next, 0)), ...listings.slice(0, Math.max(next, 0))].slice(0, limits.jobs);
 
-  const boards: Boards = new Map();
   const counts: RunCounts = { open: 0, closed: 0, uncertain: 0 };
   let cursor = claimed.cursor;
   async function work() {
     while (queue.length && clock() - started < limits.startWithin) {
       const listing = queue.shift()!;
       cursor = listing.jobId;
-      const verdict = await checkClosure(listing.target, { get, boards });
+      const verdict = await checkClosure(listing.target, { get });
       counts[verdict]++;
       if (verdict === "closed") await flagClosure(query, listing, closureReason, now());
       if (verdict === "open") await clearClosure(query, listing);

@@ -28,8 +28,7 @@ test("a daily run flags the two closed Mecka AI roles and changes no job", async
   await addJob("elsewhere", "https://jobs.lever.co/mecka/20c9c82d-6e5b-48bd-9883-4c14338bddbf");
   await addJob("no-link", null);
   const before = await jobs();
-  const { get, requests } = ashby();
-  assert.deepEqual(await runClosureCheck({ query, ...day("2026-12-30", get) }),
+  assert.deepEqual(await runClosureCheck({ query, ...day("2026-12-30", ashby().get) }),
     { ran: true, counts: { open: 1, closed: 2, uncertain: 0 } });
   assert.deepEqual(await activeClosures(query), [
     { jobId: "electronics", sourceUrl: electronics, revision: "2026-12-29T17:00:00.123Z", reason: "Job not found",
@@ -38,7 +37,6 @@ test("a daily run flags the two closed Mecka AI roles and changes no job", async
       checkedAt: "2026-12-30T10:17:00.000Z", position: "IT Manager", company: "Mecka AI" },
   ]);
   assert.deepEqual(await jobs(), before);
-  assert.equal(requests.filter(request => request.url === "https://jobs.ashbyhq.com/mecka.ai").length, 1);
 });
 
 test("a later run repeats no flag, keeps one through an outage and clears it when the job opens", async () => {
@@ -134,16 +132,18 @@ test("Archive reads the link again and archives only a job that is still closed"
   assert.equal((await archiveReviewed(query, electronicsFlag, fresh(ashby().get))).success, false);
 });
 
-test("an archived job stays archived when its link works again", async () => {
-  const { query, jobs } = await mecka();
-  await runClosureCheck({ query, ...day("2026-12-30", ashby().get) });
-  for (const flag of await activeClosures(query)) await archiveReviewed(query, flag, fresh(ashby().get));
-  const before = await jobs();
-  const { get, requests } = ashby({ [itManager + "/application"]: () => openPage(itManager) });
-  assert.deepEqual(await runClosureCheck({ query, ...day("2026-12-31", get) }),
-    { ran: true, counts: { open: 1, closed: 0, uncertain: 0 } });
-  assert.deepEqual(await jobs(), before);
-  assert.deepEqual(requests.map(request => request.url), [mechanical + "/application"]);
+test("the two roles archived on December 30 are skipped, whatever their links do", async () => {
+  for (const link of [shell, () => openPage(itManager)]) {
+    const { query, db, jobs, flags } = await mecka();
+    await db.query(`UPDATE public."Job" SET status = 'ARCHIVED', "archivedAt" = '2026-12-31 00:42:00', "reviewedBy" = NULL,
+      "archiveReason" = 'Ashby showed "Job not found" on the application page.' WHERE id IN ('it', 'electronics')`);
+    const before = await jobs();
+    const { get, requests } = ashby({ [itManager + "/application"]: link });
+    assert.deepEqual(await runClosureCheck({ query, ...day("2026-12-31", get) }),
+      { ran: true, counts: { open: 1, closed: 0, uncertain: 0 } });
+    assert.deepEqual(requests.map(request => request.url), [mechanical + "/application"]);
+    assert.deepEqual([await flags(), await jobs()], [[], before]);
+  }
 });
 
 test("the lease lets one run in at a time and one finish each day", async () => {
