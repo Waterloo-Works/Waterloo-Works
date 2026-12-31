@@ -41,12 +41,12 @@ function Verify({ slot, current }: { slot: "campus" | "other"; current?: string 
     </div>
     {current && <p className="break-all text-muted-foreground">{current}</p>}
     {editing ? <form className="space-y-2" onSubmit={e => { e.preventDefault(); submit(); }}>
-      <input aria-label={label} type="email" className={field} required placeholder={slot === "campus" ? "you@uwaterloo.ca" : "you@example.com"}
+      <input aria-label={label} type="email" className={field} required placeholder={slot === "campus" ? "you@uwaterloo.ca" : undefined}
         value={address} disabled={sent || busy} onChange={e => setAddress(e.target.value)}/>
       {sent && <input type="text" inputMode="numeric" autoComplete="one-time-code" aria-label={label + " code"}
         className={field} pattern="[0-9]{8}" value={code} required maxLength={8} placeholder="Eight-digit code" onChange={e => setCode(e.target.value)}/>}
       <div className="flex items-center gap-3">
-        <button type="submit" className={action} disabled={busy}>{busy ? "Please wait…" : sent ? "Verify code" : "Send code"}</button>
+        <button type="submit" className={action} disabled={busy}>{sent ? "Verify code" : "Send code"}</button>
         {sent && <button type="button" className="underline" onClick={reset}>Edit or resend</button>}
         {current && <button type="button" className="underline" onClick={() => { reset(); edit(false); }}>Cancel</button>}
       </div>
@@ -75,7 +75,7 @@ export function MemberSettings({ member }: { member: DirectoryMember | null }) {
       <h2 className="font-header text-2xl">Your card</h2>
       <span className="rounded-full bg-muted px-3 py-1 text-xs">{member?.listed ? "Public" : "Private"}</span>
     </div>
-    <p className="my-4 text-sm leading-relaxed text-muted-foreground">Only you can see your email addresses here. Verify each inbox with a separate code.</p>
+    <p className="my-4 text-sm leading-relaxed text-muted-foreground">Only you can see your email addresses.</p>
     <Verify slot="campus" current={member?.campus}/>
     <Verify slot="other" current={member?.other}/>
     {ready && <form className="space-y-3 border-t pt-4" onSubmit={e => { e.preventDefault(); save(new FormData(e.currentTarget)); }}>
