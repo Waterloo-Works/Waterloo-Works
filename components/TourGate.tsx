@@ -29,11 +29,11 @@ export function TourGate({ replay }: { replay: boolean }) {
     void import("driver.js").then(({ driver }) => {
       if (cancelled) return;
       const targets: DriveStep[] = [];
-      for (const { target, title, body } of steps) {
+      for (const { target, title } of steps) {
         const element = visibleTarget(target);
         if (element) targets.push({
           element,
-          popover: { title, description: body, side: "bottom", align: "center" },
+          popover: { title, side: "bottom", align: "center" },
         });
       }
       if (!targets.length) return;

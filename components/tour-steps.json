@@ -1,22 +1,18 @@
 [
   {
     "target": "job-filters",
-    "title": "Filter your jobs",
-    "body": "Every public role is listed. Open Job type to combine roles with full-time work or internships. Clear removes filters and keeps your search."
+    "title": "Filter your jobs"
   },
   {
     "target": "search-input",
-    "title": "Search within the results",
-    "body": "Type a job title, company or city to narrow the list. Your filters stay in place."
+    "title": "Search within the results"
   },
   {
     "target": "company-folder",
-    "title": "Browse by company",
-    "body": "Roles are grouped by company. Select a company to collapse it, or a role for the full details."
+    "title": "Browse by company"
   },
   {
     "target": "bookmark-button",
-    "title": "Save a job",
-    "body": "Use the bookmark to keep a job in Saved. You’ll need to sign in to save it."
+    "title": "Save a job"
   }
 ]
