@@ -60,9 +60,9 @@ function cleanProblems(dir: string, script: string): string[] {
   return result.status === 0 && !existsSync(join(dir, ".next")) ? [] : ["clean:next left the build"];
 }
 
-function hasProjectFile(relative: string): boolean {
-  if (!relative.includes("*")) return existsSync(join(root, relative));
-  return globSync(relative, { cwd: root, exclude: ["**/node_modules/**"] }).length > 0;
+function hasProjectFile(relative: string, cwd = root): boolean {
+  if (!relative.includes("*")) return existsSync(join(cwd, relative));
+  return globSync(relative, { cwd, exclude: ["**/node_modules/**"] }).length > 0;
 }
 
 const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as { scripts: Scripts };
@@ -85,6 +85,11 @@ test("pnpm test discovers new root and nested tests once without a manifest edit
       mkdirSync(dirname(join(dir, file)), { recursive: true });
       writeFileSync(join(dir, file), `require("node:fs").appendFileSync("ran", "${file}\\n");`);
     }
+    const scripts = { test: 'node --test "lib/**/*.journey.test.ts" "lib/**/*.missing.test.ts"' };
+    assert.deepEqual(commandProblems(scripts, path => hasProjectFile(path, dir), bins, []), [
+      "test names missing lib/**/*.missing.test.ts",
+    ]);
+
     // A nested Node runner skips discovery inside a test worker.
     const env = { ...process.env };
     delete env.NODE_TEST_CONTEXT;
@@ -94,13 +99,6 @@ test("pnpm test discovers new root and nested tests once without a manifest edit
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-});
-
-test("the command guard accepts recursive matches and flags unmatched patterns", () => {
-  const scripts = { test: 'node --test "lib/resume/**/*.test.ts" "lib/**/*.missing.test.ts"' };
-  assert.deepEqual(commandProblems(scripts, hasProjectFile, bins, []), [
-    "test names missing lib/**/*.missing.test.ts",
-  ]);
 });
 
 test("the same command check fails on a broken manifest", () => {
