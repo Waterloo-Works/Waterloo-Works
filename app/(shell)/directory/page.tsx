@@ -41,11 +41,10 @@ export default async function Directory({ searchParams }: { searchParams: Promis
             </div>
             {person.linkedin && <a href={person.linkedin} target="_blank" rel="noopener noreferrer" className="inline-flex text-sm hover:underline">LinkedIn <ArrowUpRight size={15}/></a>}
           </li>)}
-        </ul> : <div className="my-8 rounded-2xl border border-dashed p-7">
+        </ul> : q && <div className="my-8 rounded-2xl border border-dashed p-7">
           <Users size={25} className="mb-5 text-muted-foreground" />
-          <h2 className="text-xl font-medium">{q || page > 1 ? "No matches" : "No public profiles yet"}</h2>
-          {q || page > 1 ? <Link href="/directory" className="mt-2 block underline">Clear search</Link> :
-            <p className="mt-2 max-w-sm leading-relaxed text-muted-foreground">Verified members appear here when they publish a card. Both email addresses stay private.</p>}
+          <h2 className="text-xl font-medium">No matches</h2>
+          <Link href="/directory" className="mt-2 block underline">Clear search</Link>
         </div>}
         <nav className="mt-6 flex justify-between text-sm underline">
           {page > 1 && <Link href={url(page - 1)}>Previous</Link>}
