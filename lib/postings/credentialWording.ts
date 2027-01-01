@@ -1,6 +1,9 @@
-// Decides whether a line that names a credential can stay public. A password can be any word, so nothing here tries to
-// recognize one: the line stays only when every word after the name is on one short list of words job posts use, and is
-// dropped otherwise. Hiding a sentence costs less than showing a password.
+// Decides whether a line that names a credential can stay public. A password can be any word, so the line stays only when
+// the words before and after the name are all on one short list of words job posts use, and is dropped otherwise. Hiding a
+// sentence costs less than showing a password. Three cases differ:
+// - A line written like a title that names a role may hold a place or team, and any words before the name.
+// - "Authorization" in a sentence is a feature of the product, and "work authorization" a requirement. Neither is judged.
+// - A word mixing letters and digits, such as "Welcome2024", hides the line even where other words may stay.
 // Anyone can post this text. Each name reads only a short stretch around it, every word is read once, and no pattern
 // here may search to the end of a word or line from more than one start, so a hostile line costs only its length.
 
@@ -15,8 +18,8 @@ const nouns = list(`access account android api app audit auth authentication aut
   staff storage store support system team token tool trouble user username validation vault verification work workflow`);
 const known = new Set([...states, ...roles, ...nouns, ...list(`a an the and or of for to in on at by with without from across into as
   is are was were be been being will must should may can not no never always also only every each all any our your you we us
-  their they it its this that if when before after have has build design implement own rotate share join safe
-  securely automatically rest transit plain text bcrypt jwt mfa oauth oidc saml sso`)]);
+  their they it its this that if when before after have has build design implement own rotate share join safe commit
+  improve keep knowledge manage title securely automatically rest transit plain text bcrypt jwt mfa oauth oidc saml sso`)]);
 const algorithm = /^(?:oauth|saml|sha|aes|rsa|tls|ssl|argon|fido|http|ed)-?\d{1,3}(?:\.\d)?$/;
 
 const isKnown = (word: string) => known.has(word) || known.has(word.replace(/s$/, "")) || known.has(word.replace(/ies$/, "y")) ||
@@ -26,6 +29,8 @@ const roleWord = new RegExp(`\\b(?:${roles.join("|")}|head|director|principal|(?
 // Marks that hand over a value, and an "is" followed by anything but an ordinary statement.
 const introduces = new RegExp(`[:=→⇒>"“‘«(]| [-–—]+ | (?:is|are|was|were|be|been)\\b(?! (?:(?:not|never|always|also|only|being|` +
   `securely|automatically) )*(?:${states.join("|")})\\b)`, "i");
+// "Support - our password" gives a listed word first. A colon there is usually a heading.
+const handsBack = /[=→⇒>"“‘«(]| [-–—]+ /;
 // "Maple is the password" and "use maple as the password" give the value first.
 const givenBefore = /\b(?:is|(?<!\b(?:such|well) )as|use|enter|type)(?: [\w'’-]+){0,3} $/i;
 
@@ -59,7 +64,7 @@ const looksGenerated = (text: string) => text.split(/[\s/-]+/).some(word => word
 
 const longestWord = 40;
 function hasUnknownWord(text: string) {
-  const words = text.toLowerCase().replace(/\b24\/7\b/g, " ").split(/[\s/;.!?()&–—]+|,(?!\d)/)
+  const words = text.toLowerCase().replace(/\b24\/7\b/g, " ").split(/[\s/:;.!?()&–—]+|,(?!\d)/)
     .map(word => word.length > longestWord ? word : word.replace(/^['’-]+|['’-]+$/g, "")).filter(Boolean);
   // "Every 90 days" and "for 3,000 staff" count something. A number on its own could be a code.
   return words.some((word, i) => !isKnown(word) &&
@@ -69,9 +74,9 @@ function hasUnknownWord(text: string) {
 // In a title, "Password Security Engineer, Toronto", a place or team may follow the role.
 function titleHolds(before: string, rest: string, authorization: boolean) {
   const [own, ...tail] = rest.split(/, ?| ?\(| [-–—]+ /), place = tail.join(" ");
-  if (hasUnknownWord(own) || !(own.trim() || authorization)) return true;
+  if (hasUnknownWord(own) || (place && !own.trim() && !authorization)) return true;
   const named = roleWord.test(before + own) || (authorization && teamBefore.test(before));
-  return named ? !/^[\p{L}\s.)'’-]*$/u.test(place) : hasUnknownWord(place);
+  return named ? !/^[\p{L}\s.)'’-]*$/u.test(place) : hasUnknownWord(`${before} ${place}`);
 }
 
 // `line` is the whole line, with any recognized value already cut out of it.
@@ -89,10 +94,10 @@ export function couldHoldCredential(line: string, names: RegExp) {
     if (authorization && !namesAuthorization(found[0], before, after)) continue;
     if (givenBefore.test(before)) return true;
     // Every later name is in this rest too, so it is read once.
-    const rest = text.slice(end).replace(names, " ");
-    if (!/[\p{L}\p{N}]/u.test(rest)) return false;
+    const lead = text.slice(0, found.index), rest = text.slice(end).replace(names, " ");
     const title = !/[:=→⇒>"“‘«]|(?:^|[\s(/])(?!(?:and|of|for|the)\b)\p{Ll}/u.test(text);
-    return title ? titleHolds(before, rest, authorization) : introduces.test(rest) || hasUnknownWord(rest);
+    if (title) return titleHolds(lead, rest, authorization);
+    return handsBack.test(lead) || hasUnknownWord(lead) || (/[\p{L}\p{N}]/u.test(rest) && (introduces.test(rest) || hasUnknownWord(rest)));
   }
   return false;
 }

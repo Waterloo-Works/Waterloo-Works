@@ -16,10 +16,12 @@ const years = String.raw`${year}(?:(?: ?- ?| )${year})+`;
 // Pay never starts with a zero, and a short amount needs a decimal point or two zeros, so a phone's groups do not pass.
 const amount = String.raw`(?:(?:[1-9]\d{0,2}(?: \d{3}){1,2}|[1-9]\d{4,8}|[1-9]\d{1,2}00|${year})(?:\.\d{1,2})?|\d{1,4}\.\d{1,2})`;
 const range = String.raw`${amount} *- *${amount}(?!-?\d)`;
-// "Pay up to 120000 (2026)" and "Founded in 2025. 100 000 customers" hold two numbers each.
-const separate = String.raw`(?:${year}|${amount}(?<=0))(?:\. | ?\()(?:${year}|[1-9]\d{0,2}(?: \d{3})+)`;
+// "Pay up to 120000 (2026)" and "Founded in 2025. 100 000 customers" hold two numbers each. More digits make it a phone.
+const separate = String.raw`(?:${year}|${amount}(?<=0))(?:\. | ?\()(?:${year}|[1-9]\d{0,2}(?: \d{3})+)(?![ (.-]*\d)`;
 const large = String.raw`[1-9]\d{0,2}0{9,}`;
-const reference = String.raw`(?<=\b(?:requisition|req|reference|ref|job|posting|position|role)(?: (?:id|number|no|code))?\.?[ :#]{1,3}(?:[a-z]{1,5}-)?)\d+(?:-\d+)*(?![ ().-]*\d)`;
+// "Questions about the job: 020-7946-0958" names no posting number. A hyphen joins one only after its year.
+const reference = String.raw`(?<=\b(?:(?:requisition|req|reference|ref)(?: (?:id|number|no|code))?|(?:job|posting|position|role)(?: (?:id|number|no|code)|(?= ?#)))` +
+  String.raw`\.?[ :#]{1,3}(?:[a-z]{1,5}-)?)(?:${year}-\d+|[1-9]\d*)(?![ ().-]*\d)`;
 
 // A date or pay range right after a whole number is not part of it.
 const dateOrPay = String.raw` +\(?(?:${day}|${range})`;
@@ -28,12 +30,14 @@ const spaced = String.raw`(?:[ ()-]{0,3}\d|\.\d)`;
 const labeled = String.raw`(?<=\b(?:call|tel|telephone|phone|mobile|cell|fax|text|whatsapp)[:. ]{1,3})\(?\d${upTo(spaced, "14")}`;
 const gap = "(?: *[.-] *| ?)";
 const northAmerican = String.raw`(?:\+?1[ .-]?)?(?:\(\d{3}\)|\d{3})${gap}(?:\(\d{3}\)|\d{3})${gap}(?:\d{4}|\((?!${year})\d{4}\))(?![.-]\d)`;
+// "Salary: 60000. 226 555 0199" keeps its pay.
+const beforePhone = String.raw`(?:${year}|${amount}(?<=0))(?=(?:\. | ?\(| (?=\())${northAmerican}(?!\d))`;
 const international = String.raw`\+\(?\d(?:${spaced}{8,14}?(?=${dateOrPay})|${spaced}{8,14})`;
 // "Team 12 2026-05-04" is a count and a date. No count starts with a zero or a plus.
 const loose = String.raw`[ ().+-]*\d`;
 const unlabeled = String.raw`(?:(?=\(?0|\+)\+?\(?\d${upTo(`(?:${loose})`, "")}|\(?\d(?:(?!${dateOrPay})${loose}){9,})`;
-const number = new RegExp(String.raw`(?<!\d)(?:${labeled}|${northAmerican}|${international}|(${day}|${years}|${separate}|${large}|${reference})|(${range})|${unlabeled})` +
-  String.raw`(?:(?<=\(\d{1,15})\))?(?: *(?:ext\.?|x) *\d+)?(?!\d)`, "gi");
+const number = new RegExp(String.raw`(?<!\d)(?:${labeled}|${northAmerican}|${international}|(${day}|${years}|${separate}|${beforePhone}|${large}|${reference})|(${range})|${unlabeled})` +
+  String.raw`(?:(?<=\([\d .-]{1,20})\))?(?: *(?:ext\.?|x) *\d+)?(?!\d)`, "gi");
 
 const paid = /(?:\b(?:pay|salary|compensation|wages?|base|rate|range|stipend|cad|usd|eur|gbp)\b|[$€£])[^\n.;\d]*$/i;
 const payUnit = /^ *(?:cad|usd|eur|gbp|per|an? (?:year|hour)|annually|yearly|hourly|\/ ?(?:year|yr|hour|hr))\b/i;

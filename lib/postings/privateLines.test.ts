@@ -44,6 +44,14 @@ const credentials: [string, ...string[]][] = [
   ["Your authorization is maple", "maple"], ["Use authorization maple to join", "maple"], ["Token: maple", "maple"], ["**Token:** maple", "maple"],
   ["PIN: 4471", "4471"], ["Passcode is stored as maple", "maple"], ["Client secret for the portal: maple", "maple"], ["API token - maple", "maple"],
   ["Session token maple", "maple"], ["Secret key: maple", "maple"], ["Access key: maple", "maple"],
+  // The value comes before the name.
+  ["Sign in with maple (our shared password for the team account)", "maple"], ["maple - password for the team account", "maple"],
+  ["Try maple, our password for the API", "maple"], ["Reach the portal with tiger, the access token for the team", "tiger"],
+  ["Use maple. Password for login.", "maple"], ["Token maple, API key for the platform", "maple"],
+  ["Login guest, then maple. Password for staff only.", "maple"], ["Portal: maple-tiger. Password is required.", "maple", "tiger"],
+  ["Guest account: maple / tiger (username / password for login)", "maple", "tiger"], ["Code word maple; password for the client login", "maple"],
+  ["Enter maple when asked for a password", "maple"], ["Maple - Password for the Team Account", "Maple"], ["Tiger (Password)", "Tiger"],
+  ["support - password for the team account", "support"],
 ];
 
 test("a credential stays out of the public page and the pasted description however its line is worded", async () => {
@@ -71,6 +79,7 @@ test("a word this filter does not know hides the line wherever it follows the na
 const hostile: [string, string, string?][] = [
   ["", "api key and "], ["", "authorization and "], ["", "password is required. "], ["", "authorization: a "], ["", "[a]("],
   ["password is x ", "[a]("], ["password is x ", "a@"], ["password ", "(", "1"], ["password rotation a", "-", "a"], ["call ", "1 ("],
+  ["", "passwords ", "password"],
 ];
 
 test("text that repeats a name, a mark or one long word costs its length, not its square", () => {
@@ -95,6 +104,26 @@ test("a phone number is cut whole from its sentence in every grouping", async ()
     }
   }
   assert.ok((await publicPage("WhatsApp: 98765 43210")).includes("\n\nWhatsApp:\n\n"));
+});
+
+test("a phone number after a word for the job goes, as no posting number is written like one", () => {
+  for (const before of ["Questions about the job:", "To discuss this position:", "Ask about the role:", "About this posting", "Job", "Ref", "Job ID: T-"]) {
+    for (const phone of ["020-7946-0958", "98765-43210", "030-12345678", "0151-23456789"]) {
+      const line = `${before} ${phone} after class.`;
+      assert.equal(descriptionMarkdown(line), `${before} after class.`, line);
+    }
+  }
+  assert.equal(descriptionMarkdown("Questions about the job: 8613812345678"), "Questions about the job:");
+});
+
+test("a phone number after a year or pay goes and the year and pay stay", () => {
+  for (const [before, phone, after] of [["The term ends in August 2026.", "519 555 0106", " is the best number."],
+    ["Salary: 60000.", "226 555 0199", " for questions."], ["Since 2020", "(519 555 0106)", " by phone."], ["Start in 2026.", "416 555 0123 ext 4", " by text."],
+    ["Budget 500000.", "416 555 0123", " after class."], ["Pay 60000", "(519) 555-0106", " after class."], ["Founded 2019.", "987 654 3210", " (Sam)"]]) {
+    const line = `${before} ${phone}${after}`;
+    assert.equal(descriptionMarkdown(line), `${before}${after}`, line);
+    assert.equal(readJobText(line).description, `${before}${after}`, line);
+  }
 });
 
 test("a phone number beside a date or pay range goes and the date and pay stay", () => {
