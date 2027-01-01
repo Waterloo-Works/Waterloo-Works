@@ -43,7 +43,8 @@ before(async () => {
     role("systems", "Orion Sleep", "Systems Engineer", "WFH"),
     role("mobile", "Orion Sleep", "Mobile Engineer", "Anywhere"),
     { ...role("robotics", "Mecka AI", "Robotics Engineer", "Waterloo", tags), status: "PENDING" },
-    { ...role("ops", "Mecka AI", "Operations", "Waterloo"), status: "PENDING" },
+    { ...role("ops", "Mecka AI", "Operations", "Waterloo"), status: "PENDING",
+      cashMin: "45", cashMax: "60", cashCurrency: "CAD", cashPeriod: "HOUR" },
     { ...role("finance", "Mecka AI", "Finance Lead", "Remote"), status: "REJECTED" },
   ] });
 });
@@ -56,6 +57,14 @@ test("the pending card shows the submitted tags in order, including repeated tag
   const words = html.split(/<[^>]+>/);
   assert.deepEqual(words.filter(word => tags.includes(word)), tags);
   assert.equal(html.match(/aria-label="Tags"/g)?.length, 1);
+});
+
+test("the pending card gives the company, place, type and pay, and names only the contact", async () => {
+  const { default: admin } = load<typeof import("../../app/(shell)/admin/page.tsx")>("@/app/(shell)/admin/page");
+  const words = renderToStaticMarkup(await admin()).split(/<[^>]+>/).filter(word => word.trim());
+  const card = words.slice(words.indexOf("Operations"));
+  assert.deepEqual(card.slice(0, card.findIndex(word => word.startsWith("Submitted"))),
+    ["Operations", "Mecka AI", "Waterloo", "Full-Time", "CAD 45–60/hour", "Contact Name", "Apply now"]);
 });
 
 test("public place filters find tagged remote roles, other remote wording and both city spellings", async () => {

@@ -50,7 +50,7 @@ export default async function AdminPage() {
     <main className="mx-auto max-w-6xl px-6 py-12">
       <div className="mb-8 flex flex-wrap items-end justify-between gap-3">
         {/* ApprovalButtons and ClosedJobList move the focus to this heading or a remaining job when a decision removes one. */}
-        <h1 tabIndex={-1} className="font-header text-3xl font-semibold tracking-tight text-foreground md:text-4xl">Admin Dashboard</h1>
+        <h1 tabIndex={-1} className="font-header text-3xl font-semibold tracking-tight text-foreground md:text-4xl">Admin</h1>
         {archived.ok && showArchivedLink(archived.exists ? 1 : 0) && (
           <Link href="/admin/archived" className="text-sm underline underline-offset-4">Archived jobs</Link>
         )}
@@ -64,55 +64,36 @@ export default async function AdminPage() {
             {pendingJobs.map(publicPay).map((job) => (
               <div key={job.id} className="ph-no-capture rounded-2xl bg-card p-6 ring-1 ring-border shadow-sm">
                 <div className="space-y-4">
-                  <div className="flex flex-col items-start gap-2 sm:flex-row sm:justify-between sm:gap-4">
-                    <div className="flex items-start gap-3 sm:flex-1">
-                      <FaviconImage src={getFaviconUrl(job.companyUrl)} company={job.company} />
+                  <div className="flex items-start gap-3">
+                    <FaviconImage src={getFaviconUrl(job.companyUrl)} company={job.company} />
+                    <div className="min-w-0 [overflow-wrap:anywhere]">
                       <h3 id={`pending-${job.id}`} tabIndex={-1} className="font-header text-xl md:text-2xl font-semibold text-foreground">{job.position}</h3>
+                      <p className="mt-1">
+                        {job.companyUrl ? (
+                          <a href={job.companyUrl} target="_blank" rel="noopener noreferrer" className="hover:underline">
+                            {job.company} <span className="text-xs">↗</span>
+                          </a>
+                        ) : job.company}
+                      </p>
                     </div>
-                    <span className="px-3 py-1 bg-yellow-100 text-yellow-800 rounded-full text-xs font-medium">Pending Review</span>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-3">
-                    <div>
-                      <div className="text-sm text-muted-foreground mb-1">Company</div>
-                      {job.companyUrl ? (
-                        <a href={job.companyUrl} target="_blank" rel="noopener noreferrer" className="text-foreground hover:underline flex items-center gap-1">
-                          {job.company}
-                          <span className="text-xs">↗</span>
-                        </a>
-                      ) : (
-                        <div className="text-foreground">{job.company}</div>
-                      )}
+                  <div className="space-y-2 [overflow-wrap:anywhere]">
+                    <div className="flex flex-wrap gap-x-6 gap-y-1">
+                      <p>{job.location}</p>
+                      <p>{formatEmploymentType(job.employmentType)}</p>
+                      {payText(job) && <p>{payText(job)}</p>}
                     </div>
-
-                    <div>
-                      <div className="text-sm text-muted-foreground mb-1">Contact Name</div>
-                      {job.contactUrl ? (
-                        <a href={job.contactUrl} target="_blank" rel="noopener noreferrer" className="text-foreground hover:underline flex items-center gap-1">
-                          {job.contact}
-                          <span className="text-xs">↗</span>
-                        </a>
-                      ) : (
-                        <div className="text-foreground">{job.contact}</div>
-                      )}
+                    <div className="flex flex-wrap items-baseline gap-x-3">
+                      <p className="text-sm text-muted-foreground">Contact Name</p>
+                      <p>
+                        {job.contactUrl ? (
+                          <a href={job.contactUrl} target="_blank" rel="noopener noreferrer" className="hover:underline">
+                            {job.contact} <span className="text-xs">↗</span>
+                          </a>
+                        ) : job.contact}
+                      </p>
                     </div>
-
-                    <div>
-                      <div className="text-sm text-muted-foreground mb-1">Location</div>
-                      <div className="text-foreground">{job.location}</div>
-                    </div>
-
-                    <div>
-                      <div className="text-sm text-muted-foreground mb-1">Employment Type</div>
-                      <div className="text-foreground">{formatEmploymentType(job.employmentType)}</div>
-                    </div>
-
-                    {payText(job) && (
-                      <div>
-                        <div className="text-sm text-muted-foreground mb-1">Pay</div>
-                        <div className="break-words text-foreground">{payText(job)}</div>
-                      </div>
-                    )}
                   </div>
 
                     {job.tags.length > 0 && (
