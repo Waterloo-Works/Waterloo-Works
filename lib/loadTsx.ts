@@ -27,6 +27,8 @@ export function load<T = any>(name: string, importer = "@/"): T {
       esModuleInterop: true,
       // Without a target TypeScript writes ES5, where a spread Set becomes an empty list with no error.
       target: ts.ScriptTarget.ES2022,
+      // ES2022 would define class fields. Next assigns them while tsconfig.json does not ask otherwise.
+      useDefineForClassFields: false,
     },
   });
   new Function("require", "exports", outputText)((next: string) => load(next, name), loaded[name] = {});
