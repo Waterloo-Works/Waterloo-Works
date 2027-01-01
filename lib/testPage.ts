@@ -10,9 +10,11 @@ export class PageNode {
   children: PageNode[] = [];
   listeners: Record<string, (event: object) => void> = {};
   words = "";
+  box = { right: 0, bottom: 0 };
   tagName: string;
   constructor(tagName: string) { this.tagName = tagName; }
   addEventListener(name: string, listener: (event: object) => void, capture: boolean) { if (!capture) this.listeners[name] = listener; }
+  getBoundingClientRect() { return this.box; }
   setAttribute(name: string, value: string) { this.attributes[name] = value; }
   removeAttribute(name: string) { delete this.attributes[name]; }
   // React empties a form once its action is done.

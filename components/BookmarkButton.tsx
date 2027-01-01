@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bookmark, BookmarkCheck } from "lucide-react";
 import { toast } from "sonner";
 import { useBookmarkedIds, useToggleBookmark } from "@/hooks/useBookmarks";
 import { actionError } from "@/lib/actionError";
+import { placeClearOf } from "@/lib/messagePlace";
 import posthog from 'posthog-js';
 
 export default function BookmarkButton({ jobId, initial, onAccent }: { jobId: string; initial: boolean; onAccent?: boolean }) {
@@ -18,6 +19,8 @@ export default function BookmarkButton({ jobId, initial, onAccent }: { jobId: st
   const bookmarked = isInCache ?? pressed ?? local;
   const { mutateAsync } = useToggleBookmark();
   const router = useRouter();
+  const mark = useRef<HTMLButtonElement>(null);
+  const place = () => ({ position: placeClearOf(mark.current) });
 
   const onClick = () => {
     const next = !bookmarked;
@@ -27,25 +30,26 @@ export default function BookmarkButton({ jobId, initial, onAccent }: { jobId: st
         const res = await mutateAsync({ jobId, wanted: next });
         if (!res.success) {
           if (res.error === "Not authenticated") {
-            toast("Sign in to save");
+            toast("Sign in to save", place());
             router.push("/login?next=" + encodeURIComponent(window.location.pathname + window.location.search));
           } else if (res.error) {
-            toast.error(res.error);
+            toast.error(res.error, place());
           } else {
-            toast.error("Could not update bookmark");
+            toast.error("Could not update bookmark", place());
           }
           return;
         }
         setLocal(res.bookmarked);
-        toast(res.bookmarked ? "Saved" : "Removed");
+        toast(res.bookmarked ? "Saved" : "Removed", place());
       } catch (e) {
-        toast.error(actionError(e, "Could not update bookmark"));
+        toast.error(actionError(e, "Could not update bookmark"), place());
       }
     })();
   };
 
   return (
     <button
+      ref={mark}
       aria-label={bookmarked ? "Remove bookmark" : "Save job"}
       aria-pressed={bookmarked}
       onClick={onClick}

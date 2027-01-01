@@ -208,6 +208,6 @@ test("Save sends the state the button showed and answers in one line", async () 
     { jobId: "infra", wanted: true },
     { jobId: "mobile", wanted: false },
   ]);
-  assert.deepEqual(said, [["Saved"], ["Removed"]]);
+  assert.deepEqual(said, [["Saved", { position: undefined }], ["Removed", { position: undefined }]]);
 });
 });
