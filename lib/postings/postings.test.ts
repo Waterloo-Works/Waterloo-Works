@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cleanText, descriptionMarkdown, structuredDescription } from "./parse.ts";
 import { matches, scrape, sourceFor } from "./sources.ts";
-import { readDescriptions } from "./documents.ts";
+import { descriptionBeforeRename, readDescriptions } from "./documents.ts";
 import { includesTerms, renderJob, renderIndex, markdownResponse } from "./render.ts";
 import { mentions } from "./keywords.ts";
 import { markdownUrl } from "./links.ts";
@@ -70,6 +70,37 @@ test("one public board request covers multiple rows, only listed exact matches s
   assert.equal(removed.docs[id], undefined);
   const failed = await scrape([row], async()=>new Response(null,{status:503}));
   assert.ok(failed.failed.has(id));
+});
+
+const jobPage = "https://www.ycombinator.com/companies/example/jobs/hardware-intern";
+
+for (const status of [404, 410]) {
+  test(`a ${status} removes a job page's text from listings and title edits, not an entire board`, async () => {
+    const job = { ...row, id: `intern-${status}`, contactUrl: jobPage };
+    const renamed = { ...job, position: "Firmware Intern" };
+    const seed = { [job.id]: {
+      source: jobPage, title: job.position, company: job.company, body: "PCB design", fetched: "2020-01-01",
+    } };
+    const missing = await scrape([job, row], async () => new Response(status === 404 ? "Not found" : null, { status }));
+    assert.deepEqual(missing.failed, new Set([row.id]));
+    const load = async () => missing;
+    assert.deepEqual(await descriptionBeforeRename(job, renamed, seed, load), { notes: null });
+    assert.deepEqual(await descriptionBeforeRename(job, renamed, {}, load), { notes: null });
+    const now = Date.parse("2026-01-01");
+    assert.equal((await readDescriptions([job], seed, load, now))[0].body, "");
+    const outage = async () => scrape([job], async () => new Response(null, { status: 503 }));
+    assert.equal((await readDescriptions([job], seed, outage, now + 90_000_000))[0].body, "");
+  });
+}
+
+test("a challenge or an outage is not a removal", async () => {
+  const job = { ...row, contactUrl: jobPage };
+  for (const status of [200, 404, 410, 503]) {
+    const headers = new Headers({ "content-type": "text/html" });
+    if (status !== 503) headers.set("cf-mitigated", "challenge");
+    const result = await scrape([job], async () => new Response("Unavailable", { status, headers }));
+    assert.ok(result.failed.has(job.id));
+  }
 });
 
 test("cached descriptions never supply a new job, a changed source or a confirmed delisting", async () => {
