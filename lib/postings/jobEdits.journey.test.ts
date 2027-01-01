@@ -211,6 +211,20 @@ test("a new company name is refused while the Y Combinator page cannot be read",
   assert.deepEqual(await stored(job.id), job);
 });
 
+test("a new company name never brings back text the Y Combinator page no longer has", async t => {
+  const job = await submit(intern);
+  seed[job.id] = { source: intern.contactUrl, title: intern.position, company: intern.company, body: internText, fetched: "2026-08-15T09:00:00.000Z" };
+  let up = true;
+  t.mock.method(globalThis, "fetch", async () => up
+    ? new Response(internPage.replaceAll("GTM Intern", "Growth Intern"), { headers: { "content-type": "text/html; charset=utf-8" } })
+    : new Response(null, { status: 503 }));
+  assert.deepEqual(await studentReads(job.id), [intern.position, null]);
+  up = false;
+  assert.equal((await edit(await stored(job.id), "", renamed)).status, 200);
+  assert.equal((await stored(job.id)).notes, null);
+  assert.deepEqual(await studentReads(job.id), [intern.position, null]);
+});
+
 test("a new company name leaves a board job following its board, and never brings text to another link", async t => {
   t.mock.method(globalThis, "fetch", async () => { throw Error("Nothing should be read"); });
   for (const [job, changes] of [[{}, { company: "Ramp Business" }], [intern, { ...renamed, contactUrl: "https://www.revyl.com/careers" }]]) {
