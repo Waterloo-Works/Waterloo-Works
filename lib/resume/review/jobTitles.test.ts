@@ -270,6 +270,26 @@ test("a marked title phrase keeps its date beside an achievement or a trailing n
   }
 });
 
+test("an intact pair beats an isolated bullet even when the bullet looks like a title", () => {
+  const earlier = "Analyst at Pine Labs | 2018 – 2020";
+  for (const bullet of ["• Employee of the Month", "• Lead the team to cut costs by 20%", "▪ Top Performer"]) {
+    for (const [title, company, first, second] of [
+      ["Intern", "Walnut Press", "Walnut Press", "Intern"], ["Intern", "Walnut Press", "Intern", "Walnut Press"],
+      ["Barista", "Northlake Transit", "Barista", "Northlake Transit"], ["Pilot", "Willow", "Pilot", "Willow"],
+      ["intern", "walnut press", "walnut press", "intern"], ["Line Cook", "Rose Labs", "Rose Labs", "Line Cook"],
+      ["Director of Operations", "Walnut Press", "Walnut Press", "● Director of Operations"],
+    ]) {
+      for (const rows of [["2022 – Present", first, second], [first, "2022 – Present", second]]) {
+        const review = check([earlier, bullet, ...rows], [
+          ["Analyst", "Pine Labs", "2018", "2020"], [title, company, "2022", "Present"],
+        ]);
+        assert.deepEqual(review.evidence.currentRole, [3, 4, 5]);
+        assert.deepEqual(review.workHistory[0].highlights, [{ text: bullet.slice(2), evidence: [2] }]);
+      }
+    }
+  }
+});
+
 test("an invalid employer cannot win the date of a complete job", () => {
   for (const line of ["• Maintained CI/CD pipelines", "CI/CD pipelines", "A".repeat(76), "staff@example.org"]) {
     check(["Analyst at Pine Labs | 2018 – 2020", line, "2022 – Present", "Developer", "Kite Works"], [

@@ -126,10 +126,10 @@ function jobParts(text: string, dated: boolean) {
 
 function looksLikeProse(name: string) {
   const words = name.split(" ");
-  const link = /^(?:of|the|and|in|to|for|de|&)$/i;
-  // A role can introduce a qualifier. A role later in the line must not hide the rest of an achievement.
+  const link = /^(?:of|and|in|to|for|de|&)$/i;
+  // An article can be part of a title but, unlike a linking word, can start an action's object.
   if (words.length > 1 && role.test(words[0]) && link.test(words[1])) return false;
-  return words.slice(1).some((word) => !/^\p{Lu}/u.test(word) && !link.test(word) && !role.test(word));
+  return words.slice(1).some((word) => !/^\p{Lu}/u.test(word) && !link.test(word) && !/^the$/i.test(word) && !role.test(word));
 }
 
 // A sentence can contain a date range, or wrap onto a line that looks exactly like a job.
@@ -160,8 +160,10 @@ function headerRow(line: Line, previous?: Line) {
     if (parts.length === 1 && /,\s*\n/.test(aroundDate) && (marker.test(text) || /\s\p{Ll}/u.test(first))) return;
   }
   if (parts.some((part) => !/\p{L}/u.test(part) || /[<>:!?]|https?\b/i.test(part))) return;
-  const fragment = !date && parts.length === 1 && marker.test(text) && looksLikeProse(first);
-  return { id, date, parts, directed, fragment };
+  const single = !date && parts.length === 1;
+  const bullet = single && marker.test(text);
+  const prose = single && (bullet || !companyEnding.test(first)) && looksLikeProse(first);
+  return { id, date, parts, directed, bullet, prose };
 }
 
 type Row = NonNullable<ReturnType<typeof headerRow>>;
@@ -217,8 +219,13 @@ function readJobs(original: Line[]) {
       if (!job) continue;
       const previous = best[j];
       const count = previous.count + 1;
-      // A sentence-like bullet can still be a name, but an intact pair sharing its date wins the tie.
-      const strength = block.some((part) => part.fragment) ? -1 : Number(job.reversed !== undefined);
+      // The same employer can support both readings. Prefer two intact names over a
+      // lone bullet, but keep a recognizable marked title ahead of a trailing note.
+      const intact = block.every((part) => !part.bullet && !part.prose);
+      const fragment = block.some((part) => part.bullet && part.prose);
+      const title = job.reversed ? job.second : job.first;
+      const known = job.directed || role.test(title) || (!title.includes(" ") && occupationEnding.test(title));
+      const strength = fragment ? -1 : Number(intact) + Number(known);
       const confidence = previous.confidence + strength;
       if (count > reading.count || (count === reading.count && confidence > reading.confidence)) {
         reading = { count, confidence, job, previous };
