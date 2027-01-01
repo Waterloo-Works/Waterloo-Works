@@ -51,7 +51,7 @@ export function decideArchive(input: ArchiveDecisionInput):
   if (!input.revision || input.revision !== input.currentRevision || Number.isNaN(Date.parse(input.revision))) {
     return { ok: false, error: "This listing changed. Reload it." };
   }
-  if (typeof input.confirmation !== "string" || input.confirmation !== input.position) {
+  if (!input.position || typeof input.confirmation !== "string" || input.confirmation !== input.position) {
     return { ok: false, error: "Confirm this role is closed." };
   }
   if (typeof input.evidence !== "string" || input.evidence.length < 12 || input.evidence.length > 2000) {

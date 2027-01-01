@@ -1,4 +1,4 @@
-import { couldHoldCredential, endsValue, looksGenerated, statesValue } from "./credentialWording.ts";
+import { couldHoldCredential, eligibleBefore, endsValue, looksGenerated, statesValue } from "./credentialWording.ts";
 
 // NFKC expands ½ and flattens raised digits. Mark the number boundaries first.
 export function normalizePosting(value: string) {
@@ -10,16 +10,16 @@ export function normalizePosting(value: string) {
 
 // A literal @ needs a domain, not just a word on each side. The written-out (at) and
 // [at] forms are already explicit; consume any spelled-out dot parts with the address.
-const writtenAt = /[[({] ?at ?[\])}]/i;
-const writtenDot = /[[({] ?dot ?[\])}]/i;
-const domain = String.raw`(?:\[[\da-f:.]+\]|[\p{L}\p{N}_-]+(?:\.[\p{L}\p{N}]| \. | ?${writtenDot.source}| dot ))`;
+const writtenAt = /[[({] ?(?:at|@) ?[\])}]/i;
+const writtenDot = /[[({] ?(?:dot|\.) ?[\])}]/i;
+const domain = String.raw`(?:\[[\da-f:.]+\]|[\p{L}\p{N}_-]+(?: ?\.[\p{L}\p{N}]| \. | ?${writtenDot.source}| dot ))`;
 const address = new RegExp(String.raw`<?[^\s<>@]{1,120} ?(?:@ ?(?=${domain})|${writtenAt.source} ?)` +
-  String.raw`[^\s<>@,;]+(?: ?(?:${writtenDot.source} ?|dot |\. +)[^\s<>@,;]+)*>?`, "giu");
+  String.raw`[^\s<>@,;]+(?: ?(?:${writtenDot.source} ?|dot |\. *)[^\s<>@,;]+)*>?`, "giu");
 export function withoutAddresses(text: string) {
   text = text.replace(/&commat;|&#(?:0*64|x0*40);/gi, "@");
   if (!text.includes("@") && !writtenAt.test(text)) return text;
-  // Title case in "Engineer @ Green Dot Corporation" isn't a spelled-out address.
-  return text.replace(address, match => / @ \p{Lu}[\p{L}-]* Dot \p{Lu}/u.test(match) ? match : "");
+  // A spaced @ can introduce a company, including a domain like Scale.ai.
+  return text.replace(address, match => / @ \p{Lu}/u.test(match) ? match : "");
 }
 
 // An explicit label or domestic dialing prefix takes priority over a possible pay
@@ -34,7 +34,8 @@ const range = `${amount.source} *- *${amount.source}`;
 const northAmerican = /(?:\+?1[ .-]?)?(?:\(\d{3}\)|\d{3})(?: *[.-] *| ?)\d{3}(?: *[.-] *| ?)\d{4}/;
 const international = /\+\d(?:[ ()-]{0,3}\d|\.\d){8,14}/;
 const grouped = /\d{1,4}(?:[ .-]\d{2,4}){2,5}/;
-const slashed = /\+?\(?\d{1,5}\)? *\/ *\d(?:[ ()./-]{0,3}\d){4,13}/;
+// Only a dialing prefix can join across a slash. A date or course list cannot.
+const slashed = /(?:\+\d{1,5}(?: \(?\d{1,5}\)?)?|\(?0\d{2,4}\)?) *\/ *\d(?:[ ().-]{0,3}\d){4,13}/;
 const phones = [slashed, northAmerican, international, grouped].map(pattern => pattern.source).join("|");
 const number = new RegExp(String.raw`(?<!\d)(?:${labeled.source}|${domestic.source}|(${date.source}|${range})|(${phones}))` +
   String.raw`(?: *(?:ext\.?|x) *\d+)?(?!\d)`, "gi");
@@ -50,18 +51,24 @@ export function withoutPhones(text: string, hide = (_phone: string) => "") {
 const token = /(?:ww_submit_|sb_secret_|sk-[\w-]{15}|gh[pousr]_\w{10}|eyJ[\w-]{12}\.|[a-z0-9_-]{60})[^ ,;]*/gi;
 const longName = /authorization|password|passwd|bearer|passcode|client[_ -]?secret|api[_ -]?(?:key|secret|token)|(?:access|refresh|auth|session)[_ -]?token/;
 // A bare "token" or "pin" also names ordinary things. Require an assignment or a code.
-const shortName = /(?:token|pin|(?:secret|access)[_ -]?key)(?=(?:s|\d+)?(?:\*\*|["'])? *(?:[:=]|is\b|\d|(?:for|to) [^.!?;]{1,120}[:=]))/;
-const label = new RegExp(String.raw`(?:\*\*|["'])?\b(${longName.source}|${shortName.source})(?:s|\d+)?\b(?:\*\*|["'])?`, "i");
+const suffix = String.raw`(?:s|\d+)?(?:_\w+)?\b(?:\*\*|["'])?`;
+const shortName = String.raw`(?:token|pin|(?:secret|access)[_ -]?key)(?=${suffix} *(?:[:=]|(?:is +)?\d{4,}|(?:for|to) [^.!?;]{1,120}[:=]))`;
+const label = new RegExp(String.raw`(?:\*\*|["'])?\b(${longName.source}|${shortName})${suffix}`, "i");
 const names = new RegExp(label.source, "gi");
 
 // The value may be on the next nonblank line, including after a longer label or an HTML line break.
 export function isCredentialLabel(line: string) {
   if (!/(?:[:=]|\bis)(?:\*\*)?$/i.test(line)) return false;
   const found = label.exec(line);
-  return !!found && !/[.!?]\s/.test(line.slice(found.index));
+  if (!found || /[.!?]\s/.test(line.slice(found.index))) return false;
+  if (/^authorization$/i.test(found[1])) {
+    const before = line.slice(0, found.index);
+    if (eligibleBefore.test(before) || (before && !/^ *[:=]/.test(line.slice(found.index + found[0].length)))) return false;
+  }
+  return true;
 }
 
-// Do not scan past another opening quote: every unclosed quote would reread the rest of the line.
+// Curly quotes stop at the next opener. Breaking on an ambiguous ending below bounds the scan for unclosed values.
 const assignedValue = /( *[:=] *(?:\*\* *)?| +is +| +)((?:bearer|basic|token) +)?("[^"]*"|'[^']*'|“[^“”]*”|‘[^‘’]*’|[^ ,;]+)/;
 const credential = new RegExp(label.source + assignedValue.source, "gi");
 
@@ -90,14 +97,31 @@ function isValue(name: string, separator: string, scheme: string | undefined, va
 // A title is not prose. Do not judge its words against a vocabulary. Longer labels and reversed
 // assignments ("maple is the password") need a handover mark or a value with a distinctive shape.
 const mark = /[:=]|\bis\b/i;
+function titleWords(text: string) {
+  return text.replace(/\S+/g, (word, at) => {
+    if (looksGenerated(word)) return "";
+    if (code.test(word) && !/\breq $/i.test(text.slice(Math.max(0, at - 4), at))) return "";
+    return word;
+  });
+}
+
+function titleLead(text: string) {
+  const handover = mark.exec(text);
+  if (!handover) return titleWords(text);
+  const lead = text.slice(0, handover.index);
+  if (/^is$/i.test(handover[0])) return titleWords(lead.slice(0, lead.trimEnd().lastIndexOf(" ") + 1));
+  // A colon immediately before the name has no value between them.
+  return titleWords(text.slice(handover.index + 1).trim() ? lead + " " : text);
+}
+
 function titleRemainder(text: string) {
   const found = label.exec(text);
   if (!found) return text;
-  if (looksGenerated(text) || code.test(text)) return "";
-  if (mark.test(text.slice(0, found.index))) return "";
-  const after = text.slice(found.index + found[0].length);
+  const before = text.slice(0, found.index), after = text.slice(found.index + found[0].length);
   if (/^authorization$/i.test(found[1]) && /^ and\/or [\p{L} -]+ is required\.?$/iu.test(after)) return text;
-  return mark.test(after) ? text.slice(0, found.index) : text;
+  const handover = mark.exec(after);
+  const end = handover ? after.slice(0, handover.index) : after;
+  return titleLead(before) + found[0] + titleWords(end);
 }
 
 function cutCredentials(text: string, title: boolean) {
@@ -107,12 +131,13 @@ function cutCredentials(text: string, title: boolean) {
     const before = text.slice(Math.max(0, at - 20), at);
     if (!isValue(name, separator, scheme, value, before, title)) continue;
     const lead = text.slice(done, at);
-    if (code.test(lead) || looksGenerated(lead) || (title && mark.test(lead))) return "";
-    kept += lead;
+    if (!title && (code.test(lead) || looksGenerated(lead))) return "";
+    kept += title ? titleLead(lead) : lead;
+    const after = text.slice(at + match.length);
+    // A later mark can introduce a second value without repeating the name. Check once, at the first cut.
+    const anotherValue = title && !done && mark.test(after);
     done = at + match.length;
-    // Only inspect a bounded tail. A long or ambiguous value takes the rest of a title with it.
-    const after = text.slice(done, done + 200);
-    if (text.length - done > 200 || (title && mark.test(after)) || !endsValue(value, after, before)) {
+    if (anotherValue || !endsValue(value, after, before)) {
       if (!title) return "";
       done = text.length;
       break;
@@ -124,7 +149,7 @@ function cutCredentials(text: string, title: boolean) {
 
 export const withoutCredentials = (text: string) => cutCredentials(text, true);
 
-// Only descriptions and non-title Markdown fields also drop lines with ambiguous wording.
+// Titles and company names skip this stricter check on the words around a credential.
 export function hideCredentials(text: string) {
   const rest = cutCredentials(text, false);
   return couldHoldCredential(rest, names) ? "" : rest;

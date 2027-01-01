@@ -3,6 +3,7 @@
 import { unconfirmed } from "@/lib/jobs/unconfirmed";
 import { prisma } from "@/utils/prisma";
 import { createClient } from "@/utils/supabase/server";
+import { publicTitle } from "@/lib/postings/parse";
 import { archiveUpdate, decideArchive } from "@/lib/jobs/archive";
 import { revalidateArchived } from "@/lib/jobs/revalidateArchived";
 
@@ -20,7 +21,7 @@ export async function archiveJob(jobId: string, revision: string, evidence: unkn
     signedIn,
     isAdmin: admin?.isAdmin === true,
     status: job?.status ?? "",
-    position: job?.position ?? "",
+    position: job ? publicTitle(job.position) : "",
     revision,
     currentRevision: job?.updatedAt.toISOString() ?? "",
     evidence,

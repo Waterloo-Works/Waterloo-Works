@@ -24,7 +24,7 @@ const reference = String.raw`(?<=\b(?:(?:requisition|req|reference|ref)(?: (?:id
 // A date or pay range right after a whole number is not part of it.
 const dateOrPay = String.raw` +\(?(?:${day}|${range})`;
 const upTo = (digits: string, most: string) => `(?:${digits}{9,${most}}?(?=${dateOrPay})|${digits}{9,${most}})`;
-const spaced = String.raw`(?:[ ()/-]{0,3}\d|\.\d)`;
+const spaced = String.raw`(?:[ ()-]{0,3}\d|\.\d)`;
 const labeled = String.raw`(?<=\b(?:call|tel|telephone|phone|mobile|cell|fax|text|whatsapp)[:. ]{1,3})\(?\d${upTo(spaced, "14")}`;
 const gap = "(?: *[.-] *| ?)";
 const northAmerican = String.raw`(?:\+?1[ .-]?)?(?:\(\d{3}\)|\d{3})${gap}(?:\(\d{3}\)|\d{3})${gap}(?:\d{4}|\((?!${year})\d{4}\))(?![.-]\d| \d{2})`;
@@ -32,25 +32,24 @@ const northAmerican = String.raw`(?:\+?1[ .-]?)?(?:\(\d{3}\)|\d{3})${gap}(?:\(\d
 const beforePhone = String.raw`(?:${year}|${amount}(?<=0))(?=(?:\. | ?\(| (?=\())${northAmerican}(?!\d))`;
 const international = String.raw`\+\(?\d${spaced}{8,14}`;
 // "Team 12 2026-05-04" is a count and a date. No count starts with a zero or a plus.
-const loose = String.raw`[ ().+/-]*\d`;
+const loose = String.raw`[ ().+-]*\d`;
 // "98765 43210 - 60000" is a phone and an amount, not a number and a pay range.
-const beforeDash = String.raw`(?!${year} )\(?\d(?:[ ()./]{0,3}\d){9,13} *-(?:${loose})+`;
+const beforeDash = String.raw`(?!${year} )\(?\d(?:[ ().]{0,3}\d){9,13} *-(?:${loose})+`;
 const unlabeled = String.raw`(?:${beforeDash}|(?=\(?0|\+)\+?\(?\d${upTo(`(?:${loose})`, "")}|\(?\d(?:(?!${dateOrPay})${loose}){9,})`;
 const number = new RegExp(String.raw`(?<!\d)(?:${labeled}|${northAmerican}|${international}|(${day}|${years}|${separate}|${beforePhone}|${large}|${reference})|(${range})|${unlabeled})` +
   String.raw`(?:(?<=\([\d .-]{1,20})\))?(?: *(?:ext\.?|x) *\d+)?(?!\d)`, "gi");
 
-// A pay word must introduce the amount, not a question about pay or a way to get in touch.
-const paid = /(?:\b(?:pay(?: line)?|salary|compensation|wages?|base|rate|range|stipend)\b(?: for (?:[^\n.;:?\d]+ is|[\w-]+ [\w-]+)| is| of| starts at| up to)? *[:=]?|\b(?:cad|usd|eur|gbp)|[$€£]) *$/i;
-const payUnit = /^ *(?:cad|usd|eur|gbp|annually|yearly|hourly|(?:per |an? |\/ ?)(?:year|yr|hour|hr))\b(?! (?:away|before|after)\b)/i;
+const paid = /(?:\b(?:pay|salary|compensation|wages?|base|rate|range|stipend|cad|usd|eur|gbp)\b|[$€£])[^\n.;\d]*$/i;
+const payUnit = /^ *(?:cad|usd|eur|gbp|annually|yearly|hourly|(?:per |an? |\/ ?)(?:year|yr|hour|hr|annum))\b(?! (?:away|before|after)\b)/i;
+const contact = /\b(?:reach|contact|message|text|ask|answer|questions?|call|phone)\b[^\n.;\d]*$/i;
 
 // "43210-98765" is written like a pay range and like a phone number. The words beside it or round figures decide.
 function readsAsAmounts(found: string, text: string, at: number) {
   const before = text.slice(Math.max(0, at - 60), at), after = text.slice(at + found.length, at + found.length + 40);
   const sides = found.split("-"), [low, high] = sides.map(side => side.replace(/ /g, ""));
   if (Number(low) > Number(high)) return false;
-  const round = [low, high].every(side => /00$|\.\d/.test(side));
-  if (/^\d{5} *- *\d{5}$/.test(found) && (before.trim() || after.trim())) return paid.test(before) || payUnit.test(after);
-  if (round) return true;
+  if (/^\d{5} *- *\d{5}$/.test(found) && contact.test(before)) return false;
+  if ([low, high].every(side => /00$|\.\d/.test(side))) return true;
   // "12 030-12345678" groups only one side, so it is a count and a phone.
   const grouped = sides.filter(side => /\d \d{3}/.test(side)).length;
   return grouped === 2 || (!grouped && (paid.test(before) || payUnit.test(after)));

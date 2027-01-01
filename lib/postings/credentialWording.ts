@@ -1,4 +1,4 @@
-// Decides whether a line of a job's notes that names a credential can stay public. Titles are not judged here. A password
+// Titles and companies share the shape and ending checks below, not the vocabulary test. A password
 // can be any word, so the line stays only when nothing around the name introduces a value and every word before and after
 // it is on one short list of words job posts use. Hiding a sentence costs less than showing a password. Besides that list:
 // - A number that counts a listed thing may stay, as in "every 90 days".
@@ -35,7 +35,7 @@ const handsBack = /[=→⇒>"“‘«(]| [-–—]+ /;
 // "Maple is the password" and "use maple as the password" give the value first.
 const givenBefore = /\b(?:is|(?<!\b(?:such|well) )as|use|enter|type)(?: [\w'’-]+){0,3} $/i;
 
-const eligibleBefore = /\b(?:work|employment|legal|government) $/i;
+export const eligibleBefore = /\b(?:work|employment|legal|government) $/i;
 const eligibleNext = /^ to (?:work|live|be employed)\b/i;
 // How much text around a name is read for that name alone.
 const near = 200;
@@ -86,10 +86,13 @@ export function couldHoldCredential(line: string, names: RegExp) {
 const roleNext = new RegExp(`^ (?:${roles.join("|")})$`, "i");
 export const sentence = /^["“(]?\p{Lu}[\p{L}'’-]* +\p{Ll}[^.!?]*[.!?]$/u;
 
-// A capital or a role may be another word of the value. Keep a complete sentence after
+// A capital or a role may be another word of the value. Keep complete sentences after
 // a punctuated value, or when the assignment itself sits between two sentences.
 export function endsValue(value: string, after: string, before: string) {
   if (!after || roleNext.test(after)) return true;
-  return (/[.!?;"'”’]$/.test(value) || /^[.!?;]/.test(after) || /[.!?] $/.test(before)) &&
-    sentence.test(after.replace(/^[.!?;]? +/, ""));
+  // Check only the edges after a closed value. Rescanning the whole paragraph per cut is quadratic.
+  if (/[.!?;"'”’]$/.test(value) || /^[.!?;]/.test(after)) {
+    return /^[.!?;]? +["“(]?\p{Lu}[\p{L}'’-]*(?: +\p{Ll}|[.!?])/u.test(after) && /[.!?]$/.test(after);
+  }
+  return after.length <= near && /[.!?] $/.test(before) && sentence.test(after.trimStart());
 }
