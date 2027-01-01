@@ -128,7 +128,8 @@ function jobsAt(
     // Beside other words a date might be prose. For a qualifier that could be a title,
     // check both lines of a stacked header before using the qualifier itself.
     const qualified = titleInQualifier(line);
-    let reach = offsets === around || !jobParts(line).length ? offsets : [0];
+    const names = jobParts(line);
+    let reach = offsets === around || !names.length ? offsets : [0];
     if (qualified) reach = offsets === above ? above : [...around, 2];
     // Keep gaps left by labels. Don't reach across another date, past a bullet into its continuation,
     // or back to the line just below a date we set aside.
@@ -144,7 +145,14 @@ function jobsAt(
       .filter((l) => l !== undefined)
       .filter((l) => l.id > last && (l === line || !span.test(l.text)))
       .filter((l) => !reserveNextTitle || !qualified || l.id <= line.id || !role.test(l.text));
-    const candidates = candidatesOf(nearby);
+    const candidates = candidatesOf(nearby).filter(({ id, parts }) => {
+      if (!qualified || id === line.id) return true;
+      // A separate title can complete a named employer, but another title and employer cannot replace it.
+      if (names.length && parts.length > 1 && !parts.includes(names[0])) return false;
+      // A bullet ending in an article can wrap onto a role, even one written like a job title.
+      const prior = id > last + 1 ? entries.get(id - 1)?.text : undefined;
+      return !/^[▪●]/.test(parts[0]) && !/^[-•*▪●].*\b(?:an?|the)$/i.test(prior ?? "");
+    });
     if (qualified && !candidates.some((c) => c.parts.some((part) => role.test(part)))) {
       candidates.unshift({ id: line.id, parts: jobParts(line, true) });
     }

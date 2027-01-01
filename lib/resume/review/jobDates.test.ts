@@ -179,6 +179,28 @@ test("a Co-op qualifier yields to a separate job title and cites the full header
   assert.deepEqual(adjacent.evidence.currentRole, [1, 2]);
 });
 
+test("a highlight that names a role cannot replace the next Co-op header", () => {
+  const first = "Developer at Walnut Press | Jun 2024 – Present";
+  const current = ["Developer", "Walnut Press", "Jun 2024", "Present"];
+  for (const dates of [["Sep 2022 – May 2024"], ["Sep 2022 –", "May 2024"], ["Sep 2022", "– May 2024"]]) {
+    const next = `Kite Works | ${dates.join("\n")} | Co-op`;
+    for (const [mark, start, end] of [
+      ["•", "Coordinated the rollout with the", "lead designer at Bay Studio"],
+      ["-", "Coordinated the rollout with", "Lead Designer at Bay Studio"],
+      ["▪", "Worked with a", "lead designer"],
+    ]) {
+      const review = read(first, `${mark} ${start}`, end, next);
+      assert.deepEqual(jobs(review), [current, ["Co-op", ...developer.slice(1)]]);
+      assert.deepEqual(review.workHistory[0].highlights, [{ text: `${start} ${end}`, evidence: [2, 3] }]);
+      assert.deepEqual(review.workHistory[1].evidence, dates.length === 1 ? [4] : [4, 5]);
+    }
+    const marked = read(first, "● Worked with the lead designer", next);
+    assert.deepEqual(jobs(marked), [current, ["Co-op", ...developer.slice(1)]]);
+    const separate = read(first, "• Worked with the lead designer", "Software Developer", next);
+    assert.deepEqual(jobs(separate), [current, developer]);
+  }
+});
+
 test("a work mode without a separator preserves both wrapped and repeated marked dates", () => {
   for (const mode of ["Remote", "hybrid", "on site", "On-site", "onsite"]) {
     const next = read(`${header} –`, "Jun 2024", `– Present ${mode}`, "Designer at Fern Labs");
