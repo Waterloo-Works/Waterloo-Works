@@ -160,10 +160,8 @@ const titles = [
   "Password Security Engineer, Toronto", "Product Manager, Password Reset – Toronto", "Authorization – Platform Engineer",
   "Software Developer Intern - Authorization (Winter 2027)", "Software Engineer Intern, Authorization - Summer 2026",
   "Software Engineer, Authorization – New Grad 2026", "Authorization Engineer II", "Authorization Engineer 2", "Sr. Authorization Engineer (L5)",
-  "Software Engineer - Authorization & Identity", "Software Engineer, Authorization & Identity (Fall 2026)", "UX Writer, Password Manager",
-  "Growth Marketer, API Key Platform", "Cryptography Fellow, Password Security", "Summer Student, Password Security",
-  "Help Desk Agent (Password Resets)", "Tester, Password Reset", "QA Tester, API Key Management",
-  "Summer Student, Authorization (Winter 2027)", "Password Manager QA Engineer", "Senior Software Engineer, Password Manager Backend",
+  "Software Engineer - Authorization & Identity", "Software Engineer, Authorization & Identity (Fall 2026)", "Password Manager QA Engineer",
+  "Senior Software Engineer, Password Manager Backend",
 ];
 
 // Each title, then the word in it that could be a value.
@@ -175,6 +173,7 @@ const secretTitles = [
   ["Maple Student Password Reset", "Maple"], ["Student Password – Maple", "Maple"], ["Summer Student, Password Maple", "Maple"],
   ["Summer Student, Password Reset – Maple", "Maple"], ["Tester, Maple, Password Reset", "Maple"],
   ["Maple – Student, Password Reset", "Maple"], ["Summer Student, Authorization (Maple 2027)", "Maple"],
+  ["Maple Summer Student, Password Security", "Maple"], ["Orchid Writer, API Key Management", "Orchid"],
   ["Password Backend", "Backend"], ["Password Manager QA", "QA"], ["Password Manager QA Maple Engineer", "Maple"],
 ];
 

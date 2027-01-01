@@ -45,10 +45,6 @@ const teamBefore = new RegExp(`\\b${team}(?:,| and| &)* $`, "i");
 const teamAfter = new RegExp(`^ (?:and|&) ${team}\\b`, "i");
 const termOrLevel = new RegExp(`(?:^ ?|(?<=\\b(?:${roles.join("|")}) ))(?:(?:new grad|winter|spring|summer|fall|autumn)(?: 20[23]\\d)?|` +
   `20[23]\\d|i{1,3}|iv|v|l?[1-9])\\)?$`, "i");
-// "UX Writer, Password Manager" is one phrase for the job, then only a feature. Anything more could be a value.
-const jobBefore = /^(?:[\p{L}'’-]+ )*(?:agent|fellow|marketer|student|tester|writer)(?:, | \(| [-–—]+ )$/iu;
-const isFeature = (own: string) => /\p{L}/u.test(own) &&
-  own.toLowerCase().split(/[\s)&]+/).filter(Boolean).every(word => nouns.includes(word) || nouns.includes(word.replace(/s$/, "")));
 // How much text around a name is read for that name alone.
 const near = 200;
 
@@ -83,13 +79,13 @@ function hasUnknownWord(text: string) {
 
 // In a title, "Password Security Engineer, Toronto", a place or team may follow the role.
 function titleHolds(before: string, rest: string, authorization: boolean) {
-  const parts = rest.split(/, ?| ?\(| [-–—]+ /), role = roleWord.test(before + parts[0]), job = jobBefore.test(before);
-  const [own, ...tail] = authorization && (role || job) ? parts.map(part => part.replace(teamAfter, "").replace(termOrLevel, "")) : parts;
+  const parts = rest.split(/, ?| ?\(| [-–—]+ /), role = roleWord.test(before + parts[0]);
+  const [own, ...tail] = authorization && role ? parts.map(part => part.replace(teamAfter, "").replace(termOrLevel, "")) : parts;
   const place = tail.join(" ");
   // "Password Manager QA Engineer" and "Engineer, Password Manager Backend" name a part of the work.
   if (hasUnknownWord(role ? own.replace(/\b(?:backend|qa)\b/gi, "") : own) || (place && !own.trim() && !authorization)) return true;
   if (role || (authorization && teamBefore.test(before))) return !/^[\p{L}\s.)'’-]*$/u.test(place);
-  return hasUnknownWord(place) || (!(job && (authorization || isFeature(own))) && hasUnknownWord(before));
+  return hasUnknownWord(`${before} ${place}`);
 }
 
 // `line` is the whole line, with any recognized value already cut out of it.
