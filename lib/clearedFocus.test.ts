@@ -26,8 +26,10 @@ class Box extends PageNode {
   drop() { if (this.contains(page.activeElement)) page.activeElement = page.body; }
   focus() { page.activeElement = this; heard = this.textContent; told = this.described; }
   scrollIntoView() { inView = this.textContent; }
+  /** Its words as Chrome puts them in a name or a description on a page the server drew: without a piece that is only a space. */
+  get given() { return this.all.map(box => box.words).filter(words => words.trim()).join(""); }
   /** The lines a screen reader reads together with this one, as it can skip a line that changes while the focus moves. */
-  get described() { return this.attributes["aria-describedby"]?.split(" ").map(id => page.body!.all.find(box => box.attributes.id === id)?.textContent); }
+  get described() { return this.attributes["aria-describedby"]?.split(" ").map(id => page.body!.all.find(box => box.attributes.id === id)?.given); }
   get isConnected(): boolean { return page.body!.contains(this); }
   get all(): Box[] { return [this, ...this.children.flatMap(child => child.all)]; }
   querySelector(tag: string) { return this.all.find(box => box.tagName === tag) ?? null; }
@@ -185,6 +187,11 @@ test("clearing Jobs moves to its results, or to the heading when it has none, an
       assert.equal(adrift, 0, "the focus is never on nothing in between");
     });
   }
+
+  await t.test("a way out of an empty list is named with its count", async t => {
+    const { button } = await open(t, "/job-search?q=kite&loc=toronto&focus=all", search);
+    assert.equal(button("Without the location").given, "Without the location: 1 role");
+  });
 
   const shortlist = `Showing jobs in the shortlist, ${two}`, all = `Showing all jobs, ${two}`;
   for (const [path, first, said] of [

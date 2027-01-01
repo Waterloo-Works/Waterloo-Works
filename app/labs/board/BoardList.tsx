@@ -8,6 +8,7 @@ import { Button, SearchField, Select } from "glisse";
 import { MapPin } from "lucide-react";
 import BookmarkButton from "@/components/BookmarkButton";
 import FaviconImage from "@/components/FaviconImage";
+import { counted } from "@/lib/counted";
 import { formatEmploymentType } from "@/lib/formatEmploymentType";
 import { listName } from "@/lib/search/listName";
 import { normalizeText } from "@/lib/search/normalize";
@@ -77,7 +78,7 @@ export function BoardList({ jobs, saved }: { jobs: Job[]; saved: Set<string> }) 
       <div className="flex min-h-14 items-center justify-between gap-3 text-sm">
         <p id="job-totals" className="font-medium tabular-nums" aria-live="polite" aria-atomic="true">
           {cleared && <span className="sr-only">{listName("openings", { words: filters.q, filters: !!(filters.city || filters.type) })}, </span>}
-          {(filtered || results.length > 0) && <>{results.length} {results.length === 1 ? "opening" : "openings"}</>}
+          {(filtered || results.length > 0) && counted(results.length, "opening", "openings")}
         </p>
         {filtered && <button className="min-h-11 underline underline-offset-4" onClick={clear}>Clear filters</button>}
       </div>

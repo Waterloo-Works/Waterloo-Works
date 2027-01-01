@@ -7,6 +7,7 @@ import {
   DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { CampusGoose } from "@/components/CampusGoose";
+import { counted } from "@/lib/counted";
 import { type Changes, type filtersFrom, type optionCounts, type locationOptions } from "@/lib/search/directory";
 import { roles, type Role } from "@/lib/search/rolePresets";
 
@@ -99,7 +100,7 @@ export function SearchHeader({ options, resultCount, companyCount, tab, filters,
         <div className="flex items-center text-xs text-muted-foreground sm:text-sm">
           <span id="job-totals" role="status" aria-atomic="true" className="tabular-nums">
             {listed && <span className="sr-only">{listed}, </span>}
-            {resultCount} {resultCount === 1 ? "role" : "roles"} · {companyCount} {companyCount === 1 ? "company" : "companies"}
+            {counted(resultCount, "role", "roles")} · {counted(companyCount, "company", "companies")}
           </span>
         </div>
         {tab === "saved" && <button className="text-sm underline" onClick={() => onChange({ tab: "" })}>All jobs</button>}

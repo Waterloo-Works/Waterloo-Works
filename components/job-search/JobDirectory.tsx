@@ -4,6 +4,7 @@ import { useEffect, useId, useState, type RefObject } from "react";
 import { ChevronRight } from "lucide-react";
 import FaviconImage from "@/components/FaviconImage";
 import BookmarkButton from "@/components/BookmarkButton";
+import { counted } from "@/lib/counted";
 import { formatEmploymentType } from "@/lib/formatEmploymentType";
 import { payText } from "@/lib/postings/pay";
 import { markMatches, type Changes, type removals } from "@/lib/search/directory";
@@ -78,7 +79,7 @@ export function JobDirectory({ list, folders, selectedId, bookmarkedIds, onSelec
       {!!empty?.removals.length && <ul className="mt-3 space-y-1 text-sm">
         {empty.removals.map(({ facet, count }) => <li key={facet}>
           <button onClick={() => onChange(removalChange[facet])} className="min-h-11 underline underline-offset-4">
-            Without {removalLabel[facet]}: {count} {count === 1 ? "role" : "roles"}
+            Without {removalLabel[facet]}: {counted(count, "role", "roles")}
           </button></li>)}
       </ul>}
       <div className="flex flex-wrap justify-center gap-x-4">
