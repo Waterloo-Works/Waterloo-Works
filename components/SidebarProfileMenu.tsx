@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { signOut } from "@/app/actions/auth";
+import { accountLabel } from "@/lib/accountLabel";
 import { logOut } from "@/lib/auth/logOut";
 
 interface SidebarProfileMenuProps {
@@ -19,6 +20,7 @@ export function SidebarProfileMenu({ user, isAdmin }: SidebarProfileMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [loggingOut, startLogOut] = useTransition();
   const menuRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
 
   // The sidebar's glass panel is the containing block for fixed children, so a full-screen
   // backdrop inside it only covers the sidebar; listening on the document closes the menu
@@ -31,7 +33,11 @@ export function SidebarProfileMenu({ user, isAdmin }: SidebarProfileMenuProps) {
       if (!menuRef.current?.contains(event.target as Node)) setIsOpen(false);
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setIsOpen(false);
+      if (event.key === "Escape") {
+        // On a phone the sidebar closes on this key too, and may already have moved the focus to its own opener.
+        if (menuRef.current?.contains(document.activeElement)) buttonRef.current?.focus();
+        setIsOpen(false);
+      }
       // Tab from the page's last stop moves focus into the browser itself, which sends the document
       // no focusin, so look where focus went once the native move is done. With Ctrl, Alt or Cmd,
       // Tab switches browser tabs or windows instead of moving through the page.
@@ -51,14 +57,7 @@ export function SidebarProfileMenu({ user, isAdmin }: SidebarProfileMenuProps) {
     };
   }, [isOpen]);
 
-  const initials = (() => {
-    if (user?.user_metadata?.full_name) {
-      const parts = String(user.user_metadata.full_name).trim().split(/\s+/);
-      if (parts.length >= 2) return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-      return parts[0][0].toUpperCase();
-    }
-    return (user?.email?.[0] || "U").toUpperCase();
-  })();
+  const { name, initials } = accountLabel(user);
 
   const handleLogOut = () => {
     startLogOut(() => logOut(signOut));
@@ -80,6 +79,7 @@ export function SidebarProfileMenu({ user, isAdmin }: SidebarProfileMenuProps) {
   return (
     <div ref={menuRef} className="p-3 relative">
       <button
+        ref={buttonRef}
         onClick={() => setIsOpen(!isOpen)}
         className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-sm transition-colors hover:bg-sidebar-accent"
         aria-label="User menu"
@@ -91,7 +91,7 @@ export function SidebarProfileMenu({ user, isAdmin }: SidebarProfileMenuProps) {
         </div>
         <div className="flex-1 text-left overflow-hidden">
           <p className="truncate text-sm font-medium text-sidebar-foreground">
-            {user.user_metadata?.full_name || user.email}
+            {name}
           </p>
           <p className="truncate text-xs text-sidebar-foreground/60">{user.email}</p>
         </div>

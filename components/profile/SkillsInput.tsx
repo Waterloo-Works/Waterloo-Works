@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, KeyboardEvent } from "react";
 import { addEntry } from "@/lib/profile/editor";
 
 interface SkillsInputProps {
@@ -23,7 +23,18 @@ export function SkillsInput({
 	error,
 }: SkillsInputProps) {
 	const [inputValue, setInputValue] = useState("");
+	const [said, setSaid] = useState("");
 	const inputId = useId();
+	const input = useRef<HTMLInputElement>(null);
+	const chips = useRef<HTMLDivElement>(null);
+	// The chip to focus once a press here has redrawn the list. A list changed from elsewhere moves nothing.
+	const nextChip = useRef<number | null>(null);
+
+	useEffect(() => {
+		if (nextChip.current === null) return;
+		(chips.current?.querySelectorAll("button")[nextChip.current] ?? input.current)?.focus();
+		nextChip.current = null;
+	}, [skills]);
 
 	const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
 		if (e.key === "Enter") {
@@ -33,11 +44,21 @@ export function SkillsInput({
 	};
 
 	const addSkill = () => {
-		if (!maxSkills || skills.length < maxSkills) onChange(addEntry(skills, inputValue));
+		if (!maxSkills || skills.length < maxSkills) {
+			const added = addEntry(skills, inputValue);
+			onChange(added);
+			const value = inputValue.trim();
+			if (value) setSaid(value + (added === skills ? " is already added" : " added"));
+			// The last chip allowed closes the box, so that chip takes the focus instead.
+			if (added.length === maxSkills) nextChip.current = skills.length;
+			else input.current?.focus();
+		}
 		setInputValue("");
 	};
 
 	const removeSkill = (skillToRemove: string) => {
+		nextChip.current = skills.indexOf(skillToRemove);
+		setSaid(`${skillToRemove} removed`);
 		onChange(skills.filter((s) => s !== skillToRemove));
 	};
 
@@ -56,7 +77,7 @@ export function SkillsInput({
 
 			{/* Skills Display */}
 			{skills.length > 0 && (
-				<div className="flex flex-wrap gap-2 rounded-lg border border-border bg-background p-3">
+				<div ref={chips} className="flex flex-wrap gap-2 rounded-lg border border-border bg-background p-3">
 					{skills.map((skill) => (
 						<span
 							key={skill}
@@ -91,12 +112,17 @@ export function SkillsInput({
 			{/* Input Field */}
 			<div className="flex gap-2">
 				<input
+					ref={input}
 					id={inputId}
 					type="text"
 					name={name}
 					maxLength={maxLength}
 					value={inputValue}
-					onChange={(e) => setInputValue(e.target.value)}
+					onChange={(e) => {
+						setInputValue(e.target.value);
+						// The same words are only read out again if they have left the page.
+						setSaid("");
+					}}
 					onKeyDown={handleKeyDown}
 					disabled={maxSkills ? skills.length >= maxSkills : false}
 					aria-invalid={error ? true : undefined}
@@ -114,6 +140,7 @@ export function SkillsInput({
 					Add
 				</button>
 			</div>
+			<p role="status" className="sr-only">{said}</p>
 			{error && <p id={`${inputId}-error`} className="mt-1.5 break-words text-sm text-red-700 dark:text-red-300">{error}</p>}
 		</div>
 	);

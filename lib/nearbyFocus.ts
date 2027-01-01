@@ -14,3 +14,9 @@ export function restoreLostFocus<T extends { isConnected: boolean }>(
   const target = targets.find(item => item.isConnected);
   if (target) focus(target);
 }
+
+/** Moves focus to what `area` now asks for, unless the person has gone on to another part of the page. */
+export function focusStep(area: HTMLElement, target: HTMLElement, options?: FocusOptions) {
+  const active = document.activeElement;
+  if (active === document.body || area.contains(active)) target.focus(options);
+}
