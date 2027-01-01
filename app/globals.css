@@ -408,49 +408,6 @@ html [data-sonner-toaster][data-theme="dark"] {
     animation: ww-shimmer var(--shimmer-duration, 8s) linear infinite !important;
   }
 
-  /* Pendulum shimmer: pivots from the top so the top moves less than the bottom */
-  @keyframes ww-pendulum {
-    from {
-      transform: scaleY(var(--pendulum-scaleY, 1)) rotate(var(--pendulum-from, -16deg)) translateX(-30vw);
-    }
-    to {
-      transform: scaleY(var(--pendulum-scaleY, 1)) rotate(var(--pendulum-to, 16deg)) translateX(30vw);
-    }
-  }
-
-  .ww-pendulum {
-    position: absolute;
-    left: 50%;
-    top: -12%;
-    bottom: -12%;
-    width: 38%;
-    pointer-events: none;
-    background: linear-gradient(90deg,
-      rgba(255 255 255 / 0) 0%,
-      rgba(255 255 255 / 0.16) 40%,
-      rgba(255 255 255 / 0.42) 50%,
-      rgba(255 255 255 / 0.16) 60%,
-      rgba(255 255 255 / 0) 100%
-    );
-    mix-blend-mode: screen;
-    filter: blur(0.6px);
-    transform-origin: 50% 0%; /* pivot at top-center so top travels less */
-    will-change: transform;
-    transform: scaleY(var(--pendulum-scaleY, 1)) rotate(var(--pendulum-from, -16deg)) translateX(-30vw);
-    animation: ww-pendulum var(--pendulum-duration, 10s) ease-in-out infinite alternate;
-  }
-
-  /* Mobile tuning: wider beam but softer opacity */
-  @media (max-width: 767px) {
-    .ww-pendulum { width: 46%; opacity: 0.18; }
-  }
-
-  .ww-pendulum--force {
-    animation: ww-pendulum var(--pendulum-duration, 10s) ease-in-out infinite alternate !important;
-  }
-
-  .ww-pendulum--flip { --pendulum-scaleY: -1; }
-
   /* Update container half at breakpoints to match max-w usage */
   @media (min-width: 1024px) { /* lg */
     :root { --container-half: 28rem; --rails-shift: 8rem; --rails-margin: 64px; --rails-half: clamp(20rem, calc(var(--container-half) + var(--rails-shift)), calc(50vw - var(--rails-margin))); }
