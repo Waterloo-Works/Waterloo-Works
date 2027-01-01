@@ -765,6 +765,21 @@ test("a date line with a place after it keeps its job when a description ends in
   }
 });
 
+test("a date line with a place after it reads like a bare one beside round or square bullets", () => {
+  for (const mark of ["▪", "●"]) {
+    const undated = [`${mark} Worked with the lead designer`, `${mark} Built a billing service`];
+    const dated = [undated[0], `${mark} Moved records to the new store, 2018 – 2019`];
+    const read = (form: string, rows: (job: string[]) => string[]) => jobNames(threeJobs.flatMap((job) => rows(markDate(job, form))));
+    for (const form of ["{date}", "• Full-time {date} on site"]) {
+      for (const order of orders) assert.deepEqual(read(form, (job) => [...order.map((i) => job[i]), ...undated]), threeNames, form);
+      assert.deepEqual(read(form, ([title, employer, date]) => [date, `${title} at ${employer}`, ...undated]), threeNames, form);
+      assert.deepEqual(read(form, ([title, employer, date]) => [date, title, employer, ...dated]), threeNames, form);
+    }
+    const split = ([title, employer, date]: string[]) => [title, date, employer, ...dated];
+    assert.deepEqual(read("• Full-time {date} on site", split), read("{date}", split));
+  }
+});
+
 test("a dated description line never gives its dates to the job below it or takes the title above it", () => {
   for (const line of [
     ["▪ Moved records to the new store, 2018 – 2019"],
