@@ -22,7 +22,7 @@ const say = (words: string, options?: { position?: string }) => { said.push(word
 Object.assign(loaded, {
   "@/app/actions/bookmarks": { setBookmark: ask, removeBookmark: ask },
   "next/navigation": { useRouter: () => ({ push() {}, refresh() {} }), unstable_isUnrecognizedActionError: () => false },
-  "lucide-react": { Bookmark: () => null, BookmarkCheck: () => null },
+  "lucide-react": Object.fromEntries(["Bookmark", "BookmarkCheck", "BriefcaseBusiness", "Check", "Clock3", "Copy", "MapPin"].map(name => [name, () => null])),
   "sonner": { toast: Object.assign(say, { error: say }) },
   "posthog-js": { __esModule: true, default: { capture() {} } },
   "@/components/FaviconImage": { __esModule: true, default: () => null },
@@ -120,12 +120,16 @@ test("a stored press keeps its mark before the saved list loads again", async t 
   }
 });
 
-// Source: on the Labs job board and Explore each of these messages lay over the lowest mark when it was the one pressed.
-test("every message about a mark in the messages' corner shows at the top, and any other at its usual place", async t => {
+// Source: on the Labs job board and Explore each of these messages lay over the lowest mark when it was the one pressed, and on
+// narrow pages over a mark near the top of the scrolled board. At the bottom of a narrow sign-in page one covers the form.
+test("a message that would cover the mark shows at the other end of the page, except on the way to a narrow sign-in page", async t => {
   const page = await open(t, job("infra"));
-  Object.assign(window, { innerWidth: 1440, innerHeight: 900, location: { pathname: "/labs/board", search: "" } });
-  for (const [bottom, place] of [[839, "top-right"], [341, undefined]] as const) {
-    page.moveTo({ right: 1360, bottom });
+  for (const [innerWidth, right, top, place] of [
+    [1440, 1360, 803, "top-right"], [1440, 1360, 305, undefined], [360, 340, 30, "bottom-right"], [360, 340, 322, undefined],
+    [700, 680, 92, "bottom-right"],
+  ] as const) {
+    Object.assign(window, { innerWidth, innerHeight: 900, location: { pathname: "/labs/board", search: "" } });
+    page.moveTo({ right, top, bottom: top + 36 });
     for (const answer of [{ success: true, bookmarked: true }, { success: true, bookmarked: false }, refused,
       { success: false, error: "" }, { success: false, error: "Not authenticated" }, new Error("connection lost")] as const) {
       await page.press();
@@ -133,8 +137,20 @@ test("every message about a mark in the messages' corner shows at the top, and a
     }
     assert.deepEqual(said.splice(0), ["Saved", "Removed", "Could not update bookmark", "Could not update bookmark", "Sign in to save",
       "Could not update bookmark"]);
-    assert.deepEqual(places.splice(0), Array(6).fill(place));
+    const signIn = innerWidth < 1024 ? undefined : place;
+    assert.deepEqual(places.splice(0), [place, place, place, place, signIn, place]);
   }
+});
+
+// Source: at 700 px the job page's message, which covers nothing there, moved to the bottom with the lists' messages.
+test("a job page keeps its message at the top", async t => {
+  const details = { id: "infra", position: "Designer", company: "Northwind", location: "Remote", contact: "", tags: [], attachments: [], createdAt: new Date() };
+  const page = await open(t, el(load("@/components/job-search/JobDetail").JobDetail, { job: details, related: [], initialSaved: false }));
+  Object.assign(window, { innerWidth: 700, innerHeight: 800 });
+  page.moveTo({ right: 620, top: 92, bottom: 128 });
+  await page.press();
+  await page.answer({ success: true, bookmarked: true });
+  assert.deepEqual([said, places], [["Saved"], [undefined]]);
 });
 
 // Job search and the Board draw a button for every job and redraw on each keystroke. Each button that announced its own

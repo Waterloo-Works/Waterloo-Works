@@ -6,10 +6,10 @@ import { Bookmark, BookmarkCheck } from "lucide-react";
 import { toast } from "sonner";
 import { useBookmarkedIds, useToggleBookmark } from "@/hooks/useBookmarks";
 import { actionError } from "@/lib/actionError";
-import { placeClearOf } from "@/lib/messagePlace";
+import { placeClearOf, WIDE_PAGE } from "@/lib/messagePlace";
 import posthog from 'posthog-js';
 
-export default function BookmarkButton({ jobId, initial, onAccent }: { jobId: string; initial: boolean; onAccent?: boolean }) {
+export default function BookmarkButton({ jobId, initial, onAccent, inDetails }: { jobId: string; initial: boolean; onAccent?: boolean; inDetails?: boolean }) {
   // Local fallback until query loads
   const [local, setLocal] = useState(initial);
   useEffect(() => { setLocal(initial); }, [initial]);
@@ -20,7 +20,7 @@ export default function BookmarkButton({ jobId, initial, onAccent }: { jobId: st
   const { mutateAsync } = useToggleBookmark();
   const router = useRouter();
   const mark = useRef<HTMLButtonElement>(null);
-  const place = () => ({ position: placeClearOf(mark.current) });
+  const place = () => ({ position: placeClearOf(mark.current, inDetails) });
 
   const onClick = () => {
     const next = !bookmarked;
@@ -30,7 +30,8 @@ export default function BookmarkButton({ jobId, initial, onAccent }: { jobId: st
         const res = await mutateAsync({ jobId, wanted: next });
         if (!res.success) {
           if (res.error === "Not authenticated") {
-            toast("Sign in to save", place());
+            // The sign-in page opens next. On a narrow screen its form reaches the bottom, so there the message stays at the top.
+            toast("Sign in to save", window.innerWidth < WIDE_PAGE ? undefined : place());
             router.push("/login?next=" + encodeURIComponent(window.location.pathname + window.location.search));
           } else if (res.error) {
             toast.error(res.error, place());
