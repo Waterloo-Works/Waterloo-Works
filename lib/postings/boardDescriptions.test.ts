@@ -76,3 +76,27 @@ test("an outage cannot carry board text to a different posting or change the Y C
     assert.equal((await readDescriptions([renamed], seed, down, now + 1))[0].body, notes);
   }
 });
+
+test("a delayed search cannot undo a newer board answer across a company edit", async () => {
+  const listed = (rows: SourceRow[]) => scrape(rows, async () => Response.json({ jobs: [{
+    id: posting, title, isListed: true, jobUrl: job.contactUrl, descriptionHtml: "<p>Fit sensors.</p>",
+  }] }));
+  for (const [id, first, second, expected] of [
+    ["dropped", listed, removed, ""],
+    ["relisted", removed, listed, "Fit sensors."],
+    ["unreachable", listed, down, "Fit sensors."],
+  ] as const) {
+    const row = { ...job, id };
+    const renamed = { ...row, company: "Kestrel Instruments" };
+    const batch = Promise.withResolvers<void>();
+    const search = readDescriptions([row], {}, async rows => {
+      const result = await first(rows);
+      await batch.promise;
+      return result;
+    }, start);
+    await readDescriptions([renamed], {}, second, start);
+    batch.resolve();
+    await search;
+    assert.equal((await readDescriptions([renamed], {}, down, start + day))[0].body, expected, id);
+  }
+});
