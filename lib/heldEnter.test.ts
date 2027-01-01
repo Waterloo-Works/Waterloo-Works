@@ -37,7 +37,8 @@ class Box extends PageNode {
 
 const none = () => null, nothing = { __esModule: true, default: none };
 const sent: string[] = [];
-const answer = (what: string) => async () => { sent.push(what); return { ok: true, success: true, active: true, message: what }; };
+// Each notes what it was asked for. An alert answers with the state it was asked for, its second value, as the server does.
+const answer = (what: string) => async (...asked: unknown[]) => { sent.push([what, ...asked].join(" ")); return { ok: true, success: true, active: asked[1], message: what }; };
 // Node cannot load the icons. The rest reach the server, another page or the visitor's browser.
 Object.assign(loaded, {
   "lucide-react": new Proxy({}, { get: () => none }),
@@ -78,7 +79,8 @@ async function open(t: TestContext, view: ReactElement) {
     for (const name of ["document", "window", "IS_REACT_ACT_ENVIRONMENT"]) Reflect.deleteProperty(globalThis, name);
   });
   await settle(() => root.render(el(QueryClientProvider, { client }, view)));
-  const name = (box: Box) => box.attributes["aria-label"] ?? (box.name || box.type || box.textContent);
+  const state: Record<string, string> = { true: " on", false: " off" };
+  const name = (box: Box) => (box.attributes["aria-label"] ?? (box.name || box.type || box.textContent)) + (state[box.attributes["aria-checked"]] ?? "");
   const find = (named: string) => place.all.find(box => ["button", "input"].includes(box.tagName) && (name(box) === named || box.textContent === named))!;
 
   /** Enter on the control that has the focus, and then what a browser does with it unless the page stops it. */
@@ -105,8 +107,8 @@ async function open(t: TestContext, view: ReactElement) {
       const box = find(named) as unknown as Record<string, { onChange: (event: object) => void }>;
       box[Object.keys(box).find(key => key.startsWith("__reactProps$"))!].onChange({ target, persist() {}, preventDefault() {} });
     }),
-    /** Presses Enter on a control, or wherever the focus is, and lets go. */
-    press: (named?: string) => { if (named) find(named).focus(); return enter(false); },
+    /** Presses Enter wherever the focus is, and lets go. */
+    press: () => enter(false),
     /** Presses Enter on a control and keeps it down. */
     async hold(named: string) {
       find(named).focus();
@@ -152,7 +154,7 @@ test("removing the last skill with a held Enter does not add the words already i
 test("a held Enter takes one step with an email address, and a new press takes the next", async t => {
   const { MemberSettings } = load("@/app/(shell)/directory/MemberSettings");
   const { change, hold, press, focus } = await open(t, el(MemberSettings, { member: { campus: "ada@example.com", other: "ada@example.org" } }));
-  const email = "Waterloo email", code = email + " code";
+  const email = "Waterloo email", code = email + " code", address = "address campus bao@example.com";
   await hold("Change " + email);
   assert.deepEqual([focus(), sent], [email, []]);
   await hold("Cancel");
@@ -162,13 +164,14 @@ test("a held Enter takes one step with an email address, and a new press takes t
 
   await change(email, { value: "bao@example.com" });
   await hold(email);
-  assert.deepEqual([focus(), sent], [code, ["address"]]);
+  assert.deepEqual([focus(), sent], [code, [address]]);
   await hold("Edit or resend");
-  assert.deepEqual([focus(), sent], [email, ["address"]]);
+  assert.deepEqual([focus(), sent], [email, [address]]);
   await press();
-  assert.deepEqual([focus(), sent], [code, ["address", "address"]]);
+  assert.deepEqual([focus(), sent], [code, [address, address]]);
+  await change(code, { value: "12345678" });
   await press();
-  assert.deepEqual([focus(), sent], ["Change " + email, ["address", "address", "code"]]);
+  assert.deepEqual([focus(), sent], ["Change " + email, [address, address, "code campus bao@example.com 12345678"]]);
 });
 
 test("a held Enter on Undo or Discard opens no file chooser, and a new press opens it", async t => {
@@ -198,17 +201,17 @@ test("a held Enter that removes the last archived job does not open the job befo
   const { hold, press, focus } = await open(t, el("main", null, el("h1", { tabIndex: -1 }, "Saved"),
     el("div", null, el("article", null, el("a", { href: "/job-search", "aria-label": "Software Engineer" })), el(ArchivedSavedCard, { job }))));
   await hold("Remove Designer from Saved");
-  assert.deepEqual([focus(), sent], ["Software Engineer", ["removal"]]);
+  assert.deepEqual([focus(), sent], ["Software Engineer", ["removal old"]]);
   await press();
-  assert.deepEqual(sent, ["removal", "link"]);
+  assert.deepEqual(sent, ["removal old", "link"]);
 });
 
-test("a held Enter switches job alerts once, and a new press switches them again", async t => {
+test("a held Enter turns job alerts on, and a new press turns them off", async t => {
   const { SignedInProvider } = load("@/components/SignedIn");
   const { hold, press, focus } = await open(t, el(SignedInProvider, { signedIn: true },
     el(load("@/components/CreateAlertButton").default, { region: "ALL", initialActive: false })));
-  await hold("Job alerts");
-  assert.deepEqual([focus(), sent], ["Job alerts", ["alert"]]);
+  await hold("Job alerts off");
+  assert.deepEqual([focus(), sent], ["Job alerts on", ["alert ALL true"]]);
   await press();
-  assert.deepEqual(sent, ["alert", "alert"]);
+  assert.deepEqual([focus(), sent], ["Job alerts off", ["alert ALL true", "alert ALL false"]]);
 });
