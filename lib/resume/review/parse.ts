@@ -36,10 +36,11 @@ const degreeName = (value: string) => value.replace(/[\s,.;]+$/, "").toLowerCase
 // Removing a date leaves what joined it to the name: "Bachelor of Science," or "() Northlake University".
 const dateJoint = /^(?:\(\s*\)|[\s,;])+|(?<![\s,;])[\s,;]*(?:\(\s*\)?\s*)?$/g;
 
-function educationEntry(line: Line, columns = split(line.text.replace(span, ""))) {
-  const parts = columns.map((part) =>
-    part.replace(statedYear, "").replace(graduation, "").replace(dateJoint, ""),
-  );
+function educationEntry(line: Line, wrapped: boolean, columns = split(line.text.replace(span, ""))) {
+  // A later award can look like a second school and hide the real degree on this line.
+  const parts = columns
+    .filter((part, i) => !wrapped || i === 0 || !awardTitle.test(part.split(/\s*,/, 1)[0]))
+    .map((part) => part.replace(statedYear, "").replace(graduation, "").replace(dateJoint, ""));
   return {
     ...line,
     institution: parts.find((part) => school.test(part)),
@@ -79,7 +80,8 @@ function educationEntries(lines: Line[]) {
     const columns = schoolDate && line.id === lines[i - 1].id + 1
       ? columnsAfterActivity(line.text, schoolDate)
       : undefined;
-    const entry = educationEntry(line, columns);
+    const wrapped = !!schoolDate && educationDate(span, lines[i - 1], line)?.ids.length === 2;
+    const entry = educationEntry(line, wrapped, columns);
     if (columns && !entry.credential) {
       const labelled = columns.some((text) =>
         trailingYear.test(text) || educationDate(statedYear, { ...line, text }, lines[i + 1]),

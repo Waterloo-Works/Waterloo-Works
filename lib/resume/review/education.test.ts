@@ -78,12 +78,14 @@ test("an activity cannot hide a degree or graduation label in a separate column"
 });
 
 test("a nearby honour or activity name does not erase a wrapped enrollment", () => {
-  for (const [start, continuation, endDate = "2024"] of [
+  for (const [start, continuation, endDate = "2024", degree] of [
     ["2020", "– 2024 | Dean's list"],
     ["2024", "- 2024 | Toronto, Ontario"],
     ["2020", "– 2024 | Boston, MA | Alumni award"],
     ["May 2023", "- 2024 | Volunteer State Community College"],
-    ["Sep 2020", "- 2024 | Bachelor of Science | University Medal"],
+    ["Sep 2020", "- 2024 | Bachelor of Science | University Medal", "2024", "Bachelor of Science"],
+    ["Sep 2020", "– 2024 | Bachelor of Science | University of Westbridge Medal", "2024", "Bachelor of Science"],
+    ["Sep 2020", "– 2024 | Toronto, Ontario | Master's thesis prize | Bachelor of Science", "2024", "Bachelor of Science"],
     ["2020", "- 2024 | Bachelor of Science, Merit Scholarship"],
     ["2020", "- 2024 | Winner, SD"],
     ["2020", "- 2024 | Mentor, Ohio"],
@@ -94,7 +96,27 @@ test("a nearby honour or activity name does not erase a wrapped enrollment", () 
   ]) {
     const result = parse([`Education\nNorthlake University | ${start}\n${continuation}`]);
     assert.deepEqual(result.education, { startDate: start, endDate, evidence: [1, 2] }, continuation);
+    if (degree) {
+      assert.equal(result.fields.degree, degree, continuation);
+      assert.deepEqual(result.evidence.degree, [2]);
+    }
     assert.equal(result.fields.graduationYear, 2024);
     assert.deepEqual(result.evidence.graduationYear, [1, 2]);
+  }
+});
+
+test("a separate award after a wrapped end supplies neither a missing school nor a missing degree", () => {
+  for (const [name, end, award] of [
+    ["Bachelor of Science", "2024", "University Medal, Engineering"],
+    ["Pine University", "2024", "Master's thesis prize"],
+    ["Pine University", "Present", "Master's thesis prize"],
+  ]) {
+    const rows = `Education\n${name} | Sep 2020\n– ${end} | Boston, MA`;
+    const before = parse([rows]);
+    const result = parse([`${rows} | ${award}`]);
+    assert.deepEqual(result.fields, before.fields);
+    assert.deepEqual(result.evidence, before.evidence);
+    assert.deepEqual(result.education, before.education);
+    assert.deepEqual(search(result.index, award), [2]);
   }
 });
