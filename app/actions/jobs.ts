@@ -33,7 +33,8 @@ export async function updateJob(jobId: string, form: FormData) {
   return saveJob(form, jobId);
 }
 
-async function saveJob(form: FormData, jobId?: string) {
+// Written out because TypeScript infers a type without `error` when it reads jobSubmission.ts first, as a full check does.
+async function saveJob(form: FormData, jobId?: string): Promise<{ status: number; error?: string; success?: boolean }> {
   const supabase = await createClient();
   const { data: { user }, error } = await supabase.auth.getUser();
   if (error || !user || user.is_anonymous) return { status: 401, error: "Sign in to save a job." };
