@@ -85,7 +85,7 @@ test("a listed job stays when the description below it holds a title and an empl
   }
 });
 
-test("only what stands between a title and an employer sets them apart", () => {
+test("a marked action stays a description after a number or date, but a real title keeps its job", () => {
   const sentence = "Worked with the lead designer at Fern Labs";
   for (const mark of marks) {
     // A tab after the mark, or beside the date, is read as a bar.
@@ -106,6 +106,30 @@ test("only what stands between a title and an employer sets them apart", () => {
           const rows = ["Experience", ...first, `${mark} ${dated}`];
           assert.deepEqual(readAll(rows), { jobs: [analystRead], role: undefined }, rows.join(" / "));
         }
+      }
+      // One name can also hold the other.
+      for (const [title, employer] of [
+        ["Applied AI for Health Researcher", "Pine Labs"],
+        ["Certified Business to Business Sales Representative", "Pine Labs"],
+        ["United Way for Youth Coordinator", "United Way"],
+        ["Certified Foods to Go Manager", "Certified Foods"],
+        ["24/7 Support Engineer", "Kite Works"],
+        ["24/7 Assisted Living for Seniors Coordinator", "Kite Works"],
+      ]) {
+        const reads = (line: string) => {
+          const jobs = [analystRead, `${title}, ${employer}, 2022 – Present`];
+          assert.deepEqual(readAll(["Experience", ...first, `${mark} ${line}`]), { jobs, role: title }, line);
+        };
+        const columns = [" · ", " | "].flatMap((s) => [`${title}${s}${employer}`, `${employer}${s}${title}`]);
+        for (const names of [...columns, `${title} @ ${employer}`, `${title} at ${employer}`, `${title} AT ${employer}`]) {
+          for (const line of [`${names} 2022 – Present`, `${names} | 2022 – Present`, `2022 – Present | ${names}`, `2022 – Present · ${names}`]) reads(line);
+        }
+        for (const join of [" – ", " - ", ", "]) {
+          const line = `${title}${join}${employer}`;
+          reads(`${line} | 2022 – Present`);
+          reads(`2022 – Present | ${line}`);
+        }
+        reads(`${title} · ${employer}, 2022 – Present`);
       }
     }
   }
