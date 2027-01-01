@@ -56,7 +56,11 @@ function escapedText(value: string, title = false) {
     .replace(/<?[^\s<>]{1,120}\s*(?:@|[[({] ?at ?[\])}])\s*[^\s<>]+(?: ?(?:[[({] ?dot ?[\])}] ?|dot )[^\s<>]+)*>?/gi, "");
   const s = (title ? withoutPhones : hidePhones)(visible).replace(/\s+/g, " ").trim();
   if (!s || /@|%40|javascript:|data:text/i.test(s)) return "";
-  return s.replace(/([\\\x60*[\]~|<>])/g, "\\$1")
+  return escapeMarkdown(s);
+}
+
+function escapeMarkdown(text: string) {
+  return text.replace(/([\\\x60*[\]~|<>])/g, "\\$1")
     .replace(blockMarker, "$1\\$2");
 }
 
@@ -132,7 +136,12 @@ function descriptionParts(input: string, bounded: boolean) {
 }
 
 export function savedDescription(input: string) {
-  return fullMarkdown(descriptionParts(input, false));
+  return fullMarkdown(descriptionParts(input, false), "public");
+}
+
+// The poster and reviewer need the submitted wording. Public redaction can mistake package names for addresses.
+export function submissionDescription(notes: string | null) {
+  return fullMarkdown(descriptionParts(notes ?? "", false), "submission");
 }
 
 export function descriptionMarkdown(input: string, bounded = false) {
@@ -141,11 +150,11 @@ export function descriptionMarkdown(input: string, bounded = false) {
 
 // Parsed nodes, or plain text lines. `skip` drops page furniture that is visible but not the role.
 export function markdown(input: Tree.ChildNode[] | string[], skip?: (el: Tree.Element) => boolean) {
-  const body = fullMarkdown(input, skip);
+  const body = fullMarkdown(input, "public", skip);
   return body.length <= 40_000 ? body : body.slice(0, 39_990).replace(/\n[^\n]*$/, "") + "\n\n…";
 }
 
-function fullMarkdown(input: Tree.ChildNode[] | string[], skip?: (el: Tree.Element) => boolean) {
+function fullMarkdown(input: Tree.ChildNode[] | string[], audience: "public" | "submission", skip?: (el: Tree.Element) => boolean) {
   const lines: string[] = [];
   let buffer = "", bare = false, heading = false, strong = false, bullet = 0;
   function flush() {
@@ -169,12 +178,13 @@ function fullMarkdown(input: Tree.ChildNode[] | string[], skip?: (el: Tree.Eleme
     }
     const title = heading || (strong && raw.length < 100) || /^#{1,6}\s+/.test(raw);
     const list = bullet || (/^[-*•]\s/.test(raw) ? 1 : 0);
-    const text = escapedText(unmarked);
-    if (isCredentialLabel(decodeColon(unmarked))) bare = true;
-    if (text && /[\p{N}\p{L}]/u.test(text)) {
+    const submission = audience === "submission";
+    const text = submission ? escapeMarkdown(labelsOnly(unmarked)) : escapedText(unmarked);
+    if (!submission && isCredentialLabel(decodeColon(unmarked))) bare = true;
+    if (text && (submission || /[\p{N}\p{L}]/u.test(text))) {
       const prefix = list ? "  ".repeat(Math.min(list - 1, 3)) + "- " : title ? "## " : "";
       const line = prefix + text;
-      if (line !== lines.at(-1)) {
+      if (submission || line !== lines.at(-1)) {
         if (lines.length && !(list && /^\s*- /.test(lines.at(-1)!))) lines.push("");
         lines.push(line);
       }

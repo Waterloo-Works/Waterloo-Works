@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { JobAttachmentLinks } from "@/components/JobAttachmentLinks";
+import { JobDescription } from "@/components/JobDescription";
+import { submissionDescription } from "@/lib/postings/parse";
 import { getFaviconUrl } from "@/lib/favicon";
 import { createClient } from "@/utils/supabase/server";
 import { redirect } from "next/navigation";
@@ -104,7 +106,7 @@ export default async function AdminPage() {
                       </ul>
                     )}
                     {payReview(job) && <p className="text-sm font-medium text-amber-900 dark:text-amber-200">{payReview(job)}</p>}
-                    {job.notes && <p className="whitespace-pre-wrap text-sm">{job.notes}</p>}
+                    <JobDescription markdown={submissionDescription(job.notes)} heading="h4" />
                     <JobAttachmentLinks files={visibleAttachments(job.attachments, process.env.SUPABASE_SECRET_KEY)} />
                     {job.voiceNoteUrl && (
                       <p className="break-all text-sm">Recording URL: {job.voiceNoteUrl}</p>

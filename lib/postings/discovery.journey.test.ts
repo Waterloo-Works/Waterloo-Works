@@ -2,6 +2,7 @@
 // place rules, and a company's openings and links agree even when posters type its name differently.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
+import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { load, loaded } from "../loadTsx.ts";
 import { siteDatabase } from "../siteDatabase.ts";
@@ -23,6 +24,7 @@ before(async () => {
     "@/components/admin/ClosedJobList": { ClosedJobList: () => null },
     "@/components/PageViewTracker": { PageViewTracker: () => null },
     "@/lib/postings/snapshot.generated.json": {},
+    "server-only": {},
   });
   await prisma.user.createMany({ data: [
     { id: "reviewer", email: "reviewer@example.org", isAdmin: true },
@@ -45,6 +47,9 @@ before(async () => {
     { ...role("robotics", "Mecka AI", "Robotics Engineer", "Waterloo", tags), status: "PENDING" },
     { ...role("ops", "Mecka AI", "Operations", "Waterloo"), status: "PENDING",
       cashMin: "45", cashMax: "60", cashCurrency: "CAD", cashPeriod: "HOUR" },
+    { ...role("firmware", "Northfield Robotics", "Firmware Intern", "Waterloo"), status: "PENDING", postedBy: "reviewer",
+      notes: "## About the role\nBuild low-power sensors.\nUse <your favourite language>.\n- Write firmware\n- Check the ![diagram](/wiring.png)" +
+        "\n## Requirements\n- Maintain @types/node\n- Support @scope/tools packages" },
     { ...role("finance", "Mecka AI", "Finance Lead", "Remote"), status: "REJECTED" },
   ] });
 });
@@ -66,6 +71,18 @@ test("the pending card gives the company, place, type and pay, and names only th
   assert.deepEqual(card.slice(0, card.findIndex(word => word.startsWith("Submitted"))),
     ["Operations", "Mecka AI", "Waterloo", "Full-Time", "CAD 45–60/hour", "Contact Name", "Apply now"]);
 });
+
+for (const [page, heading] of [["admin", "h4"], ["my-jobs", "h3"]]) {
+  test(`${page} shows the listing's heading, paragraphs and bullets without loading submitted images`, async () => {
+    const { default: render } = load<{ default: () => Promise<ReactElement> }>(`@/app/(shell)/${page}/page`);
+    const html = renderToStaticMarkup(await render());
+    assert.match(html, new RegExp(`<${heading}[^>]*>About the role</${heading}>`));
+    assert.match(html, /<p>Build low-power sensors\.<\/p>\s*<p>Use &lt;your favourite language&gt;\.<\/p>/);
+    assert.match(html, /<ul>\s*<li>Write firmware<\/li>\s*<li>Check the diagram<\/li>\s*<\/ul>/);
+    assert.match(html, /<ul>\s*<li>Maintain @types\/node<\/li>\s*<li>Support @scope\/tools packages<\/li>\s*<\/ul>/);
+    assert.doesNotMatch(html, /wiring\.png|## About the role|- Write firmware/);
+  });
+}
 
 test("public place filters find tagged remote roles, other remote wording and both city spellings", async () => {
   const { searchPostings } = load<typeof import("./catalog.ts")>("@/lib/postings/catalog");
