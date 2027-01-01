@@ -75,11 +75,13 @@ const breakTag = /^(br|hr|wbr)$/;
 
 // A phrase like <your favourite language> is also legal HTML with valueless attributes.
 // Look for markup, not a particular spelling or punctuation of the phrase.
-const attributeSyntax = /=|[\s/](?:hidden|inert|disabled|checked|selected|multiple|readonly|required|async|defer|type)(?=[\s/]|$)|[\s/](?:aria|data)-/i;
+const attributeSyntax = /=|[\s/](?:hidden|inert)(?=[\s/]|$)|[\s/](?:aria|data)-/i;
+const controlAttribute = /[\s/](?:disabled|checked|selected|multiple|readonly|required|type)(?=[\s/]|$)/i;
 
 function bracketMention(tag: string, rest: string, input: string, at: number) {
   if (breakTag.test(tag) || /^(script|style|template|noscript|iframe|textarea)$/.test(tag)) return false;
-  if (attributeSyntax.test(rest) || rest.endsWith("/")) return false;
+  if (attributeSyntax.test(rest) || (excluded.has(tag) && controlAttribute.test(rest))) return false;
+  if (rest.endsWith("/")) return !block.test(tag) && tag !== "title";
   if (rest.trim()) return true;
   if (tag === "title") return false;
   if (!block.test(tag) && !excluded.has(tag)) return true;
@@ -116,7 +118,7 @@ const tooManyTags = (text: string) => (text.match(/</g)?.length ?? 0) > 20_000;
 // Markup past the parser's limits reads as nothing, which a caller must tell apart from empty text.
 export function parses(input: string) {
   if (tooManyTags(input)) return false;
-  const source = descriptionMarkup(withoutComments(input));
+  const source = descriptionMarkup(withoutComments(input), true);
   return !source || !!parseBounded(source, true);
 }
 
