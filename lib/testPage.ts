@@ -10,7 +10,7 @@ export class PageNode {
   children: PageNode[] = [];
   listeners: Record<string, (event: object) => void> = {};
   words = "";
-  box = { right: 0, bottom: 0 };
+  box = { right: 0, top: 0, bottom: 0 };
   tagName: string;
   constructor(tagName: string) { this.tagName = tagName; }
   addEventListener(name: string, listener: (event: object) => void, capture: boolean) { if (!capture) this.listeners[name] = listener; }
