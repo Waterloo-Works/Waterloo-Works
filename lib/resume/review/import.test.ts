@@ -1106,6 +1106,8 @@ test("a first job without an employer never takes the next one's from past its p
     const jobs = [[...above, "Developer", "2024 – Present", "Toronto, ON"], ...later.slice(0, count)];
     const rows = jobs.flat().map((row) => (/^20/.test(row) ? row + length : row));
     assert.deepEqual(jobNames(rows), names.slice(0, count), rows.join(" / "));
+    const marked = rows.map((row) => (/^20/.test(row) ? `- ${row}` : row));
+    assert.deepEqual(jobNames(marked), names.slice(0, count), marked.join(" / "));
   }
   const first = ["Developer", "2024 – Present"];
   assert.deepEqual(jobNames([...first, ...later.flat()]), names);
