@@ -118,8 +118,11 @@ function jobsAt(offsets: number[], entries: Map<number, Line>) {
     if (!date) continue;
     // A bullet such as "Ran the 2019 – 2020 migration" never dates the job below it.
     const inBullet = /^[-•*].*\p{L}/u.test(line.text.replace(span, ""));
+    // `above` and `below` place a date on a line of its own. Beside other words it can belong to a description,
+    // which must not take a job from the lines around it.
+    const reach = offsets === around || !jobParts(line).length ? offsets : [0];
     // By place in the file, so a labelled line between two jobs keeps the next title out of this one.
-    const nearby = offsets
+    const nearby = reach
       .filter((offset) => !inBullet || offset <= 0)
       .map((offset) => entries.get(line.id + offset))
       .filter((l) => l !== undefined)

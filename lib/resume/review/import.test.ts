@@ -592,6 +592,22 @@ test("a date above the title keeps its job when a bullet wraps or holds a date o
   }
 });
 
+test("a dated description line never gives its dates to the job below it or takes the title above it", () => {
+  for (const line of [
+    ["▪ Moved records to the new store, 2018 – 2019"],
+    ["● Ran the 2018 – 2019 migration"],
+    ["• Moved every record to the", "new store, 2018 – 2019"],
+    ["Moved records to the new store, 2018 – 2019"],
+  ]) {
+    const joined = threeJobs.flatMap(([title, employer, date]) => [date, `${title} at ${employer}`, ...line]);
+    assert.deepEqual(jobNames(joined), threeNames, line.join(" / "));
+    const split = threeJobs.flatMap(([title, employer, date]) => [employer, date, title, ...line]);
+    assert.deepEqual(jobNames(["Selected roles", ...split]), threeNames, line.join(" / "));
+  }
+  const marked = threeJobs.map(([title, employer, date]) => `● ${title} at ${employer} | ${date}`);
+  assert.equal(jobNames(marked).length, 3);
+});
+
 test("a first job that shows no layout, or another one, leaves the jobs below it whole", () => {
   const above = threeJobs.flatMap(([title, employer, date]) => [employer, date, title]);
   assert.deepEqual(jobNames(["Selected roles", ...above]), threeNames);
