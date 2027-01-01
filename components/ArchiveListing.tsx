@@ -34,6 +34,7 @@ export function ArchiveListing({ jobId, revision, position }: { jobId: string; r
       className="ph-no-capture mt-4 flex max-w-xl flex-col gap-3"
       onSubmit={async event => {
         event.preventDefault();
+        if (pending) return;
         setPending(true);
         setError(null);
         try {
@@ -54,6 +55,7 @@ export function ArchiveListing({ jobId, revision, position }: { jobId: string; r
       <label htmlFor={field} className="text-sm">What showed it was closed</label>
       <textarea
         id={field}
+        autoFocus
         required
         value={evidence}
         onChange={event => setEvidence(event.target.value)}
@@ -63,7 +65,7 @@ export function ArchiveListing({ jobId, revision, position }: { jobId: string; r
         <input id={confirm} type="checkbox" checked={checked} onChange={event => setChecked(event.target.checked)} />
         <span className="break-words">{position} is closed</span>
       </label>
-      <button type="submit" disabled={pending || !checked} className="inline-flex min-h-11 w-fit items-center rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">
+      <button type="submit" disabled={!checked} aria-disabled={pending || undefined} className="inline-flex min-h-11 w-fit items-center rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60 aria-disabled:opacity-60">
         Archive
       </button>
       {error && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{error}</p>}

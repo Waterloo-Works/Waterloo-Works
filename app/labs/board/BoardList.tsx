@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Button, SearchField, Select } from "glisse";
@@ -29,20 +29,8 @@ export function BoardList({ jobs, saved }: { jobs: Job[]; saved: Set<string> }) 
     city: params.get("city") ?? "",
     type: params.get("type") ?? "",
   }));
-  const search = useRef<HTMLInputElement>(null);
   const cities = useMemo(() => [...new Set(jobs.flatMap(locations))].sort(), [jobs]);
   const types = useMemo(() => [...new Set(jobs.map(job => job.employmentType))].sort(), [jobs]);
-
-  useEffect(() => {
-    function shortcut(event: KeyboardEvent) {
-      if (event.key !== "/" || event.altKey || event.metaKey || event.ctrlKey ||
-        (event.target instanceof HTMLElement && event.target.closest("input, select, textarea, [contenteditable]"))) return;
-      event.preventDefault();
-      search.current?.focus();
-    }
-    document.addEventListener("keydown", shortcut);
-    return () => document.removeEventListener("keydown", shortcut);
-  }, []);
 
   function update(change: Partial<Filters>) {
     const next = { ...filters, ...change };
@@ -68,9 +56,8 @@ export function BoardList({ jobs, saved }: { jobs: Job[]; saved: Set<string> }) 
   return (
     <section className="mx-auto max-w-[1360px] px-4 pb-12 pt-2 md:px-8" aria-label="Job board">
       <div role="search" className="grid grid-cols-2 gap-2 sm:grid-cols-[minmax(12rem,1fr)_minmax(10rem,19%)_minmax(10rem,18%)]">
-        <SearchField size="lg" aria-label="Search jobs" placeholder="Search" ref={search}
-          className="col-span-2 min-w-0 !max-w-none sm:col-span-1" value={filters.q} onValueChange={q => update({ q })}
-          trailing={!filters.q && <kbd className="hidden md:inline">/</kbd>} />
+        <SearchField size="lg" aria-label="Search jobs" placeholder="Search"
+          className="col-span-2 min-w-0 !max-w-none sm:col-span-1" value={filters.q} onValueChange={q => update({ q })} />
         <Select size="lg" aria-label="Location" className="min-w-0" value={filters.city} onValueChange={city => update({city})}
           items={[{value:"",label:"All locations"}, ...cities.map(value => ({value, label: value}))]} />
         <Select size="lg" aria-label="Job type" className="min-w-0" value={filters.type} onValueChange={type => update({type})}

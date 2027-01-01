@@ -31,6 +31,7 @@ export function load<T = any>(name: string, importer = "@/"): T {
       useDefineForClassFields: false,
     },
   });
-  new Function("require", "exports", outputText)((next: string) => load(next, name), loaded[name] = {});
+  // A function's body is not a module, so the file's own address goes in by name.
+  new Function("require", "exports", "meta", outputText.replaceAll("import.meta", "meta"))((next: string) => load(next, name), loaded[name] = {}, { url: file.href });
   return loaded[name] as T;
 }

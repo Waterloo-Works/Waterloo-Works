@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Switch } from "glisse";
 import { useToggleRegionAlert } from "@/hooks/useAlerts";
 import { actionError } from "@/lib/actionError";
+import { ignoreHeldEnter } from "@/lib/nearbyFocus";
 import { useSignedIn } from "@/components/SignedIn";
 import posthog from "posthog-js";
 
@@ -40,7 +41,7 @@ export default function AlertControl({ region, initialActive }: { region: string
   return <div className="flex flex-col items-end gap-1">
     <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
       <span>{active ? "On" : "Off"}</span>
-      <Switch aria-label="Job alerts" checked={active} disabled={isPending} onCheckedChange={toggle} />
+      <Switch aria-label="Job alerts" checked={active} onCheckedChange={toggle} onKeyDown={ignoreHeldEnter} />
     </label>
     {error && <p role="alert" className="text-sm">{error}</p>}
   </div>;

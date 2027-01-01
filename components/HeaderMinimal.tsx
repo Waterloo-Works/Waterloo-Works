@@ -2,6 +2,7 @@ import Link from "next/link";
 import { signOutEverywhere } from "@/app/actions/auth";
 import { createClient } from "@/utils/supabase/server";
 import { prisma } from "@/utils/prisma";
+import { accountLabel } from "@/lib/accountLabel";
 import MobileNav from "@/components/MobileNav";
 import HeaderAccountMenu from "@/components/HeaderAccountMenu";
 import { LogOutForm } from "@/components/LogOutForm";
@@ -18,14 +19,7 @@ export default async function HeaderMinimal() {
     isAdmin = !!record?.isAdmin;
   }
 
-  const initials = (() => {
-    if (user?.user_metadata?.full_name) {
-      const parts = String(user.user_metadata.full_name).trim().split(/\s+/);
-      if (parts.length >= 2) return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-      return parts[0][0].toUpperCase();
-    }
-    return (user?.email?.[0] || "U").toUpperCase();
-  })();
+  const { name, initials } = accountLabel(user);
 
   return (
     <header className="relative fixed inset-x-0 top-0 z-30 h-14 px-4 md:px-6 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 flex items-center justify-between md:sticky md:inset-auto md:top-0">
@@ -51,7 +45,7 @@ export default async function HeaderMinimal() {
             <div className="py-3">
               <div className="px-5 py-3 border-b border-border">
                 <p className="text-sm font-medium text-foreground truncate">
-                  {user.user_metadata?.full_name || user.email}
+                  {name}
                 </p>
                 <p className="text-xs text-muted-foreground truncate mt-0.5">{user.email}</p>
               </div>

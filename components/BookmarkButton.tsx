@@ -54,8 +54,8 @@ export default function BookmarkButton({ jobId, initial, onAccent, inDetails }: 
       aria-label={bookmarked ? "Remove bookmark" : "Save job"}
       aria-pressed={bookmarked}
       onClick={onClick}
-      className={"rounded-full p-2 hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300 transition active:scale-95 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:focus-visible:ring-zinc-600 " +
-        (onAccent ? "text-accent-foreground hover:text-zinc-700" : "text-zinc-700")}
+      className={"rounded-full p-2 hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 transition active:scale-95 dark:text-zinc-300 dark:hover:bg-zinc-800 " +
+        (onAccent ? "text-accent-foreground hover:text-zinc-700 focus-visible:ring-accent-foreground" : "text-zinc-700 focus-visible:ring-ring")}
     >
       {bookmarked ? <BookmarkCheck className="h-5 w-5" /> : <Bookmark className="h-5 w-5" />}
     </button>

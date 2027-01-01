@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { FileText, LoaderCircle, Upload } from "lucide-react";
 import { useDropzone } from "react-dropzone";
+import { focusStep, ignoreHeldEnter } from "@/lib/nearbyFocus";
 import { validateFile } from "@/lib/resume/review/file";
 import type { Attachment, Editable, Preview } from "@/lib/resume/review/choices";
 import { ResumeReview } from "./ResumeReview";
@@ -23,6 +24,10 @@ export function ResumeUploader({ current, pending, disabled, onReview, onStage }
   const worker = useRef<Worker | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const captionId = useId();
+  const noteId = useId();
+  const area = useRef<HTMLDivElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const note = useRef<HTMLDivElement>(null);
 
   function stop() {
     sequence.current++;
@@ -85,8 +90,9 @@ export function ResumeUploader({ current, pending, disabled, onReview, onStage }
       fail("Couldn't read this file.");
     }
   }
-  const { getRootProps, getInputProps, isDragActive } = useDropzone({
+  const { getRootProps, getInputProps, inputRef, isDragActive } = useDropzone({
     disabled: disabled || !!read || !!pending,
+    noKeyboard: true,
     multiple: false,
     accept: {
       "application/pdf": [".pdf"],
@@ -98,14 +104,26 @@ export function ResumeUploader({ current, pending, disabled, onReview, onStage }
       else void choose(files[0]);
     },
   });
+  const step = read ? (read.preview ? "review" : "reading") : pending ? "staged" : "choose";
+  const shownStep = useRef(step);
+  useEffect(() => {
+    if (shownStep.current === step) return;
+    shownStep.current = step;
+    // The review opens when the reading ends, not on a press, so it must not scroll someone who has moved down the page.
+    focusStep(area.current!, (heading.current ?? note.current ?? inputRef.current)!, { preventScroll: step === "review" });
+  }, [step, inputRef]);
   const link = "text-sm font-medium text-foreground underline underline-offset-2 disabled:opacity-50";
   return (
-    <div className="ph-no-capture ph-mask space-y-4" data-private>
+    <div ref={area} className="ph-no-capture ph-mask space-y-4" data-private>
       {read ? (
         <>
           <div className="flex items-center gap-2 rounded-lg bg-background px-3 py-2 text-sm">
             <FileText className="h-4 w-4 shrink-0" />
-            <span className="truncate">{read.file.name}</span>
+            {/* A new heading for each step, because focusing the one that already has focus reads nothing out. */}
+            <h3 key={step} ref={heading} tabIndex={-1} className="truncate font-body text-sm tracking-normal outline-offset-2">
+              {read.preview && <span className="sr-only">Review </span>}
+              {read.file.name}
+            </h3>
           </div>
           {read.preview ? (
             <ResumeReview preview={read.preview} current={current} accept={accept} discard={reset} />
@@ -136,7 +154,7 @@ export function ResumeUploader({ current, pending, disabled, onReview, onStage }
         </>
       ) : pending ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-amber-50 p-4 text-amber-950 dark:bg-amber-950/40 dark:text-amber-100">
-          <div role="status" className="min-w-0 text-sm">
+          <div ref={note} id={noteId} tabIndex={-1} role="group" aria-labelledby={noteId} className="min-w-0 text-sm outline-offset-4">
             <p className="break-all font-medium">
               {pending.action === "remove" ? current.resumeFileName || "Resume" : pending.file.name}
             </p>
@@ -176,9 +194,9 @@ export function ResumeUploader({ current, pending, disabled, onReview, onStage }
           )}
           <div
             {...getRootProps()}
-            className={`cursor-pointer rounded-xl border border-dashed p-6 text-center focus-visible:ring-2 ${isDragActive ? "border-ring bg-muted" : "border-input hover:bg-background"}`}
+            className={`cursor-pointer rounded-xl border border-dashed p-6 text-center ring-ring has-[:focus-visible]:ring-2 ${isDragActive ? "border-ring bg-muted" : "border-input hover:bg-background"}`}
           >
-            <input {...getInputProps()} aria-labelledby={captionId} />
+            <input {...getInputProps({ tabIndex: 0, disabled, onKeyDown: ignoreHeldEnter })} aria-labelledby={captionId} />
             <Upload className="mx-auto mb-3 h-6 w-6 text-muted-foreground" />
             <p id={captionId} className="text-sm font-semibold">
               {isDragActive

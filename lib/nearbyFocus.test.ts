@@ -1,7 +1,7 @@
 // Intent: after Dismiss or Archive, keyboard focus lands on the closest row left, or the page heading after the last one.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { nearbyFocusTargets, restoreLostFocus } from "./nearbyFocus.ts";
+import { focusStep, ignoreHeldEnter, nearbyFocusTargets, restoreLostFocus } from "./nearbyFocus.ts";
 
 const body = { name: "body" };
 
@@ -33,4 +33,26 @@ test("focus moves only from the document, and skips a row that has already left"
   landed.length = 0;
   restoreLostFocus([next], { name: "Dismiss" }, body, target => landed.push(target.name));
   assert.deepEqual(landed, []);
+});
+
+test("a step takes the focus from the page or its own part, and leaves it with someone who has gone on", t => {
+  const own = { name: "Send code" }, elsewhere = { name: "Search" };
+  const area = { contains: (item: unknown) => item === own };
+  t.after(() => Reflect.deleteProperty(globalThis, "document"));
+  const landed = [body, own, elsewhere].map(activeElement => {
+    Object.assign(globalThis, { document: { activeElement, body } });
+    let focused = false;
+    focusStep(area as unknown as HTMLElement, { focus: () => { focused = true; } } as unknown as HTMLElement);
+    return focused;
+  });
+  assert.deepEqual(landed, [true, true, false]);
+});
+
+test("only Enter is ignored while held, so a held Backspace still clears a box", () => {
+  const stopped = [["Enter", false], ["Enter", true], ["Backspace", true], ["a", true]].map(([key, repeat]) => {
+    let prevented = false;
+    ignoreHeldEnter({ key: key as string, repeat: repeat as boolean, preventDefault: () => { prevented = true; } });
+    return prevented;
+  });
+  assert.deepEqual(stopped, [false, true, false, false]);
 });

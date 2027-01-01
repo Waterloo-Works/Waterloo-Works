@@ -166,11 +166,22 @@ test("redrawing a list of buttons announces nothing", async t => {
   assert.ok(announced > 0);
 });
 
+const archived = () => el(load("@/components/ArchivedSavedCard").ArchivedSavedCard, {
+  job: { id: "old", position: "Designer", company: "Northwind", location: "Remote", label: "Archived", archivedAt: "2026-12-29", tags: [] },
+});
+
 test("removing an archived job while signed out asks to sign in", async t => {
-  const archived = { id: "old", position: "Designer", company: "Northwind", location: "Remote", label: "Archived", archivedAt: "2026-12-29", tags: [] };
-  const page = await open(t, el(load("@/components/ArchivedSavedCard").ArchivedSavedCard, { job: archived }));
+  const page = await open(t, archived());
   await page.press();
   await page.answer({ success: false, error: "Not authenticated" });
   assert.deepEqual(said, ["Sign in to remove"]);
   assert.deepEqual(page.marks(), ["Remove Designer from Saved"]);
+});
+
+test("removing the only archived job on a page without a heading leaves the page standing", async t => {
+  const page = await open(t, archived());
+  await page.press();
+  await page.answer({ success: true, bookmarked: false });
+  assert.deepEqual(said, ["Removed"]);
+  assert.deepEqual(page.marks(), []);
 });

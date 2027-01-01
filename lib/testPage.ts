@@ -10,6 +10,7 @@ export class PageNode {
   attributes: Record<string, string> = {};
   children: PageNode[] = [];
   listeners: Record<string, (event: object) => void> = {};
+  parentElement: PageNode | null = null;
   words = "";
   box = { right: 0, top: 0, bottom: 0 };
   tagName: string;
@@ -20,8 +21,8 @@ export class PageNode {
   removeAttribute(name: string) { delete this.attributes[name]; }
   // React empties a form once its action is done.
   reset() {}
-  appendChild(child: PageNode) { this.children.push(child); }
-  insertBefore(child: PageNode, next: PageNode) { this.children.splice(this.children.indexOf(next), 0, child); }
+  appendChild(child: PageNode) { this.children.push(child); child.parentElement = this; }
+  insertBefore(child: PageNode, next: PageNode) { this.children.splice(this.children.indexOf(next), 0, child); child.parentElement = this; }
   removeChild(child: PageNode) { this.children.splice(this.children.indexOf(child), 1); }
   get textContent(): string { return this.words + this.children.map(child => child.textContent).join(""); }
   set textContent(words) { this.words = words; this.children = []; }
@@ -32,6 +33,8 @@ export function openTestPage(t: TestContext) {
     createElement: (name: string) => new PageNode(name),
     createTextNode: (words: string) => Object.assign(new PageNode("text"), { words }),
     addEventListener() {},
+    // React draws on a place of its own, outside this document, so a search of the document finds nothing.
+    querySelector: () => null,
   };
   Object.assign(globalThis, { document, window: { document, HTMLIFrameElement: class {} }, IS_REACT_ACT_ENVIRONMENT: true });
   t.after(() => {
