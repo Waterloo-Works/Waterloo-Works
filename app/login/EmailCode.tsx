@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from "react";
-import { requestLoginCode, verifyLoginCode } from "@/app/actions/email-login";
-import { checkWithin, CODE_ACTION_TIMEOUT_MS } from "@/lib/auth/codeCheck";
+import { requestLoginCode } from "@/app/actions/email-login";
 import { pendingCodeStep, rememberCodeStep, type CodeStep } from "@/lib/auth/codeStep";
 import { afterLogin } from "@/lib/auth/provision-user";
 import { useTurnstile } from "@/hooks/use-turnstile";
@@ -18,9 +17,7 @@ export function EmailCode({ alternatives }: { alternatives?: ReactNode }) {
   const { expiresAt = 0, resendAt = 0 } = step ?? {};
   const [now, setNow] = useState(0);
   const [code, setCode] = useState("");
-  const [sending, start] = useTransition();
-  const [checking, setChecking] = useState(false);
-  const pending = sending || checking;
+  const [pending, start] = useTransition();
   const [error, setError] = useState("");
   const emailField = useRef<HTMLInputElement>(null);
   const codeField = useRef<HTMLInputElement>(null);
@@ -107,14 +104,17 @@ export function EmailCode({ alternatives }: { alternatives?: ReactNode }) {
       } else if (outcome.result !== "sent") setError(refusalMessage(outcome.result));
     } catch (err) { setError(actionError(err, refusalMessage("failed"))); }
   });
-  // A stalled server action can keep the router transition open even after our timer fires.
-  // Keep the field's lock independent of that transition so the timer can release it.
-  const check = async (entered: string) => {
-    if (pending) return;
-    setChecking(true);
+  // Next queues server actions. Cancel the request itself so a lost reply cannot block the next try
+  // or set a sign-in cookie after the page has given up. Allow for the server's ten-second limit.
+  const check = (entered: string) => start(async () => {
     setError("");
     try {
-      const result = await checkWithin(CODE_ACTION_TIMEOUT_MS, () => verifyLoginCode(email, entered));
+      const reply = await fetch("/auth/verify-code", {
+        method: "POST", mode: "same-origin", redirect: "error", signal: AbortSignal.timeout(15_000),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, code: entered }),
+      });
+      const result = reply.status === 204 ? reply.headers.get("X-Sign-In-Result") : null;
       if (result === "signed-in") {
         rememberCodeStep(null);
         const next = new URLSearchParams(window.location.search).get("next");
@@ -127,12 +127,10 @@ export function EmailCode({ alternatives }: { alternatives?: ReactNode }) {
         setCode("");
         setError("That code didn't work.");
       } else setError("Couldn't check the code.");
-    } catch (err) {
-      setError(actionError(err, "Couldn't check the code."));
-    } finally {
-      setChecking(false);
+    } catch {
+      setError("Couldn't check the code.");
     }
-  };
+  });
   // Pasted codes often carry a space or dash, so keep the digits rather than let maxLength cut the paste short.
   const enterCode = (value: string) => {
     const digits = value.replace(/\D/g, "").slice(0, 8);

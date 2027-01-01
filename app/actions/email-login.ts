@@ -3,7 +3,6 @@
 import { headers } from "next/headers";
 import { z } from "zod";
 import { saveOrSignOut } from "@/lib/auth/account";
-import { checkWithin, VERIFY_TIMEOUT_MS } from "@/lib/auth/codeCheck";
 import { chargeCodeRequest, refundCodeRequest, ReserveRequired } from "@/lib/auth/codeLimits";
 import { chargeOutcome } from "@/lib/auth/codeRequest";
 import { requesterOf } from "@/lib/auth/requester";
@@ -65,13 +64,8 @@ export async function requestLoginCode(address: string, captchaToken: string | u
 
 export async function verifyLoginCode(address: string, code: string): Promise<"signed-in" | "wrong" | "failed" | "setup-failed"> {
   if (!z.string().trim().email().max(254).safeParse(address).success || !/^\d{8}$/.test(code)) return "wrong";
-  const checked = await checkWithin(VERIFY_TIMEOUT_MS, async signal => {
-    const client = await createSignInClient(await currentRequester(), "secret", signal);
-    const { data, error } = await client.auth.verifyOtp({ email: address.trim(), token: code, type: "email" });
-    return { client, data, error };
-  });
-  if (!checked) return "failed";
-  const { client, data, error } = checked;
+  const client = await createSignInClient(await currentRequester(), "secret", AbortSignal.timeout(10_000));
+  const { data, error } = await client.auth.verifyOtp({ email: address.trim(), token: code, type: "email" });
   // A lost reply, a rate limit, a server error or a web page in place of data leaves the outcome unknown and says nothing
   // about the digits, so they stay for another try; Supabase Auth still decides whether that try is accepted.
   if (error?.status === 408 || sessionReadFailed(error)) return "failed";

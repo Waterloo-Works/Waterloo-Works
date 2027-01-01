@@ -20,8 +20,6 @@ export async function createCookieClient(url: string, key: string, headers: Reco
         return cookieStore.getAll();
       },
       setAll(cookiesToSet) {
-        // Auth writes the session before verifyOtp returns. Ignore a late success after the check timed out.
-        if (signal?.aborted) return;
         try {
           cookiesToSet.forEach(({ name, value, options }) =>
             cookieStore.set(name, value, options)
