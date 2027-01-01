@@ -25,8 +25,9 @@ class Box extends PageNode {
   focus() { page.activeElement = this; }
   get isConnected(): boolean { return page.body!.contains(this); }
   get all(): Box[] { return [this, ...this.children.flatMap(child => child.all)]; }
-  // Enough of a selector for what the site asks here: a tag, the last one named, and whether it is enabled.
   querySelectorAll(selector: string) {
+    const inputName = /^\[name="([^"]+)"\]$/.exec(selector)?.[1];
+    if (inputName) return this.all.filter(box => box.name === inputName);
     return this.all.filter(box => selector.split(", ").some(one => {
       const [tag, state] = one.split(" ").at(-1)!.split(":");
       return box.tagName === tag && !(state && "disabled" in box.attributes);
@@ -224,6 +225,24 @@ test("a held Enter that removes the last archived job does not open the job befo
   assert.deepEqual([focus(), sent], ["Software Engineer", ["removal old"]]);
   await press();
   assert.deepEqual(sent, ["removal old", "link"]);
+});
+
+test("holding Enter on Add equity opens both boxes and only a new press submits", async t => {
+  const { PayFields } = load("@/components/job-form/PayFields");
+  const { flushSync } = load("react-dom");
+  const Pay = () => {
+    const [equity, setEquity] = useState(false);
+    return el("form", { onSubmit: event => { event.preventDefault(); sent.push("submit"); } },
+      el(PayFields, {
+        initial: {}, values: {}, errors: {}, example: () => ({}), equity,
+        onEquity: (offered: boolean) => flushSync(() => setEquity(offered)),
+      }));
+  };
+  const { hold, press, focus, names } = await open(t, el(Pay));
+  await hold("Add equity");
+  assert.deepEqual([focus(), names("maxPct"), sent], ["minPct", ["maxPct"], []]);
+  await press();
+  assert.deepEqual(sent, ["submit"]);
 });
 
 test("a held Enter turns job alerts on, and a new press turns them off", async t => {

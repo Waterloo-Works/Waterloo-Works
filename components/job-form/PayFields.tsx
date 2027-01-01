@@ -5,7 +5,7 @@ import { Plus } from "lucide-react";
 import type { JobErrors, JobValues } from "@/lib/postings/jobForm";
 import { currencies, groupAmount, periods, readAmount, readPercent } from "@/lib/postings/pay";
 import { cashScales, equityScale } from "@/lib/postings/paySlider";
-import { focusStep } from "@/lib/nearbyFocus";
+import { focusStep, ignoreHeldEnter } from "@/lib/nearbyFocus";
 import { box } from "./fields";
 import { RangeField } from "./RangeField";
 
@@ -104,7 +104,7 @@ export function PayFields(props: Props) {
             show={amount => amount}
             spoken={amount => `${amount} percent`}
             onSlide={(end, text) => write(end === "min" ? "minPct" : "maxPct", text)}
-            min={{ name: "minPct", label: "Minimum %", error: errors.minPct, defaultValue: bounds.minPct, maxLength: 10 }}
+            min={{ name: "minPct", label: "Minimum %", error: errors.minPct, defaultValue: bounds.minPct, maxLength: 10, onKeyDown: ignoreHeldEnter }}
             max={{ name: "maxPct", label: "Maximum %", error: errors.maxPct, defaultValue: bounds.maxPct, maxLength: 10 }}
           />
         </>
