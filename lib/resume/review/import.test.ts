@@ -1042,7 +1042,7 @@ test("a place on its own line is never an employer and never parts a job", () =>
   for (const place of [
     "Toronto, ON", "Vancouver, B.C.", "Toronto, Ontario", "Montréal, Québec, Canada", "New York, New York", "Washington, D.C.",
     "Bengaluru, Karnataka, India", "Berlin, Germany", "Singapore", "Hong Kong SAR", "Greater Toronto Area", "Toronto, Canada Area",
-    "Toronto, ON, CA", "Remote", "Toronto, ON (Hybrid)",
+    "Toronto, ON, CA", "Remote", "Toronto, ON (Hybrid)", "Los Angeles, C.A.",
   ]) {
     for (const layout of [
       (title: string, employer: string, date: string) => [employer, place, title, date],
@@ -1180,16 +1180,27 @@ test("an employer that ends in initials after a comma is not lost to a place", (
       [`${employer} | Developer | 2024 – Present`], [`Developer | ${employer}`, "2024 – Present"],
       ["Developer", `${employer}, Canada`, "2024 – Present"], [`${employer}, Canada`, "Developer", "2024 – Present"],
       [`Developer at ${employer}, Toronto, ON | 2024 – Present`], [employer + ", ON", "Developer", "2024 – Present"],
+      [`Developer at ${employer} | 2024 – Present`, "Python, SQL"], [`Developer at ${employer}`, "2024 – Present", "Built billing tools for shops"],
+      ["Developer", employer, "2024 – Present"], [employer, "Developer", "2024 – Present"], [`Developer at ${employer}`, "Toronto, Canada", "2024 – Present"],
     ]) assert.deepEqual(jobNames(rows), name, rows.join(" / "));
   }
-  // Nothing tells "AG" from "ON", so a name after "at" keeps either.
-  for (const employer of ["Skyline Motors, AG", "Kite Works, ON", "Remote"])
-    for (const row of [`Developer at ${employer} | Toronto, ON`, `Toronto, ON | Developer at ${employer}`])
-      assert.deepEqual(jobNames([`${row} | 2024 – Present`]), [`Developer, ${employer}, 2024`], row);
   const capital = written((title, employer, date) => [title, date, employer, "Washington, D.C."]);
   assert.deepEqual(jobNames(["Selected roles", ...capital]), threeNames);
   const university = ["Developer", "University of British Columbia, B.C.", "2024 – Present"];
   assert.deepEqual(jobNames(university), ["Developer, University of British Columbia, 2024"]);
+});
+
+test("a place after \"at\" never replaces the job's employer", () => {
+  for (const place of ["Toronto, ON", "Vancouver, B.C.", "Vancouver, B.C., Canada", "Washington, D.C.", "Remote"]) {
+    const title = `Developer at ${place}`;
+    for (const rows of [
+      [title, "Kite Works | 2024 – Present"], [title, "Kite Works", "2024 – Present"], ["Kite Works", title, "2024 – Present"],
+      [`${title} | Kite Works | 2024 – Present`], [`${title} | 2024 – Present`, "Kite Works"], [title, "2024 – Present", "Kite Works"],
+      [title, "Kite Works | 2024 – Present", `Intern at ${place}`, "Walnut Press | 2022 – 2023"],
+      [`${title} | Kite Works | 2024 – Present`, `Intern at ${place} | Walnut Press | 2022 – 2023`],
+    ]) assert.deepEqual(jobNames(rows), threeNames.slice(0, rows.join().includes("Intern") ? 2 : 1), rows.join(" / "));
+  }
+  for (const place of ["Toronto, ON", "Vancouver, B.C."]) assert.deepEqual(jobNames([`Developer at ${place} | 2024 – Present`]), []);
 });
 
 test("an employer written in lower case is still an employer", () => {
@@ -1213,7 +1224,7 @@ test("a line under the heading is no employer when the jobs below it show theirs
 });
 
 test("an employer named like a place or a suffix is still read", () => {
-  for (const employer of ["UN", "United Way Bay Area", "Habitat for Humanity Greater Toronto Area", "Georgia"])
+  for (const employer of ["UN", "United Way Bay Area", "Habitat for Humanity Greater Toronto Area", "Georgia", "Studio, C"])
     assert.deepEqual(jobNames(["Developer", employer, "2024 – Present"]), [`Developer, ${employer}, 2024`]);
   for (const employer of ["Limited Brands", "Corporation of the City of Waterloo", "Kite Works, Ltd."])
     assert.deepEqual(jobNames([`Developer, ${employer} | 2024 – Present`]), [`Developer, ${employer}, 2024`]);
