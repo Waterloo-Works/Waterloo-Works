@@ -52,6 +52,7 @@ const credentials: [string, ...string[]][] = [
   ["Guest account: maple / tiger (username / password for login)", "maple", "tiger"], ["Code word maple; password for the client login", "maple"],
   ["Enter maple when asked for a password", "maple"], ["Maple - Password for the Team Account", "Maple"], ["Tiger (Password)", "Tiger"],
   ["support - password for the team account", "support"],
+  ["Password secure", "secure"], ["Secure. Password for login.", "Secure"], ["Our secure maple password", "maple"],
 ];
 
 test("a credential stays out of the public page and the pasted description however its line is worded", async () => {
@@ -143,7 +144,7 @@ const ordinary = [
   "Role-based authorization across services", "Work authorization is required. Pay: $32-$38/hour. Start: 2026-05-04.",
   "Authorization not required", "Authorization not needed", "Password and pin are required", "Password and username are required",
   "API key and secret are required", "Keep your password safe.", "Reset your password if you have trouble logging in.",
-  "Rotate the API key every 90 days.", "Access token for the API", "API key in Vault", "Support password resets for 3,000 staff",
+  "Rotate the API key every 90 days.", "Access token for the API", "API key in Vault", "Experience building secure password reset flows", "Support password resets for 3,000 staff",
   "Design tokens and themes", "Pin headers and connectors",
   "Must have work authorization for Canada", "Work authorization: Open work permit accepted", "Authorization: Canadian citizens only",
   "Work authorization and/or citizenship is required", "You must have authorization to work in the US without H-1B sponsorship",
@@ -157,13 +158,40 @@ const titles = [
   "Software Engineer, Authorization – Toronto", "Identity and Authorization – Toronto", "Head of Authorization – Remote",
   "Password Security Engineer", "API Key Platform Engineer", "Authorization OAuth2 Engineer", "Password Manager Product Lead",
   "Password Security Engineer, Toronto", "Product Manager, Password Reset – Toronto", "Authorization – Platform Engineer",
+  "Software Developer Intern - Authorization (Winter 2027)", "Software Engineer Intern, Authorization - Summer 2026",
+  "Software Engineer, Authorization – New Grad 2026", "Authorization Engineer II", "Authorization Engineer 2", "Sr. Authorization Engineer (L5)",
+  "Software Engineer - Authorization & Identity", "Software Engineer, Authorization & Identity (Fall 2026)", "UX Writer, Password Manager",
+  "Growth Marketer, API Key Platform", "Cryptography Fellow, Password Security", "Summer Student, Password Security",
+  "Help Desk Agent (Password Resets)", "Tester, Password Reset", "QA Tester, API Key Management",
+  "Summer Student, Authorization (Winter 2027)", "Password Manager QA Engineer", "Senior Software Engineer, Password Manager Backend",
+];
+
+// Each title, then the word in it that could be a value.
+const secretTitles = [
+  ["Software Engineer, Authorization – Maple 2", "Maple"], ["Software Engineer - Authorization (Maple 2027)", "Maple"],
+  ["Software Engineer - Authorization & Maple", "Maple"], ["Authorization Engineer Maple II", "Maple"], ["Authorization Engineer 4471", "4471"],
+  ["Authorization Engineer Summer2026", "Summer2026"], ["Authorization – Summer 2026", "2026"], ["Intern - Password (Winter 2027)", "2027"],
+  ["Password Engineer 2", "2"], ["Maple Student, Password", "Maple"], ["Maple Student - Password for the Team", "Maple"],
+  ["Maple Student Password Reset", "Maple"], ["Student Password – Maple", "Maple"], ["Summer Student, Password Maple", "Maple"],
+  ["Summer Student, Password Reset – Maple", "Maple"], ["Tester, Maple, Password Reset", "Maple"],
+  ["Maple – Student, Password Reset", "Maple"], ["Summer Student, Authorization (Maple 2027)", "Maple"],
+  ["Password Backend", "Backend"], ["Password Manager QA", "QA"], ["Password Manager QA Maple Engineer", "Maple"],
 ];
 
 test("a job whose title names a credential keeps its title and its public page", async () => {
   for (const position of titles) {
     const row = { ...job, position, notes: "Build tools with us." };
     const [doc] = await readDescriptions([row], {});
-    assert.match(renderJob(row, doc) ?? "", new RegExp(`^# ${position} — Lakeside Radar\n`), position);
+    assert.equal(renderJob(row, doc).split("\n")[0], `# ${position} — Lakeside Radar`);
+  }
+});
+
+test("a job title that could hold a secret is never shown", async () => {
+  for (const [position, part] of secretTitles) {
+    const row = { ...job, position, notes: "Build tools with us." };
+    const [doc] = await readDescriptions([row], {});
+    assert.equal(cleanText(position).includes(part), false, position);
+    assert.equal(renderJob(row, doc), "", position);
   }
 });
 

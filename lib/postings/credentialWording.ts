@@ -1,7 +1,7 @@
 // Decides whether a line that names a credential can stay public. A password can be any word, so the line stays only when
 // the words before and after the name are all on one short list of words job posts use, and is dropped otherwise. Hiding a
 // sentence costs less than showing a password. Three cases differ:
-// - A line written like a title that names a role may hold a place or team, and any words before the name.
+// - A line written like a title that names a role may hold a place, team, term or level, and any words before the name.
 // - "Authorization" in a sentence is a feature of the product, and "work authorization" a requirement. Neither is judged.
 // - A word mixing letters and digits, such as "Welcome2024", hides the line even where other words may stay.
 // Anyone can post this text. Each name reads only a short stretch around it, every word is read once, and no pattern
@@ -38,7 +38,17 @@ const eligibility = /\b(?:citizens?|residents?|permits?|visas?|eligib\w+|entitle
 const eligibleBefore = /\b(?:work|employment|legal|government) $/i;
 const eligibleNext = /^ to (?:work|live|be employed)\b/i;
 // "Identity and Authorization – Toronto" is a job title. A listing whose title is dropped goes unavailable.
-const teamBefore = /\b(?:identity|authentication|access|security|privacy)(?:,| and| &)* $/i;
+const team = "(?:identity|authentication|access|security|privacy)";
+const teamBefore = new RegExp(`\\b${team}(?:,| and| &)* $`, "i");
+// "& Identity" and "(Winter 2027)" or "Engineer II" after authorization. A term or level stands alone or right after the
+// role, since "Maple 2" could be a password.
+const teamAfter = new RegExp(`^ (?:and|&) ${team}\\b`, "i");
+const termOrLevel = new RegExp(`(?:^ ?|(?<=\\b(?:${roles.join("|")}) ))(?:(?:new grad|winter|spring|summer|fall|autumn)(?: 20[23]\\d)?|` +
+  `20[23]\\d|i{1,3}|iv|v|l?[1-9])\\)?$`, "i");
+// "UX Writer, Password Manager" is one phrase for the job, then only a feature. Anything more could be a value.
+const jobBefore = /^(?:[\p{L}'’-]+ )*(?:agent|fellow|marketer|student|tester|writer)(?:, | \(| [-–—]+ )$/iu;
+const isFeature = (own: string) => /\p{L}/u.test(own) &&
+  own.toLowerCase().split(/[\s)&]+/).filter(Boolean).every(word => nouns.includes(word) || nouns.includes(word.replace(/s$/, "")));
 // How much text around a name is read for that name alone.
 const near = 200;
 
@@ -73,10 +83,13 @@ function hasUnknownWord(text: string) {
 
 // In a title, "Password Security Engineer, Toronto", a place or team may follow the role.
 function titleHolds(before: string, rest: string, authorization: boolean) {
-  const [own, ...tail] = rest.split(/, ?| ?\(| [-–—]+ /), place = tail.join(" ");
-  if (hasUnknownWord(own) || (place && !own.trim() && !authorization)) return true;
-  const named = roleWord.test(before + own) || (authorization && teamBefore.test(before));
-  return named ? !/^[\p{L}\s.)'’-]*$/u.test(place) : hasUnknownWord(`${before} ${place}`);
+  const parts = rest.split(/, ?| ?\(| [-–—]+ /), role = roleWord.test(before + parts[0]), job = jobBefore.test(before);
+  const [own, ...tail] = authorization && (role || job) ? parts.map(part => part.replace(teamAfter, "").replace(termOrLevel, "")) : parts;
+  const place = tail.join(" ");
+  // "Password Manager QA Engineer" and "Engineer, Password Manager Backend" name a part of the work.
+  if (hasUnknownWord(role ? own.replace(/\b(?:backend|qa)\b/gi, "") : own) || (place && !own.trim() && !authorization)) return true;
+  if (role || (authorization && teamBefore.test(before))) return !/^[\p{L}\s.)'’-]*$/u.test(place);
+  return hasUnknownWord(place) || (!(job && (authorization || isFeature(own))) && hasUnknownWord(before));
 }
 
 // `line` is the whole line, with any recognized value already cut out of it.
@@ -94,7 +107,8 @@ export function couldHoldCredential(line: string, names: RegExp) {
     if (authorization && !namesAuthorization(found[0], before, after)) continue;
     if (givenBefore.test(before)) return true;
     // Every later name is in this rest too, so it is read once.
-    const lead = text.slice(0, found.index), rest = text.slice(end).replace(names, " ");
+    // Right before a name, as in "secure password reset", "secure" cannot be the value.
+    const lead = text.slice(0, found.index).replace(/\bsecure $/i, ""), rest = text.slice(end).replace(names, " ");
     const title = !/[:=→⇒>"“‘«]|(?:^|[\s(/])(?!(?:and|of|for|the)\b)\p{Ll}/u.test(text);
     if (title) return titleHolds(lead, rest, authorization);
     return handsBack.test(lead) || hasUnknownWord(lead) || (/[\p{L}\p{N}]/u.test(rest) && (introduces.test(rest) || hasUnknownWord(rest)));
