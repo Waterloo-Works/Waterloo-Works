@@ -50,7 +50,7 @@ export default async function AdminPage() {
     <main className="mx-auto max-w-6xl px-6 py-12">
       <div className="mb-8 flex flex-wrap items-end justify-between gap-3">
         {/* ApprovalButtons and ClosedJobList move the focus to this heading or a remaining job when a decision removes one. */}
-        <h1 tabIndex={-1} className="font-header text-3xl font-semibold tracking-tight text-foreground md:text-4xl">Admin</h1>
+        <h1 tabIndex={-1} className="font-header text-3xl font-semibold tracking-tight text-foreground outline-offset-4 md:text-4xl">Admin</h1>
         {archived.ok && showArchivedLink(archived.exists ? 1 : 0) && (
           <Link href="/admin/archived" className="text-sm underline underline-offset-4">Archived jobs</Link>
         )}
@@ -67,7 +67,7 @@ export default async function AdminPage() {
                   <div className="flex items-start gap-3">
                     <FaviconImage src={getFaviconUrl(job.companyUrl)} company={job.company} />
                     <div className="min-w-0 [overflow-wrap:anywhere]">
-                      <h3 id={`pending-${job.id}`} tabIndex={-1} className="font-header text-xl md:text-2xl font-semibold text-foreground">{job.position}</h3>
+                      <h3 id={`pending-${job.id}`} tabIndex={-1} className="font-header text-xl md:text-2xl font-semibold text-foreground outline-offset-4">{job.position}</h3>
                       <p className="mt-1">
                         {job.companyUrl ? (
                           <a href={job.companyUrl} target="_blank" rel="noopener noreferrer" className="hover:underline">

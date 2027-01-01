@@ -146,7 +146,7 @@ export function DraftEditor() {
       </div>}
     </> : <>
       <article className="space-y-3 rounded-2xl border bg-card p-5 text-sm">
-        <h2 ref={title} tabIndex={-1} className="break-words font-header text-2xl">{draft.position}</h2>
+        <h2 ref={title} tabIndex={-1} className="break-words font-header text-2xl outline-offset-4">{draft.position}</h2>
         <p className="break-words">{draft.company} · {draft.location} · {formatEmploymentType(draft.employmentType)}</p>
         {payText(draft) && <p className="break-words font-medium">{payText(draft)}</p>}
         <p className="break-words border-t pt-3"><strong className="block">What you’ll do</strong>{draft.responsibility}</p>
