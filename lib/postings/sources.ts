@@ -65,7 +65,7 @@ type BoardRow = { id: string; title: string; isListed: boolean; jobUrl: string; 
 let requestOrder = 0;
 export const nextRequestOrder = () => ++requestOrder;
 
-type Result = { docs: Snapshot; failed: Set<string>; started?: Map<string, number> };
+export type Result = { docs: Snapshot; failed: Set<string>; started?: Map<string, number> };
 export async function scrape(rows: SourceRow[], get: typeof fetch = fetch): Promise<Result> {
   const groups = new Map<string, Array<{ job: SourceRow; src: Source }>>();
   for (const job of rows) {
