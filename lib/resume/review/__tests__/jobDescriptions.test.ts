@@ -96,6 +96,10 @@ test("a marked action stays a description after a number or date, but a real tit
       }
     }
     for (const first of [analyst, [`${mark} ${analyst[0]}`]]) {
+      for (const text of ["2. Worked at Fern Labs", "Spoke at the founder night", "Interviewed at Fern Labs"]) {
+        const rows = ["Experience", ...first, `${mark} ${text} | 2022 – Present`];
+        assert.deepEqual(readAll(rows), { jobs: [analystRead], role: undefined }, rows.join(" / "));
+      }
       for (const join of [" at ", " AT ", " – ", " - ", ", "]) {
         const line = `Worked with the lead designer${join}Fern Labs`;
         const leading = [" | ", " · ", "・", " • ", " – ", " - ", ": ", ", ", " ("].map((s) => `2022 – Present${s}${line}`);
@@ -177,6 +181,32 @@ test("a description read as part of a job costs the jobs beside it nothing", () 
   ];
   for (const mark of marks) {
     for (const [file, jobs] of files) assert.deepEqual(readAll(["Experience", ...file.replaceAll("●", mark).split(" / ")]).jobs, jobs, file);
+  }
+});
+
+test("a dated distinction cannot take a name from an adjacent job, but a similar employer can date its own job", () => {
+  for (const mark of marks) {
+    const opening = ["Experience", `${mark} Developer`, "Kite Works | 2024 – Present"];
+    const talk = `${mark} Interviewed every intern`;
+    for (const award of ["Best Booth", "Top Seller", "Outstanding Contribution"]) {
+      const distinction = `${mark} ${award} | 2018 – 2019`;
+      const rows = [...opening, talk, distinction, `${mark} Founder`, "iLab | 2021 – 2023"];
+      assert.deepEqual(readAll(rows), {
+        jobs: ["Developer, Kite Works, 2024 – Present", "Founder, iLab, 2021 – 2023"], role: "Developer",
+      });
+      const next = [...opening, talk, distinction, "City of Kitchener", "Design lead", "2021 – 2023", `${mark} Customer support`];
+      assert.deepEqual(readAll(next).jobs, ["Developer, Kite Works, 2024 – Present", "Design lead, City of Kitchener, 2021 – 2023"]);
+      const after = ["Experience", "2021 – Present", "Walnut Press", "Designer", distinction, talk];
+      assert.deepEqual(readAll(after), { jobs: ["Designer, Walnut Press, 2021 – Present"], role: "Designer" });
+    }
+    for (const title of ["Designer", "Cashier"]) {
+      const employer = `${mark} Best Buy | 2018 – 2019`;
+      for (const pair of [[employer, `${mark} ${title}`], [`${mark} ${title}`, employer]]) {
+        // An explicit first pair leaves both orders available to an unfamiliar title like Cashier.
+        const rows = ["Experience", `${mark} Developer at Kite Works | 2024 – Present`, talk, ...pair];
+        assert.deepEqual(readAll(rows).jobs, ["Developer, Kite Works, 2024 – Present", `${title}, Best Buy, 2018 – 2019`]);
+      }
+    }
   }
 });
 

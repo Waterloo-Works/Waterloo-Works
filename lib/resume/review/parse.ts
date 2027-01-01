@@ -171,7 +171,7 @@ function headerRow(line: Line, previous?: Line) {
   // A date column or list number can hide the verb. Keep numeric titles such as “24/7 Support Engineer” intact.
   const opener = listed ? first.replace(/^(?:[-–—(]+\s*|\d+[.)]\s+)/, "") : first;
   const startsAction = action.test(words) || (joined && action.test(joined)) ||
-    (listed && (action.test(opener) || /^(?:spoke|taught|interviewed)\b/i.test(opener)));
+    (listed && (action.test(`${opener} `) || /^(?:spoke|taught|interviewed)\b/i.test(opener)));
   if (startsAction && (!opener.includes(" ") || /\s\p{Ll}/u.test(opener))) return;
   if (/^\p{L}+ed (?:\d|(?:as|with|for|the|a|an|to|on|in)\b)/iu.test(opener)) return;
   // Staff ends the object in "Trained new staff" but modifies a title in "Embedded Staff Engineer".
@@ -218,7 +218,7 @@ function header(rows: Row[]) {
   // lone bullet, but keep a recognizable marked title ahead of a trailing note.
   const intact = rows.every((row) => !row.bullet && !row.prose);
   // Two listed roles can be the last highlight and the next title. Prefer a title beside an employer.
-  const twoRoles = stacked && rows.every((row) => row.listed) && role.test(first) && role.test(second);
+  const twoRoles = stacked && reversed === undefined && rows.every((row) => row.listed) && role.test(first) && role.test(second);
   const fragment = twoRoles || rows.some((row) => row.bullet && row.prose);
   const title = reversed ? second : first;
   const known = directed || role.test(title) || (!title.includes(" ") && occupationEnding.test(title));
@@ -226,7 +226,14 @@ function header(rows: Row[]) {
   const unsupported = coOp && (fallback || !known) && rows.some((row) => row.bullet);
   const strength = fragment || unsupported ? -1 : fallback ? -0.5 : Number(intact) + Number(known);
   const markedTitle = !known && !fragment && rows.some((row) => row.bullet && row.parts[0] === title) && title;
-  return { first, second, directed, reversed, stacked, fallback, date, evidence, strength, markedTitle, guess: intact && !known };
+  // “Best Booth | 2018 – 2019” can borrow the next title just as “Best Buy | 2018 – 2019” can supply
+  // its employer. Keep the pair unless it costs a job with its own date.
+  const possibleAward = rows.some((row) =>
+    row.listed && row.date && row.parts.length === 1 && /^(?:best|top|outstanding) /i.test(row.parts[0]) && !role.test(row.parts[0]),
+  );
+  return {
+    first, second, directed, reversed, stacked, fallback, date, evidence, strength, markedTitle, possibleAward, guess: intact && !known,
+  };
 }
 
 type Header = NonNullable<ReturnType<typeof header>>;
@@ -269,9 +276,10 @@ function readJobs(original: Line[]) {
       const job = header(block);
       if (!job) continue;
       const previous = best[j];
-      const count = previous.count + 1;
       if (job.markedTitle) markedTitles.set(job.date, job.markedTitle);
-      const confidence = previous.confidence + job.strength;
+      // A possible award only breaks ties between readings with equally many other jobs.
+      const count = previous.count + Number(!job.possibleAward);
+      const confidence = previous.confidence + (job.possibleAward ? 1 : job.strength);
       if (count > reading.count || (count === reading.count && confidence > reading.confidence)) {
         reading = { count, confidence, job, previous };
       }
