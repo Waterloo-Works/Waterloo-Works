@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, KeyboardEvent } from "react";
+import { ignoreHeldEnter } from "@/lib/nearbyFocus";
 import { addEntry } from "@/lib/profile/editor";
 
 interface SkillsInputProps {
@@ -39,7 +40,8 @@ export function SkillsInput({
 	const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
 		if (e.key === "Enter") {
 			e.preventDefault();
-			addSkill();
+			// Removing the last chip brings the focus here, and a key still held down must not add words typed earlier.
+			if (!e.repeat) addSkill();
 		}
 	};
 
@@ -87,6 +89,7 @@ export function SkillsInput({
 							<button
 								type="button"
 								onClick={() => removeSkill(skill)}
+								onKeyDown={ignoreHeldEnter}
 								className="ml-1 hover:text-primary-foreground/70"
 								aria-label={`Remove ${skill}`}
 							>

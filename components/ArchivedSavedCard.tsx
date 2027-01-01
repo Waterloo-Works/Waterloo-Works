@@ -9,7 +9,7 @@ import FaviconImage from "@/components/FaviconImage";
 import { removeBookmark } from "@/app/actions/bookmarks";
 import { actionError } from "@/lib/actionError";
 import type { ArchiveSummary } from "@/lib/jobs/archive";
-import { nearbyFocusTargets, restoreLostFocus } from "@/lib/nearbyFocus";
+import { ignoreHeldEnter, nearbyFocusTargets, restoreLostFocus } from "@/lib/nearbyFocus";
 
 export function ArchivedSavedCard({ job }: { job: ArchiveSummary }) {
   const router = useRouter();
@@ -22,7 +22,12 @@ export function ArchivedSavedCard({ job }: { job: ArchiveSummary }) {
 
   // The cleanup runs once the card has left, whether this press hid it or a refreshed list dropped it first.
   useEffect(() => () => {
-    restoreLostFocus(nearby.current, document.activeElement, document.body, near => (near.querySelector("a") ?? near).focus());
+    restoreLostFocus(nearby.current, document.activeElement, document.body, near => {
+      const link = near.querySelector("a");
+      // The server draws an open job's link, so its key handler can only be added here.
+      link?.addEventListener("keydown", ignoreHeldEnter);
+      (link ?? near).focus();
+    });
     nearby.current = [];
   }, [gone]);
 

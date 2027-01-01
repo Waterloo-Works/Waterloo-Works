@@ -6,7 +6,7 @@ import { Check } from "lucide-react";
 import { confirmProof, hideCard, publishCard, sendProof } from "@/app/actions/directory";
 import { actionError, outOfDate, outOfDateText } from "@/lib/actionError";
 import { eligible } from "@/lib/directory/policy";
-import { focusStep } from "@/lib/nearbyFocus";
+import { focusStep, ignoreHeldEnter } from "@/lib/nearbyFocus";
 import type { DirectoryMember } from "@prisma/client";
 
 const field = "w-full min-w-0 rounded-lg border bg-background px-3 py-2.5 text-sm";
@@ -57,16 +57,16 @@ function Verify({ slot, current }: { slot: "campus" | "other"; current?: string 
     {current && <p className="break-all text-muted-foreground">{current}</p>}
     {editing ? <form className="space-y-2" onSubmit={e => { e.preventDefault(); submit(); }}>
       <input aria-label={label} aria-describedby={status} type="email" className={field} required placeholder={slot === "campus" ? "you@uwaterloo.ca" : undefined}
-        value={address} disabled={sent} readOnly={busy} onChange={e => setAddress(e.target.value)}/>
+        value={address} disabled={sent} readOnly={busy} onKeyDown={ignoreHeldEnter} onChange={e => setAddress(e.target.value)}/>
       {sent && <input type="text" inputMode="numeric" autoComplete="one-time-code" aria-label={label + " code"} aria-describedby={status}
-        className={field} pattern="[0-9]{8}" value={code} required maxLength={8} placeholder="Eight-digit code" onChange={e => setCode(e.target.value)}/>}
+        className={field} pattern="[0-9]{8}" value={code} required maxLength={8} placeholder="Eight-digit code" onKeyDown={ignoreHeldEnter} onChange={e => setCode(e.target.value)}/>}
       <div className="flex items-center gap-3">
         <button type="submit" className={action} aria-disabled={busy || undefined}>{sent ? "Verify code" : "Send code"}</button>
         {sent && <button type="button" className="underline" onClick={() => { reset(); answer(); }}>Edit or resend</button>}
         {current && <button type="button" className="underline" onClick={() => { reset(); edit(false); answer(); }}>Cancel</button>}
       </div>
     </form> : <button aria-label={"Change " + label} aria-describedby={status} className="underline"
-      onBlur={() => setMessage("")} onClick={() => { reset(); edit(true); answer(); }}>Change</button>}
+      onBlur={() => setMessage("")} onKeyDown={ignoreHeldEnter} onClick={() => { reset(); edit(true); answer(); }}>Change</button>}
     {/* Outside the form, so it is still here to say the code worked. The Verified mark already shows that. */}
     <p id={status} role="status" className={editing ? "leading-relaxed text-muted-foreground empty:!mt-0" : "sr-only"}>{message}</p>
     {editing && current && <p>Verifying a replacement hides your card until you publish again.</p>}

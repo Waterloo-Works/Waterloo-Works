@@ -20,3 +20,11 @@ export function focusStep(area: HTMLElement, target: HTMLElement, options?: Focu
   const active = document.activeElement;
   if (active === document.body || area.contains(active)) target.focus(options);
 }
+
+/**
+ * For a control that takes the focus after a press of Enter. That key, still held down, repeats on it, so one press
+ * would also press the control: remove the next chip, or send the form.
+ */
+export function ignoreHeldEnter(event: { key: string; repeat: boolean; preventDefault(): void }) {
+  if (event.key === "Enter" && event.repeat) event.preventDefault();
+}

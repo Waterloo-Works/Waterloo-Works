@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { FileText, LoaderCircle, Upload } from "lucide-react";
 import { useDropzone } from "react-dropzone";
-import { focusStep } from "@/lib/nearbyFocus";
+import { focusStep, ignoreHeldEnter } from "@/lib/nearbyFocus";
 import { validateFile } from "@/lib/resume/review/file";
 import type { Attachment, Editable, Preview } from "@/lib/resume/review/choices";
 import { ResumeReview } from "./ResumeReview";
@@ -196,7 +196,7 @@ export function ResumeUploader({ current, pending, disabled, onReview, onStage }
             {...getRootProps()}
             className={`cursor-pointer rounded-xl border border-dashed p-6 text-center ring-ring has-[:focus-visible]:ring-2 ${isDragActive ? "border-ring bg-muted" : "border-input hover:bg-background"}`}
           >
-            <input {...getInputProps({ tabIndex: 0, disabled })} aria-labelledby={captionId} />
+            <input {...getInputProps({ tabIndex: 0, disabled, onKeyDown: ignoreHeldEnter })} aria-labelledby={captionId} />
             <Upload className="mx-auto mb-3 h-6 w-6 text-muted-foreground" />
             <p id={captionId} className="text-sm font-semibold">
               {isDragActive
