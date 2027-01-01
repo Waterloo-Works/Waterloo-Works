@@ -1,7 +1,7 @@
 import type { Line } from "./index.ts";
 import type { DocumentLink } from "./extract.ts";
 
-type Role = { company: string; position: string; startDate: string; endDate: string; evidence: number[] };
+export type Role = { company: string; position: string; startDate: string; endDate: string; evidence: number[] };
 
 function bullets(lines: Line[]) {
   const points: { text: string; evidence: number[] }[] = [];
@@ -24,11 +24,13 @@ export function detailsForJobs(jobs: Role[], lines: Line[]) {
     const header = lines.find((l) => l.id === begin)?.text ?? "";
     const titleEnd = header.indexOf(job.position) + job.position.length;
     const rest = header.includes(job.position) ? header.slice(titleEnd).split(job.startDate)[0] : "";
-    const place = rest.match(/^\s*[-–—|]\s*([\p{L}][\p{L}.,'’ -]{1,60})\s*\|?\s*$/u)?.[1]?.trim();
+    const after = rest.match(/^\s*[-–—|]\s*([\p{L}][\p{L}.,'’ -]{1,60})\s*\|?\s*$/u)?.[1]?.trim();
+    const place = after?.startsWith(job.company) ? after.slice(job.company.length) : after;
+    const location = place?.replace(/^[\s,]+|[\s,]+$/g, "");
     const highlights = bullets(lines.filter((l) => l.id > begin && l.id < end));
     return {
       ...job,
-      ...(place && place !== job.company ? { location: place } : {}),
+      ...(location ? { location } : {}),
       ...(highlights.length ? { highlights } : {}),
     };
   });

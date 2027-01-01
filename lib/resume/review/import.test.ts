@@ -974,6 +974,152 @@ test("a description beside an unknown title takes nothing from the jobs around i
   }
 });
 
+// Three jobs, each written from its title, employer, dates and place in the file.
+const written = (layout: (title: string, employer: string, date: string, i: number) => string[]) =>
+  threeJobs.flatMap(([title, employer, date], i) => layout(title, employer, date, i));
+const placesInFull = ["Toronto, Ontario, Canada", "Greater Toronto Area", "Bengaluru, Karnataka, India"];
+
+test("the length beside or under a job's dates is never its employer", () => {
+  for (const length of [
+    "(1 year 3 months)", "(8 months)", "(less than a year)", "(12 weeks)", "(2 yrs, 1 mo.)", "· 1 yr 3 mos", ", 1 year and 3 months",
+  ]) {
+    for (const order of orders) {
+      const beside = threeJobs.flatMap(([title, employer, date]) => order.map((i) => [title, employer, date + " " + length][i]));
+      assert.deepEqual(jobNames(beside), threeNames, beside.join(" / "));
+    }
+    assert.deepEqual(jobNames(written((title, employer, date) => [`${title} at ${employer} | ${date} ${length}`])), threeNames, length);
+    const under = written((title, employer, date) => [employer, title, date, length.replace(/^[·,] /, "")]);
+    assert.deepEqual(jobNames(under), threeNames, length);
+  }
+  const linkedin = written((title, employer, date, i) => [employer, title, `${date} (1 year 3 months)`, placesInFull[i]]);
+  assert.deepEqual(jobNames([...linkedin, "Page 1 of 2"]), threeNames);
+  assert.deepEqual(jobNames(["Kite Works", "1 year 3 months", "Developer", "2024 – Present (8 months)"]), threeNames.slice(0, 1));
+  assert.deepEqual(jobNames(["- 2024 – Present (8 months)", "Developer", "Kite Works"]), threeNames.slice(0, 1));
+  assert.deepEqual(jobNames(["Developer", "52 Weeks Bakery", "2024 – Present"]), ["Developer, 52 Weeks Bakery, 2024"]);
+});
+
+test("brackets around a job's dates leave nothing in its employer", () => {
+  assert.deepEqual(jobNames(written((title, employer, date) => [`${title} at ${employer} (${date})`])), threeNames);
+  assert.deepEqual(jobNames(written((title, employer, date) => [title, employer, `(${date} · 1 year 3 months)`])), threeNames);
+});
+
+test("an employer that ends in Inc. or initials is read with its whole name", () => {
+  for (const end of [" Inc.", ", Inc.", " Ltd.", " Ltée.", " Co.", " Corp.", ", LLC", ", LP", " S.A.", " & Bros."]) {
+    const names = threeNames.map((name) => name.replace(/, (\d+)$/, `${end}, $1`));
+    for (const order of orders) {
+      const rows = threeJobs.flatMap(([title, employer, date]) => order.map((i) => [title, employer + end, date][i]));
+      assert.deepEqual(jobNames(rows), names, rows.join(" / "));
+    }
+    assert.deepEqual(jobNames(written((title, employer, date) => [`${title}, ${employer}${end} | ${date}`])), names, end);
+  }
+  assert.deepEqual(jobNames(["Developer", "Built billing tools.", "2024 – Present"]), []);
+});
+
+test("an employer loses the place after it", () => {
+  for (const place of [
+    "Toronto, ON", "Vancouver, B.C.", "Toronto, Ontario", "Montréal, Québec, Canada", "Toronto, ON, Canada", "New York, NY",
+    "Austin, Texas, United States", "Austin, Texas, U.S.A.", "San Francisco, CA, USA", "Toronto, ON, CA", "London, England, UK",
+    "Greater Toronto Area", "Toronto, ON (Hybrid)",
+  ]) {
+    for (const order of orders) {
+      const rows = threeJobs.flatMap(([title, employer, date]) => order.map((i) => [title, `${employer}, ${place}`, date][i]));
+      assert.deepEqual(jobNames(rows), threeNames, rows.join(" / "));
+    }
+    const joined = written((title, employer, date) => [`${title}, ${employer}, ${place} | ${date}`]);
+    assert.deepEqual(jobNames(joined), threeNames, place);
+    assert.deepEqual(jobNames(written((title, employer, date) => [`${title} at ${employer}, ${place}, ${date}`])), threeNames, place);
+  }
+  const unsplit = jobNames(["Developer, Kite Works Inc., Ontario | 2024 – Present"]);
+  assert.deepEqual(unsplit, ["Developer, Kite Works Inc., 2024"]);
+  const incorporated = ["Developer", "Kite Works, Inc., Toronto, ON", "2024 – Present", "Intern", "Walnut Press Ltd., Canada", "2022 – 2023"];
+  assert.deepEqual(jobNames(incorporated), ["Developer, Kite Works, Inc., 2024", "Intern, Walnut Press Ltd., 2022"]);
+  const review = parse(["Experience\nDeveloper - Kite Works, Toronto, ON | 2024 – Present"]);
+  assert.equal(review.workHistory[0].company, "Kite Works");
+  assert.equal(review.workHistory[0].location, "Toronto, ON");
+});
+
+test("a place on its own line is never an employer and never parts a job", () => {
+  for (const place of [
+    "Toronto, ON", "Vancouver, B.C.", "Toronto, Ontario", "Montréal, Québec, Canada", "New York, New York", "Washington, D.C.",
+    "Bengaluru, Karnataka, India", "Berlin, Germany", "Singapore", "Hong Kong SAR", "Greater Toronto Area", "Toronto, Canada Area",
+    "Toronto, ON, CA", "Remote", "Toronto, ON (Hybrid)",
+  ]) {
+    for (const layout of [
+      (title: string, employer: string, date: string) => [employer, place, title, date],
+      (title: string, employer: string, date: string) => [employer, title, place, date],
+      (title: string, employer: string, date: string) => [employer, title, date, place],
+      (title: string, employer: string, date: string) => [title, employer, place, date],
+      (title: string, employer: string, date: string) => [title, employer, date, place],
+      (title: string, employer: string, date: string) => [title, date, employer, place],
+      (title: string, employer: string, date: string) => [date, place, title, employer],
+      (title: string, employer: string, date: string) => [`${title} at ${employer}`, place, date],
+      (title: string, employer: string, date: string) => [`${employer} | ${place}`, title, date],
+      (title: string, employer: string, date: string) => [employer, title, `${date} | ${place}`],
+      (title: string, employer: string, date: string) => [employer, title, `${date}, ${place}`],
+    ]) assert.deepEqual(jobNames(written(layout)), threeNames, layout("", "", "").join(" / "));
+  }
+});
+
+test("a title loses the place after it, and the job keeps its employer", () => {
+  for (const place of ["Toronto, ON", "Toronto, Ontario, Canada", "Berlin, Germany", "Canada", "Greater Toronto Area"]) {
+    assert.deepEqual(jobNames(written((title, employer, date) => [`${title}, ${place}`, employer, date])), threeNames, place);
+    assert.deepEqual(jobNames(written((title, employer, date) => [employer, `${title} | ${place}`, date])), threeNames, place);
+  }
+});
+
+// "Kite Works, Canada" reads like "Toronto, Canada", so the lines around it decide.
+test("a name before a country is an employer where the job has no other", () => {
+  for (const country of ["Canada", "India", "Toronto, Canada", "Ontario"]) {
+    for (const order of orders) {
+      const rows = threeJobs.flatMap(([title, employer, date]) => order.map((i) => [title, `${employer}, ${country}`, date][i]));
+      assert.deepEqual(jobNames(rows), threeNames, rows.join(" / "));
+    }
+    const described = written((title, employer, date) => [title, `${employer}, ${country}`, date, "Built billing tools for shops"]);
+    assert.deepEqual(jobNames(described), threeNames, country);
+  }
+  for (const country of ["Canada", "Toronto, Canada"]) {
+    assert.deepEqual(jobNames(written((title, employer, date) => [`${title}, ${employer}, ${country} | ${date}`])), threeNames);
+  }
+  const mixed = ["Developer", "Kite Works", "2024 – Present", "Intern", "Walnut Press, Canada", "2022 – 2023"];
+  assert.deepEqual(jobNames(mixed), threeNames.slice(0, 2));
+});
+
+test("a name that is no city stays the employer beside places on other lines", () => {
+  for (const employer of ["Kite Works Inc.", "Kite & Walnut", "Northlake University"]) {
+    const rows = ["Developer", `${employer}, Canada`, "2024 – Present", "Berlin, Germany"];
+    assert.deepEqual(jobNames(rows), [`Developer, ${employer}, 2024`]);
+  }
+  const rows = ["Developer, Canada", "Kite Works", "2024 – Present", "Berlin, Germany"];
+  assert.deepEqual(jobNames(rows), threeNames.slice(0, 1));
+  for (const employer of ["EY", "United Nations", "European Union"])
+    assert.deepEqual(jobNames(["Developer", employer, "2024 – Present"]), [`Developer, ${employer}, 2024`]);
+});
+
+test("a job never reaches past a bullet or a labelled line for its title", () => {
+  for (const line of ["- Built billing tools", "Technologies: React, Go"]) {
+    const rows = ["Kite Works", "2024 – Present", line, "Intern", "Walnut Press", "2022 – 2023"];
+    assert.deepEqual(jobNames(rows), threeNames.slice(1, 2), line);
+  }
+});
+
+test("a role listed without its employer never takes a place as one", () => {
+  assert.deepEqual(jobNames(["Developer", "Toronto, ON", "2024 – Present"]), []);
+  const first = ["Developer, Kite Works, 2024"];
+  for (const place of ["Toronto, ON", "Toronto, Ontario, Canada", "Berlin, Germany"]) {
+    assert.deepEqual(jobNames(["Kite Works", "Developer", "2024 – Present", place, "Intern", "2022 – 2023", place]), first, place);
+    assert.deepEqual(jobNames(["Kite Works", "Developer", place, "2024 – Present", "Intern", place, "2022 – 2023"]), first, place);
+  }
+});
+
+test("a university keeps its name where a place follows it", () => {
+  for (const place of ["ON", "Ontario", "Canada", "Waterloo, ON", "Waterloo, Canada"]) {
+    const rows = ["Research Assistant", `Northlake University, ${place}`, "2024 – 2025", "Developer", "Kite Works", "2022 – 2023"];
+    assert.deepEqual(jobNames(rows), ["Research Assistant, Northlake University, 2024", "Developer, Kite Works, 2022"], place);
+  }
+  for (const place of ["College Station, TX", "College Station, Texas"])
+    assert.deepEqual(jobNames(["Kite Works", place, "Developer", "2024 – Present"]), threeNames.slice(0, 1), place);
+});
+
 test("a labelled line inside a school keeps the degree and year below it", () => {
   for (const label of ["Awards: Westbridge College Medal 2021", "Interests: Robotics"]) {
     const review = parse([`Education\nNorthlake University\n${label}\nBachelor of Science | 2022 – 2026`]);
