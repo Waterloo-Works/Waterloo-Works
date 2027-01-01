@@ -141,9 +141,8 @@ function endsSkills(
 
   if (rest || !below.length || list === noRows) return false;
   const [next] = below;
-  // Capitals set a row apart, unless the list is in them with one skill to a row. "SQL" is in capitals
-  // anyway, so it is no sign of that.
-  const alike = !list.many && list.capitals && list.shouted && isCapitals(next);
+  // Capitals set a row apart, unless the list is in them with one skill to a row.
+  const alike = !list.many && list.capitals && isCapitals(next);
   if (capitalSection.test(label) && isCapitals(label)) return !alike;
   if (namesSkill(label)) return false;
   const capitals = isShouted(label) && label.includes(" ");
@@ -151,8 +150,9 @@ function endsSkills(
   // Under "Skills" without a colon, "Frontend:" is a group in the list.
   const colon = text.endsWith(":") && texts[opener].includes(":");
   if ((capitals || pair || colon) && startsEntry("Experience", next)) return true;
+  // "SQL" is in capitals anyway, so a list of such names is no sign that "STUDENT GOVERNMENT" belongs to it.
   // A hyphen or slash is as likely a skill's: "CI/CD PIPELINES". Courses can name a technology: "Java, Linear Algebra".
-  if (capitals && !alike && /^[A-Z]+( (& )?[A-Z]+)+$/.test(label))
+  if (capitals && !(alike && list.shouted) && /^[A-Z]+( (& )?[A-Z]+)+$/.test(label))
     return (list.many && !isShortList(next)) || !isMostlyTechnologies(next);
   if (below.some(hasTechnology)) return false;
   const above = texts.slice(Math.max(opener + 1, id - 3), id);

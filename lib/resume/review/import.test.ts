@@ -510,6 +510,7 @@ test("words that only name a section end the skills in a file that sets every ro
   assert.deepEqual(groups.fields.skills, ["Python", "Statistics", "Agile"]);
   for (const list of [
     ["Mentoring", "Training", "Research"], ["BUDGETING", "TRAINING", "RESEARCH", "MENTORING"], ["Python", "TRAINING"],
+    ["SQL", "UX", "RESEARCH", "CSS", "HTML"], ["R", "TRAINING", "C++"], ["AWS", "CI/CD", "TRAINING", "RESEARCH", "S3"],
     ["SQL", "EXCEL", "RESEARCH", "WRITING"], ["Java", "SPRING BOOT", "REACT NATIVE", "HTML & CSS", "Git & GitHub", "Teamwork"],
     ["Negotiation", "PUBLIC SPEAKING", "MACHINE LEARNING", "Teamwork"], ["Python", "SPRING BOOT", "Teamwork"],
   ]) {
