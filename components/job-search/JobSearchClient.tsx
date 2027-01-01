@@ -258,7 +258,7 @@ export default function JobSearchClient({ jobs, teams, archived = [], archiveFai
   return (
     <div ref={page} className="flex h-[calc(100svh-3.5rem)] flex-col lg:h-svh">
       <SearchHeader filters={filters} counts={counts} options={options} availableTags={availableTags}
-        onClear={clearFilters} onChange={changes => { (changes.q === "" ? clear : onChange)(changes); }}
+        onClear={clearFilters} onChange={changes => { (changes.q === "" || changes.tab === "" ? clear : onChange)(changes); }}
         listed={cleared.includes(directoryKey) && listName(tab === "saved" ? "saved jobs" : "jobs", { shortlist: shortlist !== null, words: query, filters: filtersActive })}
         resultCount={results.length + savedArchive.length} companyCount={companyCount} tab={tab} />
       {shortlist !== null && (

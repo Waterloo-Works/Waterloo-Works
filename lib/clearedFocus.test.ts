@@ -177,6 +177,9 @@ test("clearing Jobs moves to its results, or to the heading when it has none, an
     ["/job-search?q=zzzz&loc=toronto&focus=all", "Clear filters", none, "Job results", `Showing jobs matching zzzz, ${none}`],
     ["/job-search?shortlist=job-0&type=FULL_TIME", "Clear filters", one, "Job results", `Showing jobs in the shortlist, ${one}`],
     ["/job-search?tab=saved&type=FULL_TIME", "Clear filters", one, "Saved jobs", `Showing all saved jobs, ${one}`],
+    ["/job-search?tab=saved", "All jobs", one, "Job results", `Showing all jobs, ${two}`],
+    ["/job-search?tab=saved&loc=toronto", "All jobs", one, "Job results", `Showing jobs with filters, ${one}`],
+    ["/job-search?tab=saved&q=zzzz", "All jobs", none, "Job results", `Showing jobs matching zzzz, ${none}`],
   ]) {
     await t.test(`${name} at ${path}`, async t => {
       const { press, focus, status, described } = await open(t, path, search);
@@ -210,6 +213,14 @@ test("clearing Jobs moves to its results, or to the heading when it has none, an
       assert.deepEqual([focus(), lines], ["Job results", said]);
     });
   }
+
+  await t.test("All jobs after a clear in Saved jobs is told apart", async t => {
+    const { press, status } = await open(t, "/job-search?tab=saved&q=toronto&type=FULL_TIME", search);
+    await act(async () => press("Clear filters"));
+    assert.equal(status(), `Showing saved jobs matching toronto, ${one}`);
+    await act(async () => press("All jobs"));
+    assert.equal(status(), `Showing jobs matching toronto, ${one}`);
+  });
 });
 
 test("a directory card keeps the focus while it saves, then gives it to the answer", async t => {
@@ -239,4 +250,27 @@ test("a directory card keeps the focus while it saves, then gives it to the answ
   assert.equal(button("Hide card"), undefined);
   assert.equal(saves, 5, "a second press while it saves sends nothing");
   assert.deepEqual([false, true, false].map(repeat => enter("Publish my card", repeat)), [true, false, true], "a held Enter presses once");
+});
+
+test("Clear pay gives the focus to the line that says so, each time", async t => {
+  let type = (_: string) => {};
+  // Pay saved as words has no amounts, so the first press changes neither of them.
+  const Pay = () => {
+    const [salaryMin, set] = useState(""), [cleared, setCleared] = useState(false);
+    type = set;
+    return el(load("@/components/job-form/PayFields").PayFields, {
+      initial: {}, values: { salaryMin }, errors: {}, savedText: cleared ? null : "Competitive", equity: false, example: () => ({}),
+      canClear: !!salaryMin || !cleared, cleared, onClear: () => { set(""); setCleared(true); },
+    });
+  };
+  const { press, button, focus, status } = await open(t, "/post-job", () => el(Pay));
+  assert.deepEqual([focus(), status()], ["nothing", ""]);
+  for (const time of ["first", "second"]) {
+    heard = "";
+    await act(async () => press("Clear pay"));
+    assert.deepEqual([heard, focus(), status(), button("Clear pay")], ["Pay cleared", "Pay cleared", "Pay cleared", undefined], `the ${time} time`);
+    assert.equal(adrift, 0, "the focus is never on nothing in between");
+    await act(async () => type("95,000"));
+    assert.equal(status(), "", "new pay is not called cleared");
+  }
 });
