@@ -163,6 +163,44 @@ test("a marked job is read whatever small words its title holds", () => {
   }
 });
 
+test("a marked title that opens like a description is read on lines of its own", () => {
+  const layouts = [
+    ([title, employer, date]: string[]) => [`${title} at ${employer}`, date],
+    ([title, employer, date]: string[]) => [date, `${title} at ${employer}`],
+    ([title, employer, date]: string[]) => [`${title} | ${date}`, employer],
+    ([title, employer, date]: string[]) => [employer, `${title} | ${date}`],
+    ...orders.map((order) => (job: string[]) => order.map((i) => job[i])),
+  ];
+  const titles = [
+    "Applied AI for Health Researcher",
+    "Embedded Systems for Healthcare Engineer",
+    "United Way for Youth Coordinator",
+    "Certified Business to Business Sales Representative",
+    "Certified Assistant to the Director",
+    "Business to Business Sales Representative",
+  ];
+  for (const mark of marks) {
+    for (const title of titles) {
+      for (const layout of layouts) {
+        const markTitle = (job: string[]) => layout(job).map((row) => (row.includes(job[0]) ? `${mark} ${row}` : row));
+        const rows = markTitle([title, "Pine Labs", "2021 – Present"]);
+        const want = [`${title}, Pine Labs, 2021`];
+        assert.deepEqual(jobNames(rows), want, rows.join(" / "));
+        assert.deepEqual(jobNames([...rows, `${mark} Ran the 2018 – 2019 migration`]), want, rows.join(" / "));
+        const below = [...markTitle(threeJobs[0]), ...rows];
+        assert.deepEqual(jobNames(below), [threeNames[0], ...want], below.join(" / "));
+      }
+    }
+    const markEmployer = [threeJobs[0], ["Certified Business to Business Sales Representative", "Pine Labs", "2021 – 2022"]];
+    const unmarkedTitles = markEmployer.flatMap(([title, employer, date]) => [title, `${mark} ${employer}`, date]);
+    assert.deepEqual(jobNames(unmarkedTitles), [threeNames[0], "Certified Business to Business Sales Representative, Pine Labs, 2021"]);
+    const employer = ["Developer", `${mark} Allied health partners`, "2024 – Present"];
+    assert.deepEqual(jobNames(employer), ["Developer, Allied health partners, 2024"]);
+    const covered = ["Developer at Kite Works | 2024 – Present", `${mark} Filled in for team lead at North Clinic, 2018 – 2019`];
+    assert.deepEqual(jobNames(covered), threeNames.slice(0, 1));
+  }
+});
+
 test("a description marked like a line of each job never stands in for an employer, title or date", () => {
   const rows = [
     ...["Product Designer", "● Peak Works", "2023 – Present", "● Ran the 2018 – 2019 migration"],
