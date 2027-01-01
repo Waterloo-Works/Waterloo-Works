@@ -108,9 +108,11 @@ export function EmailCode({ alternatives }: { alternatives?: ReactNode }) {
   // or set a sign-in cookie after the page has given up. Allow for the server's ten-second limit.
   const check = (entered: string) => start(async () => {
     setError("");
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15_000);
     try {
       const reply = await fetch("/auth/verify-code", {
-        method: "POST", mode: "same-origin", redirect: "error", signal: AbortSignal.timeout(15_000),
+        method: "POST", mode: "same-origin", redirect: "error", signal: controller.signal,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, code: entered }),
       });
@@ -129,6 +131,8 @@ export function EmailCode({ alternatives }: { alternatives?: ReactNode }) {
       } else setError("Couldn't check the code.");
     } catch {
       setError("Couldn't check the code.");
+    } finally {
+      clearTimeout(timer);
     }
   });
   // Pasted codes often carry a space or dash, so keep the digits rather than let maxLength cut the paste short.
