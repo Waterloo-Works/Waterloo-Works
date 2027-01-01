@@ -583,14 +583,15 @@ test("jobs on three lines each keep their own title and employer in every order"
   }
 });
 
+const twoLines: ((title: string, employer: string, date: string) => string[])[] = [
+  (title, employer, date) => [`${title} | ${date}`, employer],
+  (title, employer, date) => [`${employer} | ${date}`, title],
+  (title, employer, date) => [employer, `${title} | ${date}`],
+  (title, employer, date) => [title, `${employer} | ${date}`],
+];
+
 test("jobs on two lines keep their title and employer with the date beside either one", () => {
-  const layouts: ((title: string, employer: string, date: string) => string[])[] = [
-    (title, employer, date) => [`${title} | ${date}`, employer],
-    (title, employer, date) => [`${employer} | ${date}`, title],
-    (title, employer, date) => [employer, `${title} | ${date}`],
-    (title, employer, date) => [title, `${employer} | ${date}`],
-  ];
-  for (const layout of layouts) {
+  for (const layout of twoLines) {
     const rows = threeJobs.flatMap(([title, employer, date]) => layout(title, employer, date));
     assert.deepEqual(jobNames(rows), threeNames, rows.join(" / "));
   }
@@ -661,6 +662,20 @@ test("a wrapped description that names a title and employer leaves the jobs arou
       assert.deepEqual(jobNames(rows), threeNames, rows.join(" / "));
     }
   }
+  for (const layout of twoLines) {
+    const rows = threeJobs.flatMap(([title, employer, date]) => [...layout(title, employer, date), ...wrapped]);
+    assert.deepEqual(jobNames(rows), threeNames, rows.join(" / "));
+  }
+});
+
+test("a job in small letters below a dated description is read unless it continues the description", () => {
+  const small = (bullet: string, ...job: string[]) => jobNames(["2024 – Present", "Developer at Kite Works", bullet, ...job]);
+  const own = ["intern at walnut press", "2022 – 2023"];
+  const names = [threeNames[0], "intern, walnut press, 2022"];
+  assert.deepEqual(small("• ran the 2019 – 2020 migration", ...own), names);
+  assert.deepEqual(small("• Ran the migration", ...own), names);
+  const employer = ["lululemon", "Intern", "2022 – 2023"];
+  assert.deepEqual(small("• Ran the 2019 – 2020 migration", ...employer), [threeNames[0], "Intern, lululemon, 2022"]);
 });
 
 test("a job written in small letters beside its dates is no description", () => {

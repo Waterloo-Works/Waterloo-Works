@@ -135,7 +135,13 @@ function jobsAt(offsets: number[], entries: Map<number, Line>) {
   let last = -1;
   for (const line of entries.values()) {
     const date = jobDates(line);
-    if (!date) continue;
+    if (!date) {
+      // A dated description that wraps in small letters can name a title and employer there: "lead designer at Bay Studio".
+      const rest = entries.get(line.id + 1);
+      const wraps = rest && /^[-•*]\s*\p{Lu}.*\n\p{Ll}/u.test(line.text + "\n" + rest.text);
+      if (wraps && span.test(line.text) && titleAndEmployer([{ id: rest.id, parts: jobParts(rest) }])) last = rest.id;
+      continue;
+    }
     // `above` and `below` place a date on a line of its own, marked or not. Beside other words it can belong to a
     // description without a mark, which must not take a job from the lines around it.
     const reach = offsets === around || !jobParts(line).length ? offsets : [0];
