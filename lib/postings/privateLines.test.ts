@@ -106,23 +106,28 @@ test("a phone number is cut whole from its sentence in every grouping", async ()
   assert.ok((await publicPage("WhatsApp: 98765 43210")).includes("\n\nWhatsApp:\n\n"));
 });
 
+const jobWords = ["Questions about the job:", "To discuss this position:", "Ask about the role:", "About this posting", "Job", "Ref", "Job ID: T-"];
+
 test("a phone number after a word for the job goes, as no posting number is written like one", () => {
-  for (const before of ["Questions about the job:", "To discuss this position:", "Ask about the role:", "About this posting", "Job", "Ref", "Job ID: T-"]) {
+  for (const before of jobWords) {
     for (const phone of ["020-7946-0958", "98765-43210", "030-12345678", "0151-23456789"]) {
-      const line = `${before} ${phone} after class.`;
-      assert.equal(descriptionMarkdown(line), `${before} after class.`, line);
+      assert.equal(descriptionMarkdown(`${before} ${phone} after class.`), `${before} after class.`, `${before} ${phone}`);
     }
   }
   assert.equal(descriptionMarkdown("Questions about the job: 8613812345678"), "Questions about the job:");
 });
 
+const besideNumbers = [
+  ["The term ends in August 2026.", "519 555 0106", "is the best number."], ["Salary: 60000.", "226 555 0199", "for questions."],
+  ["Since 2020", "(519 555 0106)", "by phone."], ["Start in 2026.", "416 555 0123 ext 4", "by text."], ["Budget 500000.", "416 555 0123", "after class."],
+  ["Pay 60000", "(519) 555-0106", "after class."], ["Founded 2019.", "987 654 3210", "(Sam)"],
+];
+
 test("a phone number after a year or pay goes and the year and pay stay", () => {
-  for (const [before, phone, after] of [["The term ends in August 2026.", "519 555 0106", " is the best number."],
-    ["Salary: 60000.", "226 555 0199", " for questions."], ["Since 2020", "(519 555 0106)", " by phone."], ["Start in 2026.", "416 555 0123 ext 4", " by text."],
-    ["Budget 500000.", "416 555 0123", " after class."], ["Pay 60000", "(519) 555-0106", " after class."], ["Founded 2019.", "987 654 3210", " (Sam)"]]) {
-    const line = `${before} ${phone}${after}`;
-    assert.equal(descriptionMarkdown(line), `${before}${after}`, line);
-    assert.equal(readJobText(line).description, `${before}${after}`, line);
+  for (const [before, phone, after] of besideNumbers) {
+    const line = `${before} ${phone} ${after}`;
+    assert.equal(descriptionMarkdown(line), `${before} ${after}`, line);
+    assert.equal(readJobText(line).description, `${before} ${after}`, line);
   }
 });
 
