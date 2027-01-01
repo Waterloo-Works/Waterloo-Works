@@ -1,3 +1,6 @@
+import {
+  dateToken, educationDate, jobNames, jobRows, openStart, span, unfinishedDate, workMode, wrappedJobDate, yearBullet,
+} from "./dates.ts";
 import { linesOf, sectionContent, describesEntry } from "./headings.ts";
 import { buildIndex, type Line } from "./index.ts";
 import { listedSkills } from "./skills.ts";
@@ -6,49 +9,12 @@ import type { DocumentLink, Mark } from "./extract.ts";
 
 const role =
   /\b(?:engineer|analyst|developer|manager|intern|scientist|designer|consultant|researcher|assistant|specialist|director|lead|founder|associate|architect|coordinator|co-op|technician|writer|officer|president|tutor|representative|administrator)\b/i;
-const month =
-  "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
-const dateToken = "(?:" + month + "\\.?\\s+|\\d{1,2}/)?(?:19|20)\\d{2}";
-const span = new RegExp(
-  "\\b(" + dateToken + ")\\s*(?:[-–—]|to)\\s*(" + dateToken + "|present|current|now)\\b",
-  "i",
-);
-const openStart = new RegExp("\\b" + dateToken + "\\s*(?:[-–—]|to\\b)\\s*(?:date\\b|$|[|•·・])", "i");
 const graduation = new RegExp("\\s*(?:expected|graduating|class of)?\\s*" + dateToken + "$", "i");
 const statedYear = new RegExp(
   "\\b(?:expected(?: graduation| to graduate)?|graduating|graduation|graduated|class of)" +
     "(?: date)?\\s*[:–—-]?\\s*(?:(?:in|by) )?(?:(?:spring|summer|fall|winter) )?(" + dateToken + ")\\b",
   "i",
 );
-
-const rangeEnd = new RegExp("^[-–—]\\s*(" + dateToken + ")\\b", "i");
-const lastDate = new RegExp("\\b" + dateToken + "$", "i");
-const yearOf = (date: string) => Number(date.slice(-4));
-
-// A year alone has no month: NaN, which is neither before nor after another month.
-function monthOf(date: string) {
-  const at = "janfebmaraprmayjunjulaugsepoctnovdec".indexOf(date.slice(0, 3).toLowerCase());
-  return at < 0 ? Number(/^\d+(?=\/)/.exec(date)?.[0]) : at / 3 + 1;
-}
-
-// A range cannot end before it starts, so a dash that leads to an earlier date is a bullet.
-function startsBullet(text: string, next: string) {
-  const end = rangeEnd.exec(next)?.[1];
-  const start = lastDate.exec(text)?.[0];
-  if (!end || !start) return false;
-  const years = yearOf(end) - yearOf(start);
-  return years < 0 || (years === 0 && monthOf(end) < monthOf(start));
-}
-
-// A range or label can wrap. A match starting on the next line belongs to that line instead.
-function educationDate(pattern: RegExp, line: Line, next?: Line) {
-  const { text, id } = line;
-  const wraps = next?.id === id + 1 && !startsBullet(text, next.text);
-  const match = pattern.exec(wraps ? text + " " + next.text : text);
-  if (!match || match.index >= text.length) return;
-  const ids = match.index + match[0].length > text.length ? [id, id + 1] : [id];
-  return { match, ids };
-}
 
 const degree =
   /\b(?:bachelor|master|doctor|b\.?\s?(?:sc|a|s|cs|math|as[c]|eng|tech)|m\.?\s?(?:sc|s|eng|a|ba)|ph\.?d|diploma)\b/i;
@@ -82,15 +48,15 @@ function educationEntry(line: Line) {
 const place = /^[\p{L} .’'-]{2,36},\s*[\p{L} .’'-]{2,25}$/u;
 const site = /(?:^|\s)(https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,})(\/\S*)?(?=$|\s)/gi;
 
-function jobParts(line: Line) {
+function jobParts(line: Line, keepQualifier = false) {
   if (
     /^[-•*]|^(?:(?:professional|work|relevant) )?(?:experience|history|employment)$/i.test(line.text) ||
-    line.text.length > 150
+    line.text.length > 150 ||
+    unfinishedDate(line.text)
   )
     return [];
-  const parts = split(line.text.replace(span, "").trim()).filter(
-    (s) => !/^(?:remote|hybrid|on-?site)$/i.test(s) && !/,\s*[A-Z]{2}$/.test(s),
-  );
+  const header = keepQualifier ? line.text.replace(span, "") : jobNames(line.text);
+  const parts = split(header.trim()).filter((s) => !workMode.test(s) && !/,\s*[A-Z]{2}$/.test(s));
   if (parts.length === 1 && role.test(parts[0]) && /, /.test(parts[0])) {
     const pair = parts[0].split(/, +/);
     if (pair.length === 2 && role.test(pair[0]) !== role.test(pair[1])) return pair;
@@ -98,8 +64,8 @@ function jobParts(line: Line) {
   return parts;
 }
 
-// Where a job's title and employer sit, in lines from its date, best guess first. Only `around` looks both ways:
-// the others would take a neighbour's title when a job's own is not one we know.
+// Where a job's title and employer sit, in lines from its date, best guess first.
+// Looking in one direction keeps an unknown title from borrowing a neighbour's.
 const around = [0, -1, 1, -2];
 const above = [0, -1, -2];
 const below = [0, 1, 2];
@@ -134,7 +100,16 @@ function wrapNamesJob(line: Line, entries: Map<number, Line>, before?: { positio
   return !!titleAndEmployer(candidatesOf([next, last]));
 }
 
-function jobsAt(offsets: number[], entries: Map<number, Line>, asFirst: Set<Line>, skipped: Set<Line>, apart: boolean) {
+const titleInQualifier = ({ text }: Line) => role.test(text) && !role.test(jobNames(text));
+
+function jobsAt(
+  offsets: number[],
+  entries: Map<number, Line>,
+  asFirst: Set<Line>,
+  skipped: Set<Line>,
+  apart: boolean,
+  reserveNextTitle = false,
+) {
   const jobs: {
     company: string;
     position: string;
@@ -150,22 +125,39 @@ function jobsAt(offsets: number[], entries: Map<number, Line>, asFirst: Set<Line
     const wraps = !asFirst.has(line) && wrapNamesJob(line, entries, jobs.at(-1));
     if (wraps) last = line.id + 1;
     if (wraps || skipped.has(line)) continue;
-    // `above` and `below` place a date on a line of its own, marked or not. Beside other words it can belong to a
-    // description without a mark, which must not take a job from the lines around it.
-    const reach = offsets === around || !jobParts(line).length ? offsets : [0];
-    // Use original line numbers: a missing label must still separate two jobs. Don't reach across another date,
-    // past a bullet into its continuation, or back to the line just below a date we set aside.
+    // Beside other words a date might be prose. For a qualifier that could be a title,
+    // check both lines of a stacked header before using the qualifier itself.
+    const qualified = titleInQualifier(line);
+    const names = jobParts(line);
+    let reach = offsets === around || !names.length ? offsets : [0];
+    if (qualified) reach = offsets === above ? above : [...around, 2];
+    // Keep gaps left by labels. Don't reach across another date, past a bullet into its continuation,
+    // or back to the line just below a date we set aside.
     const nearby = reach
       .filter((offset) => {
-        const between = Math.abs(offset) < 2 ? "" : (entries.get(line.id + offset / 2)?.text ?? "");
+        if (Math.abs(offset) < 2) return true;
+        const between = entries.get(line.id + offset / 2)?.text ?? "";
         const previous = offset === -2 && entries.get(line.id - 3);
         if (previous && skipped.has(previous)) return false;
-        return !span.test(between) && !(offset > 0 && /^[-•*▪●]/.test(between));
+        return !span.test(between) && !unfinishedDate(between) && !(offset > 0 && /^[-•*▪●]/.test(between));
       })
       .map((offset) => entries.get(line.id + offset))
       .filter((l) => l !== undefined)
-      .filter((l) => l.id > last && (l === line || !span.test(l.text)));
-    const candidates = candidatesOf(nearby);
+      .filter((l) => l.id > last && (l === line || !span.test(l.text)))
+      .filter((l) => !reserveNextTitle || !qualified || l.id <= line.id || !role.test(l.text));
+    const candidates = candidatesOf(nearby).filter(({ id, parts }) => {
+      if (!qualified || id === line.id) return true;
+      // A separate title can complete a named employer, but another title and employer cannot replace it.
+      if (names.length && parts.length > 1 && !parts.includes(names[0])) return false;
+      if (/^[▪●]/.test(parts[0])) return false;
+      const prior = id > last + 1 ? entries.get(id - 1)?.text : undefined;
+      if (!prior || !/^[-•*▪●]/.test(prior)) return true;
+      // A bullet mentioning a role can wrap on either side of the article in “a lead designer”.
+      return !/\b(?:an?|the)$/i.test(prior) && !(/^(?:an?|the)\s/.test(parts[0]) && role.test(parts[0]));
+    });
+    if (qualified && !candidates.some((c) => c.parts.some((part) => role.test(part)))) {
+      candidates.unshift({ id: line.id, parts: jobParts(line, true) });
+    }
     // A line two away can end another job's description, so it counts only when the lines beside the date fall short.
     const found = titleAndEmployer(candidates.filter((c) => Math.abs(c.id - line.id) < 2)) ?? titleAndEmployer(candidates);
     if (!found) continue;
@@ -185,11 +177,25 @@ function jobsAt(offsets: number[], entries: Map<number, Line>, asFirst: Set<Line
   return jobs;
 }
 
+// After an unfinished header, don't let an achievement set the layout when the next title and
+// employer have their own dates.
+function awardBeforeJob(line: Line, i: number, rows: Line[]) {
+  const date = span.exec(line.text);
+  if (!date || !yearBullet(date)) return false;
+  const before = rows[i - 1];
+  if (before?.id !== line.id - 1 || !unfinishedDate(before.text)) return false;
+  const header = rows.slice(i + 1, i + 4).filter((row, n) => row.id === line.id + n + 1 && !describesEntry(row));
+  const own = header.find((row) => span.test(row.text));
+  return !!own && !titleAndEmployer(candidatesOf([own])) && !!titleAndEmployer(candidatesOf(header));
+}
+
 // With nothing between jobs, each title and employer sits beside two dates. The wrong layout then leaves the
 // first or last date without a job, so the one that reads the most jobs is right. A tie goes to the layout the
 // first date shows, since only the heading comes before that job.
 function readJobs(lines: Line[]) {
-  const entries = new Map(lines.filter((line) => !describesEntry(line)).map((line) => [line.id, line]));
+  const { rows, originalIds } = jobRows(lines);
+  const headers = rows.filter((line, i) => !describesEntry(line) && !awardBeforeJob(line, i, rows));
+  const entries = new Map(headers.map((line) => [line.id, line]));
   const dated = [...entries.values()].filter((line) => span.test(line.text));
   const [first] = dated;
   if (!first) return [];
@@ -211,6 +217,8 @@ function readJobs(lines: Line[]) {
   function mostJobs(skipped: Set<Line>, apart = false) {
     const layouts = [skipped.has(first) ? around : shown, around, above, below];
     const readings = layouts.map((offsets) => jobsAt(offsets, entries, asFirst, skipped, apart));
+    // A title below Co-op may belong to the next job. Leave it there only if that recovers a job.
+    if (dated.some(titleInQualifier)) readings.push(jobsAt(around, entries, asFirst, skipped, apart, true));
     const jobs = readings.reduce((best, jobs) => (jobs.length > best.length ? jobs : best));
     // An unrecognized first title still occupies its block. Otherwise a later title can borrow the current dates.
     const firstCounts = jobs.some((job) => job.evidence.includes(first.id)) || (jobs === readings[0] && !unsure.has(first));
@@ -220,11 +228,16 @@ function readJobs(lines: Line[]) {
   const all = mostJobs(new Set(), sure.jobs.some((job) => job.evidence.length > 2));
   // Keep the first date's extra vote. Half a vote breaks a tie in favour of the opening layout when it fits
   // the end of the section too. If both readings still tie, don't turn likely prose into jobs.
-  return detailsForJobs((all.worth > sure.worth ? all : sure).jobs, lines);
+  const jobs = detailsForJobs((all.worth > sure.worth ? all : sure).jobs, rows);
+  for (const job of jobs) {
+    job.evidence = originalIds(job.evidence);
+    for (const point of job.highlights ?? []) point.evidence = originalIds(point.evidence);
+  }
+  return jobs;
 }
 
-function startsEntry(section: string, text: string, listed = false) {
-  if (section === "Experience") return span.test(text);
+function startsEntry(section: string, text: string, listed = false, next?: string) {
+  if (section === "Experience") return span.test(text) || !!wrappedJobDate(text, next);
   if (section !== "Education") return false;
   // Before another word, these are as often skills: "MS Excel" or "College radio".
   const names = listed ? text.replace(/\b(?:MS|MA|BS|BA|College|School) (?!in\b|of\b)/gi, "") : text;
