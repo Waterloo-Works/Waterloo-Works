@@ -656,8 +656,8 @@ test("a date above the title keeps its job when a bullet wraps or holds a date o
 
 test("a wrapped description that names a title and employer leaves the jobs around it whole", () => {
   const dated = "• Coordinated the 2024 – 2025 rollout with the";
-  const named = "lead designer at Bay Studio";
-  for (const wrapped of [[dated, named], [dated, "Lead Designer at Bay Studio"], ["• Coordinated the rollout with the", named]]) {
+  const named = ["lead designer at Bay Studio", "Lead Designer at Bay Studio"];
+  for (const wrapped of [...named.map((line) => [dated, line]), ["• Coordinated the rollout with the", named[0]]]) {
     for (const form of ["{date}", "• Full-time, {date}"]) {
       for (const order of orders) {
         const rows = threeJobs.flatMap((job) => [...order.map((i) => markDate(job, form)[i]), ...wrapped]);
@@ -666,9 +666,17 @@ test("a wrapped description that names a title and employer leaves the jobs arou
     }
   }
   for (const layout of twoLines) {
-    const rows = threeJobs.flatMap(([title, employer, date]) => [...layout(title, employer, date), dated, named]);
-    assert.deepEqual(jobNames(rows), threeNames, rows.join(" / "));
+    for (const line of named) {
+      const rows = threeJobs.flatMap(([title, employer, date]) => [...layout(title, employer, date), dated, line]);
+      assert.deepEqual(jobNames(rows), threeNames, rows.join(" / "));
+    }
   }
+});
+
+test("a job on one line below a dated description keeps the dates on the line under it", () => {
+  const rows = threeJobs.flatMap(([title, employer, date]) => [`${title} at ${employer}`, `Full-time | ${date}`]);
+  const migration = "• Ran the 2018 – 2019 migration";
+  for (const at of [2, 4]) assert.deepEqual(jobNames(rows.toSpliced(at, 0, migration)), threeNames);
 });
 
 test("a job in small letters below a dated description is read unless it continues the description", () => {

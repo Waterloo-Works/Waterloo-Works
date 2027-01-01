@@ -116,12 +116,25 @@ function jobDates({ text }: Line) {
   return smallWords.length > 2 || (/\p{L}\s+$/u.test(before) && /^\s+\p{L}/u.test(after)) ? null : dates;
 }
 
-function titleAndEmployer(candidates: { id: number; parts: string[] }[]) {
+type Candidate = { id: number; parts: string[] };
+const candidatesOf = (lines: Line[]) => lines.map((l) => ({ id: l.id, parts: jobParts(l) })).filter((c) => c.parts.length);
+
+function titleAndEmployer(candidates: Candidate[]) {
   const together = candidates.find((c) => c.parts.length >= 2 && c.parts.some((part) => role.test(part)));
   const title = together ?? candidates.find((c) => c.parts.length === 1 && role.test(c.parts[0]));
   const employer =
     together ?? candidates.find((c) => c.parts.length === 1 && !role.test(c.parts[0]) && !/[.!?]$/.test(c.parts[0]));
   return title && employer ? { title, employer } : undefined;
+}
+
+// A description can wrap onto a line that names a title and employer of its own, "lead designer at Bay Studio". That is
+// no job when it goes on in small letters, or when the two lines below it name one between them.
+function wrapNamesJob(line: Line, entries: Map<number, Line>) {
+  const [rest, next, last] = [1, 2, 3].map((offset) => entries.get(line.id + offset));
+  if (!rest || !titleAndEmployer(candidatesOf([rest]))) return false;
+  if (/^[-•*]\s*\p{Lu}.*\n\p{Ll}/u.test(line.text + "\n" + rest.text)) return true;
+  // Two names on the last line are the next job's.
+  return !!next && !!last && jobParts(last).length < 2 && !!titleAndEmployer(candidatesOf([next, last]));
 }
 
 function jobsAt(offsets: number[], entries: Map<number, Line>) {
@@ -136,10 +149,7 @@ function jobsAt(offsets: number[], entries: Map<number, Line>) {
   for (const line of entries.values()) {
     const date = jobDates(line);
     if (!date) {
-      // A dated description that wraps in small letters can name a title and employer there: "lead designer at Bay Studio".
-      const rest = entries.get(line.id + 1);
-      const wraps = rest && /^[-•*]\s*\p{Lu}.*\n\p{Ll}/u.test(line.text + "\n" + rest.text);
-      if (wraps && span.test(line.text) && titleAndEmployer([{ id: rest.id, parts: jobParts(rest) }])) last = rest.id;
+      if (span.test(line.text) && wrapNamesJob(line, entries)) last = line.id + 1;
       continue;
     }
     // `above` and `below` place a date on a line of its own, marked or not. Beside other words it can belong to a
@@ -152,7 +162,7 @@ function jobsAt(offsets: number[], entries: Map<number, Line>) {
       .map((offset) => entries.get(line.id + offset))
       .filter((l) => l !== undefined)
       .filter((l) => l.id > last && (l === line || !span.test(l.text)));
-    const candidates = nearby.map((l) => ({ id: l.id, parts: jobParts(l) })).filter((c) => c.parts.length);
+    const candidates = candidatesOf(nearby);
     // A line two away can end another job's description, so it counts only when the lines beside the date fall short.
     const found = titleAndEmployer(candidates.filter((c) => Math.abs(c.id - line.id) < 2)) ?? titleAndEmployer(candidates);
     if (!found) continue;
