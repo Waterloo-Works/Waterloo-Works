@@ -35,8 +35,7 @@ function Verify({ slot, current }: { slot: "campus" | "other"; current?: string 
   }, [answered]);
   function submit() {
     if (busy) return;
-    // A second refusal in the same words is only read out if the first has left the page.
-    setMessage("");
+    setMessage(sent ? "Verifying code." : "Sending code.");
     run(async () => {
       try {
         const result = sent ? await confirmProof(slot, address, code) : await sendProof(slot, address);
@@ -69,7 +68,7 @@ function Verify({ slot, current }: { slot: "campus" | "other"; current?: string 
     </form> : <button aria-label={"Change " + label} aria-describedby={status} className="underline"
       onBlur={() => setMessage("")} onKeyDown={ignoreHeldEnter} onClick={() => { reset(); edit(true); answer(); }}>Change</button>}
     {/* Outside the form, so it is still here to say the code worked. The Verified mark already shows that. */}
-    <p id={status} role="status" className={editing ? "leading-relaxed text-muted-foreground empty:!mt-0" : "sr-only"}>{message}</p>
+    <p id={status} role="status" className={editing && !busy ? "leading-relaxed text-muted-foreground empty:!mt-0" : "sr-only"}>{message}</p>
     {editing && current && <p>Verifying a replacement hides your card until you publish again.</p>}
   </section>;
 }

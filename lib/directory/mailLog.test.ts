@@ -63,11 +63,11 @@ test("a rejected directory email logs the send step and Cloudflare identifier wi
   assert.deepEqual(result, { ok: false, message: "Delivery failed. Check your address and try again in a minute." });
 });
 
-test("a missing mail binding logs configuration but only asks the member to retry", async t => {
+test("a missing mail binding logs configuration and tells the member codes are unavailable", async t => {
   world.env = {};
   const { result, logged } = await request(t);
   assert.deepEqual(logged, [[{ event: "directory_mail_failed", step: "configuration", cloudflareCode: null }]]);
-  assert.deepEqual(result, { ok: false, message: "Could not request a code. Please try again." });
+  assert.deepEqual(result, { ok: false, message: "We can’t send codes right now." });
 });
 
 test("a database failure before the send logs the limits step without its message", async t => {
