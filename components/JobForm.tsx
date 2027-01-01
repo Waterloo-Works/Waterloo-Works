@@ -252,6 +252,7 @@ export default function JobForm({ mode, initialData, attachmentsOffered }: JobFo
             errors={errors}
             savedText={cleared ? null : legacy}
             canClear={!!(values.salaryMin || values.salaryMax || (legacy && !cleared))}
+            cleared={cleared}
             onClear={() => {
               const inputs = formRef.current?.elements;
               for (const name of ["salaryMin", "salaryMax"]) (inputs?.namedItem(name) as HTMLInputElement).value = "";
