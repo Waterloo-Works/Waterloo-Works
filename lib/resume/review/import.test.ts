@@ -1203,6 +1203,22 @@ test("a place after \"at\" never replaces the job's employer", () => {
   for (const place of ["Toronto, ON", "Vancouver, B.C."]) assert.deepEqual(jobNames([`Developer at ${place} | 2024 – Present`]), []);
 });
 
+test("a city before UK or US after \"at\" leaves the job the employer beside it", () => {
+  for (const place of ["London, UK", "Austin, US"]) {
+    const title = `Developer at ${place}`;
+    for (const rows of [
+      [title, "Kite Works | 2024 – Present"], [title, "Kite Works", "2024 – Present"], ["Kite Works", title, "2024 – Present"],
+      [`${title} | Kite Works | 2024 – Present`], [`${title} | 2024 – Present`, "Kite Works"],
+      [title, "Kite Works | 2024 – Present", `Intern at ${place}`, "Walnut Press | 2022 – 2023"],
+    ]) assert.deepEqual(jobNames(rows), threeNames.slice(0, rows.join().includes("Intern") ? 2 : 1), rows.join(" / "));
+  }
+  assert.deepEqual(jobNames(["Developer at Kite Works, UK | 2024 – Present"]), threeNames.slice(0, 1));
+  for (const employer of ["Kite Works, USA", "Kite Works, London, UK", "Northlake University, ON"]) {
+    const name = [`Developer, ${employer.split(",")[0]}, 2024`];
+    assert.deepEqual(jobNames(["Selected roles", `Developer at ${employer} | 2024 – Present`]), name);
+  }
+});
+
 test("an employer written in lower case is still an employer", () => {
   const names = ["lululemon", "Société de transport de Montréal", "Engineers without Borders", "Boeing canada"];
   for (const name of names) {
