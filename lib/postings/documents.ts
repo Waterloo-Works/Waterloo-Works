@@ -57,9 +57,9 @@ export async function readDescriptions(rows: (SourceRow & { notes: string | null
 // Typed text has one bullet level, so a copy may lose a bullet's indent and still hold every line.
 const withoutIndent = (body: string) => body.replace(/^ +(?=- )/gm, "");
 
-// Source text is matched by title, and on a Y Combinator page by company name too, so a new one loses it unless the
-// save keeps a copy. The copy is a description field value, without Markdown escapes. Text such as <button> then reads
-// as markup and would vanish from the page, so a copy that does not read back whole refuses the save.
+// A new title breaks the source match, as does a new company name on a Y Combinator page.
+// The copy loses Markdown escapes in the form, so paired tags can become markup and hide words.
+// Refuse a save that would not read back whole.
 export async function descriptionBeforeRename(row: SourceRow, renamed: Omit<SourceRow, "id">, seed: Snapshot, load = scrape):
   Promise<{ notes: string | null } | { status: number; error: string }> {
   const src = sourceFor(row.contactUrl);

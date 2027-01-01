@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import Markdown from "react-markdown";
 import { readDescriptions } from "./documents.ts";
 import { readJobText } from "./jobText.ts";
-import { cleanText, descriptionMarkdown, savedDescription, structuredDescription } from "./parse.ts";
+import { cleanText, descriptionMarkdown, savedDescription, structuredDescription, unescapeText } from "./parse.ts";
 import { renderIndex, renderJob } from "./render.ts";
 
 const job = {
@@ -33,6 +33,63 @@ test("plain text keeps list items and literal angle brackets without turning the
     "<li>Maintain List&lt;Object&gt;</li>\n<li>Publish results</li>\n</ul>\n<p>Sam</p>");
   assert.equal(readJobText(notes).description, notes.replace("\nSam <sam@example.org>", "\n\nSam"));
   t.diagnostic(html);
+});
+
+test("angle-bracket prose stays in its own paragraphs and bullets after approval or paste", async t => {
+  const blocks = ["## About", "We build robots.", "Use <your favourite language> at work.",
+    "Latency <a few ms, throughput >1M.", "- Write firmware\n- Document the <code> element"];
+  const input = blocks.join("\n");
+  const expected = "<h2>About</h2>\n<p>We build robots.</p>\n<p>Use &lt;your favourite language&gt; at work.</p>\n" +
+    "<p>Latency &lt;a few ms, throughput &gt;1M.</p>\n<ul>\n<li>Write firmware</li>\n<li>Document the &lt;code&gt; element</li>\n</ul>";
+  const pasted = readJobText(input).description;
+  assert.equal(pasted, blocks.join("\n\n"));
+  for (const value of [input, pasted]) {
+    const [doc] = await readDescriptions([{ ...job, notes: value }], {});
+    const html = renderToStaticMarkup(createElement(Markdown, null, doc.body));
+    assert.equal(html, expected);
+    t.diagnostic(html);
+  }
+});
+
+test("punctuation and tag mentions do not join lines or hide later bullets", () => {
+  for (const line of [
+    "Use <your team's stack> or <language/framework of your choice>.",
+    "Send <link to your portfolio> and <title of your best project>.",
+    "Send <list of required skills>. Study <any type of engineering>.",
+    "Build components like <Button /> and <Suspense/> here.",
+    "- Latency <a few ms\n- No degree required\n- Serve >1M requests a day",
+    "Use `<div>` or \"<section>\" instead of nested <div>s. Compare <div>/<span>.",
+    "Build a <nav> with <form>, <select> and <input>. Draw on <canvas> and <svg>.",
+    "- Keep p99 latency <a few ms\n- Serve >1M requests a day",
+  ]) {
+    const lines = ["We build robots.", line, "Apply by Friday."];
+    const input = lines.join("\n"), expected = lines.join("\n\n");
+    assert.equal(unescapeText(savedDescription(input)), expected);
+    assert.equal(readJobText(input).description, expected);
+  }
+});
+
+test("a long pasted comparison is prose, but HTML still has an attribute limit", () => {
+  const words = Array.from({ length: 300 }, (_, i) => `word${i}`).join(" ");
+  const notes = `- Latency <a few ms\n- ${words}\n- Serve >1M requests a day`;
+  assert.equal(readJobText(notes).description, notes);
+  assert.throws(() => readJobText(`<a href="/apply" ${words}>Apply</a>`), { reason: "unreadable" });
+});
+
+test("indented HTML list items keep their bullets without closing tags", () => {
+  const input = "Duties:\n  <li> Write\n\t<li> Test";
+  assert.equal(savedDescription(input), "Duties:\n\n- Write\n- Test");
+  assert.equal(readJobText(input).description, "Duties:\n\n- Write\n- Test");
+});
+
+test("unclosed HTML still hides private text and keeps genuine paragraph breaks", () => {
+  for (const tag of ["<span hidden>", "<x-note inert>", "<script>", "<style>", "<button disabled>",
+    "<template>", "<noscript>", "<iframe>", "<textarea>", "<title>", "<script async>", "<div/hidden>", "<select multiple>"]) {
+    assert.equal(savedDescription(`Write firmware. ${tag} Internal`), "Write firmware.", tag);
+  }
+  assert.equal(savedDescription("<p> Write firmware.\n<p> Test on robots."), "Write firmware.\n\nTest on robots.");
+  assert.equal(savedDescription("Write firmware.<br>Test on robots."), "Write firmware.\n\nTest on robots.");
+  assert.equal(savedDescription("Write firmware.<p/>Test on robots."), "Write firmware.\n\nTest on robots.");
 });
 
 test("a board's paragraphs retain dates, pay and the magnitude of mixed numbers and powers", t => {

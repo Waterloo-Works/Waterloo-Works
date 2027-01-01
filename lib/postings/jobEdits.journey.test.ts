@@ -158,6 +158,18 @@ test("a new title does not bring back a removed posting's text once its board st
   assert.deepEqual(await studentReads(job.id), [title, null]);
 });
 
+test("a title edit keeps bracketed words from a board as text, not markup", async t => {
+  const descriptionHtml = "<h2>About</h2><p>Use &lt;your favourite language&gt; at work.</p>" +
+    "<ul><li>Build a &lt;button&gt; component</li><li>Test it</li></ul>";
+  boardAnswers(t, () => Response.json({ jobs: [{ ...role, descriptionHtml }] }));
+  const job = await submit();
+  const [, original] = await studentReads(job.id);
+  assert.equal((await edit(await stored(job.id), "", { position: title })).status, 200);
+  assert.equal((await stored(job.id)).notes,
+    "## About\n\nUse <your favourite language> at work.\n\n- Build a <button> component\n- Test it");
+  assert.deepEqual(await studentReads(job.id), [title, original]);
+});
+
 test("a new title is refused when a copy of the board text would lose words, and students keep the old page", async t => {
   let descriptionHtml = "";
   boardAnswers(t, () => Response.json({ jobs: [{ ...role, descriptionHtml }] }));

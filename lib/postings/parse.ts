@@ -71,23 +71,43 @@ function hidden(el: Tree.Element) {
 // surrounding newlines should be collapsed as HTML whitespace.
 const withoutComments = (input: string) => input.replace(/<!--[\s\S]*?(?:-->|$)/g, "");
 
-// parse5 only assigns IDs to some elements. Paired tags and attributes must
-// still go through the parser even without an ID.
-function descriptionMarkup(input: string) {
+const breakTag = /^(br|hr|wbr)$/;
+
+// A phrase like <your favourite language> is also legal HTML with valueless attributes.
+// Look for markup, not a particular spelling or punctuation of the phrase.
+const attributeSyntax = /=|[\s/](?:hidden|inert)(?=[\s/]|$)|[\s/](?:aria|data)-/i;
+const controlAttribute = /[\s/](?:disabled|checked|selected|multiple|readonly|required|type)(?=[\s/]|$)/i;
+
+function bracketMention(tag: string, rest: string, input: string, at: number) {
+  if (breakTag.test(tag) || /^(script|style|template|noscript|iframe|textarea)$/.test(tag)) return false;
+  if (attributeSyntax.test(rest) || (excluded.has(tag) && controlAttribute.test(rest))) return false;
+  if (rest.endsWith("/")) return !block.test(tag) && tag !== "title";
+  if (rest.trim()) return true;
+  if (tag === "title") return false;
+  if (!block.test(tag) && !excluded.has(tag)) return true;
+
+  // An indented <li> can open a list item without a closing tag. Scan only the indent, not the whole line per tag.
+  while (at > 0 && /[ \t]/.test(input[at - 1])) at--;
+  return at > 0 && input[at - 1] !== "\n";
+}
+
+function descriptionMarkup(input: string, allowMentions = false) {
   const end = input.lastIndexOf(">");
   if (end < 0) return;
   const paired = new Set(Array.from(input.matchAll(/<\/([a-z][\w:.-]*)\s*>/gi), tag => tag[1].toLowerCase()));
   let markup = paired.size > 0;
-  const source = input.replace(/<([a-z][\w:.-]*)(?=[\s/>])/gi, (open, name, at) => {
+  const source = input.replace(/<([a-z][\w:.-]*)(?=[\s/>])([^<>]*)/gi, (open, name, rest, at) => {
     const tag = name.toLowerCase();
-    const next = input[at + open.length];
+    const close = at + open.length;
+    const bare = !rest && input[close] === ">";
     // Protect attached type arguments even inside HTML. An unclosed <Object>
     // would otherwise hide the rest of a listing as embedded content.
-    if (next === ">" && at > 0 && /\w/.test(input[at - 1]) && /^[A-Z]/.test(name) &&
-        !paired.has(tag) && (tag === "object" || (!excluded.has(tag) && !/^(br|hr|wbr)$/.test(tag)))) {
+    if (bare && at > 0 && /\w/.test(input[at - 1]) && /^[A-Z]/.test(name) &&
+        !paired.has(tag) && (tag === "object" || (!excluded.has(tag) && !breakTag.test(tag)))) {
       return "&lt;" + name;
     }
-    if (at < end && (next !== ">" || html.getTagID(tag) !== html.TAG_ID.UNKNOWN)) markup = true;
+    if (allowMentions && !markup && bracketMention(tag, rest, input, at)) return open;
+    if (at < end && (!bare || html.getTagID(tag) !== html.TAG_ID.UNKNOWN)) markup = true;
     return open;
   });
   if (markup) return source;
@@ -98,7 +118,7 @@ const tooManyTags = (text: string) => (text.match(/</g)?.length ?? 0) > 20_000;
 // Markup past the parser's limits reads as nothing, which a caller must tell apart from empty text.
 export function parses(input: string) {
   if (tooManyTags(input)) return false;
-  const source = descriptionMarkup(withoutComments(input));
+  const source = descriptionMarkup(withoutComments(input), true);
   return !source || !!parseBounded(source, true);
 }
 
@@ -106,7 +126,7 @@ export function parses(input: string) {
 function descriptionParts(input: string, bounded: boolean) {
   if (!input || input.length > 160_000 || (bounded && tooManyTags(input))) return [];
   const text = withoutComments(input);
-  const source = descriptionMarkup(text);
+  const source = descriptionMarkup(text, true);
   if (!source) return text.split(/\r?\n/);
   return bounded ? parseBounded(source, true)?.childNodes ?? [] : parseFragment(source).childNodes;
 }
