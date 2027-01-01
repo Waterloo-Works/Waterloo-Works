@@ -680,6 +680,25 @@ test("a wrapped description that names a title and employer leaves the jobs arou
   }
 });
 
+function bindings(history: ReturnType<typeof parse>["workHistory"]) {
+  return history.map(({ position, company, startDate, endDate }) => [position, company, `${startDate} – ${endDate}`]);
+}
+
+test("a dated bullet wrapping onto a title and employer does not replace the next job", () => {
+  const onSite = ["• Full-time {date} on site", "• Part-time {date} on site", "• Contract {date} from home"];
+  const wrap = ["• Worked with the 2018 – 2019", "Lead Designer at Bay Studio"];
+  for (const forms of [onSite.map(() => onSite[0]), onSite, ["{date}", "{date}", "{date}"]]) {
+    for (const order of orders.filter((order) => order[1] !== 2)) {
+      for (const count of [2, 3]) {
+        const jobs = threeJobs.slice(0, count);
+        const rows = jobs.flatMap((job, n) => [...order.map((i) => markDate(job, forms[n])[i]), ...wrap]);
+        const review = parse([["Experience", ...rows].join("\n")]);
+        assert.deepEqual(bindings(review.workHistory), jobs, rows.join(" / "));
+      }
+    }
+  }
+});
+
 test("a job on one line with its own dates is read below a dated description", () => {
   const migration = "• Ran the 2018 – 2019 migration";
   const oneLine = [" at ", ", "].map((joint) => threeJobs.map(([title, employer, date]) => `${title}${joint}${employer} | ${date}`));
@@ -724,6 +743,20 @@ test("jobs all in small letters are read with a marked date line above or below 
       const pairs = small.slice(0, count).map(([job, date]) => [job, form.replace("{date}", date)]);
       assert.deepEqual(jobNames(pairs.flat()), names.slice(0, count), form);
       assert.deepEqual(jobNames(pairs.flatMap(([job, date]) => [date, job])), names.slice(0, count), form);
+    }
+  }
+});
+
+test("a job in small letters is read between capitalized ones and under date lines worded differently", () => {
+  const forms = ["• Full time {date}", "• Part time {date}", "• Summer term {date}"];
+  for (const small of [[1], [0, 1, 2]]) {
+    for (const wording of [forms, forms.map(() => forms[0])]) {
+      const rows = threeJobs.flatMap(([title, employer, date], n) => {
+        const job = `${title} at ${employer}`;
+        return [wording[n].replace("{date}", date), small.includes(n) ? job.toLowerCase() : job];
+      });
+      const names = threeNames.map((name, n) => (small.includes(n) ? name.toLowerCase() : name));
+      assert.deepEqual(jobNames(rows), names, rows.join(" / "));
     }
   }
 });
@@ -775,8 +808,70 @@ test("a date line with a place after it dates its job in a file with bare date l
       }
     }
   }
-  const unknownFirst = [["Barista", ...threeJobs[0].slice(1)], markDate(threeJobs[1], onSite), threeJobs[2]];
-  for (const order of orders.slice(1)) assert.deepEqual(jobNames(unknownFirst.flatMap((job) => order.map((i) => job[i]))), threeNames.slice(1));
+});
+
+test("a job beside an unknown title keeps its own dates when one of the date lines has a place after it", () => {
+  const onSite = "• Full-time {date} on site";
+  for (const order of orders) {
+    for (const marked of [[0], [1], [2], [0, 1], [1, 2], [0, 2], [0, 1, 2]]) {
+      const jobs = [["Barista", ...threeJobs[0].slice(1)], ...threeJobs.slice(1)].map((job, n) => markDate(job, marked.includes(n) ? onSite : "{date}"));
+      for (const count of [2, 3]) {
+        const rows = jobs.slice(0, count).flatMap((job) => order.map((i) => job[i]));
+        const review = parse([["Experience", ...rows].join("\n")]);
+        assert.deepEqual(bindings(review.workHistory), threeJobs.slice(1, count), rows.join(" / "));
+        assert.equal(review.fields.currentRole, undefined, rows.join(" / "));
+      }
+    }
+  }
+});
+
+test("a date line above its job is kept over a sentence that ends in a date", () => {
+  const forms = ["{date}", "• Full-time {date} on site", "• Part-time {date} on site"];
+  const moved = "Moved records to the new store, 2018 – 2019";
+  for (const sentence of [moved, `▪ ${moved}`, "• Led the rollout 2018 – 2019", "• Dean's List, 2018 – 2019"]) {
+    for (const rowsOf of [
+      ([title, employer, date]: string[]) => [date, `${title} at ${employer}`],
+      ([title, employer, date]: string[]) => [employer, date, title],
+    ]) {
+      for (const after of [[1], [0, 1], [1, 2], [0, 1, 2]]) {
+        for (const count of [2, 3]) {
+          const jobs = threeJobs.slice(0, count);
+          const rows = jobs.flatMap((job, n) => [...rowsOf(markDate(job, forms[n])), ...(after.includes(n) ? [sentence] : [])]);
+          const review = parse([["Experience", ...rows].join("\n")]);
+          assert.deepEqual(bindings(review.workHistory), jobs, rows.join(" / "));
+        }
+      }
+    }
+  }
+});
+
+test("a date line keeps the job below it when the title of the last job is not known", () => {
+  const jobs = [...threeJobs.slice(0, 2), ["Barista", ...threeJobs[2].slice(1)]];
+  for (const form of ["{date}", "• Full time {date}", "• Summer term {date}", "• Full-time {date} on site"]) {
+    for (const marked of [[1], [0, 1], [0, 1, 2]]) {
+      const rows = jobs.flatMap((job, n) => {
+        const [title, employer, date] = markDate(job, marked.includes(n) ? form : "{date}");
+        return [date, `${title} at ${employer}`];
+      });
+      assert.deepEqual(jobNames(rows), threeNames.slice(0, 2), rows.join(" / "));
+    }
+  }
+});
+
+test("a dated sentence below a job whose title is not known takes no title from the job after it", () => {
+  const rows = [["Barista", ...threeJobs[0].slice(1)], ...threeJobs.slice(1)].map(([title, employer, date]) => [title, date, employer]);
+  for (const sentence of ["• Ran the 2018 – 2019 Toronto Marathon", "• Ran the 2018 – 2019 migration"]) {
+    assert.deepEqual(jobNames(rows.flatMap((row) => [...row, sentence])), threeNames.slice(1), sentence);
+  }
+});
+
+test("a bullet read as a title does not change where the jobs after it are read", () => {
+  for (const form of ["• Full-time {date} on site", "• Full-time ({date}), on site"]) {
+    for (const mark of ["●", "▪"]) {
+      const names = jobNames(threeJobs.flatMap((job) => [...markDate(job, form), `${mark} Worked with the lead designer`]));
+      assert.deepEqual(names, threeNames, `${mark} ${form}`);
+    }
+  }
 });
 
 test("a date line with a place after it reads like a bare one beside round or square bullets", () => {
@@ -788,9 +883,12 @@ test("a date line with a place after it reads like a bare one beside round or sq
       for (const order of orders) assert.deepEqual(read(form, (job) => [...order.map((i) => job[i]), ...undated]), threeNames, form);
       assert.deepEqual(read(form, ([title, employer, date]) => [date, `${title} at ${employer}`, ...undated]), threeNames, form);
       assert.deepEqual(read(form, ([title, employer, date]) => [date, title, employer, ...dated]), threeNames, form);
+      const rows = threeJobs.flatMap(([title, employer, date]) => [title, form.replace("{date}", date), employer, ...dated]);
+      const review = parse([["Experience", ...rows].join("\n")]);
+      // A pair of bullets can itself read as a job. Check every binding that uses any part of a real header.
+      const headers = review.workHistory.filter((job) => job.evidence.some((id) => !dated.includes(review.lines[id].text)));
+      assert.deepEqual(bindings(headers), threeJobs, rows.join(" / "));
     }
-    const split = ([title, employer, date]: string[]) => [title, date, employer, ...dated];
-    assert.deepEqual(read("• Full-time {date} on site", split), read("{date}", split));
   }
 });
 
