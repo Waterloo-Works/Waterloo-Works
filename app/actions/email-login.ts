@@ -1,6 +1,5 @@
 "use server";
 
-import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { saveOrSignOut } from "@/lib/auth/account";
@@ -9,6 +8,7 @@ import { chargeOutcome } from "@/lib/auth/codeRequest";
 import { requesterOf } from "@/lib/auth/requester";
 import { createSignInClient } from "@/lib/auth/signInClient";
 import { appCheckSecret, tokenPasses } from "@/lib/auth/turnstile";
+import { sessionReadFailed } from "@/lib/jobs/sessionRead";
 import { prisma } from "@/utils/prisma";
 import { readSupabasePublicEnv } from "@/utils/supabase/env";
 
@@ -66,9 +66,9 @@ export async function verifyLoginCode(address: string, code: string): Promise<"s
   if (!z.string().trim().email().max(254).safeParse(address).success || !/^\d{8}$/.test(code)) return "wrong";
   const client = await createSignInClient(await currentRequester(), "secret");
   const { data, error } = await client.auth.verifyOtp({ email: address.trim(), token: code, type: "email" });
-  // A lost reply, a rate limit or a server error leaves the outcome unknown and says nothing about the digits, so they
-  // stay for another try; Supabase Auth still decides whether that try is accepted.
-  if (error && (isAuthRetryableFetchError(error) || error.status === 429 || (error.status ?? 0) >= 500)) return "failed";
+  // A lost reply, a rate limit, a server error or a web page in place of data leaves the outcome unknown and says nothing
+  // about the digits, so they stay for another try; Supabase Auth still decides whether that try is accepted.
+  if (sessionReadFailed(error)) return "failed";
   if (error || !data.user || !data.session) return "wrong";
   return (await saveOrSignOut(client, data.user, "Sign-in code")) ? "signed-in" : "setup-failed";
 }
