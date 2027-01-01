@@ -5,7 +5,7 @@ export type SourceRow = {
 };
 export type Document = { source: string; title: string; company: string; body: string; fetched: string };
 export type Snapshot = Record<string, Document>;
-type Source = { url: string; board?: string; key?: string };
+export type Source = { url: string; board?: string; key?: string };
 const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
 
 // No caller-selected hosts, redirects, credentials or query parameters in outbound requests.
@@ -25,8 +25,9 @@ export function sourceFor(raw: string | null): Source | undefined {
 }
 
 export function matches(doc: Document | undefined, job: SourceRow): doc is Document {
-  return !!doc && doc.source === sourceFor(job.contactUrl)?.url &&
-    doc.title === job.position && doc.company === job.company && !!doc.body;
+  if (!doc?.body || doc.title !== job.position) return false;
+  const src = sourceFor(job.contactUrl);
+  return !!src && doc.source === src.url && (!!src.board || doc.company === job.company);
 }
 
 async function fetchText(url: string, json: boolean, get: typeof fetch) {
@@ -54,7 +55,11 @@ async function fetchText(url: string, json: boolean, get: typeof fetch) {
 }
 
 type BoardRow = { id: string; title: string; isListed: boolean; jobUrl: string; descriptionHtml: string };
-export async function scrape(rows: SourceRow[], get: typeof fetch = fetch) {
+let requestOrder = 0;
+export const nextRequestOrder = () => ++requestOrder;
+
+type Result = { docs: Snapshot; failed: Set<string>; started?: Map<string, number> };
+export async function scrape(rows: SourceRow[], get: typeof fetch = fetch): Promise<Result> {
   const groups = new Map<string, Array<{ job: SourceRow; src: Source }>>();
   for (const job of rows) {
     const src = sourceFor(job.contactUrl);
@@ -66,10 +71,14 @@ export async function scrape(rows: SourceRow[], get: typeof fetch = fetch) {
   }
   const docs: Snapshot = Object.create(null);
   const failed = new Set<string>();
+  const started = new Map<string, number>();
   const queue = Array.from(groups);
   async function run() {
     for (let entry = queue.shift(); entry; entry = queue.shift()) {
       const [url, group] = entry;
+      // A queued board can start after a later search or detail read has already finished.
+      const order = nextRequestOrder();
+      for (const { job } of group) started.set(job.id, order);
       try {
         const board = !!group[0].src.board;
         const page = await fetchText(url, board, get);
@@ -91,5 +100,5 @@ export async function scrape(rows: SourceRow[], get: typeof fetch = fetch) {
     }
   }
   await Promise.all(Array.from({length: Math.min(queue.length, 4)}, run));
-  return { docs, failed };
+  return { docs, failed, started };
 }
