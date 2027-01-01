@@ -97,13 +97,14 @@ function educationEntries(lines: Line[]) {
 const site = /(?:^|\s)(https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,})(\/\S*)?(?=$|\s)/gi;
 
 const marker = /^[-•*▪●]\s*/;
+const columnBreak = /\s*(?:[|•·・]|\s+[-–—]\s+)\s*/;
 const atEmployer = /\s(?:at|@)\s/i;
 const companyEnding = /\b(?:inc|ltd|llc|corp|company|labs|works|press|studio|group)\.?$/i;
 const occupationEnding = /\p{L}{2}(?:er|or|ist|ista|ian|ant)$/iu;
 const jobHeading = /^(?:(?:professional|work|relevant|selected) )?(?:experience|history|employment|roles|positions)$/i;
 const jobType = /^(?:permanent|contract|full[ -]?time|part[ -]?time|summer term)(?:$|\s*[,|(]|\s+(?:on[ -]?site|from home|remote|while\b))/i;
 const hours = /^\d+\s*(?:hours?|hrs?)\b/i;
-const action = /^(?:worked|led|built|ran|managed|moved|coordinated|helped|assisted|developed|supported|improved|wrote|won)\s/i;
+const action = /^(?:worked|led|built|ran|managed|moved|coordinated|helped|assisted|developed|supported|improved|wrote|won|trained|mentored|coached|supervised|hired|served)\s/i;
 const continues = /\b(?:the|with|for|by|our|a|an)$/i;
 
 function jobParts(text: string, dated: boolean) {
@@ -134,13 +135,16 @@ function headerRow(line: Line, previous?: Line) {
     if (continues.test(previous.text.replace(span, "").trim())) return;
   }
   const names = date ? words.replace(span, "").replace(dateJoint, "").trim() : words;
-  const directed = atEmployer.test(names);
-  // The type and hours can be columns on either side of the range.
-  const parts = jobParts(names, !!date && !directed);
+  // An explicit pair belongs together even when hours or a work type come first.
+  const joined = names.split(columnBreak).find((part) => atEmployer.test(part));
+  const directed = !!joined;
+  const parts = jobParts(joined ?? names, !!date && !directed);
   const first = parts[0] ?? "";
-  if (action.test(words) && (!first.includes(" ") || /\s\p{Ll}/u.test(first))) return;
-  if (/^\p{L}+ed (?:\d|(?:as|with|for|the|a|an|to|on|in|staff|team)\b)/iu.test(first)) return;
-  // A plural object after a verb ("Mentored students") differs from a title like "Registered nurse".
+  const startsAction = action.test(words) || (joined && action.test(joined));
+  if (startsAction && (!first.includes(" ") || /\s\p{Ll}/u.test(first))) return;
+  if (/^\p{L}+ed (?:\d|(?:as|with|for|the|a|an|to|on|in)\b)/iu.test(first)) return;
+  // Staff ends the object in "Trained new staff" but modifies a title in "Embedded Staff Engineer".
+  if (/^\p{L}+ed (?:[\p{L}-]+ )*(?:staff|team)$/iu.test(first)) return;
   if (/^\p{L}+ed \p{Ll}+s$/u.test(first)) return;
   if (date && !directed && parts.length) {
     const aroundDate = words.replace(span, "\n");
@@ -266,7 +270,7 @@ export function parse(pages: string[], links: DocumentLink[] = [], marks: Mark[]
     add("email", text.match(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/i)?.[0], id);
     add("phone", text.match(/\+?\d?[ (.-]*\d{3}[ ).-]*\d{3}[ .-]*\d{4}\b/)?.[0]?.trim(), id);
     // Unlike job headers, role and employer belong in the same contact column.
-    for (const part of text.split(/\s*(?:[|•·・]|\s+[-–—]\s+)\s*/)) {
+    for (const part of text.split(columnBreak)) {
       if (role.test(part) && /\s(?:at|@)\s/i.test(part)) continue;
       const description = school.test(part) || hasDegree(part) || role.test(part);
       if (!description && place.test(part) && !/\.\p{L}{2,}/u.test(part)) add("location", part, id);

@@ -132,8 +132,21 @@ test("a marked or plain work location can separate a paired header and its dates
   check(["Developer at Kite Works", "• Trained staff at Rose Labs", "2022 – Present"], []);
 });
 
+test("team and staff can qualify a title after a word ending in ed", () => {
+  for (const title of ["Embedded Team Lead", "Embedded Staff Engineer", "Embedded team lead"]) {
+    const expected = [[title, "Fern Labs", "2024", "Present"]];
+    check([`${title} at Fern Labs | 2024 – Present`], expected);
+    check([title, "Fern Labs", "2024 – Present"], expected);
+    check(["2024 – Present", `● ${title} @ Fern Labs`], expected);
+  }
+});
+
 test("training and other action clauses stay in highlights even when they name an employer", () => {
-  for (const action of ["Trained staff", "Mentored students", "Supervised volunteers", "Hired staff", "Served customers"]) {
+  for (const action of [
+    "Trained staff", "Mentored students", "Supervised volunteers", "Hired staff", "Served customers",
+    "Trained new staff", "Coached the team", "Mentored new students", "Supervised part-time staff",
+    "Trained staff on scheduling", "Trained Team", "Onboarded new staff",
+  ]) {
     const line = `• ${action} at Rose Labs`;
     check([`${line}, 2019 – 2020`], []);
     for (const bullet of [line, `${line}, 2019 – 2020`]) {
@@ -175,6 +188,18 @@ test("separated work types and hours are not names on either side of a date", ()
       check(["Developer at Kite Works", dates], [currentDeveloper]);
       check([`• ${dates}`, "Barista at Rose Labs"], [barista]);
     }
+  }
+});
+
+test("a leading work type or hours cannot replace either explicitly joined name", () => {
+  for (const join of ["at", "@"]) {
+    const header = `Barista ${join} Rose Labs`;
+    for (const label of ["Full-time", "20 hrs/week", "Contract | 20 hours"]) {
+      check([`2022 – Present | ${label} | ${header}`], [barista]);
+      check([`${label} · ${header} · 2022 – Present`], [barista]);
+      check([`${label} | ${header}`, "2022 – Present"], [barista]);
+    }
+    check([`2022 – Present | Full-time | Trained new staff ${join} Rose Labs`], []);
   }
 });
 
