@@ -1,6 +1,7 @@
 import { defaultTreeAdapter, html, Parser, parseFragment, type DefaultTreeAdapterTypes as Tree } from "parse5";
-import { hideCredentials, isCredentialLabel, normalizePosting, withoutCredentials, withoutPhones } from "./postingText.ts";
-import { hidePhones } from "./publicPhones.ts";
+import { hideCredentials, isCredentialLabel, normalizePosting, withoutAddresses, withoutCredentials } from "./postingText.ts";
+import { sentence } from "./credentialWording.ts";
+import { hidePhones, hideTitlePhones } from "./publicPhones.ts";
 
 const excluded = new Set([
   "script", "style", "title", "meta", "link", "svg", "math", "template", "noscript",
@@ -43,20 +44,23 @@ function fieldText(value: string) {
 }
 
 export const cleanText = (value: string) => escapedText(fieldText(value));
-export const cleanTitle = (value: string) => escapedText(fieldText(value), true);
+export const publicTitle = (value: string) => publicText(fieldText(value), true);
+export const cleanTitle = (value: string) => escapeMarkdown(publicTitle(value));
 
 // &#58; is still the label separator. Decoding every entity would turn markup back into tags.
 const decodeColon = (value: string) => value.replace(/&colon;|&#(?:58|x0*3a);/gi, ":");
 
-function escapedText(value: string, title = false) {
+function escapedText(value: string) {
+  return escapeMarkdown(publicText(value, false));
+}
+
+function publicText(value: string, title: boolean) {
   const line = decodeColon(normalizePosting(value).replace(/[\s\p{Cc}]+/gu, " ")).trim();
   if (!line || unsafe.test(line)) return "";
-  const visible = (title ? withoutCredentials : hideCredentials)(labelsOnly(line))
-    .replace(/(?:https?:\/\/|mailto:|tel:|www\.)\S+/gi, "")
-    .replace(/<?[^\s<>]{1,120}\s*(?:@|[[({] ?at ?[\])}])\s*[^\s<>]+(?: ?(?:[[({] ?dot ?[\])}] ?|dot )[^\s<>]+)*>?/gi, "");
-  const s = (title ? withoutPhones : hidePhones)(visible).replace(/\s+/g, " ").trim();
-  if (!s || /@|%40|javascript:|data:text/i.test(s)) return "";
-  return escapeMarkdown(s);
+  const visible = withoutAddresses((title ? withoutCredentials : hideCredentials)(labelsOnly(line))
+    .replace(/(?:https?:\/\/|mailto:|tel:|www\.)\S+/gi, ""));
+  const s = (title ? hideTitlePhones : hidePhones)(visible).replace(/\s+/g, " ").trim();
+  return /%40|javascript:|data:text/i.test(s) ? "" : s;
 }
 
 function escapeMarkdown(text: string) {
@@ -156,21 +160,23 @@ export function markdown(input: Tree.ChildNode[] | string[], skip?: (el: Tree.El
 
 function fullMarkdown(input: Tree.ChildNode[] | string[], audience: "public" | "submission", skip?: (el: Tree.Element) => boolean) {
   const lines: string[] = [];
-  let buffer = "", bare = false, heading = false, strong = false, bullet = 0;
+  let buffer = "", awaitingValue = false, heading = false, strong = false, bullet = 0;
   function flush() {
     const raw = buffer.trim();
     buffer = "";
-    // A blank line does not clear a bare label. Only the next one-word line is the value.
+    // A blank line does not clear a label.
     if (!raw) {
       strong = false;
       heading = false;
       bullet = 0;
       return;
     }
+    const submission = audience === "submission";
     const unmarked = raw.replace(/^#{1,6}\s+|^[-*•]\s+|^\*\*|\*\*$/g, "");
-    const oneWord = bare && !unmarked.includes(" ");
-    bare = false;
-    if (oneWord) {
+    const label = !submission && isCredentialLabel(decodeColon(normalizePosting(unmarked)).trim());
+    const value = awaitingValue && !sentence.test(unmarked);
+    awaitingValue = label;
+    if (value) {
       strong = false;
       heading = false;
       bullet = 0;
@@ -178,9 +184,7 @@ function fullMarkdown(input: Tree.ChildNode[] | string[], audience: "public" | "
     }
     const title = heading || (strong && raw.length < 100) || /^#{1,6}\s+/.test(raw);
     const list = bullet || (/^[-*•]\s/.test(raw) ? 1 : 0);
-    const submission = audience === "submission";
     const text = submission ? escapeMarkdown(labelsOnly(unmarked)) : escapedText(unmarked);
-    if (!submission && isCredentialLabel(decodeColon(unmarked))) bare = true;
     if (text && (submission || /[\p{N}\p{L}]/u.test(text))) {
       const prefix = list ? "  ".repeat(Math.min(list - 1, 3)) + "- " : title ? "## " : "";
       const line = prefix + text;

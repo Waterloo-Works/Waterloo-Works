@@ -1,3 +1,4 @@
+import { publicTitle } from "./parse";
 import { rankCore } from "./core";
 import { mentions } from "./keywords";
 import { prisma } from "@/utils/prisma";
@@ -33,8 +34,8 @@ export async function rankedPostings() {
   const docs = await readDescriptions(rows, seed);
   const ranks = rankCore(rows, docs);
   return rows.map(({ notes: _notes, reviewedBy: _reviewer, ...row }, i) => ({
-    ...publicPay(row), core: ranks.get(row.id), body: docs[i].body,
-  }));
+    ...publicPay(row), position: publicTitle(row.position), core: ranks.get(row.id), body: docs[i].body,
+  })).filter(job => job.position);
 }
 
 export async function searchPostings({ collection, query, company, location, employmentType, limit, offset }: JobSearchFilters) {

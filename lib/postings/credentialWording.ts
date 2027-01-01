@@ -28,6 +28,8 @@ const isKnown = (word: string) => known.has(word) || known.has(word.replace(/s$/
 // Marks that hand over a value, and an "is" followed by anything but an ordinary statement.
 const introduces = new RegExp(`[:=→⇒>"“‘«(]| [-–—]+ | (?:is|are|was|were|be|been)\\b(?! (?:(?:not|never|always|also|only|being|` +
   `securely|automatically) )*(?:${states.join("|")})\\b)`, "i");
+// “Password is maple.” can end a value, while “A password is required.” ends a requirement.
+export const statesValue = (value: string) => /[.!?]$/.test(value) && introduces.test(" is " + value);
 // "Support - our password" gives a listed word first. A colon there is usually a heading.
 const handsBack = /[=→⇒>"“‘«(]| [-–—]+ /;
 // "Maple is the password" and "use maple as the password" give the value first.
@@ -50,7 +52,7 @@ function namesAuthorization(name: string, before: string, after: string) {
 }
 
 // "Welcome2024", anywhere in the line. "OAuth2", "SHA-256" and "16-week" are ordinary.
-const looksGenerated = (text: string) => text.split(/[\s/-]+/).some(word => word.length >= 6 && /\p{L}/u.test(word) && /\d\D*\d/.test(word));
+export const looksGenerated = (text: string) => text.split(/[\s/-]+/).some(word => word.length >= 6 && /\p{L}/u.test(word) && /\d\D*\d/.test(word));
 
 const longestWord = 40;
 function hasUnknownWord(text: string) {
@@ -63,9 +65,7 @@ function hasUnknownWord(text: string) {
 
 // `line` is the whole line, with any recognized value already cut out of it.
 export function couldHoldCredential(line: string, names: RegExp) {
-  // Links and addresses are taken out later, whatever they say.
-  const text = line.replace(/[*\x60]/g, "").replace(/(?:https?:\/\/|www\.)\S+/gi, "")
-    .split(" ").filter(word => !(word.includes("@") && word.length <= 120)).join(" ");
+  const text = line.replace(/[*\x60]/g, "").replace(/(?:https?:\/\/|www\.)\S+/gi, "");
   let checked = false;
   for (const found of text.matchAll(names)) {
     const end = found.index + found[0].length, authorization = /^authorization$/i.test(found[1]);
@@ -83,11 +83,13 @@ export function couldHoldCredential(line: string, names: RegExp) {
   return false;
 }
 
-const roleNext = new RegExp(`^ (?:${roles.join("|")})\\b`, "i");
+const roleNext = new RegExp(`^ (?:${roles.join("|")})$`, "i");
+export const sentence = /^["“(]?\p{Lu}[\p{L}'’-]* +\p{Ll}[^.!?]*[.!?]$/u;
 
-// Whether a value cut from `line` ended where it seemed to. Otherwise the words after it may be the rest of it.
-// `single` means the value cannot contain spaces.
-export function endsValue(value: string, after: string, single: boolean) {
-  if (!/\S/.test(after) || roleNext.test(after)) return true;
-  return single && /^ +["“(]?\p{Lu}[\p{L}'’-]* +\p{Ll}/u.test(after);
+// A capital or a role may be another word of the value. Keep a complete sentence after
+// a punctuated value, or when the assignment itself sits between two sentences.
+export function endsValue(value: string, after: string, before: string) {
+  if (!after || roleNext.test(after)) return true;
+  return (/[.!?;"'”’]$/.test(value) || /^[.!?;]/.test(after) || /[.!?] $/.test(before)) &&
+    sentence.test(after.replace(/^[.!?;]? +/, ""));
 }
