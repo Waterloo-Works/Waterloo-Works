@@ -2,11 +2,11 @@ export const claudeDirectoryURL = "https://claude.ai/directory/waterloo?ref=wate
 export const intro = "Add Waterloo to your AI app to find and compare public jobs.";
 export const config = "Add a remote MCP server named Waterloo. Paste the URL and choose Streamable HTTP with no authentication. Leave headers blank.";
 
-export function providers(endpoint: string) {
+export function providers(endpoint: string, chatgptURL = "https://chatgpt.com/?ref=waterloo.app") {
   return [
     { name: "Claude", href: claudeDirectoryURL, tip: "Add Waterloo, then choose Connect if prompted." },
     {
-      name: "ChatGPT", href: "https://chatgpt.com/?ref=waterloo.app",
+      name: "ChatGPT", href: chatgptURL,
       tip: "Choose Plugins → + → Add custom MCP server. Name it Waterloo, paste the URL and choose No authentication. Review the warning and select Create as a plugin. Your workspace must allow custom plugins.",
     },
     {
@@ -36,11 +36,36 @@ export function guideSteps(endpoint: string) {
   });
 }
 
-// React renders rows; the session-free Worker renders buttons and panels without a React runtime.
-export function renderSetup<Field, Choice, Result>(endpoint: string, view: {
-  copy: (url: string) => Field;
-  choice: (provider: SetupChoice, index: number) => Choice;
-  layout: (field: Field, choices: Choice[]) => Result;
-}) {
-  return view.layout(view.copy(endpoint), providers(endpoint).map(view.choice));
+type List<Node> = {
+  variant: "list";
+  chatgptPluginsURL: string;
+  extras: { Perplexity: Node; Cursor: Node };
+  row: (choice: SetupChoice) => Node;
+  group: (section: "list", children: Node[]) => Node;
+};
+
+type Tabs<Node> = {
+  variant: "tabs";
+  privacy: Node;
+  tab: (choice: SetupChoice, index: number) => { button: Node; panel: Node };
+  group: (section: "picker" | "chips" | "instructions", children: Node[]) => Node;
+};
+
+// Keep the section order here. The app supplies React controls, the Worker supplies static HTML.
+export function renderSetup<Node>(endpoint: string, view: (List<Node> | Tabs<Node>) & {
+  copy: (url: string) => Node;
+}): Node[] {
+  const field = view.copy(endpoint);
+  if (view.variant === "list") {
+    const rows = new Map(providers(endpoint, view.chatgptPluginsURL).map(choice => [choice.name, view.row(choice)]));
+    const order = ["ChatGPT", "Claude", "Gemini", "Grok", "Perplexity", "Claude Code", "Codex", "Cursor", "Other"] as const;
+    return [field, view.group("list", order.map(name =>
+      name === "Cursor" || name === "Perplexity" ? view.extras[name] : rows.get(name)!,
+    ))];
+  }
+  const tabs = providers(endpoint).map(view.tab);
+  return [field, view.privacy, view.group("picker", [
+    view.group("chips", tabs.map(tab => tab.button)),
+    view.group("instructions", tabs.map(tab => tab.panel)),
+  ])];
 }

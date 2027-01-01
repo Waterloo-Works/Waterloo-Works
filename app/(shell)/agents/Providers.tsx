@@ -1,6 +1,6 @@
-import { Fragment } from "react";
+import { createElement } from "react";
 import { ArrowUpRight, ChevronDown, Plus } from "lucide-react";
-import { agentLinks, endpoint, cursorInstallURL } from "@/lib/mcp/config";
+import { agentLinks, chatgptPluginsURL, endpoint, cursorInstallURL } from "@/lib/mcp/config";
 import { renderSetup, type SetupChoice } from "@/lib/mcp/providerSetup";
 import { CopyLine } from "./CopyLine";
 import { ProviderIcon, type Provider } from "./ProviderIcon";
@@ -63,22 +63,16 @@ function providerRow(choice: SetupChoice) {
   }
 }
 
-const order = ["ChatGPT", "Claude", "Gemini", "Grok", "Perplexity", "Claude Code", "Codex", "Cursor", "Other"] as const;
-
 export function Providers() {
-  return renderSetup(endpoint, {
-    copy: url => <CopyLine value={url} label="Waterloo MCP URL" />,
-    choice: choice => [choice.name, providerRow(choice)] as const,
-    layout(field, choices) {
-      const rows = new Map(choices);
-      return <>
-        {field}
-        <div className="mt-3 overflow-hidden rounded-2xl border bg-card">
-          {order.map(name => name === "Cursor" || name === "Perplexity"
-            ? <StepRow key={name} name={name}>{extras[name]}</StepRow>
-            : <Fragment key={name}>{rows.get(name)}</Fragment>)}
-        </div>
-      </>;
+  return renderSetup<React.ReactElement>(endpoint, {
+    variant: "list",
+    chatgptPluginsURL,
+    copy: url => <CopyLine key="url" value={url} label="Waterloo MCP URL" />,
+    row: providerRow,
+    extras: {
+      Perplexity: <StepRow name="Perplexity">{extras.Perplexity}</StepRow>,
+      Cursor: <StepRow name="Cursor">{extras.Cursor}</StepRow>,
     },
+    group: (key, rows) => createElement("div", { key, className: "mt-3 overflow-hidden rounded-2xl border bg-card" }, ...rows),
   });
 }
