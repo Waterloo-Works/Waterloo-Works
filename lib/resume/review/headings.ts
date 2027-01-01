@@ -58,7 +58,15 @@ function namesSection(label: string) {
   });
 }
 
-// A heading and a skill can read alike, such as "Languages" or "REACT NATIVE". The rows around it
+// Set like a heading, a row needs only to hold a section's name: "AWS CERTIFICATIONS", "Side Projects:".
+// In plain type it can be a skill, such as "Managing Projects".
+function startsSection(text: string) {
+  const { label, rest } = labelled(text);
+  const styled = !rest && (isCapitals(label) || label.includes(" & ") || text.endsWith(":"));
+  return namesSection(label) || (styled && /\b(?:certifications|projects)\b/i.test(label));
+}
+
+// A heading and a skill can read alike, such as "Languages" or "SPRING BOOT". The rows around it
 // settle which: a heading has a list above it and introduces something other than more of that list.
 function endsSkills(texts: string[], id: number, opener: number, startsEntry: StartsEntry) {
   const text = texts[id];
@@ -68,11 +76,11 @@ function endsSkills(texts: string[], id: number, opener: number, startsEntry: St
   const below = texts.slice(id + 1, id + 4);
   const end = below.findIndex((row) => {
     const next = labelled(row);
-    return next.named || languages.test(next.label) || namesSection(next.label);
+    return next.named || languages.test(next.label) || startsSection(row);
   });
   if (end >= 0) below.length = end;
   if (languages.test(label)) return !rest && !below.some(hasTechnology);
-  if (namesSection(label)) return !hasTechnology(rest);
+  if (startsSection(text)) return !hasTechnology(rest);
 
   if (rest || namesSkill(label) || !below.length || (!above.length && !labelled(texts[opener]).rest)) return false;
   const [next] = below;

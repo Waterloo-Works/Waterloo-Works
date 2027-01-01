@@ -214,6 +214,7 @@ test("a skill that reads like a heading stays in the list with every skill after
     ["Python", "POWER BI", "Financial modelling"],
     ["Statistics", "MACHINE LEARNING", "Forecasting"],
     ["Jira", "VISUAL STUDIO CODE", "Technical Writing"],
+    ["Budgeting", "Managing Projects", "Negotiation"],
   ];
   for (const rows of lists) {
     const review = parse([`Skills\n${rows.join("\n")}\nHobbies\nChess\nEducation\nNorthlake University`]);
@@ -237,6 +238,19 @@ test("a heading with no known name ends the skills when what follows is not more
     const review = parse([`Skills\nPython, SQL\n${section}`]);
     assert.deepEqual(review.fields.skills, ["Python", "SQL"], section);
     assert.notEqual(review.lines.at(-1)?.section, "Skills");
+  }
+  for (const section of [
+    "AWS CERTIFICATIONS\nCloud Practitioner course 2024",
+    "PYTHON PROJECTS\nA field guide for hikers",
+    "Python & SQL Projects\nA field guide for hikers",
+    "Academic Projects:\nA field guide for hikers",
+    "SIDE PROJECTS\nFern | React, SQL",
+    "COMMUNITY OUTREACH\nFood bank\nSIDE PROJECTS\nFern | React, SQL",
+  ]) {
+    for (const list of ["Python, SQL", "Python\nSQL"]) {
+      const review = parse([`Skills\n${list}\n${section}`]);
+      assert.deepEqual(review.fields.skills, ["Python", "SQL"], section);
+    }
   }
 });
 
