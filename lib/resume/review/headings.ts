@@ -101,7 +101,9 @@ function setLike(rows: Row[], id: number, heading: number) {
   const first = rows[heading + 1];
   if (lastLook(first) === title.look && !isGroup(first)) return;
   if (row.look === title.look) return isGroup(row) ? undefined : "heading";
-  if (rows.some((near, i) => i > heading && i <= id + 1 && i !== id && near.look === row.look)) return "text";
+  // A heading can share the type of labels such as "Frontend:", so a label says nothing about the row.
+  const inList = (near: Row, i: number) => i > heading && i <= id + 1 && i !== id && !near.text.endsWith(":");
+  if (rows.some((near, i) => near.look === row.look && inList(near, i))) return "text";
 }
 
 // A heading and a skill can read alike, such as "Languages" or "SPRING BOOT". How the file sets the row

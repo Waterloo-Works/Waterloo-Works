@@ -448,6 +448,16 @@ test("a Skills heading set like the text below it tells nothing about other rows
   assert.deepEqual(await skillsIn(bullets), ["Svelte", "Koa", "Kanban", "Scrum", "Jira"]);
 });
 
+test("a heading set like the labels in the list still ends the skills", () => {
+  const rows = [
+    ["Robin Vale", "bold"], ["Skills", "large"], ["Tools:", "bold"], ["Svelte", "plain"], ["Jira", "plain"],
+    ["STUDENT GOVERNMENT", "bold"], ["Class representative", "plain"], ["Education", "large"], ["Northlake University", "bold"],
+  ];
+  const text = rows.map(([row]) => row).join("\n");
+  const marks = rows.map(([row, look]) => ({ at: text.indexOf(row), look }));
+  assert.deepEqual(parse([text], [], [marks]).fields.skills, ["Svelte", "Jira"]);
+});
+
 test("a known section in the type of the list still ends the skills", async () => {
   const rows = ["*Skills", "Svelte", "Koa", "Volunteer Experience", "Food bank helper", ...school];
   assert.deepEqual(await skillsIn(rows), ["Svelte", "Koa"]);
