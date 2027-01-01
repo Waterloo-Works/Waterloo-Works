@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parse } from "../parse.ts";
-import { jobNames, marks, orders, threeJobs, threeNames } from "./markedJobs.ts";
+import { jobNames, marks, orders, readAll, threeJobs, threeNames } from "./markedJobs.ts";
 
 test("a description marked ● or ▪ never changes the job above or below it, or becomes one", () => {
   const descriptions = [
@@ -279,4 +279,14 @@ test("a job with no mark on it stays as it is when the first job or a descriptio
   ];
   for (const rows of [wrongEmployer, wrongDates]) assert.ok(jobNames(rows).includes(threeNames[2]), rows.join(" / "));
   assert.ok(jobNames(wrongEmployer).includes(threeNames[1]));
+});
+
+test("a description above a marked date never takes the job below it", () => {
+  const award = "• Hackathon Winner, 2018 – 2019";
+  for (const mark of marks) {
+    for (const first of [`${mark} Developer | 2024 – Present`, "Developer | 2024 – Present"]) {
+      const rows = [first, "Kite Works", award, `${mark} 2022 – 2023`, "Intern at Walnut Press"];
+      assert.deepEqual(readAll(["Experience", ...rows]).jobs, threeJobs.slice(0, 2).map((job) => job.join(", ")), rows.join(" / "));
+    }
+  }
 });

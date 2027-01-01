@@ -33,6 +33,103 @@ test("a job read right without its mark keeps its title, employer and dates with
   }
 });
 
+const analyst = ["Analyst at Birch Works | 2020 – 2021"];
+const analystRead = "Analyst, Birch Works, 2020 – 2021";
+const developerRead = "Developer, Pine Labs, 2022 – Present";
+
+test("a marked description never replaces the first job, whether the heading shares its line or not", () => {
+  for (const mark of marks) {
+    const description = `${mark} Worked with the lead designer at Fern Labs`;
+    const files = [
+      ...["Experience", "Experience:", "Work Experience"].map((heading) => [heading, "Developer", "Pine Labs | 2022 – Present"]),
+      ["Experience: Developer", "Pine Labs | 2022 – Present"],
+      ["Experience: Pine Labs", "Developer | 2022 – Present"],
+      ["Experience: Developer at Pine Labs", "2022 – Present"],
+    ];
+    for (const rows of files) {
+      assert.deepEqual(readAll([...rows, description]), { jobs: [developerRead], role: "Developer" }, rows.join(" / "));
+    }
+    const title = "Applied AI for Health Researcher";
+    for (const heading of [["Experience", `${mark} ${title}`], [`Experience: ${mark} ${title}`], ["Experience", "Awards: Dean's list", `${mark} ${title}`]]) {
+      const rows = [...heading, "Pine Labs", "2022 – Present", description];
+      assert.deepEqual(readAll(rows), { jobs: [`${title}, Pine Labs, 2022 – Present`], role: title }, rows.join(" / "));
+    }
+    for (const date of [["Experience", "2022 – Present"], ["Experience: 2022 – Present"], [`Experience: ${mark} 2022 – Present`]]) {
+      for (const names of [[`${mark} ${title}`, "Pine Labs"], ["Pine Labs", `${mark} ${title}`], [`${mark} ${title} at Pine Labs`]]) {
+        const rows = [...date, ...names, description];
+        assert.deepEqual(readAll(rows), { jobs: [`${title}, Pine Labs, 2022 – Present`], role: title }, rows.join(" / "));
+        const two = [...rows, "2020 – 2021", "Analyst", "Birch Works", `${description} | 2018 – 2019`];
+        assert.deepEqual(readAll(two).jobs, [`${title}, Pine Labs, 2022 – Present`, analystRead], two.join(" / "));
+      }
+    }
+  }
+});
+
+test("a listed job stays when the description below it holds a title and an employer", () => {
+  for (const mark of marks) {
+    const listed = [
+      [`${mark} Developer`, "Pine Labs | 2022 – Present"],
+      [`${mark} Developer`, `${mark} Pine Labs | 2022 – Present`],
+      [`${mark} Pine Labs`, "Developer | 2022 – Present"],
+      [`${mark} Developer at Pine Labs`, "2022 – Present"],
+      [`${mark} Developer`, "Pine Labs", "2022 – Present"],
+    ];
+    for (const job of listed) {
+      for (const joined of ["at", "@", "–"]) {
+        const rows = [...job, `${mark} Worked with the lead designer ${joined} Fern Labs`];
+        assert.deepEqual(readAll(["Experience", ...rows]), { jobs: [developerRead], role: "Developer" }, rows.join(" / "));
+        const below = ["Experience", ...analyst, ...rows];
+        assert.deepEqual(readAll(below), { jobs: [analystRead, developerRead], role: "Developer" }, below.join(" / "));
+      }
+    }
+  }
+});
+
+test("a marked title or employer beside its date beats the end of a wrapped bullet above it", () => {
+  for (const mark of marks) {
+    const jobs = [
+      [`${mark} Developer`, "Pine Labs | 2022 – Present"],
+      [`${mark} Pine Labs`, "Developer | 2022 – Present"],
+      [`${mark} Developer at Pine Labs`, "2022 – Present"],
+      [`${mark} Developer`, "Pine Labs", "2022 – Present"],
+    ];
+    for (const job of jobs) {
+      for (const end of ["lead designer on call", "Lead Designer", "new store", "lead designer at Fern Labs"]) {
+        for (const first of [analyst, ["Analyst", "Birch Works | 2020 – 2021"], [`${mark} Analyst`, "Birch Works | 2020 – 2021"]]) {
+          const rows = ["Experience", ...first, `${mark} Assisted the`, end, ...job];
+          assert.deepEqual(readAll(rows), { jobs: [analystRead, developerRead], role: "Developer" }, rows.join(" / "));
+        }
+      }
+    }
+    // Nothing nearer holds the job here: the marked line is a place, or says how the job was held.
+    const contract = ["Developer at Kite Works", `${mark} Full-time`, "2024 – Present", `${mark} Interviewed every intern`];
+    assert.deepEqual(jobNames(contract), threeNames.slice(0, 1));
+    const places = ["Kite Works", "Walnut Press"].flatMap((employer, i) => [
+      ...[employer, `${mark} Toronto, ON`, ["Developer | 2024 – Present", "Intern | 2022 – 2023"][i]],
+      `${mark} ${["Built billing tools", "Python, SQL"][i]}`,
+    ]);
+    assert.deepEqual(jobNames(places), threeNames.slice(0, 2));
+  }
+});
+
+test("a description read as part of a job costs the jobs beside it nothing", () => {
+  const kite = "Developer, Kite Works, 2024 – Present";
+  const walnut = "Intern, Walnut Press, 2022 – 2023";
+  const fern = "Designer, Fern Labs, 2020 – 2021";
+  const files: [string, string[]][] = [
+    ["Developer | 2024 – Present / Kite Works / ● Reports to the product manager / ● Taught the intern class / Cashier | 2022 – 2023 / Walnut Press", [kite, "Cashier, Walnut Press, 2022 – 2023"]],
+    ["2024 – Present / Kite Works / Developer / ● Ran the 2018 – 2019 migration / ● Platform team / Other experience / ● Intern / Walnut Press / 2022 – 2023", [kite, walnut]],
+    ["Developer at Kite Works | 2024 – Present / ● Worked with the lead designer at Pine Labs / 2022 – 2023 / Intern at Walnut Press / 2020 – 2021 / Designer at Fern Labs", [kite, walnut, fern]],
+    ["Developer at Kite Works / ● 2024 – Present / ● Shift lead / ● Employee of the Year | 2018 – 2019 / Intern at Walnut Press / ● 2022 – 2023", [kite, walnut]],
+    ["Barista / Kite Works / ● Organised the summer camp, 2018 – 2019 / 2022 – 2023 / Intern / Walnut Press / ● Responsible for the release process / 2020 – 2021 / Designer / Fern Labs", [walnut, fern]],
+    ["● Developer at Kite Works / ● Full-time / 2024 – Present | Downtown campus / ● Intern at Walnut Press / ● Part-time / 2022 – 2023 | Downtown campus", [kite, walnut]],
+    ["● Kite Works | 2024 – Present / Developer / ● Moved every record to the / new store, 2018 – 2019 / ● Walnut Press | 2022 – 2023 / Intern / ● Worked on billing with the / lead designer on call / ● Fern Labs | 2020 – 2021 / Designer / ● Moved every record to the / new store, 2018 – 2019", [kite, walnut, fern]],
+  ];
+  for (const mark of marks) {
+    for (const [file, jobs] of files) assert.deepEqual(readAll(["Experience", ...file.replaceAll("●", mark).split(" / ")]).jobs, jobs, file);
+  }
+});
+
 test("a job with more marked lines than the first is kept, but two marked descriptions never make one", () => {
   const first = "Developer at Kite Works | 2024 – Present";
   const pairs = [

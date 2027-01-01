@@ -110,10 +110,10 @@ const continues = /\b(?:the|with|for|by|our|a|an)$/i;
 // A bare number needs a preceding action or object. A range like “1 to 1” can be part of either name.
 const measuredResult = /\p{L}{2}\s+(?:by|from|to)\s+[+-]?\d|\s[+-]?(?:\p{Sc}\d|\d+(?:[.,]\d+)?\s*(?:%|percent\b|x\b))/iu;
 
-function jobParts(text: string, dated: boolean) {
+function jobParts(text: string, omitWorkDetails: boolean) {
   const parts = split(text).filter(
     (s) => !workMode.test(s) && !/,\s*[A-Z]{2}$/.test(s) &&
-      !(dated && (jobType.test(s) || hours.test(s))),
+      !(omitWorkDetails && (jobType.test(s) || hours.test(s))),
   );
   if (parts.length === 1 && /, /.test(parts[0])) {
     const pair = parts[0].split(/, +/);
@@ -152,9 +152,11 @@ function headerRow(line: Line, previous?: Line) {
   // An explicit pair belongs together even when hours or a work type come first.
   const joined = names.split(columnBreak).find((part) => atEmployer.test(part));
   const directed = !!joined;
-  const parts = jobParts(joined ?? names, !!date && !directed);
+  const parts = jobParts(joined ?? names, (!!date || listed) && !directed);
   if (date && parts.length < 2 && yearBullet(date) && previous?.id === id - 1 && unfinishedDate(previous.text)) return;
   const first = parts[0] ?? "";
+  // A dated accolade beside a role bullet is not a second employer.
+  if (listed && date && parts.length === 1 && /\bof the (?:week|month|quarter|year)$/i.test(first)) return;
   // A result can put its amount on either side of the employer join. A level number alone is not a result.
   if (parts.some((part) => measuredResult.test(part))) return;
   // “Turnover” ends like “grower”, so a suffix alone cannot turn a result into a title.
@@ -248,7 +250,17 @@ function readJobs(original: Line[]) {
       if (j === i - 1 && !part.date && (!part.parts.length || /^[-•*▪●]\s*\p{Lu}\p{L}+$/u.test(lines[j].text))) {
         const other = rows[j - 1];
         const [range, pair] = row.date ? [row, other] : [other, row];
-        if (range?.date && !range.parts.length && pair && !pair.date && pair.parts.length === 2) continue;
+        if (range?.date && pair && !pair.date) {
+          if (!range.parts.length && pair.parts.length === 2) continue;
+          if (part.listed && !part.parts.length && range.parts.length === 1) {
+            if (pair.parts.length === 1) continue;
+            // A location after the date cannot replace either name above a marked work type.
+            if (row.date?.index === 0 && pair.directed && /^\s*[|•·・]/.test(row.date.input.slice(row.date[0].length))) {
+              block[0] = { ...row, parts: [] };
+              continue;
+            }
+          }
+        }
       }
       if (!part.date && !part.parts.length) break;
       block.unshift(part);
