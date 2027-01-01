@@ -460,11 +460,13 @@ function skillsSetAs(rows: string[][]) {
 }
 
 test("a heading set like the labels in the list still ends the skills", () => {
-  const rows = [
-    ["Robin Vale", "bold"], ["Skills", "large"], ["Tools:", "bold"], ["Svelte", "plain"], ["Jira", "plain"],
-    ["STUDENT GOVERNMENT", "bold"], ["Class representative", "plain"], ["Education", "large"], ["Northlake University", "bold"],
-  ];
-  assert.deepEqual(skillsSetAs(rows), ["Svelte", "Jira"]);
+  for (const below of [["Class representative", "plain"], ["Treasurer:", "bold"]]) {
+    const rows = [
+      ["Robin Vale", "bold"], ["Skills", "large"], ["Tools:", "bold"], ["Svelte", "plain"], ["Jira", "plain"],
+      ["STUDENT GOVERNMENT", "bold"], below, ["Education", "large"], ["Northlake University", "bold"],
+    ];
+    assert.deepEqual(skillsSetAs(rows), ["Svelte", "Jira"], below[0]);
+  }
 });
 
 test("labels that share both sizes of a Skills heading in small capitals stay in the list", () => {

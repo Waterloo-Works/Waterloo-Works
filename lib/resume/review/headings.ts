@@ -92,38 +92,45 @@ function commonLook(rows: Row[]) {
   return [...counts].reduce((most, entry) => (entry[1] > most[1] ? entry : most), ["", 0])[0];
 }
 
+// For each row, the last row above it in the same type. A heading can share the type of labels such as
+// "Frontend:", so a label says nothing about other rows.
+function sameLook(rows: Row[]) {
+  const last = new Map<string, number>();
+  return rows.map(({ text, look }, id) => {
+    const above = last.get(look) ?? -1;
+    if (!text.endsWith(":")) last.set(look, id);
+    return above;
+  });
+}
+
 // Whether a file sets a row like its section heading or like the rest of its list, where it tells them apart.
-function setLike(rows: Row[], id: number, heading: number) {
+function setLike(rows: Row[], id: number, heading: number, sameAbove: number) {
   const title = rows[heading];
-  const row = rows[id];
-  if (!title?.look || !row.look) return;
+  const [row, next] = rows.slice(id, id + 2);
+  if (!title?.look || !row.look || labelled(row.text).rest) return;
   // "Frontend:" under "Skills", or "Frontend" under "SKILLS", can be a group label in the heading's type.
   const isGroup = ({ text }: Row) =>
     (text.endsWith(":") && !title.text.endsWith(":")) || (isCapitals(title.text) && !isCapitals(text));
   const first = rows[heading + 1];
   if ([first.look, lastLook(first)].includes(title.look) && !isGroup(first)) return;
   if (row.look === title.look) return isGroup(row) ? undefined : "heading";
-  // A heading can share the type of labels such as "Frontend:", so a label says nothing about the row.
-  const inList = (near: Row, i: number) => i > heading && i <= id + 1 && i !== id && !near.text.endsWith(":");
-  if (rows.some((near, i) => near.look === row.look && inList(near, i))) return "text";
+  if (sameAbove > heading || (next?.look === row.look && !next.text.endsWith(":"))) return "text";
 }
 
 // A heading and a skill can read alike, such as "Languages" or "PUBLIC SPEAKING". How the file sets the row
 // settles which. Where that tells nothing, the rows around it do: a heading has a list above it and
 // introduces something other than more of that list.
 function endsSkills(
-  rows: Row[],
   texts: string[],
   id: number,
   opener: number,
-  heading: number,
   list: typeof noRows,
+  set: ReturnType<typeof setLike>,
   startsEntry: StartsEntry,
 ) {
   const text = texts[id];
   const { label, rest } = labelled(text);
   if (/\bskills$/i.test(label) || isCategory(rest ? label + ":" : text)) return false;
-  const set = rest ? undefined : setLike(rows, id, heading);
   // "Skills (continued)", "Tools" or a skill in bold can look like a heading too.
   if (set === "heading" && !languages.test(label))
     return !/\bskills\b/i.test(label) && !isCategory(label + ":") && !hasTechnology(text);
@@ -190,6 +197,7 @@ export function linesOf(pages: string[], startsEntry: StartsEntry, marks: Mark[]
   const rows = pages.flatMap((source, i) => rowsOf(source, i + 1, marks[i]));
   const texts = rows.map((row) => row.text);
   const common = commonLook(rows);
+  const sameAbove = sameLook(rows);
   const jobBelow = jobsBelow(texts, startsEntry);
   let section = "Contact";
   let opener = -1;
@@ -199,6 +207,9 @@ export function linesOf(pages: string[], startsEntry: StartsEntry, marks: Mark[]
   // A labelled line can interrupt a section. Only at the row `until` can that section go on.
   let outer = "";
   let until = -1;
+
+  const ends = (id: number) =>
+    endsSkills(texts, id, opener, list, setLike(rows, id, heading, sameAbove[id]), startsEntry);
 
   function resumes(text: string) {
     if (outer !== "Skills") return true;
@@ -244,7 +255,7 @@ export function linesOf(pages: string[], startsEntry: StartsEntry, marks: Mark[]
       else [opener, list] = [id, row.rest ? withRow(noRows, row.rest) : noRows];
       if (!row.rest && row.named !== section) heading = rows[id].look === common ? -1 : id;
       section = row.named;
-    } else if (section === "Skills" && (row.named || endsSkills(rows, texts, id, opener, heading, list, startsEntry))) {
+    } else if (section === "Skills" && (row.named || ends(id))) {
       if (row.rest) [outer, until] = [section, id + 1];
       section = row.named ?? row.label;
     }
