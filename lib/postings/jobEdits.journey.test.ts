@@ -225,6 +225,24 @@ test("a new company name never brings back text the Y Combinator page no longer 
   assert.deepEqual(await studentReads(job.id), [intern.position, null]);
 });
 
+test("a new company name is refused when a copy of the Y Combinator text would lose words, and students keep the old page", async t => {
+  const tagged = internPage.replaceAll("technically strong", "fluent in &lt;button&gt; and &lt;/button&gt;");
+  t.mock.method(globalThis, "fetch", async () => new Response(tagged, { headers: { "content-type": "text/html; charset=utf-8" } }));
+  const { id } = await submit(intern);
+  const page = await studentReads(id);
+  assert.match(page[1] ?? "", /fluent in .*button/);
+  const job = await stored(id);
+  for (const [changes, field] of [[renamed, "company name"], [{ ...intern, position: "Growth Intern" }, "title"]] as const) {
+    const refused = await edit(job, "", changes);
+    assert.equal(refused.status, 422);
+    assert.equal(refused.error, `Could not copy the whole description from the application link. Write one to change the ${field}.`);
+    assert.deepEqual(await stored(id), job);
+    assert.equal((await publicPosting(id))?.job.notes, page[1]);
+  }
+  assert.equal((await edit(job, "Lead our launch week.", renamed)).status, 200);
+  assert.deepEqual(await studentReads(id), [intern.position, "Lead our launch week."]);
+});
+
 test("a new company name leaves a board job following its board, and never brings text to another link", async t => {
   t.mock.method(globalThis, "fetch", async () => { throw Error("Nothing should be read"); });
   for (const [job, changes] of [[{}, { company: "Ramp Business" }], [intern, { ...renamed, contactUrl: "https://www.revyl.com/careers" }]]) {

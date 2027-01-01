@@ -75,7 +75,8 @@ export async function descriptionBeforeRename(row: SourceRow, renamed: Omit<Sour
   if (!doc) return { notes: null };
   const notes = unescapeText(doc.body);
   if (withoutIndent(descriptionMarkdown(notes)) !== withoutIndent(doc.body)) {
-    return { status: 422, error: "Could not copy the whole description from the application link. Write one to save this change." };
+    const field = renamed.position === row.position ? "company name" : "title";
+    return { status: 422, error: `Could not copy the whole description from the application link. Write one to change the ${field}.` };
   }
   return { notes };
 }
