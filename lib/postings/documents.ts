@@ -1,11 +1,10 @@
 import { descriptionMarkdown, savedDescription, unescapeText } from "./parse.ts";
-import { matches, scrape, sourceFor, type Document, type Snapshot, type Source, type SourceRow } from "./sources.ts";
+import { matches, nextRequestOrder, scrape, sourceFor, type Document, type Snapshot, type Source, type SourceRow } from "./sources.ts";
 
 // A null document means the board answered without this posting. Undefined means the board has not answered yet.
 type Entry = { company: string; until: number; doc?: Document | null; answeredBy: number };
 const day = 86_400_000;
 const local = new Map<string, Entry>();
-let refreshSequence = 0;
 // A board rename requires a refresh, but not a separate history of answers and removals.
 const entryKey = (row: SourceRow, src: Source) => JSON.stringify([row.id, src.board ? null : row.company, row.position, src.url]);
 
@@ -40,9 +39,10 @@ export async function readDescriptions(rows: (SourceRow & { notes: string | null
     else refresh.push(row);
   }
   if (refresh.length) {
-    const sequence = ++refreshSequence;
+    const loadOrder = nextRequestOrder();
     const fresh = await load(refresh);
     for (const row of refresh) {
+      const sequence = fresh.started?.get(row.id) ?? loadOrder;
       const key = keys.get(row.id)!;
       const latest = local.get(key);
       // A search can wait on another board while a later read confirms a removal. A failed read confirms nothing.

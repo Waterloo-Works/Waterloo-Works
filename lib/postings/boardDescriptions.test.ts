@@ -100,3 +100,32 @@ test("a delayed search cannot undo a newer board answer across a company edit", 
     assert.equal((await readDescriptions([renamed], {}, down, start + day))[0].body, expected, id);
   }
 });
+
+test("a queued board's answer supersedes a detail read made before its request started", async () => {
+  const item = { id: posting, title, isListed: true, jobUrl: job.contactUrl, descriptionHtml: "<p>Fit sensors.</p>" };
+  for (const listed of [false, true]) {
+    const row = { ...job, id: `queued-${listed}` };
+    const renamed = { ...row, company: "Kestrel Instruments" };
+    const others = Array.from({ length: 4 }, (_, i) => ({
+      ...row, id: `${row.id}-${i}`, contactUrl: `https://jobs.ashbyhq.com/board${i}/${posting}`,
+    }));
+    const release = Promise.withResolvers<void>();
+    const calls: string[] = [];
+    const search = readDescriptions([...others, row], {}, rows => scrape(rows, async url => {
+      const board = String(url).split("/").at(-1)!;
+      calls.push(board);
+      if (board !== "kestrel") await release.promise;
+      return Response.json({ jobs: listed && board === "kestrel" ? [item] : [] });
+    }), start);
+    assert.deepEqual(calls, ["board0", "board1", "board2", "board3"]);
+    const detail = await readDescriptions([renamed], {}, rows => scrape(rows, async () =>
+      Response.json({ jobs: listed ? [] : [item] })), start + 1);
+    assert.equal(detail[0].body, listed ? "" : "Fit sensors.");
+    release.resolve();
+    const result = await search;
+    assert.deepEqual(calls, ["board0", "board1", "board2", "board3", "kestrel"]);
+    const expected = listed ? "Fit sensors." : "";
+    const [offline] = await readDescriptions([renamed], {}, down, start + day + 1);
+    assert.deepEqual([result.at(-1)?.body, offline.body], [expected, expected]);
+  }
+});
