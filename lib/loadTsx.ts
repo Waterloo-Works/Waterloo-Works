@@ -21,7 +21,15 @@ export function load<T = any>(name: string, importer = "@/"): T {
   if (name.endsWith(".json")) return nodeRequire(`../${name.slice(2)}`);
   const file = [".ts", ".tsx"].map(end => new URL(`../${name.slice(2)}${end}`, import.meta.url)).find(url => existsSync(url))!;
   const { outputText } = ts.transpileModule(readFileSync(file, "utf8"), {
-    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, esModuleInterop: true },
+    compilerOptions: {
+      jsx: ts.JsxEmit.ReactJSX,
+      module: ts.ModuleKind.CommonJS,
+      esModuleInterop: true,
+      // Without a target TypeScript writes ES5, where a spread Set becomes an empty list with no error.
+      target: ts.ScriptTarget.ES2022,
+      // ES2022 would define class fields. Next assigns them while tsconfig.json does not ask otherwise.
+      useDefineForClassFields: false,
+    },
   });
   new Function("require", "exports", outputText)((next: string) => load(next, name), loaded[name] = {});
   return loaded[name] as T;
