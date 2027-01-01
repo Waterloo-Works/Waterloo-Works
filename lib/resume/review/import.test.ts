@@ -765,6 +765,20 @@ test("a date line with a place after it keeps its job when a description ends in
   }
 });
 
+test("a date line with a place after it dates its job in a file with bare date lines too", () => {
+  const onSite = "• Full-time {date} on site";
+  for (const order of orders) {
+    for (const marked of [[0], [1], [2], [0, 1], [1, 2], [0, 2]]) {
+      for (const after of [[], ["• Ran the 2018 – 2019 migration"]]) {
+        const rows = threeJobs.flatMap((job, n) => [...order.map((i) => markDate(job, marked.includes(n) ? onSite : "{date}")[i]), ...after]);
+        assert.deepEqual(jobNames(rows), threeNames, rows.join(" / "));
+      }
+    }
+  }
+  const unknownFirst = [["Barista", ...threeJobs[0].slice(1)], markDate(threeJobs[1], onSite), threeJobs[2]];
+  for (const order of orders.slice(1)) assert.deepEqual(jobNames(unknownFirst.flatMap((job) => order.map((i) => job[i]))), threeNames.slice(1));
+});
+
 test("a date line with a place after it reads like a bare one beside round or square bullets", () => {
   for (const mark of ["▪", "●"]) {
     const undated = [`${mark} Worked with the lead designer`, `${mark} Built a billing service`];
@@ -840,7 +854,11 @@ test("a description beside an unknown title takes nothing from the jobs around i
   const named = "lead designer at Bay Studio";
   const other = [["• Dean's List, 2018 – 2019"], ["• Worked with the", named], ["● Worked with the", named], ["• Coordinated the 2024 – 2025 rollout with the", named]];
   // Right above a job's own title or employer, only words that run on past the dates set a description apart.
-  const cases = [...runOn.map((line) => ({ description: [line], places: orders })), ...other.map((description) => ({ description, places: orders.slice(0, 2) }))];
+  const cases = [
+    ...runOn.map((line) => ({ description: [line], places: orders })),
+    ...other.map((description) => ({ description, places: orders.slice(0, 2) })),
+    { description: ["• Coordinated the 2024 – 2025 rollout with the", "Lead Designer at Bay Studio"], places: orders.filter((order) => order[1] !== 2) },
+  ];
   for (const { description, places } of cases) {
     for (const form of ["{date}", "• Full-time, {date}", "• Full-time {date} Remote", "- {date}, part time from home"]) {
       for (const order of places) {
