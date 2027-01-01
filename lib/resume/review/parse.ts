@@ -1,5 +1,6 @@
 import {
-  dateToken, educationDate, jobNames, jobRows, openStart, span, unfinishedDate, workMode, wrappedJobDate, yearBullet,
+  dateToken, educationDate, jobNames, jobRows, lastDate, openStart, rangeEnd, span, unfinishedDate, workMode,
+  wrappedJobDate, yearBullet,
 } from "./dates.ts";
 import { linesOf, sectionContent, describesEntry } from "./headings.ts";
 import { buildIndex, type Line } from "./index.ts";
@@ -29,15 +30,17 @@ const split = (s: string) =>
 const hasDegree = (s: string) => degree.test(s.replace(/,\s*(?:MA|MS|BA|BS)\.?$/i, ""));
 
 const entryYear = /\b(?:19|20)\d{2}\b/;
+const trailingYear = /\b(20\d{2})\s*\(?expected\b/i;
 const degreeName = (value: string) => value.replace(/[\s,.;]+$/, "").toLowerCase();
 
 // Removing a date leaves what joined it to the name: "Bachelor of Science," or "() Northlake University".
 const dateJoint = /^(?:\(\s*\)|[\s,;])+|(?<![\s,;])[\s,;]*(?:\(\s*\)?\s*)?$/g;
 
-function educationEntry(line: Line) {
-  const parts = split(line.text.replace(span, "")).map((part) =>
-    part.replace(statedYear, "").replace(graduation, "").replace(dateJoint, ""),
-  );
+function educationEntry(line: Line, wrapped: boolean, columns = split(line.text.replace(span, ""))) {
+  // A later award can look like a second school and hide the real degree on this line.
+  const parts = columns
+    .filter((part, i) => !wrapped || i === 0 || !awardTitle.test(part.split(/\s*,/, 1)[0]))
+    .map((part) => part.replace(statedYear, "").replace(graduation, "").replace(dateJoint, ""));
   return {
     ...line,
     institution: parts.find((part) => school.test(part)),
@@ -46,6 +49,51 @@ function educationEntry(line: Line) {
 }
 
 const place = /^[\p{L} .’'-]{2,36},\s*[\p{L} .’'-]{2,25}$/u;
+const awardTitle = /\b(?:award|medal|prize)(?:\.?$| (?:for|with|of) )/i;
+const activityTitle = /\b(?:winner|finalist|tutor|host|volunteer|mentor)(?:\.?$| (?:for|with|of) )/i;
+
+function describesActivity(description: string, sameDate: boolean) {
+  const [title, detail] = description.split(/\s*,\s*/, 2);
+  // A medal can name its subject after a comma. For roles that double as cities,
+  // check the city and region even when a country follows them.
+  if (awardTitle.test(title)) return true;
+  if (detail && place.test(`${title}, ${detail}`) && !school.test(detail)) return false;
+  // Dean's list can accompany a multi-year degree. Treat it as a bullet only on a repeated date.
+  if (/^dean['’]s list$/i.test(title)) return sameDate;
+  return activityTitle.test(title) || /^exchange (?:term|semester|year) in\b/i.test(title);
+}
+
+// Only the first description can mark a bullet. Keep distinct columns for a
+// credential or graduation label, but never offer a thesis prize as a degree.
+function columnsAfterActivity(text: string, schoolDate: string) {
+  const date = rangeEnd.exec(text);
+  if (!date) return;
+  const [first, ...rest] = split(text.slice(date[0].length).replace(/^[\s,:;]+/, ""));
+  const sameDate = schoolDate === date[1];
+  if (first && describesActivity(first, sameDate)) return rest.filter((part) => !describesActivity(part, sameDate));
+}
+
+function educationEntries(lines: Line[]) {
+  const entries = [];
+  let schoolDate: string | undefined;
+  for (const [i, line] of lines.entries()) {
+    const columns = schoolDate && line.id === lines[i - 1].id + 1
+      ? columnsAfterActivity(line.text, schoolDate)
+      : undefined;
+    const wrapped = !!schoolDate && educationDate(span, lines[i - 1], line)?.ids.length === 2;
+    const entry = educationEntry(line, wrapped, columns);
+    if (columns && !entry.credential) {
+      const labelled = columns.some((text) =>
+        trailingYear.test(text) || educationDate(statedYear, { ...line, text }, lines[i + 1]),
+      );
+      if (!labelled) continue;
+    }
+    schoolDate = entry.institution || entry.credential ? lastDate.exec(line.text)?.[0] : undefined;
+    entries.push(entry);
+  }
+  return entries;
+}
+
 const site = /(?:^|\s)(https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,})(\/\S*)?(?=$|\s)/gi;
 
 function jobParts(line: Line, keepQualifier = false) {
@@ -322,7 +370,7 @@ export function parse(pages: string[], links: DocumentLink[] = [], marks: Mark[]
     evidence: [],
   };
   let inferredYear: { year: number; ids: number[] } | undefined;
-  const entries = entriesOf("Education").map(educationEntry);
+  const entries = educationEntries(entriesOf("Education"));
   for (const [i, line] of entries.entries()) {
     const { text, id, institution, credential } = line;
     const next = entries[i + 1];
@@ -358,7 +406,7 @@ export function parse(pages: string[], links: DocumentLink[] = [], marks: Mark[]
       education.evidence.push(...dates.ids);
     }
     const stated = educationDate(statedYear, line, next);
-    const trailing = text.match(/\b(20\d{2})\s*\(?expected\b/i);
+    const trailing = text.match(trailingYear);
     if (stated) add("graduationYear", Number(stated.match[1].slice(-4)), ...stated.ids);
     else if (trailing) add("graduationYear", Number(trailing[1]), id);
     if (!dates && openStart.test(text)) continue;
