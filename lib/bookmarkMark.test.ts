@@ -121,8 +121,8 @@ test("a stored press keeps its mark before the saved list loads again", async t 
 });
 
 // Source: on the Labs job board and Explore each of these messages lay over the lowest mark when it was the one pressed, and on
-// narrow pages over a mark near the top of the scrolled board.
-test("every message about a mark it would cover shows at the other end of the page, and any other at its usual place", async t => {
+// narrow pages over a mark near the top of the scrolled board. At the bottom of a narrow sign-in page one covers the form.
+test("a message that would cover the mark shows at the other end of the page, except on the way to a narrow sign-in page", async t => {
   const page = await open(t, job("infra"));
   for (const [innerWidth, right, top, place] of [
     [1440, 1360, 803, "top-right"], [1440, 1360, 305, undefined], [360, 340, 30, "bottom-right"], [360, 340, 322, undefined],
@@ -136,7 +136,8 @@ test("every message about a mark it would cover shows at the other end of the pa
     }
     assert.deepEqual(said.splice(0), ["Saved", "Removed", "Could not update bookmark", "Could not update bookmark", "Sign in to save",
       "Could not update bookmark"]);
-    assert.deepEqual(places.splice(0), Array(6).fill(place));
+    const signIn = innerWidth < 1024 ? undefined : place;
+    assert.deepEqual(places.splice(0), [place, place, place, place, signIn, place]);
   }
 });
 

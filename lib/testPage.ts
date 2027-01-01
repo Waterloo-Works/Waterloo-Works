@@ -1,6 +1,7 @@
 import type { TestContext } from "node:test";
 
-// Node has no page for React to draw on, so this stands in for one: it only keeps elements, their attributes, their words and React's listeners.
+// Node has no page for React to draw on, so this stands in for one: it only keeps elements, their attributes, their words,
+// React's listeners and the box a test gives them.
 export class PageNode {
   nodeType = 1;
   namespaceURI = "http://www.w3.org/1999/xhtml";
