@@ -64,7 +64,7 @@ export function JobDetail({ job, team, related, initialSaved, onSelect, focusTok
       <a href={referred(url)} target="_blank" rel="noopener noreferrer"
         onClick={() => posthog.capture("job_apply_clicked",{job_id:job.id, job_position:job.position, job_company:job.company})}
         className="inline-flex items-center gap-3 rounded-full bg-primary px-6 py-3 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90">
-        {job.contact || "Apply now"} <ArrowUpRight size={16}/>
+        Apply <ArrowUpRight size={16}/>
       </a>
       </div>}
       {mail && <a href={mail} className="min-w-0 text-sm underline underline-offset-4">{address}</a>}
@@ -81,7 +81,6 @@ export function JobDetail({ job, team, related, initialSaved, onSelect, focusTok
     </section>}
     <JobAttachmentLinks files={job.attachments} />
     {job.voiceNoteUrl && <div className="mt-7">
-      <h3 className="mb-4 font-header text-2xl">From the hiring team</h3>
       <VoiceNotePlayer url={job.voiceNoteUrl} authorName={job.company} context="employer_intro" jobId={job.id}/>
     </div>}
     {related.length > 0 && <section className="mt-7">
