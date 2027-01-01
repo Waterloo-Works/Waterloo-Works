@@ -1,4 +1,5 @@
-// Intent: pressing a button that clears a search or saves a directory card leaves the keyboard focus in a sensible place.
+// Intent: pressing a button that clears a search or saves a directory card leaves the keyboard focus in a sensible place, and
+// a screen reader is told something new each time.
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import { act, createElement as el, startTransition, useEffect, useMemo, useState, type ReactElement } from "react";
@@ -23,6 +24,7 @@ class Box extends PageNode {
   }
   removeChild(child: Box) { super.removeChild(child); child.parentElement = null; child.drop(); }
   remove() { this.parentElement?.removeChild(this); }
+  set nodeValue(words: string) { this.words = words; }
   contains(other?: Box | null): boolean { return !!other && (other === this || this.contains(other.parentElement)); }
   drop() { if (this.contains(page.activeElement)) page.activeElement = page.body; }
   focus() { page.activeElement = this; heard = this.textContent; }
@@ -70,7 +72,7 @@ async function open(t: TestContext, path: string, view: () => ReactElement) {
   await act(async () => draw());
   const button = (name: string) => place.all.find(box => box.tagName === "button" && (box.attributes["aria-label"] ?? box.textContent).split(":")[0] === name)!;
   // React keeps what it drew an element with beside it, which is the only way to a handler without a browser's events.
-  const drawn = (box: Box) => (box as any)[Object.keys(box).find(key => key.startsWith("__reactProps$"))!];
+  const drawn = (box: Box) => (box as any)[Object.keys(box).find(key => key.startsWith("__reactProps$")) ?? ""];
   return {
     draw, button,
     press(name: string) {
@@ -87,7 +89,14 @@ async function open(t: TestContext, path: string, view: () => ReactElement) {
       const { tagName, attributes, textContent } = page.activeElement!;
       return tagName === "body" ? "nothing" : attributes["aria-label"] ?? textContent;
     },
-    status: () => place.all.findLast(box => box.attributes.role === "status")!.textContent,
+    status: () => place.all.findLast(box => box.attributes.role === "status" || box.attributes["aria-live"])!.textContent,
+    /** Presses Enter on a control as a keyboard does, and says whether the page let it through. */
+    enter(name: string, repeat: boolean) {
+      let stopped = false;
+      for (let box: Box | null = button(name); box; box = box.parentElement)
+        (drawn(box) ?? {}).onKeyDown?.({ key: "Enter", repeat, preventDefault: () => { stopped = true; } });
+      return !stopped;
+    },
   };
 }
 
@@ -116,41 +125,60 @@ const jobs = ["Loom Engineer", "Kite Engineer"].map((position, n) => ({
   tags: [], notes: "", salaryMin: null, salaryMax: null, currency: null, period: null, equityMin: null, equityMax: null,
 }));
 
-test("clearing the Labs board moves to its results", async t => {
+// Both jobs are at one company, so a search that matches both has the same totals as no search.
+test("clearing the Labs board moves to its results and names them", async t => {
   const board = () => el(load("@/app/labs/board/BoardList").BoardList, { jobs, saved: new Set() });
-  for (const [path, name] of [["/labs/board?q=loom", "Clear filters"], ["/labs/board?q=zzzz", "Clear filters"], ["/labs/board?q=zzzz", "Show all openings"]]) {
+  for (const [path, name, before] of [
+    ["/labs/board?q=loom", "Clear filters", "2 openings"],
+    ["/labs/board?q=kite", "Clear filters", "1 opening"],
+    ["/labs/board?q=zzzz", "Clear filters", "0 openings"],
+    ["/labs/board?q=zzzz", "Show all openings", "0 openings"],
+  ]) {
     await t.test(`${name} at ${path}`, async t => {
-      const { press, focus } = await open(t, path, board);
-      assert.equal(focus(), "nothing");
+      const { press, focus, status } = await open(t, path, board);
+      assert.deepEqual([focus(), status()], ["nothing", before]);
       await act(async () => press(name));
-      assert.equal(focus(), "Job results");
+      assert.deepEqual([focus(), status()], ["Job results", "Showing all openings, 2 openings"]);
     });
   }
 });
 
-test("clearing Jobs moves to its results, or to the heading when it has none", async t => {
+test("clearing Jobs moves to its results, or to the heading when it has none, and names them", async t => {
   const archived = [{ ...jobs[0], id: "old", label: "Archived Dec 19, 2026" }];
   const search = () => el(load("@/components/job-search/JobSearchClient").default, { jobs, teams: [], archived });
-  for (const [path, name, place] of [
-    ["/job-search?loc=toronto", "Clear filters", "Job results"],
-    ["/job-search?q=kite&loc=toronto&focus=all", "Clear search", "Job results"],
-    ["/job-search?q=kite&loc=toronto&focus=all", "Without the location", "Job results"],
-    ["/job-search?shortlist=job-0", "Show all jobs", "Job results"],
-    ["/job-search?tab=saved&type=FULL_TIME", "Clear filters", "Saved jobs"],
+  const one = "1 role · 1 company", two = "2 roles · 1 company", none = "0 roles · 0 companies";
+  for (const [path, name, before, place, after] of [
+    ["/job-search?loc=toronto", "Clear filters", one, "Job results", `Showing all jobs, ${two}`],
+    ["/job-search?q=kite&loc=toronto&focus=all", "Clear search", none, "Job results", `Showing jobs with filters, ${one}`],
+    ["/job-search?q=kite&loc=toronto&focus=all", "Without the location", none, "Job results", `Showing jobs matching kite, ${one}`],
+    ["/job-search?shortlist=job-0", "Show all jobs", one, "Job results", `Showing all jobs, ${two}`],
+    ["/job-search?shortlist=job-1,job-0", "Show all jobs", two, "Job results", `Showing all jobs, ${two}`],
+    ["/job-search", "Clear filters", two, "Job results", `Showing all jobs, ${two}`],
+    ["/job-search?q=zzzz&loc=toronto&focus=all", "Clear filters", none, "Job results", `Showing jobs matching zzzz, ${none}`],
+    ["/job-search?shortlist=job-0&type=FULL_TIME", "Clear filters", one, "Job results", `Showing jobs in the shortlist, ${one}`],
+    ["/job-search?tab=saved&type=FULL_TIME", "Clear filters", one, "Saved jobs", `Showing all saved jobs, ${one}`],
   ]) {
     await t.test(`${name} at ${path}`, async t => {
-      const { press, focus } = await open(t, path, search);
-      assert.equal(focus(), "nothing");
+      const { press, focus, status } = await open(t, path, search);
+      assert.deepEqual([focus(), status()], ["nothing", before]);
       await act(async () => press(name));
-      assert.equal(focus(), place);
+      assert.deepEqual([focus(), status()], [place, after]);
     });
   }
+
+  await t.test("two clears in a row are told apart", async t => {
+    const { press, status } = await open(t, "/job-search?shortlist=job-0,job-1&type=FULL_TIME", search);
+    await act(async () => press("Clear filters"));
+    assert.equal(status(), `Showing jobs in the shortlist, ${two}`);
+    await act(async () => press("Show all jobs"));
+    assert.equal(status(), `Showing all jobs, ${two}`);
+  });
 });
 
 test("a directory card keeps the focus while it saves, and Hide card gives it to the answer", async t => {
   let listed = false;
   const member = () => ({ campus: "ada@uwaterloo.ca", other: "ada@example.com", campusVerifiedAt: new Date(0), otherVerifiedAt: new Date(0), name: "Ada Example", listed });
-  const { press, button, focus, status, draw } = await open(t, "/directory", () => el(load("@/app/(shell)/directory/MemberSettings").MemberSettings, { member: member() }));
+  const { press, button, enter, focus, status, draw } = await open(t, "/directory", () => el(load("@/app/(shell)/directory/MemberSettings").MemberSettings, { member: member() }));
   let saves = 0, finish = (_: { ok: boolean; message: string }) => {};
   answer = () => { saves++; return new Promise(resolve => { finish = resolve; }); };
   refreshed = draw;
@@ -174,4 +202,5 @@ test("a directory card keeps the focus while it saves, and Hide card gives it to
   assert.equal(heard, "Your card is hidden.", "the answer is there when the focus arrives");
   assert.equal(button("Hide card"), undefined);
   assert.equal(saves, 4, "a second press while it saves sends nothing");
+  assert.deepEqual([false, true, false].map(repeat => enter("Publish my card", repeat)), [true, false, true], "a held Enter presses once");
 });

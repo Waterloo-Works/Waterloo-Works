@@ -13,6 +13,7 @@ import { SearchHeader } from "./SearchHeader";
 import { filterByRole } from "@/lib/search/rolePresets";
 import { changeSearch, clearedFilters, didYouMean, filterDirectory, filtersFrom, groupDirectory, locationOptions, optionCounts, removals, savedTab, type Changes } from "@/lib/search/directory";
 import { rememberSearch } from "@/lib/search/lastSearch";
+import { listName } from "@/lib/search/listName";
 import { restoreLostFocus } from "@/lib/nearbyFocus";
 import { tagCluster, tagClusters } from "@/lib/search/tagClusters";
 import { JobDirectory, type Job } from "./JobDirectory";
@@ -26,6 +27,11 @@ import type { ArchiveSummary } from "@/lib/jobs/archive";
 function queryKey(params: URLSearchParams) {
   return [...params.entries()].map(([key, value]) => key + "=" + value).sort().join("&");
 }
+
+function listKey(tab: string | null, shortlist: string | null, { q, focus, loc, tags, type }: ReturnType<typeof filtersFrom>) {
+  return JSON.stringify([savedTab(tab), shortlist, q, [...focus], [...loc], [...tags], [...type]]);
+}
+const listAt = (params: URLSearchParams) => listKey(params.get("tab"), params.get("shortlist"), filtersFrom(params));
 
 export default function JobSearchClient({ jobs, teams, archived = [], archiveFailed = false }: {
   teams: Team[]; jobs: Job[]; archived?: ArchiveSummary[]; archiveFailed?: boolean;
@@ -49,6 +55,10 @@ export default function JobSearchClient({ jobs, teams, archived = [], archiveFai
   const [picked, setPicked] = useState<{ id: string; token: number } | null>(null);
   const wrote = useRef(queryKey(new URLSearchParams(sp.toString())));
   const query = useDeferredValue(filters.q);
+  const directoryKey = listKey(tab, shortlist, { ...filters, q: query });
+  // The list that the last clear asked for comes last. The words and the address reach the page a moment after the filters, and
+  // until then a list named by an earlier clear keeps its name, so only the new one is read out.
+  const [cleared, setCleared] = useState<string[]>([]);
   const { data } = useBookmarkedIds();
   const bookmarkedIds = useMemo(() => new Set(data?.ids ?? []), [data]);
   const availableTags = useMemo(() => {
@@ -70,11 +80,13 @@ export default function JobSearchClient({ jobs, teams, archived = [], archiveFai
     const sheet = !!url.searchParams.get("selected") && (push || inSheetEntry());
     window.history[push ? "pushState" : "replaceState"](sheet ? { [sheetEntry]: true } : null, "", url);
     rememberSearch(url.search);
+    return url.searchParams;
   }
   function followAddress(params: URLSearchParams) {
     setFilters(filtersFrom(params));
     setSelectedId(params.get("selected"));
     setPicked(null);
+    setCleared(lists => lists.at(-1) === listAt(params) ? lists : []);
     wrote.current = queryKey(params);
   }
   const follow = useRef(followAddress);
@@ -128,15 +140,15 @@ export default function JobSearchClient({ jobs, teams, archived = [], archiveFai
 
   function onChange(changes: Changes) {
     setPicked(null);
-    update({ ...changes, selected: "" });
+    setCleared([]);
+    return update({ ...changes, selected: "" });
   }
   const page = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLElement>(null);
-  const cleared = useRef(false);
-  // For a button that leaves the page with what it clears.
+  // For a button that clears part of the search, and may leave the page with it.
   function clear(changes: Changes) {
-    cleared.current = true;
-    onChange(changes);
+    const next = listAt(onChange(changes));
+    setCleared([...cleared.filter(key => key === directoryKey), next]);
   }
   function clearFilters() {
     posthog.capture("job_search_filters_cleared");
@@ -145,14 +157,12 @@ export default function JobSearchClient({ jobs, teams, archived = [], archiveFai
   function clearQuery() {
     clear({ q: "" });
   }
-  // The results are drawn anew for each search, and the search words and the address reach the page a moment after the filters.
-  // Saved has no results when every match is archived.
+  // Each list is drawn anew. Saved has none when every match is archived.
   useEffect(() => {
-    if (!cleared.current || query !== filters.q || wrote.current !== queryKey(new URLSearchParams(address))) return;
-    cleared.current = false;
+    if (cleared.at(-1) !== directoryKey) return;
     restoreLostFocus([list.current ?? page.current!.querySelector("h1")!], document.activeElement, document.body,
       place => place.focus({ preventScroll: true }));
-  }, [filters, query, address]);
+  }, [cleared, directoryKey]);
   // Only a pick from the visible list adds the phone's sheet entry. A related job picked inside an open
   // sheet, including one opened by a shared link, replaces it, so Close never reopens an older job.
   function onListSelect(id: string) {
@@ -210,7 +220,6 @@ export default function JobSearchClient({ jobs, teams, archived = [], archiveFai
   };
   const detail = displayJob && detailFor(displayJob);
   const filtersActive = !!(filters.type.size || filters.focus.size || filters.loc.size || filters.tags.size);
-  const directoryKey = JSON.stringify([tab, shortlist, query, [...filters.focus], [...filters.loc], [...filters.tags], [...filters.type]]);
   const savedArchive = tab === "saved"
     ? filterByRole(filterDirectory(archiveRows, { ...filters, q: query }), filters.focus).results
     : [];
@@ -246,7 +255,8 @@ export default function JobSearchClient({ jobs, teams, archived = [], archiveFai
   return (
     <div ref={page} className="flex h-[calc(100svh-3.5rem)] flex-col lg:h-svh">
       <SearchHeader filters={filters} counts={counts} options={options} availableTags={availableTags}
-        onClear={clearFilters} onChange={onChange}
+        onClear={clearFilters} onChange={changes => { (changes.q === "" ? clear : onChange)(changes); }}
+        listed={cleared.includes(directoryKey) && listName(tab === "saved" ? "saved jobs" : "jobs", { shortlist: shortlist !== null, words: query, filters: filtersActive })}
         resultCount={results.length + savedArchive.length} companyCount={companyCount} tab={tab} />
       {shortlist !== null && (
         <div className="flex items-center justify-between gap-4 border-b border-border px-4 py-2 text-sm">

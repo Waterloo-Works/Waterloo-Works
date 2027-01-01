@@ -92,7 +92,7 @@ export function MemberSettings({ member }: { member: DirectoryMember | null }) {
         // Drawn before the focus moves to it, so a screen reader never lands on an empty line.
         flushSync(() => setMessage(result.message));
         if (!result.ok) return;
-        // Hide card leaves with the refresh. Publish my card must not take its focus: a key still held down would publish again.
+        // Hide card leaves with the refresh.
         if (!form) focusStep(pressed!, status.current!);
         router.refresh();
       } catch (error) { setMessage(actionError(error, "Please try again.", form ? outOfDateText : outOfDate)); }
@@ -106,7 +106,9 @@ export function MemberSettings({ member }: { member: DirectoryMember | null }) {
     <p className="my-4 text-sm leading-relaxed text-muted-foreground">Only you can see your email addresses.</p>
     <Verify slot="campus" current={member?.campus}/>
     <Verify slot="other" current={member?.other}/>
-    {ready && <form className="space-y-3 border-t pt-4" onSubmit={e => { e.preventDefault(); save(new FormData(e.currentTarget)); }}>
+    {/* One press is one save: the button that saves keeps the focus, so a key still held down would press it again. */}
+    {ready && <form className="space-y-3 border-t pt-4" onKeyDown={ignoreHeldEnter}
+      onSubmit={e => { e.preventDefault(); save(new FormData(e.currentTarget)); }}>
       <h3 className="font-body text-sm font-medium tracking-normal">Public details</h3>
       <input className={field} aria-label="Display name" name="name" defaultValue={member?.name} required maxLength={70} placeholder="Display name"/>
       <input className={field} aria-label="Role or program" name="headline" defaultValue={member?.headline} maxLength={100} placeholder="Role or program"/>

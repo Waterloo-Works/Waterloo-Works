@@ -8,6 +8,7 @@ import { MapPin } from "lucide-react";
 import BookmarkButton from "@/components/BookmarkButton";
 import FaviconImage from "@/components/FaviconImage";
 import { formatEmploymentType } from "@/lib/formatEmploymentType";
+import { listName } from "@/lib/search/listName";
 import { normalizeText } from "@/lib/search/normalize";
 import { torontoShort } from "@/lib/torontoDate";
 
@@ -29,6 +30,7 @@ export function BoardList({ jobs, saved }: { jobs: Job[]; saved: Set<string> }) 
     city: params.get("city") ?? "",
     type: params.get("type") ?? "",
   }));
+  const [cleared, setCleared] = useState(false);
   const list = useRef<HTMLDivElement>(null);
   const cities = useMemo(() => [...new Set(jobs.flatMap(locations))].sort(), [jobs]);
   const types = useMemo(() => [...new Set(jobs.map(job => job.employmentType))].sort(), [jobs]);
@@ -36,6 +38,7 @@ export function BoardList({ jobs, saved }: { jobs: Job[]; saved: Set<string> }) 
   function update(change: Partial<Filters>) {
     const next = { ...filters, ...change };
     setFilters(next);
+    setCleared(!Object.values(change).some(Boolean));
     const url = new URL(window.location.href);
     for (const [name, value] of Object.entries(next)) {
       if (value) url.searchParams.set(name, value);
@@ -70,7 +73,8 @@ export function BoardList({ jobs, saved }: { jobs: Job[]; saved: Set<string> }) 
           items={[{value:"",label:"All job types"}, ...types.map(value => ({value, label: formatEmploymentType(value)}))]} />
       </div>
       <div className="flex min-h-14 items-center justify-between gap-3 text-sm">
-        <p className="font-medium tabular-nums" aria-live="polite">
+        <p className="font-medium tabular-nums" aria-live="polite" aria-atomic="true">
+          {cleared && <span className="sr-only">{listName("openings", { words: filters.q, filters: !!(filters.city || filters.type) })}, </span>}
           {(filtered || results.length > 0) && <>{results.length} {results.length === 1 ? "opening" : "openings"}</>}
         </p>
         {filtered && <button className="min-h-11 underline underline-offset-4" onClick={clear}>Clear filters</button>}
