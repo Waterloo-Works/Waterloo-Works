@@ -99,7 +99,7 @@ function setLike(rows: Row[], id: number, heading: number) {
   const isGroup = ({ text }: Row) =>
     (text.endsWith(":") && !title.text.endsWith(":")) || (isCapitals(title.text) && !isCapitals(text));
   const first = rows[heading + 1];
-  if (lastLook(first) === title.look && !isGroup(first)) return;
+  if ([first.look, lastLook(first)].includes(title.look) && !isGroup(first)) return;
   if (row.look === title.look) return isGroup(row) ? undefined : "heading";
   // A heading can share the type of labels such as "Frontend:", so a label says nothing about the row.
   const inList = (near: Row, i: number) => i > heading && i <= id + 1 && i !== id && !near.text.endsWith(":");

@@ -446,16 +446,34 @@ test("a Skills heading set like the text below it tells nothing about other rows
   assert.deepEqual(await skillsIn(bold), ["Svelte", "Kanban", "Scrum", "Jira"]);
   const bullets = ["Skills", "Svelte • Koa", "Kanban", "Scrum • Jira", ...school];
   assert.deepEqual(await skillsIn(bullets), ["Svelte", "Koa", "Kanban", "Scrum", "Jira"]);
+  // Here the rest of the file is smaller, so the heading does not share the file's usual type.
+  const rest = ["Education", "Northlake University", "Chess club treasurer", "Ran the spring fair"].map((row) => [row, "small"]);
+  const label = [["Skills", "plain"], ["Web: Svelte", "bold", "plain"], ["Kanban, Scrum", "plain"], ...rest];
+  assert.deepEqual(skillsSetAs(label), ["Svelte", "Kanban", "Scrum"]);
 });
+
+// Each look after the row's text starts one letter further in, as where small capitals follow a large one.
+function skillsSetAs(rows: string[][]) {
+  const text = rows.map(([row]) => row).join("\n");
+  const marks = rows.flatMap(([row, ...looks]) => looks.map((look, i) => ({ at: text.indexOf(row) + i, look })));
+  return parse([text], [], [marks]).fields.skills;
+}
 
 test("a heading set like the labels in the list still ends the skills", () => {
   const rows = [
     ["Robin Vale", "bold"], ["Skills", "large"], ["Tools:", "bold"], ["Svelte", "plain"], ["Jira", "plain"],
     ["STUDENT GOVERNMENT", "bold"], ["Class representative", "plain"], ["Education", "large"], ["Northlake University", "bold"],
   ];
-  const text = rows.map(([row]) => row).join("\n");
-  const marks = rows.map(([row, look]) => ({ at: text.indexOf(row), look }));
-  assert.deepEqual(parse([text], [], [marks]).fields.skills, ["Svelte", "Jira"]);
+  assert.deepEqual(skillsSetAs(rows), ["Svelte", "Jira"]);
+});
+
+test("labels that share both sizes of a Skills heading in small capitals stay in the list", () => {
+  const small = (text: string) => [text, "large", "small"];
+  const rows = [
+    small("SKILLS"), small("FRONTEND"), ["Svelte, Koa", "plain"], small("BACKEND"), ["Express, Kanban", "plain"],
+    small("EDUCATION"), ["Northlake University", "plain"], ["Chess club treasurer", "plain"],
+  ];
+  assert.deepEqual(skillsSetAs(rows), ["FRONTEND", "Svelte", "Koa", "BACKEND", "Express", "Kanban"]);
 });
 
 test("a known section in the type of the list still ends the skills", async () => {
