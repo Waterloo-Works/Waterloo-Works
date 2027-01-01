@@ -35,6 +35,30 @@ test("plain text keeps list items and literal angle brackets without turning the
   t.diagnostic(html);
 });
 
+test("angle-bracket prose stays in its own paragraphs and bullets after approval or paste", async t => {
+  const blocks = ["## About", "We build robots.", "Use <your favourite language> at work.",
+    "Latency <a few ms, throughput >1M.", "- Write firmware\n- Document the <code> element"];
+  const input = blocks.join("\n");
+  const expected = "<h2>About</h2>\n<p>We build robots.</p>\n<p>Use &lt;your favourite language&gt; at work.</p>\n" +
+    "<p>Latency &lt;a few ms, throughput &gt;1M.</p>\n<ul>\n<li>Write firmware</li>\n<li>Document the &lt;code&gt; element</li>\n</ul>";
+  const pasted = readJobText(input).description;
+  assert.equal(pasted, blocks.join("\n\n"));
+  for (const value of [input, pasted]) {
+    const [doc] = await readDescriptions([{ ...job, notes: value }], {});
+    const html = renderToStaticMarkup(createElement(Markdown, null, doc.body));
+    assert.equal(html, expected);
+    t.diagnostic(html);
+  }
+});
+
+test("unclosed HTML still hides private text and keeps genuine paragraph breaks", () => {
+  for (const tag of ["<span hidden>", "<x-note inert>", "<script>", "<style>", "<button disabled>"]) {
+    assert.equal(savedDescription(`Write firmware. ${tag} Internal`), "Write firmware.", tag);
+  }
+  assert.equal(savedDescription("<p> Write firmware.\n<p> Test on robots."), "Write firmware.\n\nTest on robots.");
+  assert.equal(savedDescription("Write firmware.<br>Test on robots."), "Write firmware.\n\nTest on robots.");
+});
+
 test("a board's paragraphs retain dates, pay and the magnitude of mixed numbers and powers", t => {
   const expected = { url: "https://example.org/jobs/radar", company: "Lakeside Radar", title: "Signal Analyst" };
   const description = "<p>Work term: 2026-05-04 - 2026-08-28</p><p>Pay: 90000 - 120000 CAD</p>" +

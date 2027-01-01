@@ -71,23 +71,40 @@ function hidden(el: Tree.Element) {
 // surrounding newlines should be collapsed as HTML whitespace.
 const withoutComments = (input: string) => input.replace(/<!--[\s\S]*?(?:-->|$)/g, "");
 
-// parse5 only assigns IDs to some elements. Paired tags and attributes must
-// still go through the parser even without an ID.
-function descriptionMarkup(input: string) {
+const breakTag = /^(br|hr|wbr)$/;
+
+// A phrase like <your favourite language> is also legal HTML with valueless attributes.
+// Keep it as prose unless the description has other markup or the attributes hide content.
+function bracketMention(tag: string, rest: string, before: string, after: string) {
+  if (breakTag.test(tag)) return false;
+  if (rest) {
+    return !excluded.has(tag) && /^[\p{L}\p{M}\p{N} \t.,:+#()_-]+$/u.test(rest) && !/\b(?:hidden|inert|data-|aria-)/i.test(rest);
+  }
+  if (after && !/[\s.,:;!?)]/.test(after)) return false;
+  // Keep “build a <button> component” literal without exposing unclosed script or style bodies.
+  if (excluded.has(tag)) return tag === "button" && /[ \t]/.test(before);
+  // A paragraph or list item can start a line without a closing tag.
+  return !block.test(tag) || (before !== "" && before !== "\n");
+}
+
+function descriptionMarkup(input: string, allowMentions = false) {
   const end = input.lastIndexOf(">");
   if (end < 0) return;
   const paired = new Set(Array.from(input.matchAll(/<\/([a-z][\w:.-]*)\s*>/gi), tag => tag[1].toLowerCase()));
   let markup = paired.size > 0;
-  const source = input.replace(/<([a-z][\w:.-]*)(?=[\s/>])/gi, (open, name, at) => {
+  const source = input.replace(/<([a-z][\w:.-]*)(?=[\s/>])([^<>]*)/gi, (open, name, rest, at) => {
     const tag = name.toLowerCase();
-    const next = input[at + open.length];
+    const close = at + open.length;
+    const bare = !rest && input[close] === ">";
     // Protect attached type arguments even inside HTML. An unclosed <Object>
     // would otherwise hide the rest of a listing as embedded content.
-    if (next === ">" && at > 0 && /\w/.test(input[at - 1]) && /^[A-Z]/.test(name) &&
-        !paired.has(tag) && (tag === "object" || (!excluded.has(tag) && !/^(br|hr|wbr)$/.test(tag)))) {
+    if (bare && at > 0 && /\w/.test(input[at - 1]) && /^[A-Z]/.test(name) &&
+        !paired.has(tag) && (tag === "object" || (!excluded.has(tag) && !breakTag.test(tag)))) {
       return "&lt;" + name;
     }
-    if (at < end && (next !== ">" || html.getTagID(tag) !== html.TAG_ID.UNKNOWN)) markup = true;
+    if (allowMentions && !markup && input[close] === ">" &&
+        bracketMention(tag, rest, input.charAt(at - 1), input.charAt(close + 1))) return open;
+    if (at < end && (!bare || html.getTagID(tag) !== html.TAG_ID.UNKNOWN)) markup = true;
     return open;
   });
   if (markup) return source;
@@ -106,7 +123,7 @@ export function parses(input: string) {
 function descriptionParts(input: string, bounded: boolean) {
   if (!input || input.length > 160_000 || (bounded && tooManyTags(input))) return [];
   const text = withoutComments(input);
-  const source = descriptionMarkup(text);
+  const source = descriptionMarkup(text, true);
   if (!source) return text.split(/\r?\n/);
   return bounded ? parseBounded(source, true)?.childNodes ?? [] : parseFragment(source).childNodes;
 }
