@@ -145,13 +145,14 @@ export default function JobSearchClient({ jobs, teams, archived = [], archiveFai
   function clearQuery() {
     clear({ q: "" });
   }
-  // The results are drawn anew for each search, and a moment later when its words change. Saved has none when every match is archived.
+  // The results are drawn anew for each search, and the search words and the address reach the page a moment after the filters.
+  // Saved has no results when every match is archived.
   useEffect(() => {
-    if (!cleared.current || query !== filters.q) return;
+    if (!cleared.current || query !== filters.q || wrote.current !== queryKey(new URLSearchParams(address))) return;
     cleared.current = false;
     restoreLostFocus([list.current ?? page.current!.querySelector("h1")!], document.activeElement, document.body,
       place => place.focus({ preventScroll: true }));
-  }, [filters, query]);
+  }, [filters, query, address]);
   // Only a pick from the visible list adds the phone's sheet entry. A related job picked inside an open
   // sheet, including one opened by a shared link, replaces it, so Close never reopens an older job.
   function onListSelect(id: string) {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 import { Check } from "lucide-react";
 import { confirmProof, hideCard, publishCard, sendProof } from "@/app/actions/directory";
@@ -88,7 +89,8 @@ export function MemberSettings({ member }: { member: DirectoryMember | null }) {
     run(async () => {
       try {
         const result = form ? await publishCard(Object.fromEntries(form)) : await hideCard();
-        setMessage(result.message);
+        // Drawn before the focus moves to it, so a screen reader never lands on an empty line.
+        flushSync(() => setMessage(result.message));
         if (!result.ok) return;
         // Hide card leaves with the refresh. Publish my card must not take its focus: a key still held down would publish again.
         if (!form) focusStep(pressed!, status.current!);
