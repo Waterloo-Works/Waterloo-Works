@@ -41,13 +41,27 @@ export function educationDate(pattern: RegExp, line: Line, next?: Line) {
   return { match, ids };
 }
 
-// The entire second line must finish this range: a year followed by words can open a bullet.
+export const workMode = /^(?:remote|hybrid|on-?site)$/i;
+const cityRegion = /^(?:\p{Lu}[\p{L}.’'-]* ){0,3}\p{Lu}[\p{L}.’'-]*,\s*[A-Z]{2}$/u;
+
+// A location can share the date row. Other words after a year can start an achievement instead.
+function endsDateRow(date: RegExpExecArray) {
+  const tail = date.input.slice(date.index + date[0].length);
+  if (!tail) return true;
+  const column = /^\s*[|•·・]\s*([^|•·・]+)$/.exec(tail);
+  return !!column && (workMode.test(column[1]) || cityRegion.test(column[1]));
+}
+
 export function wrappedJobDate(text: string, next?: string) {
   if (!next || span.test(next)) return;
   const joined = text + " " + next;
   const date = span.exec(joined);
-  if (!date || date.index >= text.length || date.index + date[0].length !== joined.length) return;
-  if (!endsEarlier(date[1], date[2])) return joined;
+  if (!date || date.index >= text.length || date.index + date[0].length <= text.length) return;
+  if (endsDateRow(date) && !endsEarlier(date[1], date[2])) return joined;
+}
+
+export function yearBullet(date: RegExpExecArray) {
+  return /^[-–—•*▪●]\s*\d{4}\b/.test(date.input) && !endsDateRow(date);
 }
 
 // A date in its own column or with a month is a start, but a year can be part of a name ("Studio 2024").

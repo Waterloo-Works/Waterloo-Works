@@ -1,4 +1,6 @@
-import { dateToken, educationDate, jobRows, openStart, span, unfinishedDate, wrappedJobDate } from "./dates.ts";
+import {
+  dateToken, educationDate, jobRows, openStart, span, unfinishedDate, workMode, wrappedJobDate, yearBullet,
+} from "./dates.ts";
 import { linesOf, sectionContent, describesEntry } from "./headings.ts";
 import { buildIndex, type Line } from "./index.ts";
 import { listedSkills } from "./skills.ts";
@@ -53,9 +55,7 @@ function jobParts(line: Line) {
     unfinishedDate(line.text)
   )
     return [];
-  const parts = split(line.text.replace(span, "").trim()).filter(
-    (s) => !/^(?:remote|hybrid|on-?site)$/i.test(s) && !/,\s*[A-Z]{2}$/.test(s),
-  );
+  const parts = split(line.text.replace(span, "").trim()).filter((s) => !workMode.test(s) && !/,\s*[A-Z]{2}$/.test(s));
   if (parts.length === 1 && role.test(parts[0]) && /, /.test(parts[0])) {
     const pair = parts[0].split(/, +/);
     if (pair.length === 2 && role.test(pair[0]) !== role.test(pair[1])) return pair;
@@ -151,12 +151,25 @@ function jobsAt(offsets: number[], entries: Map<number, Line>, asFirst: Set<Line
   return jobs;
 }
 
+// A marked range with trailing words might give hours or describe an achievement. After an unfinished
+// header, don't let it set the layout when the next title and employer have their own dates.
+function awardBeforeJob(line: Line, i: number, rows: Line[]) {
+  const date = span.exec(line.text);
+  if (!date || !yearBullet(date)) return false;
+  const before = rows[i - 1];
+  if (before?.id !== line.id - 1 || !unfinishedDate(before.text)) return false;
+  const header = rows.slice(i + 1, i + 4).filter((row, n) => row.id === line.id + n + 1 && !describesEntry(row));
+  const own = header.find((row) => span.test(row.text));
+  return !!own && !titleAndEmployer(candidatesOf([own])) && !!titleAndEmployer(candidatesOf(header));
+}
+
 // With nothing between jobs, each title and employer sits beside two dates. The wrong layout then leaves the
 // first or last date without a job, so the one that reads the most jobs is right. A tie goes to the layout the
 // first date shows, since only the heading comes before that job.
 function readJobs(lines: Line[]) {
   const { rows, originalIds } = jobRows(lines);
-  const entries = new Map(rows.filter((line) => !describesEntry(line)).map((line) => [line.id, line]));
+  const headers = rows.filter((line, i) => !describesEntry(line) && !awardBeforeJob(line, i, rows));
+  const entries = new Map(headers.map((line) => [line.id, line]));
   const dated = [...entries.values()].filter((line) => span.test(line.text));
   const [first] = dated;
   if (!first) return [];

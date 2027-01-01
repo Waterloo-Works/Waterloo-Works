@@ -92,3 +92,33 @@ test("a date cannot cross an intervening section or label", () => {
 test("a year in the employer name does not block the job's own dates", () => {
   assert.deepEqual(jobs(read("Developer at Studio 2024", "2022 – 2023")), [["Developer", "Studio 2024", "2022", "2023"]]);
 });
+
+test("a wrapped range with a work location keeps its own start after an unfinished job", () => {
+  for (const place of ["Remote", "Hybrid", "On-site", "Toronto, ON"]) {
+    for (const range of [["Jun 2024", `– Present | ${place}`], ["Jun 2024 –", `Present | ${place}`]]) {
+      const review = read(`${header} –`, ...range, "Designer at Fern Labs");
+      assert.deepEqual(jobs(review), [designer]);
+      assert.equal(review.fields.currentRole, "Designer");
+      assert.deepEqual(review.evidence.currentRole, [2, 3, 4]);
+    }
+  }
+  assert.deepEqual(jobs(read(header, "- 2024 | Award in Seattle, WA")), []);
+});
+
+test("a marked achievement after an unfinished job cannot date the next title", () => {
+  const range = "Jun 2024 – Present";
+  for (const mark of ["-", "–", "—", "•", "*", "▪", "●"]) {
+    for (const next of [
+      ["Designer at Fern Labs", range], ["Designer", "Fern Labs", range], ["Fern Labs", "Designer", range],
+      ["Designer", range, "Fern Labs"], ["Designer", `Fern Labs | ${range}`],
+    ]) {
+      const review = read(`${header} –`, `${mark} 2024 – 2025 award`, ...next);
+      assert.deepEqual(jobs(review), [designer], `${mark} / ${next}`);
+      assert.equal(review.fields.currentRole, "Designer");
+    }
+  }
+  for (const suffix of ["", " | Remote", ", 20 hours per week"]) {
+    const review = read(`${header} –`, `- 2024 – Present${suffix}`, "Designer at Fern Labs");
+    assert.deepEqual(jobs(review), [["Designer", "Fern Labs", "2024", "Present"]]);
+  }
+});
