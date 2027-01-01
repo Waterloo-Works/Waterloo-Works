@@ -124,6 +124,14 @@ function jobParts(text: string, dated: boolean) {
   return parts.slice(0, 2);
 }
 
+function looksLikeProse(name: string) {
+  const words = name.split(" ");
+  const link = /^(?:of|the|and|in|to|for|de|&)$/i;
+  // A role can introduce a qualifier. A role later in the line must not hide the rest of an achievement.
+  if (words.length > 1 && role.test(words[0]) && link.test(words[1])) return false;
+  return words.slice(1).some((word) => !/^\p{Lu}/u.test(word) && !link.test(word) && !role.test(word));
+}
+
 // A sentence can contain a date range, or wrap onto a line that looks exactly like a job.
 // Its original lines stay available for highlights, but cannot supply a header's missing names.
 function headerRow(line: Line, previous?: Line) {
@@ -152,7 +160,7 @@ function headerRow(line: Line, previous?: Line) {
     if (parts.length === 1 && /,\s*\n/.test(aroundDate) && (marker.test(text) || /\s\p{Ll}/u.test(first))) return;
   }
   if (parts.some((part) => !/\p{L}/u.test(part) || /[<>:!?]|https?\b/i.test(part))) return;
-  const fragment = !date && parts.length === 1 && marker.test(text) && /\s[^\p{Lu}]/u.test(first);
+  const fragment = !date && parts.length === 1 && marker.test(text) && looksLikeProse(first);
   return { id, date, parts, directed, fragment };
 }
 

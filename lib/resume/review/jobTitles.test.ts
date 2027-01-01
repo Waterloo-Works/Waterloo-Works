@@ -248,6 +248,28 @@ test("a marked achievement cannot replace either name in a stacked job", () => {
   ]);
 });
 
+test("a marked title phrase keeps its date beside an achievement or a trailing note", () => {
+  const earlier = "Analyst at Pine Labs | 2018 – 2020";
+  const analyst = ["Analyst", "Pine Labs", "2018", "2020"];
+  for (const title of ["Director of Operations", "Director of operations", "Head of Sales", "Chef de Partie", "software engineer"]) {
+    const marked = `● ${title}`;
+    const first = check([earlier, marked, "2022 – Present", "Rose Labs", "Volunteer work"], [
+      analyst, [title, "Rose Labs", "2022", "Present"],
+    ]);
+    assert.equal(first.workHistory[0].highlights, undefined);
+    for (const result of [
+      "Increased revenue by 20%", "Lead generation up 20%", "Increased engineer output",
+      "Raised sales across Canada", "Increased revenue by 20% as manager",
+    ]) {
+      const last = check([earlier, `• ${result}`, "2022 – Present", "Walnut Press", marked], [
+        analyst, [title, "Walnut Press", "2022", "Present"],
+      ]);
+      assert.deepEqual(last.workHistory[0].highlights, [{ text: result, evidence: [2] }]);
+      assert.deepEqual(selectedChanges(proposals(last, blank), [], blank), { currentRole: title });
+    }
+  }
+});
+
 test("an invalid employer cannot win the date of a complete job", () => {
   for (const line of ["• Maintained CI/CD pipelines", "CI/CD pipelines", "A".repeat(76), "staff@example.org"]) {
     check(["Analyst at Pine Labs | 2018 – 2020", line, "2022 – Present", "Developer", "Kite Works"], [
