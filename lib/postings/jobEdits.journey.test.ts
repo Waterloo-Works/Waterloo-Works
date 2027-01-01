@@ -1,7 +1,7 @@
-// Editing a job must not clear a board description, and a lost reply must not
+// Editing a job, its title included, must not clear a board description, and a lost reply must not
 // send the poster away from a draft or tell a reviewer that a saved decision failed.
 import assert from "node:assert/strict";
-import { after, before, test } from "node:test";
+import { after, before, test, type TestContext } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { load, loaded } from "../loadTsx.ts";
@@ -10,7 +10,7 @@ import { unconfirmed } from "../jobs/unconfirmed.ts";
 import { jobSubmission } from "./attachments.ts";
 import { readDescriptions } from "./documents.ts";
 import board from "./fixtures/ashby.json" with { type: "json" };
-import { scrape } from "./sources.ts";
+import { scrape, type Snapshot } from "./sources.ts";
 
 const role = board.jobs[0];
 const details = {
@@ -19,8 +19,10 @@ const details = {
 } as const;
 let db: Awaited<ReturnType<typeof siteDatabase>>;
 let actions: typeof import("../../app/actions/jobs.ts");
+let publicPosting: typeof import("../publicListings.ts").publicPosting;
 let signedIn: string;
 let loseReply = false;
+const seed: Snapshot = {};
 
 before(async () => {
   db = await siteDatabase();
@@ -41,9 +43,10 @@ before(async () => {
     "@/utils/supabase/server": { createClient: async () => ({ auth: { getUser } }) },
     "next/cache": { revalidatePath() {} },
     "server-only": {},
-    "@/lib/publicListings": {},
+    "@/lib/postings/snapshot.generated.json": seed,
   });
   actions = load<typeof actions>("@/app/actions/jobs");
+  ({ publicPosting } = load<typeof import("../publicListings.ts")>("@/lib/publicListings"));
 });
 after(() => db.close());
 
@@ -58,9 +61,9 @@ async function approve({ id, updatedAt }: Version) {
   return actions.approveJob(id, updatedAt.toISOString());
 }
 
-async function edit({ id, updatedAt }: Version, notes: string) {
+async function edit({ id, updatedAt }: Version, notes: string, changes: object = { location: "London, UK (hybrid)" }) {
   signedIn = "poster";
-  const form = jobSubmission({ ...details, location: "London, UK (hybrid)", cash: "keep", equity: null, notes }, [],
+  const form = jobSubmission({ ...details, ...changes, cash: "keep", equity: null, notes }, [],
     { id, revision: updatedAt.toISOString(), attachments: [] });
   return actions.updateJob(id, form);
 }
@@ -78,6 +81,102 @@ test("a board description survives a blank edit and approval, but not an intenti
     const [description] = await readDescriptions([await stored(job.id)], docs);
     assert.equal(description.body, body);
   }
+});
+
+const title = "Paid Search Manager, London";
+function boardAnswers(t: TestContext, answer: () => Response) {
+  t.mock.method(globalThis, "fetch", async (url: string) => {
+    assert.equal(url, "https://api.ashbyhq.com/posting-api/job-board/ramp");
+    return answer();
+  });
+}
+async function studentReads(id: string) {
+  assert.ok((await approve(await stored(id))).success);
+  const listing = await publicPosting(id);
+  return [listing?.job.position, listing?.job.notes ?? null];
+}
+
+test("a new title keeps the description students read, before or after the first approval", async t => {
+  const descriptionHtml = role.descriptionHtml + "<p>Channels: search | social [UK]</p>";
+  boardAnswers(t, () => Response.json({ jobs: [{ ...role, descriptionHtml }] }));
+  for (const approvedFirst of [true, false]) {
+    const job = await submit();
+    const { docs } = await scrape([job]);
+    if (approvedFirst) assert.deepEqual(await studentReads(job.id), [role.title, docs[job.id].body]);
+    assert.equal((await edit(await stored(job.id), "", { position: title })).status, 200);
+    assert.deepEqual(await studentReads(job.id), [title, docs[job.id].body]);
+  }
+});
+
+test("a new title is refused while the board text cannot be read, unless a recent copy or a written one replaces it", async t => {
+  let up = false;
+  boardAnswers(t, () => up ? Response.json(board) : new Response(null, { status: 503 }));
+  const job = await submit();
+  const refused = await edit(job, "", { position: title });
+  assert.equal(refused.status, 502);
+  assert.match(refused.error ?? "", /description.*Try again/);
+  assert.deepEqual(await stored(job.id), job);
+  const written = "Lead paid search campaigns in London.";
+  assert.equal((await edit(job, written, { position: title })).status, 200);
+  assert.deepEqual(await studentReads(job.id), [title, written]);
+
+  const read = await submit();
+  up = true;
+  const [, body] = await studentReads(read.id);
+  up = false;
+  assert.equal((await edit(await stored(read.id), "", { position: title })).status, 200);
+  assert.deepEqual(await studentReads(read.id), [title, body]);
+});
+
+test("a new title never brings text from another link or a removed posting, or undoes a written or cleared description", async t => {
+  let jobs = board.jobs;
+  boardAnswers(t, () => Response.json({ jobs }));
+  const save = async (notes: string | null, typed: string, changes: object = {}) => {
+    const { id } = await submit();
+    const job = await db.prisma.job.update({ where: { id }, data: { notes } });
+    assert.equal((await edit(job, typed, { position: title, ...changes })).status, 200);
+    return (await stored(id)).notes;
+  };
+  assert.equal(await save(null, "", { contactUrl: "https://ramp.com/careers" }), null);
+  assert.equal(await save("Our own words.", "Our own words."), "Our own words.");
+  assert.equal(await save("", ""), "");
+  jobs = [];
+  assert.equal(await save(null, ""), null);
+});
+
+test("a new title does not bring back a removed posting's text once its board stops answering", async t => {
+  let up = true;
+  boardAnswers(t, () => up ? Response.json({ jobs: [] }) : new Response(null, { status: 503 }));
+  const job = await submit();
+  const { docs } = await scrape([job], async () => Response.json(board));
+  seed[job.id] = { ...docs[job.id], fetched: role.publishedAt };
+  assert.deepEqual(await studentReads(job.id), [role.title, null]);
+  up = false;
+  assert.equal((await edit(await stored(job.id), "", { position: title })).status, 200);
+  assert.equal((await stored(job.id)).notes, null);
+  assert.deepEqual(await studentReads(job.id), [title, null]);
+});
+
+test("a new title is refused when a copy of the board text would lose words, and students keep the old page", async t => {
+  let descriptionHtml = "";
+  boardAnswers(t, () => Response.json({ jobs: [{ ...role, descriptionHtml }] }));
+  for (const text of ["&lt;button&gt; UI development &lt;/button&gt;", "Style every &lt;button type=submit&gt; and test it &gt; twice."]) {
+    descriptionHtml = `<p>${text}</p>`;
+    const { id } = await submit();
+    const page = await studentReads(id);
+    assert.match(page[1] ?? "", /button/);
+    const job = await stored(id);
+    const refused = await edit(job, "", { position: title });
+    assert.equal(refused.status, 422);
+    assert.match(refused.error ?? "", /description.*Write one/);
+    assert.deepEqual(await stored(id), job);
+    assert.equal((await publicPosting(id))?.job.notes, page[1]);
+  }
+
+  descriptionHtml = "<ul><li>Design<ul><li>Sensors</li></ul></li></ul>";
+  const { id } = await submit();
+  assert.equal((await edit(await stored(id), "", { position: title })).status, 200);
+  assert.deepEqual(await studentReads(id), [title, "- Design\n- Sensors"]);
 });
 
 test("a new posting can leave the description blank", async () => {
