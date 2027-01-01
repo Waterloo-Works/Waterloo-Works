@@ -25,7 +25,10 @@ export function detailsForJobs(jobs: Role[], lines: Line[]) {
     const titleEnd = header.indexOf(job.position) + job.position.length;
     const rest = header.includes(job.position) ? header.slice(titleEnd).split(job.startDate)[0] : "";
     const after = rest.match(/^\s*[-–—|]\s*([\p{L}][\p{L}.,'’ -]{1,60})\s*\|?\s*$/u)?.[1]?.trim();
-    const place = after?.startsWith(job.company) ? after.slice(job.company.length) : after;
+    // The employer can sit here too: "Developer - Kite Works, Toronto, ON".
+    const elsewhere = lines.filter((l) => l.id !== begin && job.evidence.includes(l.id)).map((l) => l.text);
+    const isHere = ![header.slice(0, titleEnd), ...elsewhere].some((text) => text.includes(job.company));
+    const place = isHere && `${after},`.startsWith(job.company + ",") ? after?.slice(job.company.length) : after;
     const location = place?.replace(/^[\s,]+|[\s,]+$/g, "");
     const highlights = bullets(lines.filter((l) => l.id > begin && l.id < end));
     return {

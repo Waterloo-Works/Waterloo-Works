@@ -18,14 +18,14 @@ function countryNames() {
     for (const a of letters) for (const b of letters) names.add(fold(region.of(a + b) ?? ""));
   }
   // Its list also holds an empty name and two employers.
-  for (const name of ["", "united nations", "european union"]) names.delete(name);
+  for (const name of ["", "un", "united nations", "european union"]) names.delete(name);
   return names;
 }
 const countries = countryNames();
 
 const suffix = "inc|incorporated|ltd|limited|lt[ée]e|llc|llp|lp|plc|corp|corporation|gmbh";
-// The comma in "Kite Works, Inc." joins one name.
-export const commas = new RegExp(`,(?!\\s*(?:${suffix})\\b)\\s+`, "i");
+// The comma in "Kite Works, Inc." joins one name. The one in "Developer, Limited Brands" does not.
+export const commas = new RegExp(`,(?!\\s*(?:${suffix})\\.?\\s*(?:,|$))\\s+`, "i");
 // Initials end a name too: "Kite Works S.A."
 export const companyEnd = new RegExp(`\\b(?:${suffix}|co|bros)\\.?$|(?:\\b\\p{L}\\.){2,}$`, "iu");
 export const school = /\b(?:university|college|institute|polytechnic|school|université)\b/i;
@@ -36,7 +36,7 @@ const cityLike = /^[\p{L} .’'-]{2,36}$/u;
 export function withoutPlace(text: string, title: RegExp, named: boolean) {
   if (/^(?:remote|hybrid|on-?site)$/i.test(text)) return "";
   const names = text.replace(/\s*\((?:remote|hybrid|on-?site)\)$/i, "").split(commas);
-  const endsIn = (places: Set<string>) => places.has(fold(names.at(-1) ?? "").replace(/ area$/, ""));
+  const endsIn = (places: Set<string>) => places.has(fold(names.at(-1) ?? ""));
   const metro = /\barea$/i.test(names.at(-1) ?? "");
   const country = endsIn(countries);
   if (country) names.pop();
@@ -44,8 +44,10 @@ export function withoutPlace(text: string, title: RegExp, named: boolean) {
   while (names.length > 1 && /^[A-Z]{2}$/.test(names.at(-1)!.replaceAll(".", ""))) code = !!names.pop();
   const province = code || endsIn(regions);
   if (province && !code) names.pop();
-  if (!country && !province) return metro ? names.slice(0, -1).join(", ") : text;
-  if (!names.length || companyEnd.test(names.at(-1)!)) return names.join(", ");
+  if (!country && !province && !metro) return text;
+  if (!country && !province) names.pop();
+  if (!names.length) return named ? text : "";
+  if (companyEnd.test(names.at(-1)!)) return names.join(", ");
 
   const [first] = names;
   const isSchool = school.test(first);

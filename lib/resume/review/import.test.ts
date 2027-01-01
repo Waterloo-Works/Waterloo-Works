@@ -1084,6 +1084,137 @@ test("a name before a country is an employer where the job has no other", () => 
   assert.deepEqual(jobNames(mixed), threeNames.slice(0, 2));
 });
 
+test("a name before a country is an employer with a place on a line beside it", () => {
+  const places = ["Toronto, Canada", "Pune, India", "Toronto, Ontario"];
+  const beside: Record<string, (title: string, employer: string, date: string, place: string) => string[]> = {
+    "title, employer, date, place": (title, employer, date, place) => [title, employer, date, place],
+    "employer, title, date, place": (title, employer, date, place) => [employer, title, date, place],
+    "title, employer, place, date": (title, employer, date, place) => [title, employer, place, date],
+    "employer, title, place, date": (title, employer, date, place) => [employer, title, place, date],
+    "employer, place, title, date": (title, employer, date, place) => [employer, place, title, date],
+    "title, date, employer, place": (title, employer, date, place) => [title, date, employer, place],
+    "title | date, employer, place": (title, employer, date, place) => [`${title} | ${date}`, employer, place],
+    "employer | date, title, place": (title, employer, date, place) => [`${employer} | ${date}`, title, place],
+    "title at employer | date, place": (title, employer, date, place) => [`${title} at ${employer} | ${date}`, place],
+  };
+  for (const [name, layout] of Object.entries(beside)) {
+    for (const count of [1, 2, 3]) {
+      const rows = written((title, employer, date, i) => layout(title, `${employer}, Canada`, date, places[i]));
+      const size = rows.length / 3;
+      assert.deepEqual(jobNames(rows.slice(0, count * size)), threeNames.slice(0, count), `${name}: ${count}`);
+    }
+  }
+  const once = written((title, employer, date, i) => [title, `${employer}, Canada`, date, ...(i === 1 ? ["Pune, India"] : [])]);
+  assert.deepEqual(jobNames(once), threeNames);
+});
+
+test("a job with an unknown title keeps its employer out of the jobs around it", () => {
+  const [developer, intern] = threeNames;
+  const around: [string[], string[]][] = [
+    [["Developer", "Kite Works, Canada", "2024 – Present", "Barista", "Fern Cafe, Canada", "2019 – 2020"], [developer]],
+    [["Barista", "Fern Cafe, Canada", "2024 – Present", "Intern", "Walnut Press, Canada", "2022 – 2023"], [intern]],
+    [["Kite Works, Canada", "2024 – Present", "Developer", "Fern Cafe, Canada", "2019 – 2020", "Barista"], [developer]],
+    [["Fern Cafe, Pune, India", "Barista | 2024 – Present", "Walnut Press, Canada", "Intern | 2022 – 2023"], [intern]],
+    [["Developer at Kite Works, Pune, India | 2024 – Present", "Barista at Fern Cafe, Canada | 2019 – 2020"], [developer]],
+    [["Northlake University, Canada", "Barista | 2024 – Present", "Walnut Press, Canada", "Intern | 2022 – 2023"], [intern]],
+    [["Northlake University, Canada | 2024 – Present", "Barista", "Walnut Press, Canada | 2022 – 2023", "Intern"], [intern]],
+    [["Developer", "Kite Works, Canada", "2024 – Present", "Barista", "Kite Works, Canada", "2019 – 2020"], [developer]],
+  ];
+  for (const [rows, names] of around) assert.deepEqual(jobNames(rows), names, rows.join(" / "));
+});
+
+test("a wrapped line that ends in a place leaves every job its employer", () => {
+  for (const place of ["", ", Canada", ", Pune, India"]) {
+    for (const end of ["team in Toronto, Ontario", "partners in Pune, India.", "Toronto, Canada"]) {
+      const rows = written((title, employer, date) => [title, employer + place, date, "• Opened the new office with our", end]);
+      assert.deepEqual(jobNames(rows), threeNames, `${place} / ${end}`);
+      assert.deepEqual(jobNames(rows.slice(0, 5)), threeNames.slice(0, 1), `${place} / ${end}`);
+    }
+  }
+});
+
+test("a line below the job never replaces an employer that a place follows", () => {
+  const first = threeNames.slice(0, 1);
+  const [skills, prose, role] = ["Python, SQL", "Built billing tools for shops", "Worked with the lead at Oak Inc."];
+  for (const employer of ["Kite Works, Canada", "Kite Works, Pune, India"]) {
+    for (const [rows, lines] of [
+      [["2024 – Present", "Developer", employer], [skills, prose, role]],
+      [["Developer | 2024 – Present", employer], [skills, prose, role]],
+      [["Developer", `${employer} | 2024 – Present`], [skills, prose]],
+      [[employer, "Developer | 2024 – Present"], [skills, prose]],
+      [["2024 – Present", employer, "Developer"], [prose, role]],
+      [[`Developer, ${employer} | 2024 – Present`], [prose, role]],
+    ]) for (const line of lines) assert.deepEqual(jobNames([...rows, line]), first, [...rows, line].join(" / "));
+  }
+  const school = ["2024 – Present", "Northlake University, Pune, India", "Developer", "Python, SQL"];
+  assert.deepEqual(jobNames(school), ["Developer, Northlake University, 2024"]);
+});
+
+test("a name that could be a city and one that could not are read in the same resume", () => {
+  const place = ["Developer | 2024 – Present", "Kite Works", "Toronto, Ontario", "Intern | 2022 – 2023", "Walnut Press", "Toronto, Canada"];
+  assert.deepEqual(jobNames(place), threeNames.slice(0, 2));
+  const names = ["Kite Works, Canada", "Developer | 2024 – Present", "Walnut & Ash, Canada", "Intern | 2022 – 2023"];
+  assert.deepEqual(jobNames(names), ["Developer, Kite Works, 2024", "Intern, Walnut & Ash, 2022"]);
+});
+
+test("a place above the title is not the employer below it", () => {
+  for (const employer of ["Kite Works", "Kite & Ash, Canada", "EY", "UN", "United Nations", "European Union"]) {
+    const rows = ["Toronto, Canada", "Developer", employer, "2024 – Present"];
+    assert.deepEqual(jobNames(rows), [`Developer, ${employer.split(",")[0]}, 2024`]);
+  }
+});
+
+test("a name after \"at\" is the employer whatever line sits beside the job", () => {
+  for (const employer of ["Kite Works, Canada", "Kite Works, Pune, India"]) {
+    const first = threeNames.slice(0, 1);
+    assert.deepEqual(jobNames([`Developer at ${employer} | 2024 – Present`, "React, TypeScript, Node"]), first);
+    assert.deepEqual(jobNames(["Selected roles", "2024 – Present", `Developer @ ${employer}`]), first);
+  }
+});
+
+test("an employer written in lower case is still an employer", () => {
+  const names = ["lululemon", "Société de transport de Montréal", "Engineers without Borders", "Boeing canada"];
+  for (const name of names) {
+    assert.deepEqual(jobNames(["Developer", `${name}, Canada`, "2024 – Present"]), [`Developer, ${name}, 2024`]);
+    assert.deepEqual(jobNames([name, "Developer | 2024 – Present", "React, TypeScript, Node"]), [`Developer, ${name}, 2024`]);
+    assert.deepEqual(jobNames([name, "Developer", "Toronto, Canada", "2024 – Present"]), [`Developer, ${name}, 2024`]);
+  }
+});
+
+test("a line under the heading is no employer when the jobs below it show theirs", () => {
+  for (const country of ["", ", Canada"]) {
+    const rows = written((title, employer, date) => [title, employer + country, date]);
+    assert.deepEqual(jobNames(["Selected roles", ...rows]), threeNames, country);
+  }
+  for (const employer of ["Kite Works, Pune, India", "Kite & Ash, Pune, India", "Northlake University, Canada"])
+    assert.deepEqual(jobNames(["Selected roles", "2024 – Present", employer, "Developer"]), [`Developer, ${employer.split(",")[0]}, 2024`]);
+  const below = written((title, employer, date) => [title, date, employer, "Toronto, ON"]);
+  assert.deepEqual(jobNames(["Selected roles", ...below]), threeNames);
+});
+
+test("an employer named like a place or a suffix is still read", () => {
+  for (const employer of ["UN", "United Way Bay Area", "Habitat for Humanity Greater Toronto Area", "Georgia"])
+    assert.deepEqual(jobNames(["Developer", employer, "2024 – Present"]), [`Developer, ${employer}, 2024`]);
+  for (const employer of ["Limited Brands", "Corporation of the City of Waterloo", "Kite Works, Ltd."])
+    assert.deepEqual(jobNames([`Developer, ${employer} | 2024 – Present`]), [`Developer, ${employer}, 2024`]);
+});
+
+test("a location stays whole when it starts with the employer's name", () => {
+  const location = (row: string) => parse([`Experience\n${row} | 2024 – Present`]).workHistory[0].location;
+  assert.equal(location("York | Developer | York, ON"), "York, ON");
+  assert.equal(location("Kit | Developer | Kitchener, ON"), "Kitchener, ON");
+  assert.equal(location("Developer | Kite Works, Toronto, ON"), "Toronto, ON");
+  const above = parse(["Experience\nYork\nDeveloper | York, ON | 2024 – Present"]).workHistory[0];
+  assert.deepEqual([above.company, above.location], ["York", "York, ON"]);
+});
+
+test("a resume of hundreds of jobs is read well inside the time the page allows", () => {
+  const rows = Array.from({ length: 400 }, () => ["Developer", "Kite Works, Canada", "2021 – 2022", "Toronto, Canada", "• Wrote docs"]);
+  const start = performance.now();
+  assert.equal(jobNames(rows.flat()).length, 400);
+  assert.ok(performance.now() - start < 10_000);
+});
+
 test("a name that is no city stays the employer beside places on other lines", () => {
   for (const employer of ["Kite Works Inc.", "Kite & Walnut", "Northlake University"]) {
     const rows = ["Developer", `${employer}, Canada`, "2024 – Present", "Berlin, Germany"];
