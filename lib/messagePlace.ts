@@ -17,8 +17,8 @@ export function placeClearOf(control: Element | null, inDetails = false) {
   if (!phone && right <= innerWidth - corner.width) return undefined;
   if (innerWidth >= WIDE_PAGE) return bottom > innerHeight - corner.height ? "top-right" as const : undefined;
   // A bar can scroll away, as the Labs job board's does, and leave a row under the messages. A list's rows start well below the
-  // corner. A job page's buttons start in it, 94 px down and 114 from 768 px up, where its padding grows. One message does not
-  // reach them, so there it moves only once the page is scrolled. Three in a row can reach their icons from 601 to 767 px.
+  // corner. A job page's buttons start in it, at least 92 px down, or 112 from 768 px up, where its padding grows. One message
+  // does not reach them, so there it moves only once the page is scrolled. Three in a row can reach their icons from 601 to 767 px.
   const reach = !inDetails ? corner.height : innerWidth < 768 ? 90 : 106;
   return top < reach ? "bottom-right" as const : undefined;
 }

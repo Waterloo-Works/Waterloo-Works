@@ -22,7 +22,7 @@ const say = (words: string, options?: { position?: string }) => { said.push(word
 Object.assign(loaded, {
   "@/app/actions/bookmarks": { setBookmark: ask, removeBookmark: ask },
   "next/navigation": { useRouter: () => ({ push() {}, refresh() {} }), unstable_isUnrecognizedActionError: () => false },
-  "lucide-react": new Proxy({}, { get: () => () => null }),
+  "lucide-react": Object.fromEntries(["Bookmark", "BookmarkCheck", "BriefcaseBusiness", "Check", "Clock3", "Copy", "MapPin"].map(name => [name, () => null])),
   "sonner": { toast: Object.assign(say, { error: say }) },
   "posthog-js": { __esModule: true, default: { capture() {} } },
   "@/components/FaviconImage": { __esModule: true, default: () => null },
@@ -126,7 +126,7 @@ test("a message that would cover the mark shows at the other end of the page, ex
   const page = await open(t, job("infra"));
   for (const [innerWidth, right, top, place] of [
     [1440, 1360, 803, "top-right"], [1440, 1360, 305, undefined], [360, 340, 30, "bottom-right"], [360, 340, 322, undefined],
-    [700, 660, 92, "bottom-right"],
+    [700, 680, 92, "bottom-right"],
   ] as const) {
     Object.assign(window, { innerWidth, innerHeight: 900, location: { pathname: "/labs/board", search: "" } });
     page.moveTo({ right, top, bottom: top + 36 });
@@ -147,7 +147,7 @@ test("a job page keeps its message at the top", async t => {
   const details = { id: "infra", position: "Designer", company: "Northwind", location: "Remote", contact: "", tags: [], attachments: [], createdAt: new Date() };
   const page = await open(t, el(load("@/components/job-search/JobDetail").JobDetail, { job: details, related: [], initialSaved: false }));
   Object.assign(window, { innerWidth: 700, innerHeight: 800 });
-  page.moveTo({ right: 620, top: 94, bottom: 130 });
+  page.moveTo({ right: 620, top: 92, bottom: 128 });
   await page.press();
   await page.answer({ success: true, bookmarked: true });
   assert.deepEqual([said, places], [["Saved"], [undefined]]);

@@ -67,8 +67,8 @@ test("a message moves to the other end of the page only for a control it would c
     [768, 900, 728, 66, "bottom-right", "a board row at the top"],
     [768, 900, 728, 166, undefined, "a board row below three messages"],
     [768, 900, 728, 355, undefined, "the board's first row"],
-    [768, 900, 262, 90, undefined, "a Jobs page row beside the message"],
-    [700, 800, 660, 128, "bottom-right", "a board row three messages would reach"],
+    [768, 900, 262, 90, undefined, "a control beside the message"],
+    [700, 800, 680, 128, "bottom-right", "a board row three messages would reach"],
     [601, 800, 181, 66, undefined, "a control beside the message"],
     [600, 800, 180, 66, "bottom-right", "the same control under a message across the page"],
     [360, 800, 340, 66, "bottom-right", "a board row at the top of a phone"],
@@ -78,16 +78,16 @@ test("a message moves to the other end of the page only for a control it would c
 
   for (const [width, right, bottom, expected, control] of [
     [1440, 1331, 235, undefined, "a save mark"],
-    [768, 684, 150, undefined, "a save mark"],
+    [768, 684, 148, undefined, "a save mark"],
     [768, 684, 141, "bottom-right", "a save mark scrolled up"],
     [767, 687, 130, undefined, "a save mark"],
-    [700, 620, 130, undefined, "a save mark"],
+    [700, 620, 128, undefined, "a save mark"],
     [700, 620, 125, "bottom-right", "a save mark scrolled up"],
-    [360, 280, 130, undefined, "a save mark"],
+    [360, 280, 128, undefined, "a save mark"],
   ] as const) assert.equal(place(width, 900, right, bottom, true), expected, `${control} on a job page, ${width} px`);
 });
 
-// Source: a quick save, remove and save at 700 px left three messages over the icon of a board row's mark 92 px down.
+// Source: a quick save, remove and save at 700 px left three messages over the edge of a board row's mark 92 px down.
 test("three messages at the top end above every mark on a narrow list that keeps them there", t => {
   const place = standIn(t);
   for (const width of [320, 360, 600, 601, 700, 767, 768, 1023]) {
