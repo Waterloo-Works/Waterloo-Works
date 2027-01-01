@@ -64,11 +64,11 @@ export async function requestLoginCode(address: string, captchaToken: string | u
 
 export async function verifyLoginCode(address: string, code: string): Promise<"signed-in" | "wrong" | "failed" | "setup-failed"> {
   if (!z.string().trim().email().max(254).safeParse(address).success || !/^\d{8}$/.test(code)) return "wrong";
-  const client = await createSignInClient(await currentRequester(), "secret");
+  const client = await createSignInClient(await currentRequester(), "secret", AbortSignal.timeout(10_000));
   const { data, error } = await client.auth.verifyOtp({ email: address.trim(), token: code, type: "email" });
   // A lost reply, a rate limit, a server error or a web page in place of data leaves the outcome unknown and says nothing
   // about the digits, so they stay for another try; Supabase Auth still decides whether that try is accepted.
-  if (sessionReadFailed(error)) return "failed";
+  if (error?.status === 408 || sessionReadFailed(error)) return "failed";
   if (error || !data.user || !data.session) return "wrong";
   return (await saveOrSignOut(client, data.user, "Sign-in code")) ? "signed-in" : "setup-failed";
 }

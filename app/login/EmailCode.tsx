@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from "react";
-import { requestLoginCode, verifyLoginCode } from "@/app/actions/email-login";
+import { requestLoginCode } from "@/app/actions/email-login";
 import { pendingCodeStep, rememberCodeStep, type CodeStep } from "@/lib/auth/codeStep";
 import { afterLogin } from "@/lib/auth/provision-user";
 import { useTurnstile } from "@/hooks/use-turnstile";
@@ -104,10 +104,19 @@ export function EmailCode({ alternatives }: { alternatives?: ReactNode }) {
       } else if (outcome.result !== "sent") setError(refusalMessage(outcome.result));
     } catch (err) { setError(actionError(err, refusalMessage("failed"))); }
   });
+  // Next queues server actions. Cancel the request itself so a lost reply cannot block the next try
+  // or set a sign-in cookie after the page has given up. Allow for the server's ten-second limit.
   const check = (entered: string) => start(async () => {
     setError("");
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15_000);
     try {
-      const result = await verifyLoginCode(email, entered);
+      const reply = await fetch("/auth/verify-code", {
+        method: "POST", mode: "same-origin", redirect: "error", signal: controller.signal,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, code: entered }),
+      });
+      const result = reply.status === 204 ? reply.headers.get("X-Sign-In-Result") : null;
       if (result === "signed-in") {
         rememberCodeStep(null);
         const next = new URLSearchParams(window.location.search).get("next");
@@ -120,7 +129,11 @@ export function EmailCode({ alternatives }: { alternatives?: ReactNode }) {
         setCode("");
         setError("That code didn't work.");
       } else setError("Couldn't check the code.");
-    } catch (err) { setError(actionError(err, "Couldn't check the code.")); }
+    } catch {
+      setError("Couldn't check the code.");
+    } finally {
+      clearTimeout(timer);
+    }
   });
   // Pasted codes often carry a space or dash, so keep the digits rather than let maxLength cut the paste short.
   const enterCode = (value: string) => {
@@ -151,8 +164,8 @@ export function EmailCode({ alternatives }: { alternatives?: ReactNode }) {
         className="w-full px-4 py-3 rounded-xl border bg-background" />}
       {/* Stays mounted on the code step so Send again can take a fresh token. Hidden unless Cloudflare asks for a click. */}
       {turnstile.box && <div ref={turnstile.box} className={turnstile.shown ? undefined : "!mt-0"} />}
-      {/* --destructive is a fill red: as text it reads about 3.8:1 on the white card and 1.4:1 on the dark one. React clears
-          the message only when its request ends, so hiding it while pending keeps its Try again from running a second time. */}
+      {/* --destructive is a fill red: as text it reads about 3.8:1 on the white card and 1.4:1 on the dark one.
+          Hide Try again during a request so it cannot submit a second check. */}
       {error && !pending && <p role="alert" className="text-sm text-red-700 dark:text-red-300">
         {error}{retry && <> <button type="submit" className="underline">Try again</button>.</>}
       </p>}
