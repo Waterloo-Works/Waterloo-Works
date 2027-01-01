@@ -105,12 +105,25 @@ test("a dash bullet that starts with a year never replaces the graduation year",
   for (const bullet of [
     "- 2022 Hackathon winner", "– 2022 exchange term in Oslo", "- 2025 | Alumni award", "- 2022 | GPA 4.0 that term",
     "- 2025 | University Medal", "- 2025 | Master's thesis prize", "- 2025 | Grade 12 tutor", "- 2025, College radio host",
-    "- 2025 | Volunteer, Westbridge College", "- Sep 2025 | Alumni award", "- 2025 100% attendance award", "- 2022",
+    "- 2025 | Volunteer, Westbridge College", "- 2025 100% attendance award", "- 2022", "- Mar 2024 | Hackathon winner",
   ]) {
     const review = parse([`${entry}\n${bullet}`]);
     assert.equal(review.fields.graduationYear, 2024, bullet);
     assert.deepEqual(review.evidence.graduationYear, [2]);
-    assert.equal(review.education.endDate, undefined);
+    assert.equal(review.education.endDate, undefined, bullet);
+  }
+  // A bullet runs on in words or a colon, even when its date is later than the one above.
+  for (const start of ["Sep 2022", "2022", "May 2022"]) {
+    for (const bullet of ["- 2024 Hackathon winner", "– 2024 exchange term in Oslo", "- May 2024 Hackathon winner", "- 2024: Hackathon winner"]) {
+      const review = parse([`Education\nNorthlake University\nBachelor of Science | ${start}\n${bullet}`]);
+      assert.equal(review.fields.graduationYear, 2022, start + bullet);
+      assert.equal(review.education.endDate, undefined, start + bullet);
+    }
+  }
+  for (const [stated, bullet] of [["2024", "- 2024 | Dean's list"], ["05/2024", "- 2025 | Alumni award"]]) {
+    const review = parse([`Education\nNorthlake University\nBachelor of Science | ${stated}\n${bullet}`]);
+    assert.equal(review.fields.graduationYear, 2024);
+    assert.equal(review.education.endDate, undefined, bullet);
   }
   const wrapped = parse(["Education\nNorthlake University | Sep 2022\n– May 2026"]);
   assert.equal(wrapped.fields.graduationYear, 2026);
@@ -118,28 +131,36 @@ test("a dash bullet that starts with a year never replaces the graduation year",
 });
 
 // A row in columns can wrap between its dates, which leaves the next column beside the end date.
-test("a range that wraps keeps its end date when a school's other columns follow it", () => {
-  const ends = (start: string, end: string, row: string) => {
-    const review = parse([`Education\nPine University\nBachelor of Science | ${start}\n- ${end}${row}`]);
+test("a range that wraps keeps its end date whatever column follows it", () => {
+  const ends = (start: string, end: string, row: string, dash = "-") => {
+    const review = parse([`Education\nPine University\nBachelor of Science | ${start}\n${dash} ${end}${row}`]);
     const { startDate, endDate } = review.education;
-    assert.deepEqual([startDate, endDate], [start, end], start + row);
+    assert.deepEqual([startDate, endDate], [start, end], start + end + row);
     return review;
   };
-  for (const row of [
-    " | GPA 3.7", " | Cumulative GPA: 3.7/4.0", " GPA 3.7", ", 3.7 GPA", " | Average 88%", " | Boston, MA", " | Magna cum laude",
-    " (First Class Honours)", " | Pine University", " | University of Westbridge | GPA 3.7", " | Expected",
+  for (const [start, end] of [
+    ["Sep 2020", "May 2024"], ["Jan 2021", "May 2024"], ["Jan 2020", "Apr 2024"], ["May 2020", "Apr 2024"], ["2020", "2024"], ["Sep 2020", "2024"],
+    ["May 2020", "2024"], ["Sep 2023", "2024"], ["2023", "2024"], ["May 2023", "Aug 2024"], ["Jan 2024", "Dec 2024"],
+    ["09/2020", "05/2024"],
   ]) {
-    for (const [start, end] of [["Sep 2020", "May 2024"], ["Jan 2021", "May 2024"], ["2020", "2024"]]) {
-      const review = ends(start, end, row);
-      assert.equal(review.fields.graduationYear, 2024, start + row);
-      assert.deepEqual(review.evidence.graduationYear, [2, 3], start + row);
+    for (const row of [
+      " | Waterloo, Canada", " | Toronto, Ontario", ", Toronto, Ontario", " | Boston, MA", " | Computer Science", " | Dean's list",
+      " | GPA 3.7", " | Cumulative GPA: 3.7/4.0", " GPA 3.7", ", 3.7 GPA", " 3.7 GPA", " | Average 88%", " | Magna cum laude", "",
+      " (First Class Honours)", " | Pine University", " | University of Westbridge | GPA 3.7", " | Expected",
+    ]) {
+      for (const dash of ["-", "–"]) {
+        const review = ends(start, end, row, dash);
+        assert.equal(review.fields.graduationYear, 2024, start + end + row);
+        assert.deepEqual(review.evidence.graduationYear, [2, 3], start + end + row);
+      }
     }
   }
-  // Studies start in the autumn, so any column can follow the date that ends them.
-  for (const row of [" | Toronto, Ontario", " | Computer Science"]) {
-    assert.equal(ends("Sep 2020", "May 2024", row).fields.graduationYear, 2024, row);
+  for (const rows of ["(2020\n– 2024) | Waterloo, Canada", "(May 2023\n– 2024) | GPA 3.7", "| Expected graduation\n– May 2024 | Waterloo, Canada"]) {
+    assert.equal(parse([`Education\nPine University\nBachelor of Science ${rows}`]).fields.graduationYear, 2024, rows);
   }
-  assert.equal(ends("Sep 2020", "Present", " | GPA 3.7").fields.graduationYear, undefined);
+  for (const row of [" | GPA 3.7", " | Waterloo, Canada"]) {
+    assert.equal(ends("Sep 2020", "Present", row).fields.graduationYear, undefined);
+  }
   for (const degree of ["Bachelor of Science", "BSc Computer Science", "Master's degree"]) {
     const review = parse([`Education\nPine University | 2020\n– 2024 | ${degree} | GPA 3.7`]);
     assert.equal(review.fields.graduationYear, 2024);

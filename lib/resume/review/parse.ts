@@ -22,27 +22,33 @@ const statedYear = new RegExp(
 );
 
 const rangeEnd = new RegExp("^[-–—]\\s*(" + dateToken + "|present|current|now)\\b(.*)$", "i");
-// What can stand beside a school's dates. Each must be written as such, "Boston, MA" or "Pine University",
-// because "University Medal" or "Scrum Master course" is a bullet.
-const schoolColumns = [
-  /^(?:(?:average|grade)\W+)?\d+(?:\.\d+)?\s*(?:%|\/|c?gpa\b)/i,
-  /\b(?:cum laude|distinction|expected|honou?rs)$/i,
-  /^(?:bachelor|master|doctor)(?:['’]s)? (?:of|in|degree)\b/i,
-  /^(?:b\.?\s?(?:sc|a|s|cs|math|eng|tech)|m\.?\s?(?:sc|s|eng|a|ba)|ph\.?\s?d)\b/i,
-  /^(?:University|College|Institute|School|Faculty) of\b|^[^,]*\b(?:University|College|Institute|Polytechnic|School)$/,
-  /,\s*[A-Z]{2}$/,
-];
-// Studies start in these months, so such a date at the end of a school's line waits for its other half.
-const autumn = /\b(?:aug|sep|oct)[a-z]*\.?\s+\d{4}$/i;
+const eachDate = new RegExp("\\b" + dateToken + "\\b", "gi");
+const yearOf = (date: string) => Number(date.slice(-4));
 
-// A dash that opens the next line is a bullet, unless it leads to a later date beside a school's other columns.
+// A year alone has no month: NaN, which is neither before nor after another month.
+function monthOf(date: string) {
+  const at = "janfebmaraprmayjunjulaugsepoctnovdec".indexOf(date.slice(0, 3).toLowerCase());
+  return at < 0 ? Number(/^\d+(?=\/)/.exec(date)?.[0]) : at / 3 + 1;
+}
+
+// A dash that opens the next line is a bullet, unless it leads to a later date that ends there or
+// stops at a column's mark. A bullet runs on in words: "- 2024 Hackathon winner".
 function endsRange(text: string, next: string) {
   const [, end, rest] = rangeEnd.exec(next) ?? [];
-  if (!end || Number(end.slice(-4)) < Number(text.match(/\b(?:19|20)\d{2}\b/g)?.at(-1))) return false;
-  const [column] = split(rest.replace(/^[\s|•·・,;(]+|(?<![\s.)])[\s.)]+$/g, ""));
-  if (!column || /\bc?gpa\b\W*\d/i.test(column)) return true;
-  if (!/^\s*[|•·・,;(]/.test(rest)) return false;
-  return schoolColumns.some((kind) => kind.test(column)) || (autumn.test(text) && /^\D/.test(end));
+  if (!end) return false;
+  const after = rest.replace(/^[\s.)]+/, "");
+  const [column] = split(after);
+  const stops = !after || /\bc?gpa\b\W*\d|^\d\S*\s+c?gpa\b/i.test(column);
+  const marked = /^[|•·・,;(]/.test(after);
+  const start = text.match(eachDate)?.at(-1);
+  if (!start || !/\d/.test(end)) return stops || marked;
+
+  const years = yearOf(end) - yearOf(start);
+  if (years < 0 || (years === 0 && !(monthOf(end) > monthOf(start)))) return false;
+  // Studies end in these months, and a range writes both its dates alike, so under "May 2024" the row
+  // "- 2025 | Alumni award" is a bullet.
+  const ended = [3, 4, 5, 6, 7, 11, 12].includes(monthOf(start)) && /^\d{4}$/.test(end) && years < 2;
+  return stops || (marked && !ended);
 }
 
 // A range or label can wrap. A match starting on the next line belongs to that line instead.
