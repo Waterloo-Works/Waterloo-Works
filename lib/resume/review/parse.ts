@@ -135,7 +135,7 @@ function wrapNamesJob(line: Line, entries: Map<number, Line>, before?: { positio
   return !!titleAndEmployer(candidatesOf([next, last]));
 }
 
-function jobsAt(offsets: number[], entries: Map<number, Line>, first: Line, doubtful: boolean) {
+function jobsAt(offsets: number[], entries: Map<number, Line>, first: Line, doubtful: boolean, apart: boolean) {
   const jobs: {
     company: string;
     position: string;
@@ -172,10 +172,11 @@ function jobsAt(offsets: number[], entries: Map<number, Line>, first: Line, doub
     const position = title.parts.find((part) => role.test(part));
     const company = employer.parts.find((part) => part !== position);
     if (!company || !position || company.length > 75 || /[@<>:/]|https?\b/i.test(company)) continue;
-    // A doubtful date belongs to a job only where its title and employer sit as they did for the job before. A date
-    // behind one of these marks can be a description's, so it shows no place for the next.
+    // A doubtful date belongs to a job only where its title and employer sit as they did for the job before, and on
+    // `apart` lines if the file's sure jobs have them so. A date behind one of these marks can be a description's, so it
+    // shows no place for the next.
     const place = [title.id - line.id, employer.id - line.id].join();
-    if (runsOn(line) && layout && place !== layout) continue;
+    if (runsOn(line) && (layout ? place !== layout : apart && title === employer)) continue;
     if (!/^[▪●]/.test(line.text)) layout = place;
     const evidence = [...new Set([line.id, title.id, employer.id])].sort((a, b) => a - b);
     jobs.push({ company, position, startDate: date[1], endDate: date[2], evidence });
@@ -190,7 +191,7 @@ function jobsAt(offsets: number[], entries: Map<number, Line>, first: Line, doub
 function readJobs(lines: Line[]) {
   const entries = new Map(lines.filter((line) => !describesEntry(line)).map((line) => [line.id, line]));
   const dated = [...entries.values()].filter((line) => span.test(line.text));
-  function mostJobs(doubtful: boolean) {
+  function mostJobs(doubtful: boolean, apart = false) {
     const first = dated.find((line) => doubtful || !runsOn(line));
     if (!first) return [];
     const partsAt = (offset: number) => {
@@ -199,14 +200,14 @@ function readJobs(lines: Line[]) {
     };
     const wholeAbove = partsAt(-1) > 1 || (partsAt(-1) > 0 && partsAt(-2) > 0);
     const shown = wholeAbove ? above : partsAt(-1) || partsAt(0) ? around : below;
-    const readings = [shown, around, above, below].map((offsets) => jobsAt(offsets, entries, dated[0], doubtful));
+    const readings = [shown, around, above, below].map((offsets) => jobsAt(offsets, entries, dated[0], doubtful, apart));
     return readings.reduce((best, jobs) => (jobs.length > best.length ? jobs : best));
   }
-  // Doubtful dates count only when they read more jobs, or as many with the first date among them.
-  const [sure, all] = [mostJobs(false), mostJobs(true)];
-  const readsFirst = (jobs: typeof all) => Number(!!jobs[0]?.evidence.includes(dated[0].id));
-  const gain = all.length - sure.length || readsFirst(all) - readsFirst(sure);
-  return detailsForJobs(gain > 0 ? all : sure, lines);
+  const sure = mostJobs(false);
+  const all = mostJobs(true, sure.some((job) => job.evidence.length > 2));
+  // Doubtful dates count only when they read more, where giving the first date a job is worth one job more.
+  const worth = (jobs: typeof all) => jobs.length + Number(!!jobs[0]?.evidence.includes(dated[0].id));
+  return detailsForJobs(worth(all) > worth(sure) ? all : sure, lines);
 }
 
 function startsEntry(section: string, text: string, listed = false) {
