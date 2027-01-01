@@ -97,7 +97,7 @@ async function open(t: TestContext, path: string, view: () => ReactElement, hold
       box.focus();
       adrift = 0;
       if (drawn(box).disabled) return;
-      if (drawn(box).onClick) return drawn(box).onClick({ currentTarget: box });
+      if (drawn(box).onClick) return drawn(box).onClick({});
       let form = box.parentElement!;
       while (form.tagName !== "form") form = form.parentElement!;
       // Node's FormData takes no form.
@@ -105,8 +105,7 @@ async function open(t: TestContext, path: string, view: () => ReactElement, hold
     },
     focus: () => {
       const { tagName, attributes, textContent } = page.activeElement!;
-      const title = page.body!.all.find(box => box.attributes.id && box.attributes.id === attributes["aria-labelledby"]);
-      return tagName === "body" ? "nothing" : attributes["aria-label"] ?? (title ?? page.activeElement!).textContent;
+      return tagName === "body" ? "nothing" : attributes["aria-label"] ?? textContent;
     },
     /** Presses Enter on a control as a keyboard does, and says whether the page let it through. */
     enter(name: string, repeat: boolean) {
@@ -253,7 +252,7 @@ test("a directory card keeps the focus while it saves, then gives it to the answ
   assert.deepEqual([false, true, false].map(repeat => enter("Publish my card", repeat)), [true, false, true], "a held Enter presses once");
 });
 
-test("Clear pay moves to the pay and says so each time", async t => {
+test("Clear pay gives the focus to the line that says so, each time", async t => {
   let type = (_: string) => {};
   // Pay saved as words has no amounts, so the first press changes neither of them.
   const Pay = () => {
@@ -267,8 +266,9 @@ test("Clear pay moves to the pay and says so each time", async t => {
   const { press, button, focus, status } = await open(t, "/post-job", () => el(Pay));
   assert.deepEqual([focus(), status()], ["nothing", ""]);
   for (const time of ["first", "second"]) {
+    heard = "";
     await act(async () => press("Clear pay"));
-    assert.deepEqual([focus(), status(), button("Clear pay")], ["Base pay", "Pay cleared", undefined], `the ${time} time`);
+    assert.deepEqual([heard, focus(), status(), button("Clear pay")], ["Pay cleared", "Pay cleared", "Pay cleared", undefined], `the ${time} time`);
     assert.equal(adrift, 0, "the focus is never on nothing in between");
     await act(async () => type("95,000"));
     assert.equal(status(), "", "new pay is not called cleared");

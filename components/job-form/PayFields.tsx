@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { Plus } from "lucide-react";
 import type { JobErrors, JobValues } from "@/lib/postings/jobForm";
 import { currencies, groupAmount, periods, readAmount, readPercent } from "@/lib/postings/pay";
@@ -32,7 +32,7 @@ const textButton = "inline-flex min-h-11 items-center gap-1.5 font-medium underl
 export function PayFields(props: Props) {
   const { initial, values, errors, savedText, canClear, cleared, onClear, equity, onEquity, onSlide, example } = props;
   const section = useRef<HTMLDivElement>(null);
-  const base = useRef<HTMLDivElement>(null);
+  const status = useRef<HTMLSpanElement>(null);
   const title = useId();
   const element = (selector: string) => section.current?.querySelector<HTMLInputElement>(selector);
 
@@ -46,11 +46,13 @@ export function PayFields(props: Props) {
     element(offered ? '[name="minPct"]' : "[data-add-equity]")?.focus();
   }
 
-  // The button leaves with the pay. An amount must not take its focus: a key still held down would send the form.
-  function clear(event: React.MouseEvent<HTMLButtonElement>) {
-    onClear();
-    focusStep(event.currentTarget, base.current!, { preventScroll: true });
-  }
+  // The button leaves with the pay. The line that says so takes the focus, as soon as it is drawn, because that gets it read out
+  // every time: with the focus on the whole group, VoiceOver said nothing after a second press. An amount must not take the
+  // focus: a key still held down would send the form.
+  const [clears, setClears] = useState(0);
+  useLayoutEffect(() => {
+    if (clears) focusStep(status.current!, status.current!, { preventScroll: true });
+  }, [clears]);
 
   function write(name: keyof JobValues, text: string) {
     element(`[name="${name}"]`)!.value = text;
@@ -61,11 +63,11 @@ export function PayFields(props: Props) {
   return (
     // The whole section stays out of replay: errors repeat the unpublished amounts, not just the inputs.
     <div ref={section} data-pay className="ph-mask min-w-0 scroll-mt-20 space-y-2 py-2 sm:col-span-2">
-      <div ref={base} role="group" aria-labelledby={title} tabIndex={-1} className="space-y-2 rounded-lg outline-offset-8 focus-visible:outline-primary">
+      <div role="group" aria-labelledby={title} className="space-y-2 rounded-lg outline-2 outline-offset-8 outline-primary has-[[role=status]:focus-visible]:outline">
         <div className="flex min-h-11 items-center justify-between gap-3">
           <span id={title} className="text-foreground">Base pay</span>
-          {canClear && <button type="button" className={textButton} onClick={clear}>Clear pay</button>}
-          <span role="status" className="sr-only">{cleared && !canClear && "Pay cleared"}</span>
+          {canClear && <button type="button" className={textButton} onClick={() => { onClear(); setClears(clears + 1); }}>Clear pay</button>}
+          <span ref={status} role="status" tabIndex={-1} className="sr-only">{cleared && !canClear && "Pay cleared"}</span>
         </div>
         {savedText && <p className="break-words font-normal">Saved pay: {savedText}</p>}
         <div className="flex gap-3">
