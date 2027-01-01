@@ -169,7 +169,7 @@ test("Save sends the state the button showed and answers in one line", async () 
   const sent: Array<{ jobId: string; wanted: boolean }> = [];
   const said: unknown[][] = [];
   loaded["@/hooks/useBookmarks"] = {
-    useBookmarkedIds: () => ({ data: undefined }),
+    useBookmarkedIds: () => ({ data: undefined, waiting: [] }),
     useToggleBookmark: () => ({
       mutateAsync: async (input: { jobId: string; wanted: boolean }) => {
         sent.push(input);

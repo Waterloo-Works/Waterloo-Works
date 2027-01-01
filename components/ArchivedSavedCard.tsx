@@ -32,7 +32,7 @@ export function ArchivedSavedCard({ job }: { job: ArchiveSummary }) {
             try {
               const result = await removeBookmark(job.id);
               if (!result.success) {
-                toast.error(result.error ?? "Could not update bookmark");
+                toast.error(result.error === "Not authenticated" ? "Sign in to remove" : result.error);
                 return;
               }
               setGone(true);
