@@ -116,6 +116,14 @@ function jobDates({ text }: Line) {
   return smallWords.length > 2 || (/\p{L}\s+$/u.test(before) && /^\s+\p{L}/u.test(after)) ? null : dates;
 }
 
+function titleAndEmployer(candidates: { id: number; parts: string[] }[]) {
+  const together = candidates.find((c) => c.parts.length >= 2 && c.parts.some((part) => role.test(part)));
+  const title = together ?? candidates.find((c) => c.parts.length === 1 && role.test(c.parts[0]));
+  const employer =
+    together ?? candidates.find((c) => c.parts.length === 1 && !role.test(c.parts[0]) && !/[.!?]$/.test(c.parts[0]));
+  return title && employer ? { title, employer } : undefined;
+}
+
 function jobsAt(offsets: number[], entries: Map<number, Line>) {
   const jobs: {
     company: string;
@@ -139,12 +147,10 @@ function jobsAt(offsets: number[], entries: Map<number, Line>) {
       .filter((l) => l !== undefined)
       .filter((l) => l.id > last && (l === line || !span.test(l.text)));
     const candidates = nearby.map((l) => ({ id: l.id, parts: jobParts(l) })).filter((c) => c.parts.length);
-    const together = candidates.find((c) => c.parts.length >= 2 && c.parts.some((part) => role.test(part)));
-    const title = together ?? candidates.find((c) => c.parts.length === 1 && role.test(c.parts[0]));
-    const employer =
-      together ??
-      candidates.find((c) => c.parts.length === 1 && !role.test(c.parts[0]) && !/[.!?]$/.test(c.parts[0]));
-    if (!title || !employer) continue;
+    // A line two away can end another job's description, so it counts only when the lines beside the date fall short.
+    const found = titleAndEmployer(candidates.filter((c) => Math.abs(c.id - line.id) < 2)) ?? titleAndEmployer(candidates);
+    if (!found) continue;
+    const { title, employer } = found;
     const position = title.parts.find((part) => role.test(part));
     const company = employer.parts.find((part) => part !== position);
     if (!company || !position || company.length > 75 || /[@<>:/]|https?\b/i.test(company)) continue;
