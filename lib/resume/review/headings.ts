@@ -1,6 +1,6 @@
 import { draftLine } from "../../profile/draftText.ts";
 import type { Line } from "./index.ts";
-import { hasTechnology, isCategory, isShortList, namesSkill } from "./skills.ts";
+import { hasTechnology, isCategory, isMostlyTechnologies, isShortList, namesSkill } from "./skills.ts";
 
 const sections: Record<string, string> = {
   "work experience": "Experience",
@@ -48,6 +48,7 @@ function labelled(text: string) {
 const languages = /\blanguages$/i;
 const isTitle = (label: string) => label.length <= 50 && /^\p{L}[\p{L} &/-]*$/u.test(label);
 const isCapitals = (text: string) => text === text.toUpperCase() && /\p{Lu}/u.test(text);
+const isShouted = (text: string) => isCapitals(text) && /\p{Lu}{5}/u.test(text);
 
 function namesSection(label: string) {
   if (!isTitle(label)) return false;
@@ -84,13 +85,19 @@ function endsSkills(texts: string[], id: number, opener: number, startsEntry: St
 
   if (rest || namesSkill(label) || !below.length || (!above.length && !labelled(texts[opener]).rest)) return false;
   const [next] = below;
-  const capitals = isCapitals(label) && label.includes(" ") && /\p{Lu}{5}/u.test(label);
+  const capitals = isShouted(label) && label.includes(" ");
   const pair = label.includes(" & ") && !isCapitals(label);
   // Under "Skills" without a colon, "Frontend:" is a group in the list.
   const colon = text.endsWith(":") && texts[opener].includes(":");
   if ((capitals || pair || colon) && startsEntry("Experience", next)) return true;
+  // Capitals set a row apart, unless the list is in them with one skill to a row. "SQL" is in capitals
+  // anyway, so it is no sign of that.
+  const list = [labelled(texts[opener]).rest, ...texts.slice(opener + 1, id)].filter(Boolean);
+  const manyPerRow = list.every(isShortList);
+  const alike = !manyPerRow && isCapitals(next) && list.every(isCapitals) && list.some(isShouted);
+  // Courses can name a technology too, as in "Java, Linear Algebra".
+  if (capitals && !alike) return (manyPerRow && !isShortList(next)) || !isMostlyTechnologies(next);
   if (below.some(hasTechnology)) return false;
-  if (capitals && !isCapitals(next)) return true;
   return (colon || (pair && above.every(isShortList))) && !isShortList(next);
 }
 

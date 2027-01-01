@@ -102,7 +102,11 @@ test("wrapped dates retain both source lines and never turn an open range into a
 // A bullet's dash used to join the line above, as if "May 2024 - 2022" were one range.
 test("a dash bullet that starts with a year never replaces the graduation year", () => {
   const entry = "Education\nNorthlake University\nBachelor of Science | May 2024";
-  for (const bullet of ["- 2022 Hackathon winner", "– 2022 exchange term in Oslo", "- 2025 | Alumni award"]) {
+  for (const bullet of [
+    "- 2022 Hackathon winner", "– 2022 exchange term in Oslo", "- 2025 | Alumni award", "- 2022 | GPA 4.0 that term",
+    "- 2025 | University Medal", "- 2025 | Master's thesis prize", "- 2025 | Grade 12 tutor", "- 2025, College radio host",
+    "- 2025 | Volunteer, Westbridge College", "- Sep 2025 | Alumni award", "- 2025 100% attendance award", "- 2022",
+  ]) {
     const review = parse([`${entry}\n${bullet}`]);
     assert.equal(review.fields.graduationYear, 2024, bullet);
     assert.deepEqual(review.evidence.graduationYear, [2]);
@@ -111,6 +115,36 @@ test("a dash bullet that starts with a year never replaces the graduation year",
   const wrapped = parse(["Education\nNorthlake University | Sep 2022\n– May 2026"]);
   assert.equal(wrapped.fields.graduationYear, 2026);
   assert.deepEqual(wrapped.evidence.graduationYear, [1, 2]);
+});
+
+// A row in columns can wrap between its dates, which leaves the next column beside the end date.
+test("a range that wraps keeps its end date when a school's other columns follow it", () => {
+  const ends = (start: string, end: string, row: string) => {
+    const review = parse([`Education\nPine University\nBachelor of Science | ${start}\n- ${end}${row}`]);
+    const { startDate, endDate } = review.education;
+    assert.deepEqual([startDate, endDate], [start, end], start + row);
+    return review;
+  };
+  for (const row of [
+    " | GPA 3.7", " | Cumulative GPA: 3.7/4.0", " GPA 3.7", ", 3.7 GPA", " | Average 88%", " | Boston, MA", " | Magna cum laude",
+    " (First Class Honours)", " | Pine University", " | University of Westbridge | GPA 3.7", " | Expected",
+  ]) {
+    for (const [start, end] of [["Sep 2020", "May 2024"], ["Jan 2021", "May 2024"], ["2020", "2024"]]) {
+      const review = ends(start, end, row);
+      assert.equal(review.fields.graduationYear, 2024, start + row);
+      assert.deepEqual(review.evidence.graduationYear, [2, 3], start + row);
+    }
+  }
+  // Studies start in the autumn, so any column can follow the date that ends them.
+  for (const row of [" | Toronto, Ontario", " | Computer Science"]) {
+    assert.equal(ends("Sep 2020", "May 2024", row).fields.graduationYear, 2024, row);
+  }
+  assert.equal(ends("Sep 2020", "Present", " | GPA 3.7").fields.graduationYear, undefined);
+  for (const degree of ["Bachelor of Science", "BSc Computer Science", "Master's degree"]) {
+    const review = parse([`Education\nPine University | 2020\n– 2024 | ${degree} | GPA 3.7`]);
+    assert.equal(review.fields.graduationYear, 2024);
+    assert.equal(review.fields.degree, degree);
+  }
 });
 
 test("a school or degree drops the comma or brackets that held its date", () => {
@@ -215,11 +249,18 @@ test("a skill that reads like a heading stays in the list with every skill after
     ["Statistics", "MACHINE LEARNING", "Forecasting"],
     ["Jira", "VISUAL STUDIO CODE", "Technical Writing"],
     ["Budgeting", "Managing Projects", "Negotiation"],
+    ["SCHEDULING", "SQL", "PUBLIC SPEAKING", "BUDGETING"],
+    ["Java", "SPRING BOOT", "Docker"],
   ];
   for (const rows of lists) {
     const review = parse([`Skills\n${rows.join("\n")}\nHobbies\nChess\nEducation\nNorthlake University`]);
     assert.deepEqual(review.fields.skills, rows);
     assert.equal(review.fields.school, "Northlake University");
+  }
+  assert.deepEqual(parse(["SKILLS: DOCKER\nPUBLIC SPEAKING\nBUDGETING"]).fields.skills, ["DOCKER", "PUBLIC SPEAKING", "BUDGETING"]);
+  for (const list of ["Skills\nWEB DEVELOPMENT\nReact, Remix", "Skills: React, Remix"]) {
+    const labels = parse([`${list}\nDATA ANALYSIS\nExcel, Tableau, Looker`]);
+    assert.ok(labels.fields.skills?.includes("Looker"), list);
   }
   const columns = parse(["Skills\nJavaScript, TypeScript\nHTML & CSS\nExpress, Koa"]);
   assert.deepEqual(columns.fields.skills, ["JavaScript", "TypeScript", "HTML & CSS", "Express", "Koa"]);
@@ -238,6 +279,29 @@ test("a heading with no known name ends the skills when what follows is not more
     const review = parse([`Skills\nPython, SQL\n${section}`]);
     assert.deepEqual(review.fields.skills, ["Python", "SQL"], section);
     assert.notEqual(review.lines.at(-1)?.section, "Skills");
+  }
+  // In capitals the heading stands out from the skills, even when the row below it is in capitals too.
+  for (const list of [
+    "Skills\nPython\nSQL", "Skills\nPython, SQL", "Skills: Python, SQL", "Skills\nSQL\nAWS", "Skills\nPython\nDOCKER\nKAFKA\nREDIS\nSQL",
+  ]) {
+    const skills = list.split(/Skills:?\s/)[1].split(/, |\n/);
+    for (const section of [
+      "SPORTS & RECREATION\nCHESS", "STUDENT GOVERNMENT\nCLASS REPRESENTATIVE", "RELEVANT COURSEWORK\nOPERATING SYSTEMS\nLINEAR ALGEBRA",
+      "RELEVANT COURSEWORK\nJava, Linear Algebra", "TEST SCORES\nSAT 1500, Java 98", "TEST SCORES\nSAT 1500\nExcel",
+    ]) {
+      assert.deepEqual(parse([`${list}\n${section}`]).fields.skills, skills, list + section);
+    }
+  }
+  // Where the rows are in capitals or name a technology, a change of layout or case shows the heading.
+  for (const [list, section] of [
+    ["Skills\nPython, SQL", "RELEVANT COURSEWORK\nJava\nLinear Algebra"],
+    ["Skills: Python, SQL", "RELEVANT COURSEWORK\nJava\nLinear Algebra"],
+    ["SKILLS\nPYTHON\nSQL", "STUDENT GOVERNMENT\nClass representative"],
+    ["SKILLS\nPYTHON, SQL", "SPORTS & RECREATION\nCHESS"],
+    ["SKILLS\nPYTHON, SQL", "RELEVANT COURSEWORK\nJAVA, LINEAR ALGEBRA"],
+  ]) {
+    const { skills } = parse([`${list}\n${section}`]).fields;
+    assert.deepEqual(skills?.map((skill) => skill.toUpperCase()), ["PYTHON", "SQL"], list + section);
   }
   for (const section of [
     "AWS CERTIFICATIONS\nCloud Practitioner course 2024",

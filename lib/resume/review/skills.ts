@@ -94,8 +94,13 @@ export function listedSkills(lines: Line[]) {
 
 const itemsOf = (text: string) => listedSkills([{ id: 0, text, page: 1, section: "Skills" }]).skills;
 
-export function hasTechnology(text: string) {
-  return itemsOf(text).some((item) => isTechnology(item.replace(/\s*[([{].*$/, "")));
+const isNamed = (item: string) => isTechnology(item.replace(/\s*[([{].*$/, ""));
+
+export const hasTechnology = (text: string) => itemsOf(text).some(isNamed);
+
+export function isMostlyTechnologies(text: string) {
+  const items = itemsOf(text);
+  return items.filter(isNamed).length > items.length / 2;
 }
 
 export function isShortList(text: string) {
