@@ -260,7 +260,7 @@ test("a skill that reads like a heading stays in the list with every skill after
   assert.deepEqual(parse(["SKILLS: DOCKER\nPUBLIC SPEAKING\nBUDGETING"]).fields.skills, ["DOCKER", "PUBLIC SPEAKING", "BUDGETING"]);
   for (const list of ["Skills\nWEB DEVELOPMENT\nReact, Remix", "Skills: React, Remix"]) {
     const labels = parse([`${list}\nDATA ANALYSIS\nExcel, Tableau, Looker`]);
-    assert.ok(labels.fields.skills?.includes("Looker"), list);
+    assert.ok((labels.fields.skills as string[] | undefined)?.includes("Looker"), list);
   }
   const columns = parse(["Skills\nJavaScript, TypeScript\nHTML & CSS\nExpress, Koa"]);
   assert.deepEqual(columns.fields.skills, ["JavaScript", "TypeScript", "HTML & CSS", "Express", "Koa"]);
@@ -300,7 +300,7 @@ test("a heading with no known name ends the skills when what follows is not more
     ["SKILLS\nPYTHON, SQL", "SPORTS & RECREATION\nCHESS"],
     ["SKILLS\nPYTHON, SQL", "RELEVANT COURSEWORK\nJAVA, LINEAR ALGEBRA"],
   ]) {
-    const { skills } = parse([`${list}\n${section}`]).fields;
+    const skills = parse([`${list}\n${section}`]).fields.skills as string[] | undefined;
     assert.deepEqual(skills?.map((skill) => skill.toUpperCase()), ["PYTHON", "SQL"], list + section);
   }
   for (const section of [
