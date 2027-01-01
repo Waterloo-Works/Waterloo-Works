@@ -73,6 +73,9 @@ export function couldHoldCredential(line: string, names: RegExp) {
     if (authorization ? isPermit(before, after) : /^[\p{L}\p{N}'’-]/u.test(after)) continue;
     if (!checked && looksGenerated(text)) return true;
     checked = true;
+    // A plural often names a product feature. Only use the vocabulary check when a mark introduces a value.
+    const plural = found[0].toLowerCase() === found[1].toLowerCase() + "s";
+    if (plural && !introduces.test(after) && !handsBack.test(before) && !/\b(?:is|are) (?:the )?$/i.test(before)) continue;
     if (authorization && !namesAuthorization(found[0], before, after)) continue;
     if (givenBefore.test(before)) return true;
     // Every later name is in this rest too, so it is read once.
@@ -92,7 +95,7 @@ export function endsValue(value: string, after: string, before: string) {
   if (!after || roleNext.test(after)) return true;
   // Check only the edges after a closed value. Rescanning the whole paragraph per cut is quadratic.
   if (/[.!?;"'”’]$/.test(value) || /^[.!?;]/.test(after)) {
-    return /^[.!?;]? +["“(]?\p{Lu}[\p{L}'’-]*(?: +\p{Ll}|[.!?])/u.test(after) && /[.!?]$/.test(after);
+    return /^[.!?;]? +["“(]?\p{Lu}[\p{L}'’-]* +\p{Ll}/u.test(after) && /[.!?]$/.test(after);
   }
   return after.length <= near && /[.!?] $/.test(before) && sentence.test(after.trimStart());
 }

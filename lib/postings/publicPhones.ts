@@ -39,7 +39,9 @@ const unlabeled = String.raw`(?:${beforeDash}|(?=\(?0|\+)\+?\(?\d${upTo(`(?:${lo
 const number = new RegExp(String.raw`(?<!\d)(?:${labeled}|${northAmerican}|${international}|(${day}|${years}|${separate}|${beforePhone}|${large}|${reference})|(${range})|${unlabeled})` +
   String.raw`(?:(?<=\([\d .-]{1,20})\))?(?: *(?:ext\.?|x) *\d+)?(?!\d)`, "gi");
 
-const paid = /(?:\b(?:pay|salary|compensation|wages?|base|rate|range|stipend|cad|usd|eur|gbp)\b|[$€£])[^\n.;\d]*$/i;
+const payWord = String.raw`(?:\b(?:pay|salary|compensation|wages?|base|rate|range|stipend|cad|usd|eur|gbp)\b|[$€£])`;
+const paid = new RegExp(String.raw`${payWord}[^\n.;\d]*$`, "i");
+const adjacentPay = new RegExp(String.raw`${payWord} *(?::|is)? *$`, "i");
 const payUnit = /^ *(?:cad|usd|eur|gbp|annually|yearly|hourly|(?:per |an? |\/ ?)(?:year|yr|hour|hr|annum))\b(?! (?:away|before|after)\b)/i;
 const contact = /\b(?:reach|contact|message|text|ask|answer|questions?|call|phone)\b[^\n.;\d]*$/i;
 
@@ -48,7 +50,7 @@ function readsAsAmounts(found: string, text: string, at: number) {
   const before = text.slice(Math.max(0, at - 60), at), after = text.slice(at + found.length, at + found.length + 40);
   const sides = found.split("-"), [low, high] = sides.map(side => side.replace(/ /g, ""));
   if (Number(low) > Number(high)) return false;
-  if (/^\d{5} *- *\d{5}$/.test(found) && contact.test(before)) return false;
+  if (/^\d{5} *- *\d{5}$/.test(found) && contact.test(before)) return adjacentPay.test(before) || payUnit.test(after);
   if ([low, high].every(side => /00$|\.\d/.test(side))) return true;
   // "12 030-12345678" groups only one side, so it is a count and a phone.
   const grouped = sides.filter(side => /\d \d{3}/.test(side)).length;

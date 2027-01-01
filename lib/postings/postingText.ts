@@ -31,11 +31,11 @@ const date = /\d{4}-\d{2}-\d{2}|\d{1,2}\.\d{1,2}\.\d{4}/;
 // protect the last group of 519 555-0106.
 const amount = /(?:(?:\d{2,3} \d{3}|\d \d{3} \d{3}|\d{5,7})(?:\.\d{1,2})?|\d{1,4}\.\d{1,2})/;
 const range = `${amount.source} *- *${amount.source}`;
-const northAmerican = /(?:\+?1[ .-]?)?(?:\(\d{3}\)|\d{3})(?: *[.-] *| ?)\d{3}(?: *[.-] *| ?)\d{4}/;
+const northAmerican = /(?:\+?1[ .-]?)?(?:\(\d{3}\)|\d{3})(?: *[./-] *| ?)\d{3}(?: *[./-] *| ?)\d{4}/;
 const international = /\+\d(?:[ ()-]{0,3}\d|\.\d){8,14}/;
 const grouped = /\d{1,4}(?:[ .-]\d{2,4}){2,5}/;
-// Only a dialing prefix can join across a slash. A date or course list cannot.
-const slashed = /(?:\+\d{1,5}(?: \(?\d{1,5}\)?)?|\(?0\d{2,4}\)?) *\/ *\d(?:[ ().-]{0,3}\d){4,13}/;
+// Outside the 3-3-4 pattern, require a dialing prefix before joining across slashes.
+const slashed = /(?:\+\d{1,5}(?: \(?\d{1,5}\)?)?|\(?0\d{2,4}\)?) *\/ *\d(?:[ ()./-]{0,3}\d){4,13}/;
 const phones = [slashed, northAmerican, international, grouped].map(pattern => pattern.source).join("|");
 const number = new RegExp(String.raw`(?<!\d)(?:${labeled.source}|${domestic.source}|(${date.source}|${range})|(${phones}))` +
   String.raw`(?: *(?:ext\.?|x) *\d+)?(?!\d)`, "gi");

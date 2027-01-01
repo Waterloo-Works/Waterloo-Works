@@ -84,6 +84,16 @@ test("marked values can follow longer, numbered or plural labels on the same or 
       }
     }
   }
+  for (const prose of ["Build webhooks, API keys and usage dashboards.", "Help customers rotate access tokens safely."]) {
+    for (const line of [prose, `<p>${prose}</p>`]) {
+      assert.equal(savedDescription(line), prose);
+      assert.equal(readJobText(line).description, prose);
+    }
+  }
+  for (const line of ["Passwords: maple", "API keys are maple and tiger"]) {
+    assert.equal(savedDescription(line), "");
+    assert.equal(readJobText(line).description, undefined);
+  }
   assert.doesNotMatch(savedDescription("<p>Password for the portal&#58;</p><p>maple</p>"), /maple/);
 });
 
@@ -96,6 +106,11 @@ test("a cut includes an earlier code and later words, but a finished sentence ca
       assert.doesNotMatch(text, /4471|tiger|Horse|staple|battery|Lead/, part);
     }
   }
+  for (const line of ["Password: Mr. Tiger.", "Password: blue7x. Horse."]) {
+    assert.equal(cleanTitle(line), "");
+    assert.equal(savedDescription(line), "");
+    assert.equal(readJobText(line).description, undefined);
+  }
   assert.equal(savedDescription("Password: maple. Test firmware."), "Test firmware.");
   assert.equal(savedDescription("Password is maple. Test firmware."), "Test firmware.");
   const work = "Work authorization and/or citizenship is required";
@@ -105,6 +120,7 @@ test("a cut includes an earlier code and later words, but a finished sentence ca
 
 test("a slash is part of the phone, and a nearby pay word is not enough to publish one", () => {
   for (const [line, rest] of [
+    ["Phone 519/555-0106", "Phone"], ["Phone (519) / 555-0106", "Phone"], ["Phone 030/123/4567", "Phone"],
     ["Phone 030/12345678", "Phone"], ["Call 0171/2345678901 after class", "Call after class"],
     ["Call +49 30/12345678 after class", "Call after class"],
     ["For salary questions reach me at 70123-84567", "For salary questions reach me at"],
@@ -138,6 +154,8 @@ test("suffixes on credential names do not expose their assigned values", () => {
 test("slash dates, course numbers, pay, counts and ordinary uses of pin and token stay intact", () => {
   for (const line of [
     "Term: 01/05/2026 - 31/08/2026", "Work term: 05/2026 - 08/2026", "Apply by 01/15/2027 11:59 PM", "CS 135/136/145/246",
+    "Call centre agent, 42000-52000 CAD", "Contact centre lead: $45000-55000",
+    "Text analytics salary: 80000-95000", "Questions about pay? The range is 80000-95000",
     "Salary range (CAD): 80000-95000", "Compensation (annual): 80000-95000", "Salary between 80000-95000",
     "Pay range in Ontario: 80000-95000", "We offer 60000-75000 per annum", "We serve 10000-50000 users",
     "Cost per token is our key metric.", "Connect pin 5 to ground.",
