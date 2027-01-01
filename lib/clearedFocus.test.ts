@@ -2,7 +2,7 @@
 // a screen reader is told something new each time.
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
-import { act, createElement as el, startTransition, useEffect, useMemo, useState, type ReactElement } from "react";
+import { act, createElement as el, Profiler, startTransition, useEffect, useMemo, useState, type ReactElement } from "react";
 import { load, loaded } from "./loadTsx.ts";
 import { PageNode } from "./testPage.ts";
 
@@ -38,13 +38,15 @@ const pass = ({ children }: { children?: unknown }) => children;
 
 // Next hands a page its new address in a transition, so it arrives a moment after the state the page set itself.
 const readers = new Set<(search: string) => void>();
+const deliver = () => startTransition(() => readers.forEach(read => read(window.location.search)));
 function useSearchParams() {
   const [search, read] = useState(() => window.location.search);
   useEffect(() => { readers.add(read); return () => { readers.delete(read); }; }, []);
   return useMemo(() => new URLSearchParams(search), [search]);
 }
 
-async function open(t: TestContext, path: string, view: () => ReactElement) {
+/** With `hold`, a new address reaches the page only when the test calls deliver(). */
+async function open(t: TestContext, path: string, view: () => ReactElement, hold = false) {
   const document = Object.assign(page, {
     createElement: (name: string) => new Box(name),
     createTextNode: (words: string) => Object.assign(new Box("text"), { words }),
@@ -55,8 +57,8 @@ async function open(t: TestContext, path: string, view: () => ReactElement) {
     document, location, HTMLIFrameElement: class {}, addEventListener() {}, removeEventListener() {},
     matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
     history: { state: null, replaceState: (_: unknown, __: string, next: string) => {
-      startTransition(() => readers.forEach(read => read(new URL(next, location).search)));
       location.href = String(new URL(next, location));
+      if (!hold) deliver();
     } },
   };
   // The list asks for a frame to scroll the open job into view, which has nothing to do with the focus.
@@ -68,13 +70,20 @@ async function open(t: TestContext, path: string, view: () => ReactElement) {
     await act(async () => root.unmount());
     for (const name of ["document", "window", "requestAnimationFrame", "cancelAnimationFrame", "IS_REACT_ACT_ENVIRONMENT"]) Reflect.deleteProperty(globalThis, name);
   });
-  const draw = () => root.render(view());
+  const line = (name: string, value: string) => place.all.findLast(box => box.attributes[name] === value)?.textContent;
+  const status = () => line("role", "status"), lines: (string | undefined)[] = [];
+  const sample = () => { if (status() !== lines.at(-1)) lines.push(status()); };
+  const draw = () => root.render(el(Profiler, { id: "page", onRender: sample }, view()));
   await act(async () => draw());
   const button = (name: string) => place.all.find(box => box.tagName === "button" && (box.attributes["aria-label"] ?? box.textContent).split(":")[0] === name)!;
   // React keeps what it drew an element with beside it, which is the only way to a handler without a browser's events.
   const drawn = (box: Box) => (box as any)[Object.keys(box).find(key => key.startsWith("__reactProps$")) ?? ""];
   return {
-    draw, button,
+    draw, button, status,
+    /** Each wording the status line has had, including one that lasts for a single drawing. */
+    lines,
+    /** The Labs board's line, which has no role. */
+    live: () => line("aria-live", "polite"),
     press(name: string) {
       const box = button(name);
       box.focus();
@@ -89,7 +98,6 @@ async function open(t: TestContext, path: string, view: () => ReactElement) {
       const { tagName, attributes, textContent } = page.activeElement!;
       return tagName === "body" ? "nothing" : attributes["aria-label"] ?? textContent;
     },
-    status: () => place.all.findLast(box => box.attributes.role === "status" || box.attributes["aria-live"])!.textContent,
     /** Presses Enter on a control as a keyboard does, and says whether the page let it through. */
     enter(name: string, repeat: boolean) {
       let stopped = false;
@@ -135,10 +143,10 @@ test("clearing the Labs board moves to its results and names them", async t => {
     ["/labs/board?q=zzzz", "Show all openings", "0 openings"],
   ]) {
     await t.test(`${name} at ${path}`, async t => {
-      const { press, focus, status } = await open(t, path, board);
-      assert.deepEqual([focus(), status()], ["nothing", before]);
+      const { press, focus, live } = await open(t, path, board);
+      assert.deepEqual([focus(), live()], ["nothing", before]);
       await act(async () => press(name));
-      assert.deepEqual([focus(), status()], ["Job results", "Showing all openings, 2 openings"]);
+      assert.deepEqual([focus(), live()], ["Job results", "Showing all openings, 2 openings"]);
     });
   }
 });
@@ -166,13 +174,23 @@ test("clearing Jobs moves to its results, or to the heading when it has none, an
     });
   }
 
-  await t.test("two clears in a row are told apart", async t => {
-    const { press, status } = await open(t, "/job-search?shortlist=job-0,job-1&type=FULL_TIME", search);
-    await act(async () => press("Clear filters"));
-    assert.equal(status(), `Showing jobs in the shortlist, ${two}`);
-    await act(async () => press("Show all jobs"));
-    assert.equal(status(), `Showing all jobs, ${two}`);
-  });
+  const shortlist = `Showing jobs in the shortlist, ${two}`, all = `Showing all jobs, ${two}`;
+  for (const [path, first, said] of [
+    ["/job-search?shortlist=job-1,job-0", null, [two, all]],
+    ["/job-search?shortlist=job-1,job-0&type=FULL_TIME", "Clear filters", [two, shortlist, all]],
+  ] as const) {
+    await t.test(`Show all jobs is read out once, with its list, ${first ? `after ${first}` : "when the address comes late"}`, async t => {
+      const { press, focus, lines } = await open(t, path, search, true);
+      if (first) {
+        await act(async () => press(first));
+        await act(async () => deliver());
+      }
+      await act(async () => press("Show all jobs"));
+      assert.deepEqual([focus(), lines], ["Show all jobs", said.slice(0, -1)], "until the address is here");
+      await act(async () => deliver());
+      assert.deepEqual([focus(), lines], ["Job results", said]);
+    });
+  }
 });
 
 test("a directory card keeps the focus while it saves, and Hide card gives it to the answer", async t => {
