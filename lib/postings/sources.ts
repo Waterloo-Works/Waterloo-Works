@@ -5,7 +5,7 @@ export type SourceRow = {
 };
 export type Document = { source: string; title: string; company: string; body: string; fetched: string };
 export type Snapshot = Record<string, Document>;
-type Source = { url: string; board?: string; key?: string };
+export type Source = { url: string; board?: string; key?: string };
 const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
 
 // No caller-selected hosts, redirects, credentials or query parameters in outbound requests.
@@ -25,8 +25,9 @@ export function sourceFor(raw: string | null): Source | undefined {
 }
 
 export function matches(doc: Document | undefined, job: SourceRow): doc is Document {
-  return !!doc && doc.source === sourceFor(job.contactUrl)?.url &&
-    doc.title === job.position && doc.company === job.company && !!doc.body;
+  if (!doc?.body || doc.title !== job.position) return false;
+  const src = sourceFor(job.contactUrl);
+  return !!src && doc.source === src.url && (!!src.board || doc.company === job.company);
 }
 
 async function fetchText(url: string, json: boolean, get: typeof fetch) {
