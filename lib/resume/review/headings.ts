@@ -34,7 +34,7 @@ const sectionNoun =
   /(?<!\b(?:user|customer) )\b(?:activities|achievements|awards|clubs|experience|extracurriculars|hobbies|honou?rs|interests|involvement|publications|references|community service|volunteering)$/i;
 
 // `listed` says the text is a row of several names, where "MS Excel" is no degree.
-type StartsEntry = (section: string, text: string, listed?: boolean) => boolean;
+type StartsEntry = (section: string, text: string, listed?: boolean, next?: string) => boolean;
 
 function labelled(text: string) {
   const [label] = text.split(":", 1);
@@ -176,7 +176,7 @@ function jobsBelow(texts: string[], startsEntry: StartsEntry) {
     below[id] = found;
     const { label, rest, named } = labelled(texts[id]);
     if (rest ? withEntries.has(named ?? "") : named || namesSection(label)) found = false;
-    else if (!named && startsEntry("Experience", texts[id])) found = true;
+    else if (!named && startsEntry("Experience", texts[id], false, texts[id + 1])) found = true;
   }
   return below;
 }
@@ -223,7 +223,7 @@ export function linesOf(pages: string[], startsEntry: StartsEntry, marks: Mark[]
     const text = texts[id] ?? "";
     const { named, rest } = labelled(text);
     if (named || !text) return named === "Skills" && !!rest;
-    if (section === "Education" ? /\b(?:19|20)\d{2}\b/.test(text) : startsEntry(section, text)) return false;
+    if (section === "Education" ? /\b(?:19|20)\d{2}\b/.test(text) : startsEntry(section, text, false, texts[id + 1])) return false;
     if (texts[id - 1].endsWith(",")) return true;
     // Under a job, a row such as "Designer, Fern Labs" can be the next job, so only a technology proves more skills.
     return section === "Education" ? isShortList(text) && !startsEntry(section, text, true) : hasTechnology(text);

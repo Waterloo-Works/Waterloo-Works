@@ -1,0 +1,94 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { parse } from "./parse.ts";
+
+const developer = ["Software Developer", "Kite Works", "Sep 2022", "May 2024"];
+const analyst = ["Data Analyst", "Plum Studio", "Jan 2021", "Aug 2022"];
+const designer = ["Designer", "Fern Labs", "Jun 2024", "Present"];
+const header = "Software Developer | Kite Works | Sep 2022";
+const previous = "Data Analyst | Plum Studio | Jan 2021 – Aug 2022";
+const read = (...rows: string[]) => parse([["Experience", ...rows].join("\n")]);
+const jobs = (review: ReturnType<typeof parse>) =>
+  review.workHistory.map(({ position, company, startDate, endDate }) => [position, company, startDate, endDate]);
+
+test("a job keeps both dates and source lines when the dash falls on either side of a line break", () => {
+  for (const [start, end] of [[`${header} –`, "May 2024"], [header, "– May 2024"]]) {
+    const review = read(start, end, "• Shipped the release", previous);
+    assert.deepEqual(jobs(review), [developer, analyst]);
+    const [first, second] = review.workHistory;
+    assert.deepEqual(first.evidence.map((id) => review.lines[id].text), [start, end]);
+    assert.deepEqual(first.highlights, [{ text: "Shipped the release", evidence: [3] }]);
+    assert.deepEqual(second.evidence, [4]);
+  }
+});
+
+test("a wrapped range beside either the title or employer keeps the other line", () => {
+  for (const rows of [
+    ["Developer | 09/2022 to", "Current", "Kite Works"],
+    ["Kite Works | 09/2022", "— Current", "Developer"],
+    ["Developer", "Kite Works | 09/2022-", "Current"],
+    ["Kite Works", "Developer | 09/2022", "- Current"],
+  ]) {
+    const review = read(...rows);
+    assert.deepEqual(jobs(review), [["Developer", "Kite Works", "09/2022", "Current"]]);
+    assert.deepEqual(review.evidence.currentRole, [1, 2, 3]);
+  }
+});
+
+test("wrapped dates above, between and below adjacent jobs keep their original line numbers", () => {
+  for (const order of [[0, 1, 2], [0, 2, 1], [2, 0, 1], [1, 0, 2], [1, 2, 0], [2, 1, 0]]) {
+    const rows = [designer, developer, analyst].flatMap(([title, company, start, end], i) => {
+      const range = i === 1 ? [start, `– ${end}`] : [`${start} –`, end];
+      return order.flatMap((n) => [[title], [company], range][n]);
+    });
+    const review = read(...rows);
+    assert.deepEqual(jobs(review), [designer, developer, analyst], rows.join(" / "));
+    assert.equal(review.fields.currentRole, "Designer");
+    assert.deepEqual(review.evidence.currentRole, [1, 2, 3, 4]);
+    assert.deepEqual(review.workHistory.map((job) => job.evidence), [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12]]);
+  }
+});
+
+test("an unfinished job cannot take the next job's dates, even when those wrap too", () => {
+  const starts = [`${header} –`, header, "Developer at Kite Works Sep 2022", "Software Developer at Kite Works\nSep 2022 –"];
+  for (const start of starts) {
+    for (const dates of ["Jun 2024 – Present", "- Jun 2024 – Present", "Jun 2024 –\nPresent", "Jun 2024\n– Present"]) {
+      const review = read(start, dates, "Designer at Fern Labs");
+      assert.deepEqual(jobs(review), [designer], `${start} / ${dates}`);
+      assert.equal(review.fields.currentRole, "Designer");
+    }
+  }
+});
+
+test("a year-led bullet cannot supply a job's missing end date", () => {
+  const bullets = ["- 2024 award", "- 2024 – 2025 award", "– 2024 | Sales record", "• 2024", "▪ 2024 award", "- 2021", "– Aug 2022"];
+  for (const bullet of bullets) {
+    for (const start of [header, `${header} –`]) {
+      const review = read(start, bullet, previous, "- 2022 team award");
+      assert.deepEqual(jobs(review), [analyst], `${start} / ${bullet}`);
+      assert.deepEqual(review.workHistory[0].highlights, [{ text: "2022 team award", evidence: [4] }]);
+    }
+  }
+});
+
+test("an inline skills list stops at a job with a wrapped date", () => {
+  const review = read(
+    "Designer at Fern Labs | Jun 2024 – Present",
+    "Skills: React",
+    "Java Developer | Kite Works | Sep 2022 –",
+    "May 2024",
+  );
+  assert.deepEqual(jobs(review), [designer, ["Java Developer", ...developer.slice(1)]]);
+  assert.deepEqual(review.fields.skills, ["React"]);
+  assert.deepEqual(review.workHistory[1].evidence, [3, 4]);
+});
+
+test("a date cannot cross an intervening section or label", () => {
+  for (const divider of ["Awards: App of the year", "Skills: React", "Education\nExperience"]) {
+    assert.deepEqual(jobs(read(`${header} –`, divider, "May 2024", previous)), [analyst]);
+  }
+});
+
+test("a year in the employer name does not block the job's own dates", () => {
+  assert.deepEqual(jobs(read("Developer at Studio 2024", "2022 – 2023")), [["Developer", "Studio 2024", "2022", "2023"]]);
+});
