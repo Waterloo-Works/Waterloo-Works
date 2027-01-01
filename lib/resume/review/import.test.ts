@@ -772,7 +772,7 @@ test("a job written in small letters beside its dates is no description", () => 
 test("a job without dates of its own is not given those of a description", () => {
   const undated = ["Cook at Oak Street", "• Ran the 2019 – 2020 migration"];
   const unknownLast = ["Kite Works", "2024 – Present", "Developer", "Walnut Press", "2022 – 2023", "Barista"];
-  assert.deepEqual(jobNames([...undated, ...unknownLast]), threeNames.slice(0, 1));
+  assert.deepEqual(jobNames([...undated, ...unknownLast]), [threeNames[0], "Barista, Walnut Press, 2022"]);
 });
 
 test("a short bullet that ends in a date never gives it to the job below", () => {
@@ -814,12 +814,13 @@ test("a job beside an unknown title keeps its own dates when one of the date lin
   const onSite = "• Full-time {date} on site";
   for (const order of orders) {
     for (const marked of [[0], [1], [2], [0, 1], [1, 2], [0, 2], [0, 1, 2]]) {
-      const jobs = [["Barista", ...threeJobs[0].slice(1)], ...threeJobs.slice(1)].map((job, n) => markDate(job, marked.includes(n) ? onSite : "{date}"));
+      const expected = [["Barista", ...threeJobs[0].slice(1)], ...threeJobs.slice(1)];
+      const jobs = expected.map((job, n) => markDate(job, marked.includes(n) ? onSite : "{date}"));
       for (const count of [2, 3]) {
         const rows = jobs.slice(0, count).flatMap((job) => order.map((i) => job[i]));
         const review = parse([["Experience", ...rows].join("\n")]);
-        assert.deepEqual(bindings(review.workHistory), threeJobs.slice(1, count), rows.join(" / "));
-        assert.equal(review.fields.currentRole, undefined, rows.join(" / "));
+        assert.deepEqual(bindings(review.workHistory), expected.slice(0, count), rows.join(" / "));
+        assert.equal(review.fields.currentRole, "Barista", rows.join(" / "));
       }
     }
   }
@@ -853,7 +854,7 @@ test("a date line keeps the job below it when the title of the last job is not k
         const [title, employer, date] = markDate(job, marked.includes(n) ? form : "{date}");
         return [date, `${title} at ${employer}`];
       });
-      assert.deepEqual(jobNames(rows), threeNames.slice(0, 2), rows.join(" / "));
+      assert.deepEqual(jobNames(rows), [...threeNames.slice(0, 2), "Barista, Fern Labs, 2020"], rows.join(" / "));
     }
   }
 });
@@ -861,7 +862,7 @@ test("a date line keeps the job below it when the title of the last job is not k
 test("a dated sentence below a job whose title is not known takes no title from the job after it", () => {
   const rows = [["Barista", ...threeJobs[0].slice(1)], ...threeJobs.slice(1)].map(([title, employer, date]) => [title, date, employer]);
   for (const sentence of ["• Ran the 2018 – 2019 Toronto Marathon", "• Ran the 2018 – 2019 migration"]) {
-    assert.deepEqual(jobNames(rows.flatMap((row) => [...row, sentence])), threeNames.slice(1), sentence);
+    assert.deepEqual(jobNames(rows.flatMap((row) => [...row, sentence])), ["Barista, Kite Works, 2024", ...threeNames.slice(1)], sentence);
   }
 });
 
@@ -926,7 +927,9 @@ test("a first job that shows no layout, or another one, leaves the jobs below it
   const split = [threeJobs[0], threeJobs[1]].flatMap(([title, employer, date]) => [date, `${title} at ${employer}`]);
   assert.deepEqual(jobNames([...split, ...threeJobs[2]]), threeNames);
   const unknownLast = ["Walnut Press", "2022 – 2023", "Intern", "Fern Labs", "2020 – 2021", "Barista"];
-  assert.deepEqual(jobNames(["Developer at Kite Works | 2024 – Present", ...unknownLast]), threeNames.slice(0, 2));
+  assert.deepEqual(jobNames(["Developer at Kite Works | 2024 – Present", ...unknownLast]), [
+    ...threeNames.slice(0, 2), "Barista, Fern Labs, 2020",
+  ]);
 });
 
 test("a line after the last job or an unknown title takes nothing from the job beside it", () => {
@@ -935,12 +938,12 @@ test("a line after the last job or an unknown title takes nothing from the job b
   for (const form of ["{date}", "• Full-time, {date}"]) {
     for (const order of orders) {
       for (const unknown of [0, 1, 2]) {
-        const jobs = threeJobs.map((job, i) => markDate(i === unknown ? ["Barista", ...job.slice(1)] : job, form));
-        const own = jobs.map((job) => order.map((i) => job[i]));
+        const jobs = threeJobs.map((job, i) => i === unknown ? ["Barista", ...job.slice(1)] : job);
+        const own = jobs.map((job) => order.map((i) => markDate(job, form)[i]));
         for (const some of [own, own.slice(0, 2), own.slice(1)]) {
-          const known = jobNames(some.flat()).filter((job) => !job.startsWith("Barista"));
-          const names = threeNames.filter((_, i) => i !== unknown && some.includes(own[i]));
-          assert.deepEqual(known, names, some.flat().join(" / "));
+          const expected = jobs.filter((_, i) => some.includes(own[i]));
+          const review = parse([["Experience", ...some.flat()].join("\n")]);
+          assert.deepEqual(bindings(review.workHistory), expected, some.flat().join(" / "));
         }
       }
     }
@@ -963,7 +966,8 @@ test("a description beside an unknown title takes nothing from the jobs around i
         for (const unknown of [0, 1, 2]) {
           const jobs = threeJobs.map((job, i) => markDate(i === unknown ? ["Barista", ...job.slice(1)] : job, form));
           const rows = jobs.flatMap((job) => [...order.map((i) => job[i]), ...description]);
-          assert.deepEqual(jobNames(rows), threeNames.filter((_, i) => i !== unknown), rows.join(" / "));
+          const expected = threeNames.map((name, i) => i === unknown ? name.replace(/^[^,]+/, "Barista") : name);
+          assert.deepEqual(jobNames(rows), expected, rows.join(" / "));
         }
       }
     }
