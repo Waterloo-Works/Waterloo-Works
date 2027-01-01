@@ -1,4 +1,5 @@
 import type { Line } from "./index.ts";
+import { locationColumn } from "./places.ts";
 
 const month =
   "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
@@ -59,11 +60,10 @@ function dateTail(date: RegExpExecArray) {
 }
 
 // Only a complete job qualifier may follow the date. A year followed by prose can open an achievement.
-function endsDateRow(date: RegExpExecArray) {
-  const tail = dateTail(date);
+function endsDateRow(date: RegExpExecArray, tail = dateTail(date)) {
   if (!tail) return true;
   const column = /^[|•·・]\s*([^|•·・]+)$/.exec(tail)?.[1];
-  if (column && cityRegion.test(column)) return true;
+  if (column && (cityRegion.test(column) || locationColumn(column))) return true;
   const qualifier = column ?? /^\(([^()]+)\)$/.exec(tail)?.[1] ?? /^,\s*(.+)$/.exec(tail)?.[1];
   if (qualifier && employment.test(qualifier)) return true;
   return workMode.test(qualifier ?? tail) || weeklyHours.test(qualifier ?? tail);
@@ -72,9 +72,11 @@ function endsDateRow(date: RegExpExecArray) {
 // A qualifier left behind on a date-only row could be picked as the employer on a stacked job.
 export function jobNames(text: string) {
   const date = span.exec(text);
-  if (!date) return text;
+  if (!date) return { text, qualified: false };
   const before = text.slice(0, date.index);
-  return endsDateRow(date) ? before : `${before} ${dateTail(date)}`;
+  const tail = dateTail(date);
+  if (endsDateRow(date, tail)) return { text: before, qualified: !!tail };
+  return { text: `${before} ${tail}`, qualified: false };
 }
 
 export function wrappedJobDate(text: string, next?: string) {

@@ -1,7 +1,7 @@
 import type { Line } from "./index.ts";
 import type { DocumentLink } from "./extract.ts";
 
-export type Role = { company: string; position: string; startDate: string; endDate: string; evidence: number[] };
+type Role = { company: string; position: string; startDate: string; endDate: string; evidence: number[] };
 
 function bullets(lines: Line[]) {
   const points: { text: string; evidence: number[] }[] = [];
@@ -25,15 +25,16 @@ export function detailsForJobs(jobs: Role[], lines: Line[]) {
     const titleEnd = header.indexOf(job.position) + job.position.length;
     const rest = header.includes(job.position) ? header.slice(titleEnd).split(job.startDate)[0] : "";
     const after = rest.match(/^\s*[-–—|]\s*([\p{L}][\p{L}.,'’ -]{1,60})\s*\|?\s*$/u)?.[1]?.trim();
-    // The employer can sit here too: "Developer - Kite Works, Toronto, ON".
-    const elsewhere = lines.filter((l) => l.id !== begin && job.evidence.includes(l.id)).map((l) => l.text);
-    const isHere = ![header.slice(0, titleEnd), ...elsewhere].some((text) => text.includes(job.company));
-    const place = isHere && `${after},`.startsWith(job.company + ",") ? after?.slice(job.company.length) : after;
-    const location = place?.replace(/^[\s,]+|[\s,]+$/g, "");
+    // Strip the employer in “Developer - Kite Works, Toronto, ON”, but keep “York, ON”
+    // when another column or line already supplies the employer “York”.
+    const companyBefore = header.slice(0, titleEnd).includes(job.company) ||
+      lines.some((l) => l.id !== begin && job.evidence.includes(l.id) && l.text.includes(job.company));
+    const place = !companyBefore && after?.startsWith(job.company + ",") ? after.slice(job.company.length + 1).trim() : after;
+    const location = place?.replace(/,+$/, "").trim();
     const highlights = bullets(lines.filter((l) => l.id > begin && l.id < end));
     return {
       ...job,
-      ...(location ? { location } : {}),
+      ...(location && location !== job.company ? { location } : {}),
       ...(highlights.length ? { highlights } : {}),
     };
   });

@@ -9,7 +9,7 @@ North Dakota, Ohio, Oklahoma, Oregon, Pennsylvania, Rhode Island, South Carolina
 Vermont, Virginia, Washington, West Virginia, Wisconsin, Wyoming`;
 const regions = new Set(`${provinces}, ${states}, England, Scotland, Wales`.split(/,\s+/).map(fold));
 
-// The runtime names every country in full and in short: "United Kingdom" and "UK".
+// Both long and short names occur in exported resumes, e.g. “United Kingdom” and “UK”.
 function countryNames() {
   const names = new Set(["usa", "united states of america", "hong kong sar"]);
   const letters = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
@@ -17,7 +17,7 @@ function countryNames() {
     const region = new Intl.DisplayNames(["en"], { type: "region", style, fallback: "none" });
     for (const a of letters) for (const b of letters) names.add(fold(region.of(a + b) ?? ""));
   }
-  // Its list also holds an empty name and two employers.
+  // Exclude missing names and international organizations that can be employers.
   for (const name of ["", "un", "united nations", "european union"]) names.delete(name);
   return names;
 }
@@ -26,53 +26,56 @@ const countries = countryNames();
 const suffix = "inc|incorporated|ltd|limited|lt[ée]e|llc|llp|lp|plc|corp|corporation|gmbh|s\\.a|n\\.a|b\\.v|l\\.p";
 // The comma in "Kite Works, Inc." joins one name. The one in "Developer, Limited Brands" does not.
 export const commas = new RegExp(`,(?!\\s*(?:${suffix})\\.?\\s*(?:,|$))\\s+`, "i");
-// Initials end a name too: "Kite Works S.A."
-export const companyEnd = new RegExp(`\\b(?:${suffix}|co|bros)\\.?$|(?:\\b\\p{L}\\.){2,}$`, "iu");
-// Ends "Skyline Motors, S.A." and "Adelaide, S.A." alike.
-export const initials = /, [A-Z]\.[A-Z]\.?$/;
-export const school = /\b(?:university|college|institute|polytechnic|school|université)\b/i;
+export const companyEnding = new RegExp(`\\b(?:${suffix}|company|labs|works|press|studio|group|co|bros)\\.?$`, "i");
+const initials = /, [A-Z]\.[A-Z]\.?$/;
 const cityLike = /^[\p{L} .’'-]{2,36}$/u;
 
-const namesIn = (text: string) => text.replace(/\s*\((?:remote|hybrid|on-?site)\)$/i, "").split(commas);
-
-// "Toronto, Ontario, Canada", "Toronto, Ontario", "Greater Toronto Area" and "Singapore" hardly ever name an employer.
-// "Toronto, Canada" reads like "Kite Works, Canada".
-export function isWholePlace(text: string) {
-  const names = namesIn(text);
-  const isRegion = (name: string) => regions.has(fold(name));
-  const isCountry = (name: string) => countries.has(fold(name));
-  // Georgia is both, and after a city it is the state.
-  if (names.length > 1 && isCountry(names.at(-1)!) && !isRegion(names.at(-1)!)) names.pop();
-  const [first, region] = names;
-  return region ? isRegion(region) : isRegion(first) || isCountry(first) || /\barea$/i.test(first);
+// A country can qualify an employer. With a city and a known region, the whole column is a place.
+export function locationColumn(text: string) {
+  const names = text.split(commas);
+  const country = countries.has(fold(names.at(-1)!));
+  if (country) names.pop();
+  if (names.length === 0) return true;
+  if (names.length === 1) return /\barea$/i.test(names[0]);
+  return country && names.length === 2 && regions.has(fold(names[1]));
 }
 
-// Takes the place off "Kite Works, Toronto, ON" and leaves nothing of "Toronto, ON". Without a province code,
-// "Kite Works, Canada" and "Toronto, Canada" read alike, as do "Skyline Motors, S.A." and "Adelaide, S.A.": `named`
-// says to keep such a name.
-export function withoutPlace(text: string, title: RegExp, named: boolean) {
-  if (/^(?:remote|hybrid|on-?site)$/i.test(text)) return "";
-  const names = namesIn(text);
+type Part = { name: string; possible?: string };
+
+// A two-letter region identifies the city before it. A country alone is less conclusive:
+// “Kite Works, Canada” and “Toronto, Canada” have the same shape. Keep a possible name
+// for the header to use only if no other line supplies the employer.
+export function jobPart(text: string, title: RegExp, school: RegExp, directed: boolean): Part {
+  const names = text.replace(/\s*\((?:remote|hybrid|on-?site)\)$/i, "").split(commas);
   const endsIn = (places: Set<string>) => places.has(fold(names.at(-1) ?? ""));
-  const metro = /\barea$/i.test(names.at(-1) ?? "");
-  const country = endsIn(countries);
+  const country = endsIn(countries) && !endsIn(regions);
   if (country) names.pop();
   let code = false;
-  while (names.length > 1 && /^[A-Z]{2}$/.test(names.at(-1)!.replaceAll(".", ""))) code = !!names.pop();
-  if (initials.test(names.at(-1)!)) return named ? names.join(", ") : "";
-  const province = code || endsIn(regions);
-  if (province && !code) names.pop();
-  if (!country && !province && !metro) return text;
-  if (!country && !province) names.pop();
-  if (!names.length) return named ? text : "";
-  if (companyEnd.test(names.at(-1)!)) return names.join(", ");
-
+  while (names.length > 1 && /^[A-Z]{2}$/.test(names.at(-1)!.replaceAll(".", ""))) {
+    names.pop();
+    code = true;
+  }
+  const province = !code && endsIn(regions);
+  const area = /\barea$/i.test(names.at(-1) ?? "");
+  if (province || area) names.pop();
   const [first] = names;
-  const isSchool = school.test(first);
-  const sure = !cityLike.test(first) || title.test(first) || (isSchool && !province);
-  if (names.length === 1) return (code ? isSchool && named : sure || named) ? first : "";
-  if (province || names.length > 2) return names.slice(0, -1).join(", ");
-  // Two names before a country are an employer and its city, a title and its employer, or a city and its province.
-  if (title.test(first)) return named ? names.join(", ") : first;
-  return sure || named ? first : "";
+  if (!first) return { name: "", possible: text };
+  if (initials.test(names.at(-1)!)) {
+    const name = names.join(", ");
+    return directed || names.length > 1 ? { name } : { name: "", possible: name };
+  }
+  if (!code && !province && !country && !area) return { name: text };
+  if (names.length > 1) {
+    if (area || (names.length === 2 && (companyEnding.test(names[1]) || /^(?:[A-Z]\.){3,}$/.test(names[1])))) return { name: names.join(", ") };
+    if (names.length === 2 && !code && !province && title.test(first)) return { name: first, possible: names[1] };
+    if (names.length === 2 && !code && !province && !directed && !school.test(first) && !companyEnding.test(first) && cityLike.test(first)) {
+      return { name: "", possible: first };
+    }
+    return { name: names.slice(0, -1).join(", ") };
+  }
+  if (code && !school.test(first)) return { name: "" };
+  if (directed || title.test(first) || !cityLike.test(first) || companyEnding.test(first) || (school.test(first) && !province && !code)) {
+    return { name: first };
+  }
+  return { name: "", possible: first };
 }
