@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check } from "lucide-react";
 import { confirmProof, hideCard, publishCard, sendProof } from "@/app/actions/directory";
@@ -21,6 +21,9 @@ function Verify({ slot, current }: { slot: "campus" | "other"; current?: string 
   const [busy, run] = useTransition();
   const [answered, setAnswered] = useState(0);
   const section = useRef<HTMLElement>(null);
+  // VoiceOver can skip a status line that changes as the focus enters or leaves a text box, so whatever takes the focus is
+  // described by that line as well.
+  const status = useId();
   const router = useRouter();
   const label = slot === "campus" ? "Waterloo email" : "Work or personal email";
   const reset = () => { setSent(false); setMessage(""); setCode(""); };
@@ -53,18 +56,19 @@ function Verify({ slot, current }: { slot: "campus" | "other"; current?: string 
     </div>
     {current && <p className="break-all text-muted-foreground">{current}</p>}
     {editing ? <form className="space-y-2" onSubmit={e => { e.preventDefault(); submit(); }}>
-      <input aria-label={label} type="email" className={field} required placeholder={slot === "campus" ? "you@uwaterloo.ca" : undefined}
+      <input aria-label={label} aria-describedby={status} type="email" className={field} required placeholder={slot === "campus" ? "you@uwaterloo.ca" : undefined}
         value={address} disabled={sent} readOnly={busy} onChange={e => setAddress(e.target.value)}/>
-      {sent && <input type="text" inputMode="numeric" autoComplete="one-time-code" aria-label={label + " code"}
+      {sent && <input type="text" inputMode="numeric" autoComplete="one-time-code" aria-label={label + " code"} aria-describedby={status}
         className={field} pattern="[0-9]{8}" value={code} required maxLength={8} placeholder="Eight-digit code" onChange={e => setCode(e.target.value)}/>}
       <div className="flex items-center gap-3">
         <button type="submit" className={action} aria-disabled={busy || undefined}>{sent ? "Verify code" : "Send code"}</button>
         {sent && <button type="button" className="underline" onClick={() => { reset(); answer(); }}>Edit or resend</button>}
         {current && <button type="button" className="underline" onClick={() => { reset(); edit(false); answer(); }}>Cancel</button>}
       </div>
-    </form> : <button aria-label={"Change " + label} className="underline" onClick={() => { reset(); edit(true); answer(); }}>Change</button>}
+    </form> : <button aria-label={"Change " + label} aria-describedby={status} className="underline"
+      onBlur={() => setMessage("")} onClick={() => { reset(); edit(true); answer(); }}>Change</button>}
     {/* Outside the form, so it is still here to say the code worked. The Verified mark already shows that. */}
-    <p role="status" className={editing ? "leading-relaxed text-muted-foreground empty:!mt-0" : "sr-only"}>{message}</p>
+    <p id={status} role="status" className={editing ? "leading-relaxed text-muted-foreground empty:!mt-0" : "sr-only"}>{message}</p>
     {editing && current && <p>Verifying a replacement hides your card until you publish again.</p>}
   </section>;
 }

@@ -126,7 +126,8 @@ export function SkillsInput({
 					onKeyDown={handleKeyDown}
 					disabled={maxSkills ? skills.length >= maxSkills : false}
 					aria-invalid={error ? true : undefined}
-					aria-describedby={error ? `${inputId}-error` : undefined}
+					// VoiceOver can skip a status line that changes as the focus enters a text box, so the box is described by it too.
+					aria-describedby={error ? `${inputId}-said ${inputId}-error` : `${inputId}-said`}
 					className="flex-1 rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring disabled:bg-muted disabled:cursor-not-allowed"
 				/>
 				<button
@@ -140,7 +141,7 @@ export function SkillsInput({
 					Add
 				</button>
 			</div>
-			<p role="status" className="sr-only">{said}</p>
+			<p id={`${inputId}-said`} role="status" className="sr-only">{said}</p>
 			{error && <p id={`${inputId}-error`} className="mt-1.5 break-words text-sm text-red-700 dark:text-red-300">{error}</p>}
 		</div>
 	);
