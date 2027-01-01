@@ -48,16 +48,14 @@ function educationEntry(line: Line) {
 const place = /^[\p{L} .’'-]{2,36},\s*[\p{L} .’'-]{2,25}$/u;
 const site = /(?:^|\s)(https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,})(\/\S*)?(?=$|\s)/gi;
 
-function jobParts(line: Line) {
+function jobParts(line: Line, keepQualifier = false) {
   if (
     /^[-•*]|^(?:(?:professional|work|relevant) )?(?:experience|history|employment)$/i.test(line.text) ||
     line.text.length > 150 ||
     unfinishedDate(line.text)
   )
     return [];
-  const names = jobNames(line.text);
-  // A qualifier like Co-op can itself be the only title in the header.
-  const header = !role.test(names) && role.test(line.text) ? line.text.replace(span, "") : names;
+  const header = keepQualifier ? line.text.replace(span, "") : jobNames(line.text);
   const parts = split(header.trim()).filter((s) => !workMode.test(s) && !/,\s*[A-Z]{2}$/.test(s));
   if (parts.length === 1 && role.test(parts[0]) && /, /.test(parts[0])) {
     const pair = parts[0].split(/, +/);
@@ -66,8 +64,8 @@ function jobParts(line: Line) {
   return parts;
 }
 
-// Where a job's title and employer sit, in lines from its date, best guess first. Only `around` looks both ways:
-// the others would take a neighbour's title when a job's own is not one we know.
+// Where a job's title and employer sit, in lines from its date, best guess first.
+// Looking in one direction keeps an unknown title from borrowing a neighbour's.
 const around = [0, -1, 1, -2];
 const above = [0, -1, -2];
 const below = [0, 1, 2];
@@ -102,7 +100,16 @@ function wrapNamesJob(line: Line, entries: Map<number, Line>, before?: { positio
   return !!titleAndEmployer(candidatesOf([next, last]));
 }
 
-function jobsAt(offsets: number[], entries: Map<number, Line>, asFirst: Set<Line>, skipped: Set<Line>, apart: boolean) {
+const titleInQualifier = ({ text }: Line) => role.test(text) && !role.test(jobNames(text));
+
+function jobsAt(
+  offsets: number[],
+  entries: Map<number, Line>,
+  asFirst: Set<Line>,
+  skipped: Set<Line>,
+  apart: boolean,
+  reserveNextTitle = false,
+) {
   const jobs: {
     company: string;
     position: string;
@@ -118,9 +125,11 @@ function jobsAt(offsets: number[], entries: Map<number, Line>, asFirst: Set<Line
     const wraps = !asFirst.has(line) && wrapNamesJob(line, entries, jobs.at(-1));
     if (wraps) last = line.id + 1;
     if (wraps || skipped.has(line)) continue;
-    // `above` and `below` place a date on a line of its own, marked or not. Beside other words it can belong to a
-    // description without a mark, which must not take a job from the lines around it.
-    const reach = offsets === around || !jobParts(line).length ? offsets : [0];
+    // Beside other words a date might be prose. For a qualifier that could be a title,
+    // check both lines of a stacked header before using the qualifier itself.
+    const qualified = titleInQualifier(line);
+    let reach = offsets === around || !jobParts(line).length ? offsets : [0];
+    if (qualified) reach = offsets === above ? above : [...around, 2];
     // Keep gaps left by labels. Don't reach across another date, past a bullet into its continuation,
     // or back to the line just below a date we set aside.
     const nearby = reach
@@ -133,8 +142,12 @@ function jobsAt(offsets: number[], entries: Map<number, Line>, asFirst: Set<Line
       })
       .map((offset) => entries.get(line.id + offset))
       .filter((l) => l !== undefined)
-      .filter((l) => l.id > last && (l === line || !span.test(l.text)));
+      .filter((l) => l.id > last && (l === line || !span.test(l.text)))
+      .filter((l) => !reserveNextTitle || !qualified || l.id <= line.id || !role.test(l.text));
     const candidates = candidatesOf(nearby);
+    if (qualified && !candidates.some((c) => c.parts.some((part) => role.test(part)))) {
+      candidates.unshift({ id: line.id, parts: jobParts(line, true) });
+    }
     // A line two away can end another job's description, so it counts only when the lines beside the date fall short.
     const found = titleAndEmployer(candidates.filter((c) => Math.abs(c.id - line.id) < 2)) ?? titleAndEmployer(candidates);
     if (!found) continue;
@@ -194,6 +207,8 @@ function readJobs(lines: Line[]) {
   function mostJobs(skipped: Set<Line>, apart = false) {
     const layouts = [skipped.has(first) ? around : shown, around, above, below];
     const readings = layouts.map((offsets) => jobsAt(offsets, entries, asFirst, skipped, apart));
+    // A title below Co-op may belong to the next job. Leave it there only if that recovers a job.
+    if (dated.some(titleInQualifier)) readings.push(jobsAt(around, entries, asFirst, skipped, apart, true));
     const jobs = readings.reduce((best, jobs) => (jobs.length > best.length ? jobs : best));
     // An unrecognized first title still occupies its block. Otherwise a later title can borrow the current dates.
     const firstCounts = jobs.some((job) => job.evidence.includes(first.id)) || (jobs === readings[0] && !unsure.has(first));

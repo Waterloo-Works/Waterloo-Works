@@ -159,6 +159,26 @@ test("a final Co-op column can supply a missing title without replacing an expli
   }
 });
 
+test("a Co-op qualifier yields to a separate job title and cites the full header", () => {
+  const title = "Software Developer";
+  for (const suffix of [" (Co-op)", " | Co-op"]) {
+    const end = `Present${suffix}`;
+    const start = "Kite Works | Sep 2022 –";
+    for (const rows of [
+      [title, start, end], [start, end, title],
+      [title, "Kite Works", "Sep 2022 –", end], ["Sep 2022 –", end, "Kite Works", title],
+    ]) {
+      const review = read(...rows, "Data Analyst at Plum Studio", "Jan 2021 – Aug 2022");
+      assert.deepEqual(jobs(review), [[title, "Kite Works", "Sep 2022", "Present"], analyst], rows.join(" / "));
+      assert.equal(review.fields.currentRole, title);
+      assert.deepEqual(review.evidence.currentRole.map((id) => review.lines[id].text), rows);
+    }
+  }
+  const adjacent = read("Kite Works | Sep 2022 –", "Present | Co-op", "Data Analyst", "Plum Studio | Jan 2021 – Aug 2022");
+  assert.deepEqual(jobs(adjacent), [["Co-op", "Kite Works", "Sep 2022", "Present"], analyst]);
+  assert.deepEqual(adjacent.evidence.currentRole, [1, 2]);
+});
+
 test("a work mode without a separator preserves both wrapped and repeated marked dates", () => {
   for (const mode of ["Remote", "hybrid", "on site", "On-site", "onsite"]) {
     const next = read(`${header} –`, "Jun 2024", `– Present ${mode}`, "Designer at Fern Labs");
