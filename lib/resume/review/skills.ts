@@ -1,28 +1,19 @@
 import type { Line } from "./index.ts";
+import { isTechnology, namesTechnology } from "./sections.ts";
 
 const category = /^(?:(?:programming )?languages|tools|frameworks|libraries|databases|platforms|technologies|other)$/i;
-const sectionNoun =
-  /\b(?:activities|achievements|awards|clubs|experience|extracurriculars|hobbies|honou?rs|interests|involvement|languages|publications|references|community service|volunteering)$/i;
-
 const compound = /^(?:Visual Studio(?: Code)?|Power BI|Machine Learning)(?:$|[,;|•·・])/i;
 
-function isCategory(text: string) {
+// "REACT NATIVE" and "MACHINE LEARNING" are skills, however much the capitals look like a heading.
+export const namesSkill = (text: string) => compound.test(text) || namesTechnology(text);
+
+export function isCategory(text: string) {
   if (text.length > 50) return false;
   const names = text.replace(/:$/, "").split(/\s*(?:&|\/|\band\b)\s*/i);
   return (
     (names.length > 1 || text.endsWith(":") || /^programming languages$/i.test(text)) &&
     names.every((name) => category.test(name))
   );
-}
-
-export function followsSkills(title: string, text: string) {
-  const inline = title.length < text.length;
-  if (title.length > 50 || compound.test(title) || isCategory(inline ? title + ":" : title)) return false;
-  if (!/^[\p{L}][\p{L} &/-]*$/u.test(title)) return false;
-  // Short acronyms can be a skill on their own, and inline labels often name a group of skills.
-  if (sectionNoun.test(title)) return true;
-  if (inline) return text.endsWith(":");
-  return title.includes(" & ") || (/^[A-Z]+(?: [A-Z]+)+$/.test(title) && /[A-Z]{5}/.test(title));
 }
 
 function continuesSkill(left: string, right: string) {
@@ -44,7 +35,8 @@ const closing = new Map([["(", ")"], ["[", "]"], ["{", "}"]]);
 function skillRows(lines: Line[]) {
   const pending: { close: string; pos: number; paired: Set<number> }[] = [];
   return lines.map(({ text, id }) => {
-    const heading = /^(?:technical )?skills(?: & tools)?:?$|^technologies:?$/i.test(text) || isCategory(text);
+    const heading =
+      /^(?:(?:technical )?skills(?: & tools)?|technologies|languages):?$/i.test(text) || isCategory(text);
     const values = heading ? "" : text.replace(/^[-•▪●*]\s*/, "").replace(/^[\p{L}\d &/.-]{1,40}:\s*/u, "");
     const start = values !== text;
     if (start) pending.length = 0;
@@ -98,4 +90,20 @@ export function listedSkills(lines: Line[]) {
   }
   finish();
   return { skills, ids };
+}
+
+const itemsOf = (text: string) => listedSkills([{ id: 0, text, page: 1, section: "Skills" }]).skills;
+
+const isNamed = (item: string) => isTechnology(item.replace(/\s*[([{].*$/, ""));
+
+export const hasTechnology = (text: string) => itemsOf(text).some(isNamed);
+
+export function isMostlyTechnologies(text: string) {
+  const items = itemsOf(text);
+  return items.filter(isNamed).length > items.length / 2;
+}
+
+export function isShortList(text: string) {
+  const items = itemsOf(text);
+  return items.length > 1 && items.every((item) => item.split(" ").length <= 3);
 }

@@ -114,12 +114,15 @@ const vocabulary = [
   "NIST 800-171",
 ];
 const names = new Map(vocabulary.map((s) => [s.toLowerCase(), s]));
+export const isTechnology = (name: string) => names.has(name.toLowerCase());
 const pattern = new RegExp(
   "(?<![\\p{L}\\p{N}_])(" +
     vocabulary.map((s) => s.replace(/[.+]/g, "\\$&")).join("|") +
     ")(?![\\p{L}\\p{N}_])",
   "giu",
 );
+export const namesTechnology = (text: string) => text.search(pattern) >= 0;
+
 export function skillMentions(lines: Line[]) {
   const found = new Map<string, Set<number>>();
   for (const line of lines) {
