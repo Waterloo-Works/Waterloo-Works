@@ -106,17 +106,20 @@ test("a nearby honour or activity name does not erase a wrapped enrollment", () 
 });
 
 test("a separate award after a wrapped end supplies neither a missing school nor a missing degree", () => {
-  for (const [name, end, award] of [
-    ["Bachelor of Science", "2024", "University Medal, Engineering"],
-    ["Pine University", "2024", "Master's thesis prize"],
-    ["Pine University", "Present", "Master's thesis prize"],
+  for (const [field, name, endDate, award] of [
+    ["degree", "Bachelor of Science", "2024", "University Medal, Engineering"],
+    ["school", "Pine University", "2024", "Master's thesis prize"],
+    ["school", "Pine University", "Present", "Master's thesis prize"],
   ]) {
-    const rows = `Education\n${name} | Sep 2020\n– ${end} | Boston, MA`;
-    const before = parse([rows]);
-    const result = parse([`${rows} | ${award}`]);
-    assert.deepEqual(result.fields, before.fields);
-    assert.deepEqual(result.evidence, before.evidence);
-    assert.deepEqual(result.education, before.education);
-    assert.deepEqual(search(result.index, award), [2]);
+    const rows = `Education\n${name} | Sep 2020\n– ${endDate} | Boston, MA`;
+    const fields = endDate === "Present" ? { [field]: name } : { [field]: name, graduationYear: 2024 };
+    const evidence = endDate === "Present" ? { [field]: [1] } : { [field]: [1], graduationYear: [1, 2] };
+    for (const text of [rows, `${rows} | ${award}`]) {
+      const result = parse([text]);
+      assert.deepEqual(result.fields, fields, text);
+      assert.deepEqual(result.evidence, evidence, text);
+      assert.deepEqual(result.education, { startDate: "Sep 2020", endDate, evidence: [1, 2] }, text);
+      assert.deepEqual(search(result.index, award), text === rows ? [] : [2], text);
+    }
   }
 });
