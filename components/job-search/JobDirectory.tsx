@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useState, type RefObject } from "react";
 import { ChevronRight } from "lucide-react";
 import FaviconImage from "@/components/FaviconImage";
 import BookmarkButton from "@/components/BookmarkButton";
@@ -19,6 +19,7 @@ function Marked({ text, q }: { text: string; q: string }) {
 export type Job = Awaited<ReturnType<typeof import("@/lib/publicListings").searchDirectory>>[number];
 
 type Props = {
+  list: RefObject<HTMLElement | null>;
   folders: Job[][];
   selectedId?: string;
   bookmarkedIds: Set<string>;
@@ -31,9 +32,8 @@ type Props = {
   onChange: (changes: Changes) => void;
 };
 
-export function JobDirectory({ folders, selectedId, bookmarkedIds, onSelect, onClear, onClearQuery, filtered, query, empty, onChange }: Props) {
+export function JobDirectory({ list, folders, selectedId, bookmarkedIds, onSelect, onClear, onClearQuery, filtered, query, empty, onChange }: Props) {
   const id = useId();
-  const list = useRef<HTMLDivElement>(null);
   const selected = folders.find(group => group.some(j => j.id === selectedId))?.[0].company;
   // Track what the person collapsed, not what is open, so every company starts open and companies
   // that arrive after mount, such as Saved jobs once bookmarks load on a phone, start open too.
@@ -59,7 +59,7 @@ export function JobDirectory({ folders, selectedId, bookmarkedIds, onSelect, onC
       if (rect.top < top || rect.bottom > bottom) root.scrollTop += rect.top - top - 64;
     });
     return () => cancelAnimationFrame(frame);
-  }, [selectedId, folders]);
+  }, [list, selectedId, folders]);
 
   const toggle = (name: string) => {
     setCollapsed(previous => {
@@ -68,9 +68,10 @@ export function JobDirectory({ folders, selectedId, bookmarkedIds, onSelect, onC
       return next;
     });
   };
-  return <nav ref={list} aria-label="Job results" className="h-full overflow-y-auto overscroll-contain px-2 py-2 sm:px-3">
+  return <nav ref={list} aria-label="Job results" aria-describedby={folders.length ? undefined : `${id}-none`} tabIndex={-1}
+    className="h-full overflow-y-auto overscroll-contain px-2 py-2 outline-offset-[-2px] focus-visible:outline-primary sm:px-3">
     {!folders.length && <div className="px-4 py-8 text-center">
-      <p className="font-header text-xl">No matching jobs</p>
+      <p id={`${id}-none`} className="font-header text-xl">No matching jobs</p>
       {empty?.suggestion && <p className="mt-2 text-sm">Did you mean{" "}
         <button onClick={() => onChange({ q: empty.suggestion! })} className="font-medium underline underline-offset-4">{empty.suggestion}</button>?</p>}
       {!!empty?.removals.length && <ul className="mt-3 space-y-1 text-sm">

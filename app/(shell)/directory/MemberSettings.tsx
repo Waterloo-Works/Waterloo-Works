@@ -76,14 +76,23 @@ function Verify({ slot, current }: { slot: "campus" | "other"; current?: string 
 export function MemberSettings({ member }: { member: DirectoryMember | null }) {
   const [busy, run] = useTransition();
   const [message, setMessage] = useState("");
+  const hide = useRef<HTMLButtonElement>(null);
+  const status = useRef<HTMLParagraphElement>(null);
   const router = useRouter();
   const ready = eligible(member);
   function save(form?: FormData) {
+    if (busy) return;
+    const pressed = hide.current;
+    // The same answer twice is only read out if the first has left the page.
+    setMessage("");
     run(async () => {
       try {
         const result = form ? await publishCard(Object.fromEntries(form)) : await hideCard();
         setMessage(result.message);
-        if (result.ok) router.refresh();
+        if (!result.ok) return;
+        // Hide card leaves with the refresh. Publish my card must not take its focus: a key still held down would publish again.
+        if (!form) focusStep(pressed!, status.current!);
+        router.refresh();
       } catch (error) { setMessage(actionError(error, "Please try again.", form ? outOfDateText : outOfDate)); }
     });
   }
@@ -102,9 +111,9 @@ export function MemberSettings({ member }: { member: DirectoryMember | null }) {
       <input className={field} aria-label="Organization" name="organization" defaultValue={member?.organization} maxLength={70} placeholder="Organization"/>
       <input className={field} aria-label="LinkedIn URL" name="linkedin" defaultValue={member?.linkedin} type="url" placeholder="LinkedIn profile URL"/>
       <p className="text-sm leading-relaxed text-muted-foreground">Publishing makes these fields searchable on the web and through the public API. Your resume and private profile stay off the card.</p>
-      <button disabled={busy} className={action}>{member?.listed ? "Update public card" : "Publish my card"}</button>
-      {member?.listed && <button disabled={busy} className="ml-3 text-sm underline" type="button" onClick={() => save()}>Hide card</button>}
+      <button aria-disabled={busy || undefined} className={action}>{member?.listed ? "Update public card" : "Publish my card"}</button>
+      {member?.listed && <button ref={hide} aria-disabled={busy || undefined} className="ml-3 text-sm underline" type="button" onClick={() => save()}>Hide card</button>}
     </form>}
-    <p role="status" className="mt-2 text-sm">{message}</p>
+    <p ref={status} role="status" tabIndex={-1} className="mt-2 w-fit text-sm outline-offset-4">{message}</p>
   </>;
 }

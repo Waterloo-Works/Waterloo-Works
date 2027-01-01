@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Button, SearchField, Select } from "glisse";
@@ -29,6 +29,7 @@ export function BoardList({ jobs, saved }: { jobs: Job[]; saved: Set<string> }) 
     city: params.get("city") ?? "",
     type: params.get("type") ?? "",
   }));
+  const list = useRef<HTMLDivElement>(null);
   const cities = useMemo(() => [...new Set(jobs.flatMap(locations))].sort(), [jobs]);
   const types = useMemo(() => [...new Set(jobs.map(job => job.employmentType))].sort(), [jobs]);
 
@@ -42,6 +43,11 @@ export function BoardList({ jobs, saved }: { jobs: Job[]; saved: Set<string> }) 
     }
     // Let Next copy its own history state and update the router's search params.
     window.history.replaceState(null, "", url);
+  }
+  // The pressed button leaves the page. The results stay, and a key still held down opens no job there.
+  function clear() {
+    update(empty);
+    list.current!.focus({ preventScroll: true });
   }
 
   const words = normalizeText(filters.q).split(/\s+/).filter(Boolean);
@@ -67,9 +73,9 @@ export function BoardList({ jobs, saved }: { jobs: Job[]; saved: Set<string> }) 
         <p className="font-medium tabular-nums" aria-live="polite">
           {(filtered || results.length > 0) && <>{results.length} {results.length === 1 ? "opening" : "openings"}</>}
         </p>
-        {filtered && <button className="min-h-11 underline underline-offset-4" onClick={() => update(empty)}>Clear filters</button>}
+        {filtered && <button className="min-h-11 underline underline-offset-4" onClick={clear}>Clear filters</button>}
       </div>
-      {results.length ? (
+      <div ref={list} role="group" aria-label="Job results" tabIndex={-1} className="outline-offset-2 focus-visible:outline-primary">{results.length ? (
         <ul className="divide-y border-y">
           {results.map(job => <li key={job.id} className="relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-1 py-3 hover:bg-muted/70 md:grid-cols-[auto_minmax(0,1fr)_25%_7rem_4rem_auto] md:px-2 md:py-4">
             <div className="col-start-1 row-start-1 self-start md:self-center">
@@ -100,9 +106,9 @@ export function BoardList({ jobs, saved }: { jobs: Job[]; saved: Set<string> }) 
       ) : filtered && (
         <div className="flex flex-col items-center gap-3 rounded-2xl border bg-card px-5 py-12 text-center">
           <h2 className="font-header text-2xl">No jobs match those filters</h2>
-          <Button size="lg" onClick={() => update(empty)}>Show all openings</Button>
+          <Button size="lg" onClick={clear}>Show all openings</Button>
         </div>
-      )}
+      )}</div>
     </section>
   );
 }

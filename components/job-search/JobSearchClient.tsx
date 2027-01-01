@@ -13,6 +13,7 @@ import { SearchHeader } from "./SearchHeader";
 import { filterByRole } from "@/lib/search/rolePresets";
 import { changeSearch, clearedFilters, didYouMean, filterDirectory, filtersFrom, groupDirectory, locationOptions, optionCounts, removals, savedTab, type Changes } from "@/lib/search/directory";
 import { rememberSearch } from "@/lib/search/lastSearch";
+import { restoreLostFocus } from "@/lib/nearbyFocus";
 import { tagCluster, tagClusters } from "@/lib/search/tagClusters";
 import { JobDirectory, type Job } from "./JobDirectory";
 import { JobDetail, type Team } from "./JobDetail";
@@ -129,13 +130,28 @@ export default function JobSearchClient({ jobs, teams, archived = [], archiveFai
     setPicked(null);
     update({ ...changes, selected: "" });
   }
+  const page = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLElement>(null);
+  const cleared = useRef(false);
+  // For a button that leaves the page with what it clears.
+  function clear(changes: Changes) {
+    cleared.current = true;
+    onChange(changes);
+  }
   function clearFilters() {
     posthog.capture("job_search_filters_cleared");
-    onChange(clearedFilters);
+    clear(clearedFilters);
   }
   function clearQuery() {
-    onChange({ q: "" });
+    clear({ q: "" });
   }
+  // The results are drawn anew for each search, and a moment later when its words change. Saved has none when every match is archived.
+  useEffect(() => {
+    if (!cleared.current || query !== filters.q) return;
+    cleared.current = false;
+    restoreLostFocus([list.current ?? page.current!.querySelector("h1")!], document.activeElement, document.body,
+      place => place.focus({ preventScroll: true }));
+  }, [filters, query]);
   // Only a pick from the visible list adds the phone's sheet entry. A related job picked inside an open
   // sheet, including one opened by a shared link, replaces it, so Close never reopens an older job.
   function onListSelect(id: string) {
@@ -198,10 +214,10 @@ export default function JobSearchClient({ jobs, teams, archived = [], archiveFai
     ? filterByRole(filterDirectory(archiveRows, { ...filters, q: query }), filters.focus).results
     : [];
   const hideEmptyDirectory = tab === "saved" && !folders.length && (savedArchive.length > 0 || archiveFailed);
-  const directory = hideEmptyDirectory ? null : <JobDirectory key={directoryKey}
+  const directory = hideEmptyDirectory ? null : <JobDirectory key={directoryKey} list={list}
     folders={folders} bookmarkedIds={bookmarkedIds} selectedId={displayJob?.id}
     onSelect={onListSelect} onClear={clearFilters} onClearQuery={clearQuery}
-    filtered={filtersActive} query={filters.q} empty={empty} onChange={onChange} />;
+    filtered={filtersActive} query={filters.q} empty={empty} onChange={clear} />;
   const archivedList = savedArchive.length > 0 && <div className="grid grid-cols-1 gap-3 px-3 py-3 sm:grid-cols-2">
     {savedArchive.map(job => <ArchivedSavedCard key={job.id} job={job} />)}
   </div>;
@@ -227,7 +243,7 @@ export default function JobSearchClient({ jobs, teams, archived = [], archiveFai
   </>;
 
   return (
-    <div className="flex h-[calc(100svh-3.5rem)] flex-col lg:h-svh">
+    <div ref={page} className="flex h-[calc(100svh-3.5rem)] flex-col lg:h-svh">
       <SearchHeader filters={filters} counts={counts} options={options} availableTags={availableTags}
         onClear={clearFilters} onChange={onChange}
         resultCount={results.length + savedArchive.length} companyCount={companyCount} tab={tab} />
@@ -235,7 +251,7 @@ export default function JobSearchClient({ jobs, teams, archived = [], archiveFai
         <div className="flex items-center justify-between gap-4 border-b border-border px-4 py-2 text-sm">
           <span>Job shortlist</span>
           <button type="button" className="rounded-md px-2 py-1 text-muted-foreground underline underline-offset-2 transition-colors hover:text-foreground"
-            onClick={() => onChange({ shortlist: "" })}>Show all jobs</button>
+            onClick={() => clear({ shortlist: "" })}>Show all jobs</button>
         </div>
       )}
       {tab === "saved" && archiveFailed && <div className="border-b border-border px-4 py-2"><ArchiveReadRetry /></div>}
