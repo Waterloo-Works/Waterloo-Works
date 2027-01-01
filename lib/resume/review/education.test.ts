@@ -18,6 +18,8 @@ test("a dated award or activity is neither an education date nor a school or deg
       "- 2025 | University Medal, Engineering",
       "- 2025 | Master's thesis prize",
       "- 2025 | Master's thesis prize, Physics",
+      "- 2025 | Mentor | Master's thesis prize",
+      "- 2025 | Host | University Medal",
       "- 2025 | Alumni award, Computing",
       "- 2025 | Grade 12 tutor",
       "- 2025, College radio host",
@@ -55,6 +57,24 @@ Bachelor of Science`]);
   assert.equal(result.fields.degree, "Bachelor of Science");
   assert.deepEqual(result.evidence.degree, [5]);
   assert.deepEqual(result.evidence.graduationYear, [1]);
+});
+
+test("an activity cannot hide a degree or graduation label in a separate column", () => {
+  const read = (columns: string) => parse([`Education\nNorthlake University | 2020\n– 2024 | ${columns}`]);
+  const range = { startDate: "2020", endDate: "2024", evidence: [1, 2] };
+  for (const columns of ["Mentor | Bachelor of Science", "Host | Master's thesis prize | Bachelor of Science"]) {
+    const result = read(columns);
+    assert.deepEqual(result.education, range, columns);
+    assert.deepEqual(result.fields, { school: "Northlake University", degree: "Bachelor of Science", graduationYear: 2024 });
+    assert.deepEqual(result.evidence.degree, [2]);
+    assert.deepEqual(result.evidence.graduationYear, [1, 2]);
+  }
+  for (const label of ["Expected graduation: May 2025", "May 2025 (expected)", "Graduation date:\nMay 2025"]) {
+    const result = read(`Winner | ${label}`);
+    assert.deepEqual(result.education, range, label);
+    assert.equal(result.fields.graduationYear, 2025);
+    assert.deepEqual(result.evidence.graduationYear, label.includes("\n") ? [2, 3] : [2]);
+  }
 });
 
 test("a nearby honour or activity name does not erase a wrapped enrollment", () => {
