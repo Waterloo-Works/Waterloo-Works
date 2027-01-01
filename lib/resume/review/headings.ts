@@ -106,7 +106,7 @@ function setLike(rows: Row[], id: number, heading: number) {
   if (rows.some((near, i) => near.look === row.look && inList(near, i))) return "text";
 }
 
-// A heading and a skill can read alike, such as "Languages" or "SPRING BOOT". How the file sets the row
+// A heading and a skill can read alike, such as "Languages" or "PUBLIC SPEAKING". How the file sets the row
 // settles which. Where that tells nothing, the rows around it do: a heading has a list above it and
 // introduces something other than more of that list.
 function endsSkills(
