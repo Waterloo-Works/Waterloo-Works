@@ -188,6 +188,9 @@ test("a highlight that names a role cannot replace the next Co-op header", () =>
       ["•", "Coordinated the rollout with the", "lead designer at Bay Studio"],
       ["-", "Coordinated the rollout with", "Lead Designer at Bay Studio"],
       ["▪", "Worked with a", "lead designer"],
+      ["▪", "Worked with", "a lead designer"],
+      ["●", "Worked with", "an analyst"],
+      ["*", "Worked with", "the designer"],
     ]) {
       const review = read(first, `${mark} ${start}`, end, next);
       assert.deepEqual(jobs(review), [current, ["Co-op", ...developer.slice(1)]]);

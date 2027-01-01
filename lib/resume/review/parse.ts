@@ -149,9 +149,11 @@ function jobsAt(
       if (!qualified || id === line.id) return true;
       // A separate title can complete a named employer, but another title and employer cannot replace it.
       if (names.length && parts.length > 1 && !parts.includes(names[0])) return false;
-      // A bullet ending in an article can wrap onto a role, even one written like a job title.
+      if (/^[▪●]/.test(parts[0])) return false;
       const prior = id > last + 1 ? entries.get(id - 1)?.text : undefined;
-      return !/^[▪●]/.test(parts[0]) && !/^[-•*▪●].*\b(?:an?|the)$/i.test(prior ?? "");
+      if (!prior || !/^[-•*▪●]/.test(prior)) return true;
+      // A bullet mentioning a role can wrap on either side of the article in “a lead designer”.
+      return !/\b(?:an?|the)$/i.test(prior) && !(/^(?:an?|the)\s/.test(parts[0]) && role.test(parts[0]));
     });
     if (qualified && !candidates.some((c) => c.parts.some((part) => role.test(part)))) {
       candidates.unshift({ id: line.id, parts: jobParts(line, true) });
