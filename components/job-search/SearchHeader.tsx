@@ -7,6 +7,7 @@ import {
   DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { CampusGoose } from "@/components/CampusGoose";
+import { counted } from "@/lib/counted";
 import { type Changes, type filtersFrom, type optionCounts, type locationOptions } from "@/lib/search/directory";
 import { roles, type Role } from "@/lib/search/rolePresets";
 
@@ -82,21 +83,24 @@ type Props = {
   filters: ReturnType<typeof filtersFrom>;
   counts: Record<Role, number>;
   availableTags: readonly { value: string; label: string }[];
+  // What a screen reader calls the list, when a clear brought it.
+  listed: string | false;
   onClear: () => void;
   onChange: (next: Changes) => void;
 };
 
-export function SearchHeader({ options, resultCount, companyCount, tab, filters, counts, availableTags, onClear, onChange }: Props) {
+export function SearchHeader({ options, resultCount, companyCount, tab, filters, counts, availableTags, listed, onClear, onChange }: Props) {
   const { q, type, focus, loc, tags } = filters;
   // Clear drops filters only; the search field's own clear button and Escape remove the text.
   const active = type.size || focus.size || loc.size || tags.size;
   return (
     <div className="shrink-0 border-b px-3 pb-3 pt-2 sm:px-5 md:px-6 md:pt-3">
       <header className="mb-2 flex items-center gap-2 sm:mb-3 sm:gap-3">
-        <h1 tabIndex={-1} className="font-header text-3xl tracking-tight-04 md:text-h3">{tab === "saved" ? "Saved jobs" : "Jobs"}</h1>
+        <h1 tabIndex={-1} aria-describedby={listed ? "job-totals" : undefined} className="font-header text-3xl tracking-tight-04 outline-offset-4 md:text-h3">{tab === "saved" ? "Saved jobs" : "Jobs"}</h1>
         <div className="flex items-center text-xs text-muted-foreground sm:text-sm">
-          <span role="status" aria-atomic="true" className="tabular-nums">
-            {resultCount} {resultCount === 1 ? "role" : "roles"} · {companyCount} {companyCount === 1 ? "company" : "companies"}
+          <span id="job-totals" role="status" aria-atomic="true" className="tabular-nums">
+            {listed && <span className="sr-only">{listed}, </span>}
+            {counted(resultCount, "role", "roles")} · {counted(companyCount, "company", "companies")}
           </span>
         </div>
         {tab === "saved" && <button className="text-sm underline" onClick={() => onChange({ tab: "" })}>All jobs</button>}

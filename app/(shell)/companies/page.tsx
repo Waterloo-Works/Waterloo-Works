@@ -1,6 +1,7 @@
 import { collectionCard, listingMetadata } from "@/lib/listingBrand";
 import FaviconImage from "@/components/FaviconImage";
 import { companyKey } from "@/lib/company";
+import { counted } from "@/lib/counted";
 import { getFaviconUrl } from "@/lib/favicon";
 import Link from "next/link";
 import { prisma } from "@/utils/prisma";
@@ -35,7 +36,7 @@ export default async function CompaniesIndexPage() {
             <p className="text-muted-foreground leading-normal">{company.summary}</p>
             {company.count > 0 && (
               <span className="mt-auto pt-2 text-sm font-medium">
-                {company.count} {company.count === 1 ? "opening" : "openings"}
+                {counted(company.count, "opening", "openings")}
               </span>
             )}
           </Link>
