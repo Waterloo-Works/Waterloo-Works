@@ -6,7 +6,7 @@ import { usableApplicationLink } from "@/lib/postings/applicationLink";
 import FaviconImage from "../FaviconImage";
 import Link from "next/link";
 import { ArrowUpRight, BriefcaseBusiness, MapPin, Clock3, ArrowRight } from "lucide-react";
-import Markdown from "react-markdown";
+import { JobDescription } from "../JobDescription";
 import posthog from "posthog-js";
 import { useEffect, useRef } from "react";
 import BookmarkButton from "../BookmarkButton";
@@ -76,9 +76,7 @@ export function JobDetail({ job, team, related, initialSaved, onSelect, focusTok
       <h3 className="font-header text-2xl tracking-tight-02">About {job.company}</h3>
       <p className="mt-2 leading-relaxed text-muted-foreground">{team.summary}</p>
     </section>}
-    {job.notes && <section className="prose prose-base mt-6 max-w-none dark:prose-invert prose-headings:[font-family:'205_Tf_Exposure_0',Georgia,serif] prose-headings:text-2xl prose-headings:font-normal prose-headings:tracking-tight-02 prose-li:marker:text-foreground prose-headings:text-foreground prose-p:leading-relaxed prose-p:text-foreground">
-      <Markdown components={{ a: ({ href, children }) => <a href={href ? referred(href) : undefined} rel="noopener noreferrer">{children}</a> }}>{job.notes}</Markdown>
-    </section>}
+    <JobDescription markdown={job.notes} />
     <JobAttachmentLinks files={job.attachments} />
     {job.voiceNoteUrl && <div className="mt-7">
       <VoiceNotePlayer url={job.voiceNoteUrl} authorName={job.company} context="employer_intro" jobId={job.id}/>
