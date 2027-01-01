@@ -120,9 +120,9 @@ test("a marked action stays a description after a number or date, but a real tit
         ["24/7 Support Engineer", "Kite Works"],
         ["24/7 Assisted Living for Seniors Coordinator", "Kite Works"],
       ]) {
-        const reads = (line: string) => {
-          const jobs = [analystRead, `${title}, ${employer}, 2022 – Present`];
-          assert.deepEqual(readAll(["Experience", ...first, `${mark} ${line}`]), { jobs, role: title }, line);
+        const reads = (line: string, position = title) => {
+          const jobs = [analystRead, `${position}, ${employer}, 2022 – Present`];
+          assert.deepEqual(readAll(["Experience", ...first, `${mark} ${line}`]), { jobs, role: position }, line);
         };
         const columns = [" · ", " | "].flatMap((s) => [`${title}${s}${employer}`, `${employer}${s}${title}`]);
         for (const names of [...columns, `${title} @ ${employer}`, `${title} at ${employer}`, `${title} AT ${employer}`]) {
@@ -134,6 +134,7 @@ test("a marked action stays a description after a number or date, but a real tit
           reads(`2022 – Present | ${line}`);
         }
         reads(`${title} · ${employer}, 2022 – Present`);
+        reads(`2022 – Present – ${title} · ${employer}`, `– ${title}`);
       }
     }
   }
