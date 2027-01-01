@@ -48,7 +48,8 @@ before(async () => {
     { ...role("ops", "Mecka AI", "Operations", "Waterloo"), status: "PENDING",
       cashMin: "45", cashMax: "60", cashCurrency: "CAD", cashPeriod: "HOUR" },
     { ...role("firmware", "Northfield Robotics", "Firmware Intern", "Waterloo"), status: "PENDING", postedBy: "reviewer",
-      notes: "## About the role\nBuild low-power sensors.\nUse <your favourite language>.\n- Write firmware\n- Check the ![diagram](/wiring.png)" },
+      notes: "## About the role\nBuild low-power sensors.\nUse <your favourite language>.\n- Write firmware\n- Check the ![diagram](/wiring.png)" +
+        "\n## Requirements\n- Maintain @types/node\n- Support @scope/tools packages" },
     { ...role("finance", "Mecka AI", "Finance Lead", "Remote"), status: "REJECTED" },
   ] });
 });
@@ -78,6 +79,7 @@ for (const [page, heading] of [["admin", "h4"], ["my-jobs", "h3"]]) {
     assert.match(html, new RegExp(`<${heading}[^>]*>About the role</${heading}>`));
     assert.match(html, /<p>Build low-power sensors\.<\/p>\s*<p>Use &lt;your favourite language&gt;\.<\/p>/);
     assert.match(html, /<ul>\s*<li>Write firmware<\/li>\s*<li>Check the diagram<\/li>\s*<\/ul>/);
+    assert.match(html, /<ul>\s*<li>Maintain @types\/node<\/li>\s*<li>Support @scope\/tools packages<\/li>\s*<\/ul>/);
     assert.doesNotMatch(html, /wiring\.png|## About the role|- Write firmware/);
   });
 }

@@ -5,7 +5,7 @@ import FaviconImage from "@/components/FaviconImage";
 import { visibleAttachments } from "@/lib/postings/attachments";
 import { JobAttachmentLinks } from "@/components/JobAttachmentLinks";
 import { JobDescription } from "@/components/JobDescription";
-import { savedDescription } from "@/lib/postings/parse";
+import { submissionDescription } from "@/lib/postings/parse";
 import { formatEmploymentType } from "@/lib/formatEmploymentType";
 import { payText } from "@/lib/postings/pay";
 import { posterListing } from "@/lib/jobs/archive";
@@ -69,7 +69,7 @@ export default async function MyJobsPage() {
               </span>
             )}
           </div>
-          <JobDescription markdown={savedDescription(job.notes ?? "")} heading="h3" />
+          <JobDescription markdown={submissionDescription(job.notes)} heading="h3" />
           <JobAttachmentLinks files={visibleAttachments(job.attachments, process.env.SUPABASE_SECRET_KEY)} />
           <footer className="ds-divider mt-5 flex items-center justify-between gap-3 pt-3 text-sm">
             <span className="text-muted-foreground">Submitted {torontoDate.format(job.createdAt)}</span>
