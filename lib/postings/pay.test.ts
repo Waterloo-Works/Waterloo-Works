@@ -14,7 +14,7 @@ const job = {
 };
 const cash = { min: "110000", max: "145000", currency: "CAD", period: "YEAR" };
 const saved = { id: "product-designer", revision: "2026-10-14T17:00:00.000Z", attachments: [] };
-const previous = { updatedAt: new Date(saved.revision), attachments: [] };
+const previous = { updatedAt: new Date(saved.revision), notes: job.notes, attachments: [] };
 const columns = (fields: object, names: string[]) =>
   Object.fromEntries(names.map(name => [name, (fields as Record<string, unknown>)[name]]));
 

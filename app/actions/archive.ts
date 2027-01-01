@@ -1,5 +1,6 @@
 "use server";
 
+import { unconfirmed } from "@/lib/jobs/unconfirmed";
 import { prisma } from "@/utils/prisma";
 import { createClient } from "@/utils/supabase/server";
 import { archiveUpdate, decideArchive } from "@/lib/jobs/archive";
@@ -34,7 +35,7 @@ export async function archiveJob(jobId: string, revision: string, evidence: unkn
     if (error && typeof error === "object" && "code" in error && error.code === "P2025") {
       return { success: false, error: "This listing changed. Reload it." };
     }
-    return { success: false, error: "Could not archive this job." };
+    return { success: false, error: unconfirmed.archiveNote };
   }
   revalidateArchived(jobId);
   return { success: true };

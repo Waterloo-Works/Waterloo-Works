@@ -3,6 +3,7 @@
 import { useEffect, useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { archiveJob } from "@/app/actions/archive";
+import { unconfirmed } from "@/lib/jobs/unconfirmed";
 import { actionError, outOfDateText } from "@/lib/actionError";
 
 export function ArchiveListing({ jobId, revision, position }: { jobId: string; revision: string; position: string }) {
@@ -38,13 +39,13 @@ export function ArchiveListing({ jobId, revision, position }: { jobId: string; r
         try {
           const result = await archiveJob(jobId, revision, evidence, checked ? position : "");
           if (!result.success) {
-            setError(result.error ?? "Could not archive this job.");
+            setError(result.error ?? unconfirmed.archiveNote);
             return;
           }
           router.push("/admin/archived");
           router.refresh();
         } catch (err) {
-          setError(actionError(err, "Could not archive this job.", outOfDateText));
+          setError(actionError(err, unconfirmed.archiveNote, outOfDateText));
         } finally {
           setPending(false);
         }

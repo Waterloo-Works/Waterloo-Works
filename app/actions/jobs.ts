@@ -11,6 +11,7 @@ import { provisionOAuthUser } from "@/lib/auth/provision-user";
 import { readJobSubmission, staleJob } from "@/lib/postings/jobSubmission";
 import { publicPay } from "@/lib/postings/pay";
 import { cleanUpAttachments, uploadAttachments } from "@/lib/postings/jobStorage";
+import { unconfirmed } from "@/lib/jobs/unconfirmed";
 import { filesOffered, visibleAttachments } from "@/lib/postings/attachments";
 
 export async function getJobs() {
@@ -32,7 +33,8 @@ export async function updateJob(jobId: string, form: FormData) {
   return saveJob(form, jobId);
 }
 
-async function saveJob(form: FormData, jobId?: string) {
+// Written out because TypeScript infers a type without `error` when it reads jobSubmission.ts first, as a full check does.
+async function saveJob(form: FormData, jobId?: string): Promise<{ status: number; error?: string; success?: boolean }> {
   const supabase = await createClient();
   const { data: { user }, error } = await supabase.auth.getUser();
   if (error || !user || user.is_anonymous) return { status: 401, error: "Sign in to save a job." };
@@ -40,7 +42,7 @@ async function saveJob(form: FormData, jobId?: string) {
 
   const previous = jobId ? await prisma.job.findUnique({
     where: { id: jobId, postedBy: user.id },
-    select: { id: true, updatedAt: true, status: true, attachments: true },
+    select: { id: true, updatedAt: true, status: true, notes: true, attachments: true },
   }) : null;
   if (jobId && !previous) return { status: 404, error: "Job not found." };
   const submission = await readJobSubmission(form, previous, filesOffered(process.env.SUPABASE_SECRET_KEY));
@@ -82,7 +84,7 @@ async function saveJob(form: FormData, jobId?: string) {
   } catch (error) {
     await cleanUpAttachments(uploaded.map(file => file.id));
     if (error && typeof error === "object" && "code" in error && error.code === "P2025") return staleJob;
-    return { status: 500, error: "Could not confirm the save. Check My Jobs before retrying." };
+    return { status: 500, error: unconfirmed.save };
   }
 
   await cleanUpAttachments(remove);
@@ -149,7 +151,7 @@ export async function approveJob(jobId: string, revision: string) {
 			return { success: false, error: "This listing changed. Reload it." };
 		}
 		console.error("Error approving job:", error);
-		return { success: false, error: "Failed to approve job" };
+		return { success: false, error: unconfirmed.approval };
 	}
 }
 
@@ -199,7 +201,7 @@ export async function rejectJob(jobId: string, reason: string, revision: string)
 			return { success: false, error: "This listing changed. Reload it." };
 		}
 		console.error("Error rejecting job:", error);
-		return { success: false, error: "Failed to reject job" };
+		return { success: false, error: unconfirmed.rejection };
 	}
 }
 

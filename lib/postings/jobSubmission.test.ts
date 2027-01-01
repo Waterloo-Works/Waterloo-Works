@@ -20,7 +20,7 @@ const saved = {
     { id: "b81e7059-2208-4c54-afe4-976d918440c0", name: "Office map.png" },
   ],
 };
-const previous = { updatedAt: new Date(saved.revision), attachments: saved.attachments };
+const previous = { updatedAt: new Date(saved.revision), notes: fields.notes, attachments: saved.attachments };
 
 async function multipart(body: FormData) {
   return new Request("http://localhost/api/jobs/submit", { method: "POST", body }).formData();

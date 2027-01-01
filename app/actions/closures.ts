@@ -1,5 +1,6 @@
 "use server";
 
+import { unconfirmed } from "@/lib/jobs/unconfirmed";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/utils/prisma";
 import { createClient } from "@/utils/supabase/server";
@@ -27,7 +28,7 @@ export async function archiveClosedJob(jobId: string, revision: string, sourceUr
     if (result.success) revalidateArchived(jobId);
     return result;
   } catch {
-    return { success: false, error: "Could not archive this job. Try again." };
+    return { success: false, error: unconfirmed.archive };
   }
 }
 

@@ -72,7 +72,7 @@ test("replacing or clearing the example is accepted, and an edit is not treated 
   const saved = { id: "product-designer", revision: "2026-10-14T17:00:00.000Z", attachments: [] };
   const body = jobSubmission({ ...examplePosting, cash: "keep", equity: null }, [], saved);
   const form = await new Request("http://localhost/api/jobs/submit", { method: "POST", body }).formData();
-  const edit = await readJobSubmission(form, { updatedAt: new Date(saved.revision), attachments: [] }, true);
+  const edit = await readJobSubmission(form, { updatedAt: new Date(saved.revision), notes: examplePosting.notes, attachments: [] }, true);
   assert.equal("fields" in edit && edit.fields.company, examplePosting.company);
 });
 

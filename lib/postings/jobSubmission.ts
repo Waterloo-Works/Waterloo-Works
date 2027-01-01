@@ -19,12 +19,17 @@ const jobFields = z.object({
   salaryMax: text.optional(),
   cash: z.union([z.literal("keep"), cashSchema.nullable()]),
   equity: equitySchema.nullable(),
-  // A blank saves as "", not null: it says the poster left it empty, where null says no one could write one.
   notes: z.string().max(100_000),
 }).strict();
 
-type Previous = { updatedAt: Date; attachments: JobAttachment[] };
-export const staleJob = { status: 409, error: "This job changed. Reload before saving." };
+type Previous = { updatedAt: Date; notes: string | null; attachments: JobAttachment[] };
+export const staleJob = { status: 409, error: "This job changed. Copy your text, then reload." };
+
+// Null means the board still supplies the text. A blank edit must not turn that into a deliberate clear.
+function savedDescription(notes: string, previous: Previous | null) {
+  if (previous?.notes === null && !notes.trim()) return null;
+  return notes;
+}
 
 // While files are not offered, a save ignores file and removal fields, so the job still saves without storage.
 export async function readJobSubmission(form: FormData, previous: Previous | null, offered: boolean) {
@@ -53,7 +58,7 @@ export async function readJobSubmission(form: FormData, previous: Previous | nul
   }
   const issue = await checkAttachments(files, saved.length - remove.length);
   if (issue) return { status: 400, error: issue };
-  const { salaryMin: _typedMin, salaryMax: _typedMax, cash, equity, ...details } = fields.data;
+  const { salaryMin: _typedMin, salaryMax: _typedMax, cash, equity, notes, ...details } = fields.data;
   const pay = { ...equityColumns(equity), ...(cash === "keep" ? {} : cashColumns(cash)) };
-  return { fields: { ...details, ...pay }, files, remove };
+  return { fields: { ...details, notes: savedDescription(notes, previous), ...pay }, files, remove };
 }
