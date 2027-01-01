@@ -1,5 +1,6 @@
 import { defaultTreeAdapter, html, Parser, parseFragment, type DefaultTreeAdapterTypes as Tree } from "parse5";
-import { isCredentialLabel, normalizePosting, withoutCredentials, withoutPhones } from "./postingText.ts";
+import { hideCredentials, isCredentialLabel, normalizePosting, withoutCredentials, withoutPhones } from "./postingText.ts";
+import { hidePhones } from "./publicPhones.ts";
 
 const excluded = new Set([
   "script", "style", "title", "meta", "link", "svg", "math", "template", "noscript",
@@ -42,17 +43,18 @@ function fieldText(value: string) {
 }
 
 export const cleanText = (value: string) => escapedText(fieldText(value));
+export const cleanTitle = (value: string) => escapedText(fieldText(value), true);
 
 // &#58; is still the label separator. Decoding every entity would turn markup back into tags.
 const decodeColon = (value: string) => value.replace(/&colon;|&#(?:58|x0*3a);/gi, ":");
 
-function escapedText(value: string) {
+function escapedText(value: string, title = false) {
   const line = decodeColon(normalizePosting(value).replace(/[\s\p{Cc}]+/gu, " ")).trim();
   if (!line || unsafe.test(line)) return "";
-  const visible = withoutCredentials(labelsOnly(line))
+  const visible = (title ? withoutCredentials : hideCredentials)(labelsOnly(line))
     .replace(/(?:https?:\/\/|mailto:|tel:|www\.)\S+/gi, "")
     .replace(/<?[^\s<>]{1,120}\s*(?:@|[[({] ?at ?[\])}])\s*[^\s<>]+(?: ?(?:[[({] ?dot ?[\])}] ?|dot )[^\s<>]+)*>?/gi, "");
-  const s = withoutPhones(visible).replace(/\s+/g, " ").trim();
+  const s = (title ? withoutPhones : hidePhones)(visible).replace(/\s+/g, " ").trim();
   if (!s || /@|%40|javascript:|data:text/i.test(s)) return "";
   return s.replace(/([\\\x60*[\]~|<>])/g, "\\$1")
     .replace(blockMarker, "$1\\$2");
