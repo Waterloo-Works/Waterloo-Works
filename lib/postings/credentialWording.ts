@@ -1,6 +1,7 @@
 // Titles and companies share the shape and ending checks below, not the vocabulary test. A password
 // can be any word, so the line stays only when nothing around the name introduces a value and every word before and after
 // it is on one short list of words job posts use. Hiding a sentence costs less than showing a password. Besides that list:
+// - A plural like "API keys" needs a mark in its own sentence to trigger the word list.
 // - A number that counts a listed thing may stay, as in "every 90 days".
 // - "Work authorization" is a requirement, and "authorization" inside a sentence a feature of the product. Their lines
 //   are not held to the list, but a word such as "Welcome2024" still hides the second kind.
@@ -39,6 +40,7 @@ export const eligibleBefore = /\b(?:work|employment|legal|government) $/i;
 const eligibleNext = /^ to (?:work|live|be employed)\b/i;
 // How much text around a name is read for that name alone.
 const near = 200;
+const sentenceEnd = /[.!?](?= |$)/;
 
 const isPermit = (before: string, after: string) =>
   eligibleBefore.test(before) || eligibleNext.test(after) || /^ *[:=]/.test(after);
@@ -46,7 +48,7 @@ const isPermit = (before: string, after: string) =>
 // Authorization is mostly a feature of the product. It names a credential when it reads as a label or introduces something.
 const authorizationNext = /^ (?:(?:and|or) )?(?:is|are|was|were|will|must|should|has|to|as|of|set|codes?|keys?|tokens?|pin|number|string|header|id)\b/i;
 function namesAuthorization(name: string, before: string, after: string) {
-  const [sentence] = after.split(/[.!?](?= |$)/, 1), [, next = ""] = /^ +([\p{L}\p{N}'’-]+)/u.exec(sentence) ?? [];
+  const [sentence] = after.split(sentenceEnd, 1), [, next = ""] = /^ +([\p{L}\p{N}'’-]+)/u.exec(sentence) ?? [];
   return /^A/.test(name) || /(?:^|[.!?] *)$/.test(before) || givenBefore.test(before) || introduces.test(sentence.replace(/\((?=\p{Lu})/gu, "")) ||
     (next !== "" && !isKnown(next.toLowerCase())) || authorizationNext.test(sentence);
 }
@@ -73,9 +75,10 @@ export function couldHoldCredential(line: string, names: RegExp) {
     if (authorization ? isPermit(before, after) : /^[\p{L}\p{N}'’-]/u.test(after)) continue;
     if (!checked && looksGenerated(text)) return true;
     checked = true;
-    // A plural often names a product feature. Only use the vocabulary check when a mark introduces a value.
-    const plural = found[0].toLowerCase() === found[1].toLowerCase() + "s";
-    if (plural && !introduces.test(after) && !handsBack.test(before) && !/\b(?:is|are) (?:the )?$/i.test(before)) continue;
+    if (found[0].toLowerCase() === found[1].toLowerCase() + "s") {
+      const lead = before.split(sentenceEnd).at(-1) ?? "", [rest] = after.split(sentenceEnd, 1);
+      if (!introduces.test(rest) && !handsBack.test(lead) && !/\b(?:is|are) (?:the )?$/i.test(lead)) continue;
+    }
     if (authorization && !namesAuthorization(found[0], before, after)) continue;
     if (givenBefore.test(before)) return true;
     // Every later name is in this rest too, so it is read once.

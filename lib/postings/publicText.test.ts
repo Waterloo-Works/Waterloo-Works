@@ -84,7 +84,11 @@ test("marked values can follow longer, numbered or plural labels on the same or 
       }
     }
   }
-  for (const prose of ["Build webhooks, API keys and usage dashboards.", "Help customers rotate access tokens safely."]) {
+  for (const prose of [
+    "Build webhooks, API keys and usage dashboards.", "Help customers rotate access tokens safely.",
+    "Help customers rotate API keys safely. Our team is based in Toronto.",
+    "You will join our platform team (Toronto). Help customers rotate API keys safely.",
+  ]) {
     for (const line of [prose, `<p>${prose}</p>`]) {
       assert.equal(savedDescription(line), prose);
       assert.equal(readJobText(line).description, prose);
