@@ -1,6 +1,7 @@
-// Editing a job, its title included, must not clear a board description, and a lost reply must not
+// Editing a job, its title or company included, must not clear a board description, and a lost reply must not
 // send the poster away from a draft or tell a reviewer that a saved decision failed.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { after, before, test, type TestContext } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -50,8 +51,8 @@ before(async () => {
 });
 after(() => db.close());
 
-const submit = () => db.prisma.job.create({ data: {
-  ...details, postedBy: "poster", createdAt: new Date(role.publishedAt), updatedAt: new Date(role.publishedAt),
+const submit = (job: object = {}) => db.prisma.job.create({ data: {
+  ...details, ...job, postedBy: "poster", createdAt: new Date(role.publishedAt), updatedAt: new Date(role.publishedAt),
 } });
 const stored = (id: string) => db.prisma.job.findUniqueOrThrow({ where: { id } });
 type Version = { id: string; updatedAt: Date };
@@ -177,6 +178,46 @@ test("a new title is refused when a copy of the board text would lose words, and
   const { id } = await submit();
   assert.equal((await edit(await stored(id), "", { position: title })).status, 200);
   assert.deepEqual(await studentReads(id), [title, "- Design\n- Sensors"]);
+});
+
+const intern = {
+  company: "Revyl", companyUrl: "https://www.revyl.com", position: "GTM Intern", location: "San Francisco, CA, US",
+  contactUrl: "https://www.ycombinator.com/companies/revyl/jobs/d5wDFIK-gtm-intern",
+};
+const renamed = { ...intern, company: "Revyl AI" };
+const internPage = readFileSync(new URL("fixtures/yc-intern-page.html", import.meta.url), "utf8");
+const internText = "We're looking for an gtm intern who is technically strong, learns fast, and wants to help grow the business. " +
+  "This isn't a \"shadow someone for 12 weeks\" internship. You'll ship projects, talk to customers and maintain a high level " +
+  "of autonomy in the process.";
+
+test("a new company name keeps a Y Combinator job's description, before or after the first approval", async t => {
+  t.mock.method(globalThis, "fetch", async (url: string) => {
+    assert.equal(url, intern.contactUrl);
+    return new Response(internPage, { headers: { "content-type": "text/html; charset=utf-8" } });
+  });
+  for (const approvedFirst of [true, false]) {
+    const job = await submit(intern);
+    if (approvedFirst) assert.deepEqual(await studentReads(job.id), [intern.position, internText]);
+    assert.equal((await edit(await stored(job.id), "", renamed)).status, 200);
+    assert.deepEqual(await studentReads(job.id), [intern.position, internText]);
+    assert.equal((await stored(job.id)).company, renamed.company);
+  }
+});
+
+test("a new company name is refused while the Y Combinator page cannot be read", async t => {
+  t.mock.method(globalThis, "fetch", async () => new Response(null, { status: 503 }));
+  const job = await submit(intern);
+  assert.equal((await edit(job, "", renamed)).status, 502);
+  assert.deepEqual(await stored(job.id), job);
+});
+
+test("a new company name leaves a board job following its board, and never brings text to another link", async t => {
+  t.mock.method(globalThis, "fetch", async () => { throw Error("Nothing should be read"); });
+  for (const [job, changes] of [[{}, { company: "Ramp Business" }], [intern, { ...renamed, contactUrl: "https://www.revyl.com/careers" }]]) {
+    const { id, updatedAt } = await submit(job);
+    assert.equal((await edit({ id, updatedAt }, "", changes)).status, 200);
+    assert.equal((await stored(id)).notes, null);
+  }
 });
 
 test("a new posting can leave the description blank", async () => {

@@ -57,14 +57,16 @@ export async function readDescriptions(rows: (SourceRow & { notes: string | null
 // Typed text has one bullet level, so a copy may lose a bullet's indent and still hold every line.
 const withoutIndent = (body: string) => body.replace(/^ +(?=- )/gm, "");
 
-// Board text is matched by title, so a new title loses it unless the save keeps a copy. The copy is a description
-// field value, without Markdown escapes. Text such as <button> then reads as markup and would vanish from the page,
-// so a copy that does not read back whole refuses the save.
-export async function descriptionBeforeRename(row: SourceRow, contactUrl: string | null, seed: Snapshot, load = scrape):
+// Source text is matched by title, and on a Y Combinator page by company name too, so a new one loses it unless the
+// save keeps a copy. The copy is a description field value, without Markdown escapes. Text such as <button> then reads
+// as markup and would vanish from the page, so a copy that does not read back whole refuses the save.
+export async function descriptionBeforeRename(row: SourceRow, renamed: Omit<SourceRow, "id">, seed: Snapshot, load = scrape):
   Promise<{ notes: string | null } | { status: number; error: string }> {
   const src = sourceFor(row.contactUrl);
   // Another link is another posting, which the old text may not describe.
-  if (!src || src.url !== sourceFor(contactUrl)?.url) return { notes: null };
+  if (!src || src.url !== sourceFor(renamed.contactUrl)?.url) return { notes: null };
+  // A board is not matched by company name, so its text still shows and can keep following the board.
+  if (src.board && renamed.position === row.position) return { notes: null };
   const { docs, failed } = await load([row]);
   const doc = docs[row.id] ?? (failed.has(row.id) ? lastAnswer(row, entryKey(row, src.url), seed) : null);
   if (doc === undefined) {
@@ -73,7 +75,7 @@ export async function descriptionBeforeRename(row: SourceRow, contactUrl: string
   if (!doc) return { notes: null };
   const notes = unescapeText(doc.body);
   if (withoutIndent(descriptionMarkdown(notes)) !== withoutIndent(doc.body)) {
-    return { status: 422, error: "Could not copy the whole description from the application link. Write one to change the title." };
+    return { status: 422, error: "Could not copy the whole description from the application link. Write one to save this change." };
   }
   return { notes };
 }

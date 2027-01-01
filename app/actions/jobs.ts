@@ -51,8 +51,9 @@ async function saveJob(form: FormData, jobId?: string): Promise<{ status: number
   const submission = await readJobSubmission(form, previous, filesOffered(process.env.SUPABASE_SECRET_KEY));
   if ("error" in submission) return submission;
   const { fields, files, remove } = submission;
-  if (previous && fields.notes === null && fields.position !== previous.position) {
-    const copy = await renamedDescription(previous, fields.contactUrl);
+  if (previous && fields.notes === null &&
+      (fields.position !== previous.position || fields.company !== previous.company)) {
+    const copy = await renamedDescription(previous, fields);
     if ("error" in copy) return copy;
     fields.notes = copy.notes;
   }
