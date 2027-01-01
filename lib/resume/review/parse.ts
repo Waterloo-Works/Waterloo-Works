@@ -104,10 +104,10 @@ const around = [0, -1, 1, -2];
 const above = [0, -1, -2];
 const below = [0, 1, 2];
 
-// The dates a line gives a job. A mark can open them, "• Full-time, 2019 – 2020". A marked sentence that runs on through
-// its dates keeps them, "• Ran the 2019 – 2020 migration".
-function jobDates({ text }: Line) {
-  return /^[-•*].*\p{L}\s\n\s\p{Ll}/u.test(text.replace(span, "\n")) ? null : span.exec(text);
+// A marked sentence that runs on through its dates in small letters, "• Ran the 2019 – 2020 migration". A job's own date
+// line can read the same, "• Full-time 2019 – 2020 on site", so this casts doubt on a date and settles nothing.
+function runsOn({ text }: Line) {
+  return /^[-•*].*\p{L}[\s(,]*\n[\s),]*\p{Ll}/u.test(text.replace(span, "\n"));
 }
 
 type Candidate = { id: number; parts: string[] };
@@ -122,18 +122,19 @@ function titleAndEmployer(candidates: Candidate[]) {
 }
 
 // A marked description with dates can wrap onto a line that names a title and employer, "lead designer at Bay Studio".
-// Without dates of its own, that line is no job when the two meet in small letters, or when the description keeps its
-// dates and the two lines below name a job between them.
-function wrapNamesJob(line: Line, entries: Map<number, Line>) {
+// Without dates of its own, that line is no job when the two meet in small letters and the job before is not written
+// that way too, or when the description runs on through its dates and the two lines below name a job between them.
+function wrapNamesJob(line: Line, entries: Map<number, Line>, before?: { position: string; evidence: number[] }) {
   const [rest, next, last] = [1, 2, 3].map((offset) => entries.get(line.id + offset));
-  if (!rest || jobDates(rest) || !titleAndEmployer(candidatesOf([rest]))) return false;
+  if (!rest || span.test(rest.text) || !titleAndEmployer(candidatesOf([rest]))) return false;
   const words = line.text.replace(span, "").trim();
-  if (/^[-•*]\s*\p{Lu}.*\s\p{Ll}+\n\p{Ll}/u.test(words + "\n" + rest.text)) return true;
+  const smallJobs = before?.evidence.length === 2 && /^\p{Ll}/u.test(before.position);
+  if (!smallJobs && /^[-•*]\s*\p{Lu}.*\s\p{Ll}+\n\p{Ll}/u.test(words + "\n" + rest.text)) return true;
   // Two names on the last line are the next job's.
-  return !jobDates(line) && !!next && !!last && jobParts(last).length < 2 && !!titleAndEmployer(candidatesOf([next, last]));
+  return runsOn(line) && !!next && !!last && jobParts(last).length < 2 && !!titleAndEmployer(candidatesOf([next, last]));
 }
 
-function jobsAt(offsets: number[], entries: Map<number, Line>) {
+function jobsAt(offsets: number[], entries: Map<number, Line>, first: Line, doubtful: boolean) {
   const jobs: {
     company: string;
     position: string;
@@ -142,18 +143,23 @@ function jobsAt(offsets: number[], entries: Map<number, Line>) {
     evidence: number[];
   }[] = [];
   let last = -1;
+  let layout = "";
   for (const line of entries.values()) {
-    const wraps = span.test(line.text) && wrapNamesJob(line, entries);
-    if (wraps) last = line.id + 1;
-    const date = wraps ? null : jobDates(line);
+    const date = span.exec(line.text);
     if (!date) continue;
+    const wraps = line !== first && wrapNamesJob(line, entries, jobs.at(-1));
+    if (wraps) last = line.id + 1;
+    if (wraps || (!doubtful && runsOn(line))) continue;
     // `above` and `below` place a date on a line of its own, marked or not. Beside other words it can belong to a
     // description without a mark, which must not take a job from the lines around it.
     const reach = offsets === around || !jobParts(line).length ? offsets : [0];
     // By place in the file, so a labelled line between two jobs keeps the next title out of this one. What lies
-    // past another date belongs to that date.
+    // past another date belongs to that date, and what lies below a marked line to that line.
     const nearby = reach
-      .filter((offset) => Math.abs(offset) < 2 || !span.test(entries.get(line.id + offset / 2)?.text ?? ""))
+      .filter((offset) => {
+        const between = Math.abs(offset) < 2 ? "" : (entries.get(line.id + offset / 2)?.text ?? "");
+        return !span.test(between) && !(offset > 0 && /^[-•*▪●]/.test(between));
+      })
       .map((offset) => entries.get(line.id + offset))
       .filter((l) => l !== undefined)
       .filter((l) => l.id > last && (l === line || !span.test(l.text)));
@@ -165,6 +171,10 @@ function jobsAt(offsets: number[], entries: Map<number, Line>) {
     const position = title.parts.find((part) => role.test(part));
     const company = employer.parts.find((part) => part !== position);
     if (!company || !position || company.length > 75 || /[@<>:/]|https?\b/i.test(company)) continue;
+    // A doubtful date belongs to a job only where its title and employer sit as they did for the job before.
+    const place = [title.id - line.id, employer.id - line.id].join();
+    if (runsOn(line) && layout && place !== layout) continue;
+    layout = place;
     const evidence = [...new Set([line.id, title.id, employer.id])].sort((a, b) => a - b);
     jobs.push({ company, position, startDate: date[1], endDate: date[2], evidence });
     last = Math.max(...evidence);
@@ -177,16 +187,24 @@ function jobsAt(offsets: number[], entries: Map<number, Line>) {
 // first date shows, since only the heading comes before that job.
 function readJobs(lines: Line[]) {
   const entries = new Map(lines.filter((line) => !describesEntry(line)).map((line) => [line.id, line]));
-  const first = [...entries.values()].find(jobDates);
-  if (!first) return [];
-  const partsAt = (offset: number) => {
-    const line = entries.get(first.id + offset);
-    return line ? jobParts(line).length : 0;
-  };
-  const wholeAbove = partsAt(-1) > 1 || (partsAt(-1) > 0 && partsAt(-2) > 0);
-  const shown = wholeAbove ? above : partsAt(-1) || partsAt(0) ? around : below;
-  const readings = [shown, around, above, below].map((offsets) => jobsAt(offsets, entries));
-  return detailsForJobs(readings.reduce((best, jobs) => (jobs.length > best.length ? jobs : best)), lines);
+  const dated = [...entries.values()].filter((line) => span.test(line.text));
+  function mostJobs(doubtful: boolean) {
+    const first = dated.find((line) => doubtful || !runsOn(line));
+    if (!first) return [];
+    const partsAt = (offset: number) => {
+      const line = entries.get(first.id + offset);
+      return line ? jobParts(line).length : 0;
+    };
+    const wholeAbove = partsAt(-1) > 1 || (partsAt(-1) > 0 && partsAt(-2) > 0);
+    const shown = wholeAbove ? above : partsAt(-1) || partsAt(0) ? around : below;
+    const readings = [shown, around, above, below].map((offsets) => jobsAt(offsets, entries, dated[0], doubtful));
+    return readings.reduce((best, jobs) => (jobs.length > best.length ? jobs : best));
+  }
+  // Doubtful dates count only when they read more jobs, or as many with the first date among them.
+  const [sure, all] = [mostJobs(false), mostJobs(true)];
+  const readsFirst = (jobs: typeof all) => Number(!!jobs[0]?.evidence.includes(dated[0].id));
+  const gain = all.length - sure.length || readsFirst(all) - readsFirst(sure);
+  return detailsForJobs(gain > 0 ? all : sure, lines);
 }
 
 function startsEntry(section: string, text: string, listed = false) {
