@@ -1,8 +1,11 @@
 import type { Line } from "./index.ts";
-import { isTechnology } from "./sections.ts";
+import { isTechnology, namesTechnology } from "./sections.ts";
 
 const category = /^(?:(?:programming )?languages|tools|frameworks|libraries|databases|platforms|technologies|other)$/i;
 const compound = /^(?:Visual Studio(?: Code)?|Power BI|Machine Learning)(?:$|[,;|•·・])/i;
+
+// "REACT NATIVE" and "MACHINE LEARNING" are skills, however much the capitals look like a heading.
+export const namesSkill = (text: string) => compound.test(text) || namesTechnology(text);
 
 export function isCategory(text: string) {
   if (text.length > 50) return false;

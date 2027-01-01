@@ -1,6 +1,6 @@
 import { draftLine } from "../../profile/draftText.ts";
 import type { Line } from "./index.ts";
-import { hasTechnology, isCategory, isShortList } from "./skills.ts";
+import { hasTechnology, isCategory, isShortList, namesSkill } from "./skills.ts";
 
 const sections: Record<string, string> = {
   "work experience": "Experience",
@@ -32,7 +32,8 @@ const withEntries = new Set(["Experience", "Education", "Projects"]);
 const sectionNoun =
   /(?<!\b(?:user|customer) )\b(?:activities|achievements|awards|clubs|experience|extracurriculars|hobbies|honou?rs|interests|involvement|publications|references|community service|volunteering)$/i;
 
-type StartsEntry = (section: string, text: string) => boolean;
+// `listed` says the text is a row of several names, where "MS Excel" is no degree.
+type StartsEntry = (section: string, text: string, listed?: boolean) => boolean;
 
 function labelled(text: string) {
   const [label] = text.split(":", 1);
@@ -73,7 +74,7 @@ function endsSkills(texts: string[], id: number, opener: number, startsEntry: St
   if (languages.test(label)) return !rest && !below.some(hasTechnology);
   if (namesSection(label)) return !hasTechnology(rest);
 
-  if (rest || !below.length || (!above.length && !labelled(texts[opener]).rest)) return false;
+  if (rest || namesSkill(label) || !below.length || (!above.length && !labelled(texts[opener]).rest)) return false;
   const [next] = below;
   const capitals = isCapitals(label) && label.includes(" ") && /\p{Lu}{5}/u.test(label);
   const pair = label.includes(" & ") && !isCapitals(label);
@@ -109,15 +110,33 @@ export function linesOf(pages: string[], startsEntry: StartsEntry) {
   const jobBelow = jobsBelow(texts, startsEntry);
   let section = "Contact";
   let opener = -1;
-  // The section to go back to when a labelled line only interrupts it.
+  // A labelled line can interrupt a section. Only at the row `until` can that section go on.
   let outer = "";
+  let until = -1;
 
-  function returns(text: string) {
-    const { label, named } = labelled(text);
-    const dated = startsEntry("Experience", text);
-    if (outer === "Education") return startsEntry(outer, text);
-    if (outer === "Experience") return dated || (named !== "Skills" && !hasTechnology(text));
-    return !dated && (hasTechnology(text) || (isCategory(label + ":") && !/languages$/i.test(label)));
+  function resumes(text: string) {
+    if (outer !== "Skills") return true;
+    const { label, rest } = labelled(text);
+    if (startsEntry("Experience", text)) return false;
+    return hasTechnology(text) || (isCategory(rest ? label + ":" : text) && !languages.test(label));
+  }
+
+  // Whether a row is more of the "Skills: ..." line above it, inside a job or school.
+  function wraps(id: number) {
+    const text = texts[id] ?? "";
+    const { named, rest } = labelled(text);
+    if (named || !text) return named === "Skills" && !!rest;
+    if (section === "Education" ? /\b(?:19|20)\d{2}\b/.test(text) : startsEntry(section, text)) return false;
+    if (texts[id - 1].endsWith(",")) return true;
+    // Under a job, a row such as "Designer, Fern Labs" can be the next job, so only a technology proves more skills.
+    return section === "Education" ? isShortList(text) && !startsEntry(section, text, true) : hasTechnology(text);
+  }
+
+  // The row after a job's or school's own skills, if another job or the rest of the school follows them.
+  function entryAfter(id: number) {
+    let next = id + 1;
+    while (wraps(next)) next++;
+    if (section === "Experience" ? jobBelow[id] : startsEntry(section, texts[next] ?? "")) return next;
   }
 
   // Under a heading of its own, a labelled line describes the entry above it: "Awards: Dean's list".
@@ -132,20 +151,21 @@ export function linesOf(pages: string[], startsEntry: StartsEntry) {
   }
 
   return rows.map(({ text, page }, id): Line => {
+    if (id < until) return { id, text, page, section };
+    if (id === until && resumes(text)) section = outer;
     const row = labelled(text);
-    if (outer && returns(text)) {
-      section = outer;
-      outer = "";
-    }
     if (row.named && opens(row)) {
-      const entryBelow =
-        section === "Experience" ? jobBelow[id] : section === "Education" && startsEntry(section, texts[id + 1] ?? "");
-      const forOneEntry = row.named === "Skills" && !!row.rest && entryBelow;
-      outer = forOneEntry ? section : "";
-      if (!forOneEntry) opener = id;
+      const next = row.named === "Skills" && row.rest && withEntries.has(section) ? entryAfter(id) : undefined;
+      if (next) {
+        outer = section;
+        until = next;
+      } else opener = id;
       section = row.named;
     } else if (section === "Skills" && (row.named || endsSkills(texts, id, opener, startsEntry))) {
-      outer = row.rest ? section : "";
+      if (row.rest) {
+        outer = section;
+        until = id + 1;
+      }
       section = row.named ?? row.label;
     }
     return { id, text, page, section };

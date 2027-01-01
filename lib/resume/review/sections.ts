@@ -121,6 +121,8 @@ const pattern = new RegExp(
     ")(?![\\p{L}\\p{N}_])",
   "giu",
 );
+export const namesTechnology = (text: string) => text.search(pattern) >= 0;
+
 export function skillMentions(lines: Line[]) {
   const found = new Map<string, Set<number>>();
   for (const line of lines) {

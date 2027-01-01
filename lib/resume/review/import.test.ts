@@ -125,6 +125,12 @@ test("a school or degree drops the comma or brackets that held its date", () => 
     assert.equal(review.fields.degree, name);
     assert.equal(review.fields.graduationYear, 2027);
   }
+  // The same school named twice is one school, so what follows it still counts.
+  for (const date of ["Class of 2027", "Class of 2027,", "(Class of 2027)"]) {
+    const review = parse([`Education\n${date} Northlake University\nNorthlake University\nBachelor of Science`]);
+    assert.equal(review.fields.school, "Northlake University", date);
+    assert.equal(review.fields.degree, "Bachelor of Science", date);
+  }
 });
 
 // A wrap or a comma inside a skill must not create extra preselected chips.
@@ -204,6 +210,10 @@ test("a skill that reads like a heading stays in the list with every skill after
     ["JavaScript", "REACT NATIVE", "Express", "Git"],
     ["Figma", "User Experience", "Prototyping"],
     ["Communication", "Leadership & Teamwork", "Problem Solving"],
+    ["JavaScript", "HTML & CSS", "REACT NATIVE", "Git & GitHub", "User Experience"],
+    ["Python", "POWER BI", "Financial modelling"],
+    ["Statistics", "MACHINE LEARNING", "Forecasting"],
+    ["Jira", "VISUAL STUDIO CODE", "Technical Writing"],
   ];
   for (const rows of lists) {
     const review = parse([`Skills\n${rows.join("\n")}\nHobbies\nChess\nEducation\nNorthlake University`]);
@@ -233,6 +243,10 @@ test("a heading with no known name ends the skills when what follows is not more
 test("a labelled line between skills leaves the skills below it in the list", () => {
   const review = parse(["Skills\nLanguages: Python\nCertifications: First aid\nTools: Git, Jira\nInterests: Chess"]);
   assert.deepEqual(review.fields.skills, ["Python", "Git", "Jira"]);
+  for (const after of ["Side Projects\nFern | React, SQL\nA field guide", "Reading\nTools: Table saw", "Other\nFirst aid"]) {
+    const ended = parse([`Skills: Python, SQL\nInterests: Chess\n${after}`]);
+    assert.deepEqual(ended.fields.skills, ["Python", "SQL"], after);
+  }
 });
 
 // A labelled line used to open a new section, so the next job or the degree was never read.
@@ -253,6 +267,11 @@ test("a labelled line inside a job keeps the jobs around it", () => {
   }
   const listed = parse(["Experience\nDeveloper at Kite Works | 2024 – Present\nSkills: React, SQL,\nKanban"]);
   assert.deepEqual(listed.fields.skills, ["React", "SQL", "Kanban"]);
+  const first = "Experience\nDeveloper at Kite Works | 2024 – Present\nSkills: React, SQL";
+  const wrapped = `${first}\nTechnologies: Go,\nKanban, Scrum,\nTesting & Debugging\nIntern at Walnut Press | 2022 – 2023`;
+  assert.deepEqual(parse([wrapped]).fields.skills, ["React", "SQL", "Go", "Kanban", "Scrum", "Testing & Debugging"]);
+  assert.deepEqual(jobs(wrapped), ["Developer, Kite Works", "Intern, Walnut Press"]);
+  assert.deepEqual(jobs(`${first}\nDesigner, Fern Labs\n2022 – 2023`), ["Developer, Kite Works", "Designer, Fern Labs"]);
 });
 
 test("a labelled line inside a school keeps the degree and year below it", () => {
@@ -266,6 +285,17 @@ test("a labelled line inside a school keeps the degree and year below it", () =>
   assert.deepEqual(skills.fields.skills, ["Go", "SQL"]);
   assert.equal(skills.fields.degree, "Bachelor of Science");
   assert.equal(skills.fields.graduationYear, 2026);
+  for (const list of ["Payroll, scheduling,\nMS Excel, MS Word", "Payroll, scheduling\nMS Excel, MS Word"]) {
+    for (const [below, degree] of [
+      ["", undefined],
+      ["\nBachelor of Commerce | 2022 – 2026", "Bachelor of Commerce"],
+      ["\nBachelor of Commerce, Accounting\n2022 – 2026", "Bachelor of Commerce, Accounting"],
+    ]) {
+      const review = parse([`Education\nNorthlake University\nSkills: ${list}${below}`]);
+      assert.deepEqual(review.fields.skills, ["Payroll", "scheduling", "MS Excel", "MS Word"], list + below);
+      assert.equal(review.fields.degree, degree, list + below);
+    }
+  }
   const mixed = parse([`Experience
 Developer at Kite Works | 2024 – Present
 Education: Northlake University

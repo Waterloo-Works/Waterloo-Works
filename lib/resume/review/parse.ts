@@ -49,10 +49,12 @@ const hasDegree = (s: string) => degree.test(s.replace(/,\s*(?:MA|MS|BA|BS)\.?$/
 const entryYear = /\b(?:19|20)\d{2}\b/;
 const degreeName = (value: string) => value.replace(/[\s,.;]+$/, "").toLowerCase();
 
+// Removing a date leaves what joined it to the name: "Bachelor of Science," or "() Northlake University".
+const dateJoint = /^(?:\(\s*\)|[\s,;])+|(?<![\s,;])[\s,;]*(?:\(\s*\)?\s*)?$/g;
+
 function educationEntry(line: Line) {
-  // Removing a date leaves what joined it to the name: "Bachelor of Science," or "Bachelor of Science ()".
   const parts = split(line.text.replace(span, "")).map((part) =>
-    part.replace(statedYear, "").replace(graduation, "").replace(/\s*\(\s*\)?\s*$|[\s,;]+$/, ""),
+    part.replace(statedYear, "").replace(graduation, "").replace(dateJoint, ""),
   );
   return {
     ...line,
@@ -115,9 +117,12 @@ function readJobs(lines: Line[]) {
   return detailsForJobs(jobs, lines);
 }
 
-function startsEntry(section: string, text: string) {
-  if (section === "Education") return school.test(text) || hasDegree(text);
-  return section === "Experience" && span.test(text);
+function startsEntry(section: string, text: string, listed = false) {
+  if (section === "Experience") return span.test(text);
+  if (section !== "Education") return false;
+  // Before another word, these are as often skills: "MS Excel" or "College radio".
+  const names = listed ? text.replace(/\b(?:MS|MA|BS|BA|College|School) (?!in\b|of\b)/gi, "") : text;
+  return school.test(names) || hasDegree(names);
 }
 
 export function parse(pages: string[], links: DocumentLink[] = []) {
