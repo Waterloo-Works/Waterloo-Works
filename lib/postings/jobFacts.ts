@@ -1,4 +1,5 @@
 import { normalizePosting, withoutCredentials, withoutPhones } from "./postingText.ts";
+import { hidePhones } from "./publicPhones.ts";
 
 // Suggestions for the posting form. A field is present only when the source states it unambiguously.
 export type Cash = { min?: string; max?: string; currency: "CAD" | "USD"; period: "HOUR" | "YEAR" };
@@ -25,7 +26,7 @@ export class ImportError extends Error {
 const unsafeText = /[<>]|https?:\/\/|www\.|javascript:|data:text|\S@\S+\.\S|\b(?:ignore (?:all |any )?(?:previous|prior|above) instructions)\b/i;
 // Includes addresses spelled to dodge the plain form.
 const email = /[\w.+-]{1,64}(?:@| ?[[({] ?at ?[\])}] ?)[\w-]{1,64}(?:\.[\w-]{1,64}){0,8}?(?:\.| ?[[({] ?dot ?[\])}] ?| dot )[a-z]{2,}(?:\.[a-z]{2,8}){0,3}|[\w.+-]{1,64} at [\w-]{1,64} dot [a-z]{2,}/gi;
-export const withoutContact = (text: string) => withoutPhones(text).replace(email, "");
+export const withoutContact = (text: string, phones = hidePhones) => phones(text).replace(email, "");
 
 // "Open until the position is filled" is the usual way to say a role is open, so a condition before the notice voids it.
 const closedNotice = new RegExp([
@@ -45,7 +46,7 @@ export function plain(value: unknown, max = 200) {
   if (typeof value !== "string" || value.length > max * 4) return;
   const text = normalizePosting(value).replace(/[\s\p{Cc}]+/gu, " ").trim();
   if (text && text.length <= max && !unsafeText.test(text) &&
-      withoutContact(text) === text && withoutCredentials(text) === text) return text;
+      withoutContact(text, withoutPhones) === text && withoutCredentials(text, true) === text) return text;
 }
 
 export const sameWords = (a: string, b: string) => fold(a) === fold(b);
