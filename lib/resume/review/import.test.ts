@@ -673,6 +673,22 @@ test("a wrapped description that names a title and employer leaves the jobs arou
   }
 });
 
+test("a job on one line with its own dates is read below a dated description", () => {
+  const migration = "• Ran the 2018 – 2019 migration";
+  const oneLine = [" at ", ", "].map((joint) => threeJobs.map(([title, employer, date]) => `${title}${joint}${employer} | ${date}`));
+  const [title, employer, date] = threeJobs[2];
+  for (const [first, second, third] of oneLine) {
+    for (const last of [[third], [`${title} | ${date}`, employer], [title, employer, date], [employer, title, date]]) {
+      for (const after of ["• Wrote docs", "Wrote the docs for new staff."]) {
+        const rows = [first, migration, second, ...last, after];
+        assert.deepEqual(jobNames(rows), threeNames, rows.join(" / "));
+      }
+    }
+  }
+  const small = [oneLine[0][0], migration, "intern at walnut press | 2022 – 2023"];
+  assert.deepEqual(jobNames(small), [threeNames[0], "intern, walnut press, 2022"]);
+});
+
 test("a job on one line below a dated description keeps the dates on the line under it", () => {
   const rows = threeJobs.flatMap(([title, employer, date]) => [`${title} at ${employer}`, `Full-time | ${date}`]);
   const migration = "• Ran the 2018 – 2019 migration";

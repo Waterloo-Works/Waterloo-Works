@@ -127,11 +127,11 @@ function titleAndEmployer(candidates: Candidate[]) {
   return title && employer ? { title, employer } : undefined;
 }
 
-// A description can wrap onto a line that names a title and employer of its own, "lead designer at Bay Studio". That is
-// no job when it goes on in small letters, or when the two lines below it name one between them.
+// A description can wrap onto a line that names a title and employer of its own, "lead designer at Bay Studio". Without
+// dates there, that is no job when it goes on in small letters, or when the two lines below it name one between them.
 function wrapNamesJob(line: Line, entries: Map<number, Line>) {
   const [rest, next, last] = [1, 2, 3].map((offset) => entries.get(line.id + offset));
-  if (!rest || !titleAndEmployer(candidatesOf([rest]))) return false;
+  if (!rest || jobDates(rest) || !titleAndEmployer(candidatesOf([rest]))) return false;
   if (/^[-•*]\s*\p{Lu}.*\n\p{Ll}/u.test(line.text + "\n" + rest.text)) return true;
   // Two names on the last line are the next job's.
   return !!next && !!last && jobParts(last).length < 2 && !!titleAndEmployer(candidatesOf([next, last]));
