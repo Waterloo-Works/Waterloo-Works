@@ -28,5 +28,7 @@ test("the file input is the drop area's one tab stop, named by its caption", () 
 });
 
 test("the picker cannot be opened while the profile is saving", () => {
-  assert.match(picker("", true).stops[0], / disabled=""/);
+  const { stops } = picker("", true);
+  assert.equal(stops.length, 1);
+  assert.match(stops[0], / disabled=""/);
 });
