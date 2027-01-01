@@ -38,3 +38,25 @@ test("a message leaves the top of the page once no top bar is there to hold it",
   }
   await act(async () => root.unmount());
 });
+
+// Source: on the Labs job board and Explore a message lay over the save mark just pressed. Boxes are as drawn on those pages.
+test("a message moves to the top only for a control in the corner it would cover", t => {
+  t.after(() => { Reflect.deleteProperty(globalThis, "window"); });
+  const { placeClearOf } = load<typeof import("./messagePlace")>("@/lib/messagePlace");
+  const place = (innerWidth: number, innerHeight: number, right: number, bottom: number) => {
+    Object.assign(globalThis, { window: { innerWidth, innerHeight } });
+    return placeClearOf({ getBoundingClientRect: () => ({ right, bottom }) } as Element);
+  };
+  for (const [width, height, right, bottom, expected, control] of [
+    [1440, 900, 1360, 839, "top-right", "the board's lowest row"],
+    [1440, 900, 1360, 756, undefined, "the board's row above it"],
+    [1440, 900, 1387, 860, "top-right", "Explore's right card"],
+    [1440, 900, 994, 860, undefined, "Explore's middle card"],
+    [1440, 900, 629, 896, undefined, "the Jobs page's lowest row"],
+    [1440, 900, 1331, 235, undefined, "a job page's save mark"],
+    [1024, 768, 984, 756, "top-right", "the board's lowest row"],
+    [1024, 768, 984, 590, undefined, "a board row in the middle"],
+    [1023, 768, 983, 756, undefined, "the board's lowest row on a page with a top bar"],
+    [360, 800, 344, 790, undefined, "the board's lowest row on a phone"],
+  ] as const) assert.equal(place(width, height, right, bottom), expected, `${control}, ${width} px`);
+});

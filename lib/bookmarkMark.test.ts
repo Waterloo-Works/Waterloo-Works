@@ -11,12 +11,13 @@ type Answer = { success: true; bookmarked: boolean } | { success: false; error: 
 const refused: Answer = { success: false, error: "Could not update bookmark" };
 const answers: Array<(answer: Answer | Error) => void> = [];
 const said: string[] = [];
+const places: Array<string | undefined> = [];
 let list: string[] | null = [];
 
 const ask = () => new Promise<Answer>((resolve, reject) => {
   answers.push(answer => answer instanceof Error ? reject(answer) : resolve(answer));
 });
-const say = (words: string) => { said.push(words); };
+const say = (words: string, options?: { position?: string }) => { said.push(words); places.push(options?.position); };
 // Node cannot load the icons. The rest reach the server, another page or the visitor's browser.
 Object.assign(loaded, {
   "@/app/actions/bookmarks": { setBookmark: ask, removeBookmark: ask },
@@ -54,12 +55,13 @@ async function open(t: TestContext, view: ReactElement) {
       const button = buttons()[index] as unknown as Record<string, { onClick: () => void }>;
       button[Object.keys(button).find(key => key.startsWith("__reactProps$"))!].onClick();
     }),
+    moveTo: (box: PageNode["box"]) => { buttons()[0].box = box; },
     answer: (answer: Answer | Error) => settle(() => answers.shift()!(answer)),
   };
 }
 const job = (jobId: string, initial = false) => el(load("@/components/BookmarkButton").default, { key: jobId, jobId, initial });
 
-beforeEach(() => { answers.length = 0; said.length = 0; list = []; });
+beforeEach(() => { answers.length = 0; said.length = 0; places.length = 0; list = []; });
 
 test("a refused or failed press shows the stored state while the saved list cannot be read", async t => {
   for (const answer of [refused, new Error("connection lost")]) {
@@ -115,6 +117,23 @@ test("a stored press keeps its mark before the saved list loads again", async t 
     await page.press();
     await page.answer({ success: true, bookmarked: false });
     assert.deepEqual(page.marks(), ["Save job"]);
+  }
+});
+
+// Source: on the Labs job board and Explore each of these messages lay over the lowest mark when it was the one pressed.
+test("every message about a mark in the messages' corner shows at the top, and any other at its usual place", async t => {
+  const page = await open(t, job("infra"));
+  Object.assign(window, { innerWidth: 1440, innerHeight: 900, location: { pathname: "/labs/board", search: "" } });
+  for (const [bottom, place] of [[839, "top-right"], [341, undefined]] as const) {
+    page.moveTo({ right: 1360, bottom });
+    for (const answer of [{ success: true, bookmarked: true }, { success: true, bookmarked: false }, refused,
+      { success: false, error: "" }, { success: false, error: "Not authenticated" }, new Error("connection lost")] as const) {
+      await page.press();
+      await page.answer(answer);
+    }
+    assert.deepEqual(said.splice(0), ["Saved", "Removed", "Could not update bookmark", "Could not update bookmark", "Sign in to save",
+      "Could not update bookmark"]);
+    assert.deepEqual(places.splice(0), Array(6).fill(place));
   }
 });
 
