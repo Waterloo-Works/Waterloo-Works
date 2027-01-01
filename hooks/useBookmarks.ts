@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
+import { mutationOptions, useMutation, useMutationState, useQuery } from "@tanstack/react-query";
 import { setBookmark } from "@/app/actions/bookmarks";
 
 type Press = { jobId: string; wanted: boolean };
@@ -32,20 +32,23 @@ export function useBookmarkedIds() {
   return useMemo(() => ({ data: data && { ids: waiting.reduce(withPress, data.ids) }, waiting }), [data, waiting]);
 }
 
+// Every button in a list uses these, and the library tells all of them when one button's options change.
+// One unchanging object keeps a redraw of the list silent.
+const pressOptions = mutationOptions({
+  mutationKey: pressKey,
+  mutationFn: async ({ jobId, wanted }: Press) => await setBookmark(jobId, wanted),
+  // A list read before this press is stored must not land after it.
+  onMutate: (_press, { client }) => client.cancelQueries({ queryKey: idsKey }),
+  onSuccess: (res, press, _context, { client }) => {
+    if (res.success) {
+      client.setQueryData<{ ids: string[] }>(idsKey, (list) => list && { ids: withPress(list.ids, press) });
+    }
+  },
+  onSettled: (_res, _error, _press, _context, { client }) => {
+    client.invalidateQueries({ queryKey: idsKey });
+  },
+});
+
 export function useToggleBookmark() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationKey: pressKey,
-    mutationFn: async ({ jobId, wanted }: Press) => await setBookmark(jobId, wanted),
-    // A list read before this press is stored must not land after it.
-    onMutate: () => qc.cancelQueries({ queryKey: idsKey }),
-    onSuccess: (res, press) => {
-      if (res.success) {
-        qc.setQueryData<{ ids: string[] }>(idsKey, (list) => list && { ids: withPress(list.ids, press) });
-      }
-    },
-    onSettled: () => {
-      qc.invalidateQueries({ queryKey: idsKey });
-    },
-  });
+  return useMutation(pressOptions);
 }

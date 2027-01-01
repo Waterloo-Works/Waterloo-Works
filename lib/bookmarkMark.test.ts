@@ -43,9 +43,12 @@ async function open(t: TestContext, view: ReactElement) {
       do await new Promise(done => setTimeout(done, 5)); while (client.isFetching());
     });
   };
-  await settle(() => root.render(el(QueryClientProvider, { client }, view)));
+  const draw = (next: ReactElement) => settle(() => root.render(el(QueryClientProvider, { client }, next)));
+  await draw(view);
   const buttons = () => all(place).filter(node => node.tagName === "button");
   return {
+    draw,
+    presses: client.getMutationCache(),
     marks: () => buttons().map(node => node.attributes["aria-label"]),
     press: (index = 0) => settle(() => {
       const button = buttons()[index] as unknown as Record<string, { onClick: () => void }>;
@@ -113,6 +116,19 @@ test("a stored press keeps its mark before the saved list loads again", async t 
     await page.answer({ success: true, bookmarked: false });
     assert.deepEqual(page.marks(), ["Save job"]);
   }
+});
+
+// Job search and the Board draw a button for every job and redraw on each keystroke. Each button that announced its own
+// redraw told every other one, a million calls for a thousand jobs.
+test("redrawing a list of buttons announces nothing", async t => {
+  const jobs = () => el("div", null, job("infra"), job("mobile"));
+  const page = await open(t, jobs());
+  let announced = 0;
+  page.presses.subscribe(() => { announced++; });
+  await page.draw(jobs());
+  assert.equal(announced, 0);
+  await page.press();
+  assert.ok(announced > 0);
 });
 
 test("removing an archived job while signed out asks to sign in", async t => {
