@@ -41,7 +41,7 @@ export function educationDate(pattern: RegExp, line: Line, next?: Line) {
   return { match, ids };
 }
 
-export const workMode = /^(?:remote|hybrid|on-?site)$/i;
+export const workMode = /^(?:remote|hybrid|on[ -]?site)$/i;
 const cityRegion = /^(?:\p{Lu}[\p{L}.’'-]* ){0,3}\p{Lu}[\p{L}.’'-]*,\s*[A-Z]{2}$/u;
 
 const employment = /^(?:contract|internship|(?:full|part)[ -]?time|permanent|temporary|co-?op)$/i;
@@ -52,9 +52,10 @@ function endsDateRow(date: RegExpExecArray) {
   const tail = date.input.slice(date.index + date[0].length).trim();
   if (!tail) return true;
   const column = /^[|•·・]\s*([^|•·・]+)$/.exec(tail)?.[1];
-  if (column && (workMode.test(column) || cityRegion.test(column))) return true;
+  if (column && cityRegion.test(column)) return true;
   const qualifier = column ?? /^\(([^()]+)\)$/.exec(tail)?.[1] ?? /^,\s*(.+)$/.exec(tail)?.[1];
-  return qualifier ? employment.test(qualifier) || weeklyHours.test(qualifier) : weeklyHours.test(tail);
+  if (qualifier && employment.test(qualifier)) return true;
+  return workMode.test(qualifier ?? tail) || weeklyHours.test(qualifier ?? tail);
 }
 
 // A qualifier left behind on a date-only row could be picked as the employer on a stacked job.

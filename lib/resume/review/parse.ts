@@ -55,7 +55,10 @@ function jobParts(line: Line) {
     unfinishedDate(line.text)
   )
     return [];
-  const parts = split(jobNames(line.text).trim()).filter((s) => !workMode.test(s) && !/,\s*[A-Z]{2}$/.test(s));
+  const names = jobNames(line.text);
+  // A qualifier like Co-op can itself be the only title in the header.
+  const header = !role.test(names) && role.test(line.text) ? line.text.replace(span, "") : names;
+  const parts = split(header.trim()).filter((s) => !workMode.test(s) && !/,\s*[A-Z]{2}$/.test(s));
   if (parts.length === 1 && role.test(parts[0]) && /, /.test(parts[0])) {
     const pair = parts[0].split(/, +/);
     if (pair.length === 2 && role.test(pair[0]) !== role.test(pair[1])) return pair;

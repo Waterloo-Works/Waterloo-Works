@@ -148,3 +148,27 @@ test("weekly hours on consecutive marked ranges do not turn the first date into 
     assert.deepEqual(review.evidence.currentRole, [2, 3, 4]);
   }
 });
+
+test("a final Co-op column can supply a missing title without replacing an explicit one", () => {
+  for (const gap of [" ", "\n"]) {
+    const row = `Kite Works | Sep 2022 –${gap}Present | Co-op`;
+    const review = read(row);
+    assert.deepEqual(jobs(review), [["Co-op", "Kite Works", "Sep 2022", "Present"]]);
+    assert.equal(review.fields.currentRole, "Co-op");
+    assert.deepEqual(jobs(read(`Developer | ${row}`)), [["Developer", "Kite Works", "Sep 2022", "Present"]]);
+  }
+});
+
+test("a work mode without a separator preserves both wrapped and repeated marked dates", () => {
+  for (const mode of ["Remote", "hybrid", "on site", "On-site", "onsite"]) {
+    const next = read(`${header} –`, "Jun 2024", `– Present ${mode}`, "Designer at Fern Labs");
+    assert.deepEqual(jobs(next), [designer]);
+    assert.deepEqual(next.evidence.currentRole, [2, 3, 4]);
+    const marked = read(
+      `${header} –`, `- 2024 – Present ${mode}`, "Designer", "Fern Labs", `- 2022 – 2023 ${mode}`, "Analyst", "Plum Studio",
+    );
+    assert.deepEqual(jobs(marked), [["Designer", "Fern Labs", "2024", "Present"], ["Analyst", "Plum Studio", "2022", "2023"]]);
+    assert.equal(marked.fields.currentRole, "Designer");
+    assert.deepEqual(jobs(read(header, `- 2024 ${mode} award`)), []);
+  }
+});
