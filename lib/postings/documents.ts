@@ -1,4 +1,4 @@
-import { descriptionMarkdown, unescapeText } from "./parse.ts";
+import { descriptionMarkdown, savedDescription, unescapeText } from "./parse.ts";
 import { matches, scrape, sourceFor, type Document, type Snapshot, type SourceRow } from "./sources.ts";
 
 // A null document means the board answered without this posting. Undefined means the board has not answered yet.
@@ -49,7 +49,7 @@ export async function readDescriptions(rows: (SourceRow & { notes: string | null
   }
   return rows.map(row => {
     const doc = docs.get(row.id);
-    const body = doc?.body ?? (row.notes ? descriptionMarkdown(row.notes) : "");
+    const body = doc?.body ?? (row.notes ? savedDescription(row.notes) : "");
     return { body, fetched: doc?.fetched, source: doc?.source };
   });
 }

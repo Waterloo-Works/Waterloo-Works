@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import Markdown from "react-markdown";
 import { readDescriptions } from "./documents.ts";
 import { readJobText } from "./jobText.ts";
-import { descriptionMarkdown, structuredDescription } from "./parse.ts";
+import { cleanText, descriptionMarkdown, savedDescription, structuredDescription } from "./parse.ts";
 import { renderIndex, renderJob } from "./render.ts";
 
 const job = {
@@ -76,6 +76,43 @@ test("credentials and phones are removed in place, not the rest of a listing", (
     "Implement authorization token validation for clients. A password is required.";
   assert.equal(descriptionMarkdown(prose), prose);
   assert.equal(readJobText(prose).description, prose);
+});
+
+test("a password on the following line stays out of a saved description", () => {
+  const out = savedDescription("Build roads.\n\nPassword:\n\nlaneExample481\n\nShip it.");
+  assert.equal(out.includes("laneExample481"), false);
+  assert.match(out, /Build roads\.[\s\S]*Ship it\./);
+  assert.match(savedDescription("Password:\n\nCheck the final route."), /Check the final route\./);
+});
+
+test("a passwd line stays out of a saved description", () => {
+  const out = savedDescription("Build roads.\n\npasswd: shelfExample902\n\nShip it.");
+  assert.equal(out.includes("shelfExample902"), false);
+  assert.match(out, /Build roads\.[\s\S]*Ship it\./);
+});
+
+test("a password label with an encoded colon stays out of a saved description", () => {
+  const out = savedDescription("Build roads.\n\nPassword&#58; harborExample617\n\nShip it.");
+  assert.equal(out.includes("harborExample617"), false);
+  assert.match(out, /Build roads\.[\s\S]*Ship it\./);
+});
+
+test("an obscured address leaves nothing behind in a saved description", () => {
+  for (const address of [
+    "ada(at)example.test", "ada (at) example (dot) test", "ada [at] example [dot] co [dot] test",
+    "ada [at] example dot test", "josé(at)example.test", "<ada(at)example.test>",
+  ]) assert.equal(savedDescription(`Write to ${address} about the role.`), "Write to about the role.", address);
+});
+
+test("job titles and skill sentences keep the words at and dot", () => {
+  for (const title of ["Software Engineer at Cal.com", "Software Engineer at Green Dot Corporation"]) assert.equal(cleanText(title), title);
+  for (const line of ["You are good at Next.js and Vue.js.", "You will look at the dot product of two vectors."]) assert.equal(savedDescription(line), line);
+});
+
+test("a sentence after a bare label keeps the label's list marker and blank line", () => {
+  const html = "<p>Build roads.</p><ul><li>API key:</li><li>Rotate it every month.</li></ul>";
+  assert.equal(savedDescription(html), "Build roads.\n\n- API key:\n- Rotate it every month.");
+  assert.equal(savedDescription("Build roads.\n\nPassword:\n\nCheck the final route."), "Build roads.\n\nPassword:\n\nCheck the final route.");
 });
 
 test("work eligibility, grouped salaries and dotted dates survive publication and paste", t => {

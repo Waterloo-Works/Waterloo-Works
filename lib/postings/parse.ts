@@ -1,5 +1,5 @@
 import { defaultTreeAdapter, html, Parser, parseFragment, type DefaultTreeAdapterTypes as Tree } from "parse5";
-import { normalizePosting, withoutCredentials, withoutPhones } from "./postingText.ts";
+import { isCredentialLabel, normalizePosting, withoutCredentials, withoutPhones } from "./postingText.ts";
 
 const excluded = new Set([
   "script", "style", "title", "meta", "link", "svg", "math", "template", "noscript",
@@ -43,12 +43,15 @@ function fieldText(value: string) {
 
 export const cleanText = (value: string) => escapedText(fieldText(value));
 
+// &#58; is still the label separator. Decoding every entity would turn markup back into tags.
+const decodeColon = (value: string) => value.replace(/&colon;|&#(?:58|x0*3a);/gi, ":");
+
 function escapedText(value: string) {
-  const line = normalizePosting(value).replace(/[\s\p{Cc}]+/gu, " ").trim();
+  const line = decodeColon(normalizePosting(value).replace(/[\s\p{Cc}]+/gu, " ")).trim();
   if (!line || unsafe.test(line)) return "";
   const visible = withoutCredentials(labelsOnly(line))
     .replace(/(?:https?:\/\/|mailto:|tel:|www\.)\S+/gi, "")
-    .replace(/<?[^\s<>]{1,120}\s*(?:@|\[at\])\s*[^\s<>]+>?/gi, "");
+    .replace(/<?[^\s<>]{1,120}\s*(?:@|[[({] ?at ?[\])}])\s*[^\s<>]+(?: ?(?:[[({] ?dot ?[\])}] ?|dot )[^\s<>]+)*>?/gi, "");
   const s = withoutPhones(visible).replace(/\s+/g, " ").trim();
   if (!s || /@|%40|javascript:|data:text/i.test(s)) return "";
   return s.replace(/([\\\x60*[\]~|<>])/g, "\\$1")
@@ -98,23 +101,54 @@ export function parses(input: string) {
 }
 
 // `bounded` is for text read from a pasted link; saved listings keep every line they had.
-export function descriptionMarkdown(input: string, bounded = false) {
-  if (!input || input.length > 160_000 || (bounded && tooManyTags(input))) return "";
+function descriptionParts(input: string, bounded: boolean) {
+  if (!input || input.length > 160_000 || (bounded && tooManyTags(input))) return [];
   const text = withoutComments(input);
   const source = descriptionMarkup(text);
-  if (!source) return markdown(text.split(/\r?\n/));
-  return markdown(bounded ? parseBounded(source, true)?.childNodes ?? [] : parseFragment(source).childNodes);
+  if (!source) return text.split(/\r?\n/);
+  return bounded ? parseBounded(source, true)?.childNodes ?? [] : parseFragment(source).childNodes;
+}
+
+export function savedDescription(input: string) {
+  return fullMarkdown(descriptionParts(input, false));
+}
+
+export function descriptionMarkdown(input: string, bounded = false) {
+  return markdown(descriptionParts(input, bounded));
 }
 
 // Parsed nodes, or plain text lines. `skip` drops page furniture that is visible but not the role.
 export function markdown(input: Tree.ChildNode[] | string[], skip?: (el: Tree.Element) => boolean) {
+  const body = fullMarkdown(input, skip);
+  return body.length <= 40_000 ? body : body.slice(0, 39_990).replace(/\n[^\n]*$/, "") + "\n\n…";
+}
+
+function fullMarkdown(input: Tree.ChildNode[] | string[], skip?: (el: Tree.Element) => boolean) {
   const lines: string[] = [];
-  let buffer = "", heading = false, strong = false, bullet = 0;
+  let buffer = "", bare = false, heading = false, strong = false, bullet = 0;
   function flush() {
     const raw = buffer.trim();
+    buffer = "";
+    // A blank line does not clear a bare label. Only the next one-word line is the value.
+    if (!raw) {
+      strong = false;
+      heading = false;
+      bullet = 0;
+      return;
+    }
+    const unmarked = raw.replace(/^#{1,6}\s+|^[-*•]\s+|^\*\*|\*\*$/g, "");
+    const oneWord = bare && !unmarked.includes(" ");
+    bare = false;
+    if (oneWord) {
+      strong = false;
+      heading = false;
+      bullet = 0;
+      return;
+    }
     const title = heading || (strong && raw.length < 100) || /^#{1,6}\s+/.test(raw);
     const list = bullet || (/^[-*•]\s/.test(raw) ? 1 : 0);
-    const text = escapedText(raw.replace(/^#{1,6}\s+|^[-*•]\s+|^\*\*|\*\*$/g, ""));
+    const text = escapedText(unmarked);
+    if (isCredentialLabel(decodeColon(unmarked))) bare = true;
     if (text && /[\p{N}\p{L}]/u.test(text)) {
       const prefix = list ? "  ".repeat(Math.min(list - 1, 3)) + "- " : title ? "## " : "";
       const line = prefix + text;
@@ -123,7 +157,6 @@ export function markdown(input: Tree.ChildNode[] | string[], skip?: (el: Tree.El
         lines.push(line);
       }
     }
-    buffer = "";
     strong = false;
     heading = false;
     bullet = 0;
@@ -157,8 +190,7 @@ export function markdown(input: Tree.ChildNode[] | string[], skip?: (el: Tree.El
     else walk(item);
   }
   flush();
-  const body = lines.join("\n");
-  return body.length <= 40_000 ? body : body.slice(0, 39_990).replace(/\n[^\n]*$/, "") + "\n\n…";
+  return lines.join("\n");
 }
 
 // Only the description of the exact JobPosting is eligible, never the surrounding page.
@@ -211,8 +243,7 @@ function parseBounded(html: string, fragment: boolean) {
 
 export const parsePage = (html: string) => parseBounded(html, false);
 
-// Suggestions go into a text field, which shows Markdown escapes literally.
-export const unescapeText = (body: string) => body.replace(/\\([\\\x60*_[\]~|<>#+-])/g, "$1");
+export { unescapeText } from "./unescapeText.ts";
 
 export function elements(root: Tree.ParentNode) {
   const found: Tree.Element[] = [];

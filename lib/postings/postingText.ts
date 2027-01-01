@@ -31,7 +31,9 @@ export function withoutPhones(text: string) {
 }
 
 const token = /(?:ww_submit_|sb_secret_|sk-[\w-]{15}|gh[pousr]_\w{10}|eyJ[\w-]{12}\.|[a-z0-9_-]{60})[^ ,;]*/gi;
-const label = /(?:\*\*|["'])?\b(authorization|password|bearer|api[_ -]?key|(?:access|refresh)[_ -]?token)(?:\*\*|["'])?/;
+const label = /(?:\*\*|["'])?\b(authorization|password|passwd|bearer|api[_ -]?key|(?:access|refresh)[_ -]?token)(?:\*\*|["'])?/;
+// A label with no value on this line. A following one-word line is dropped; a sentence stays.
+export const isCredentialLabel = (line: string) => new RegExp(`^${label.source}\\s*[:=]\\s*$`, "i").test(line);
 const assignedValue = /( *[:=] *(?:\*\* *)?| +is +| +)((?:bearer|basic|token) +)?("[^"]*"|'[^']*'|“[^”]*”|‘[^’]*’|[^ ,;]+)/;
 const credential = new RegExp(label.source + assignedValue.source, "gi");
 
