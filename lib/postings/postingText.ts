@@ -86,7 +86,8 @@ function isValue(name: string, separator: string, scheme: string | undefined, va
     const work = /\b(?:work|employment) $/i.test(before);
     return !authorization || opaque || (!work && !/^(?:not|required|needed|must|eligible|yes|no)[.,;:]?$/i.test(value));
   }
-  if (/^bearer$/i.test(name) && !scheme && !/^(?:tokens?|authentication|scheme|of)[.,;:]?$/i.test(value)) return true;
+  const bearer = scheme ? /^bearer /i.test(scheme) : /^bearer$/i.test(name);
+  if (bearer && !/^(?:tokens?|authentication|scheme|of)[.,;:]?$/i.test(value)) return true;
   if (authorization && !scheme && !separator.trim()) {
     if (/^(?:oauth|saml|oidc)\d+(?:\.\d+)?$/i.test(value)) return false;
     if (/\b(?:work|employment) $/i.test(before) && /^and\/or$/i.test(value)) return false;

@@ -110,6 +110,10 @@ test("a cut includes an earlier code and later words, but a finished sentence ca
       assert.doesNotMatch(text, /4471|tiger|Horse|staple|battery|Lead/, part);
     }
   }
+  for (const label of ["API token", "API tokens", "API_KEY_PROD", "Session token"]) {
+    assert.equal(cleanTitle(`${job.position} ${label} Bearer support`), job.position);
+  }
+  assert.equal(cleanTitle("API token Bearer authentication"), "API token Bearer authentication");
   for (const line of ["Password: Mr. Tiger.", "Password: blue7x. Horse."]) {
     assert.equal(cleanTitle(line), "");
     assert.equal(savedDescription(line), "");
