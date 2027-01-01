@@ -156,10 +156,14 @@ function headerRow(line: Line, previous?: Line) {
   const first = parts[0] ?? "";
   // A result can put its amount on either side of the employer join. A level number alone is not a result.
   if (parts.some((part) => measuredResult.test(part))) return;
-  // An unmeasured result can name the employer too. “Cut wait times” describes work, but “Cut and Sew Designer” names it.
+  // “Turnover” ends like “grower”, so a suffix alone cannot turn a result into a title.
+  // Ignore the level only when identifying the occupation, not in the suggested name.
   if (directed && resultVerb.test(first)) {
-    const last = first.slice(first.lastIndexOf(" ") + 1);
-    if (/\b(?:as|by|for|per|with)\b/i.test(first) || (!role.test(last) && !occupationEnding.test(last))) return;
+    const title = first.replace(/ \(?(?:(?:level|tier) )?(?:[ivx]+|L?\d+)\)?$/i, "");
+    const noun = title.slice(title.lastIndexOf(" ") + 1);
+    const trade = /^(?:cut (?:flowers?|(?:and|&) \p{L}+)|raised floor|closed caption(?:ing)?) /iu.test(title);
+    const occupation = role.test(noun) || (trade && occupationEnding.test(noun));
+    if (!occupation || /\b(?:as|by|for|per|with)\b/i.test(title)) return;
   }
   const startsAction = action.test(words) || (joined && action.test(joined));
   if (startsAction && (!first.includes(" ") || /\s\p{Ll}/u.test(first))) return;

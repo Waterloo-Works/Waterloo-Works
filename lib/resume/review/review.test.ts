@@ -44,6 +44,7 @@ test("results that name an employer stay with the preceding job with or without 
       `Increased revenue ${employer}`, `Cut wait times ${employer}`, `Saved clients money ${employer}`,
       `Raised sales across Canada ${employer}`, `Grew enrollment ${employer}`, `Increased engineer output ${employer}`,
       `Cut Wait Times ${employer}`, `Increased revenue as manager ${employer}`, `Increased revenue per customer ${employer}`,
+      `Reduced turnover ${employer}`, `Cut staff turnover ${employer}`, `Launched newsletter ${employer}`, `Delivered orders faster ${employer}`,
     ]) {
       for (const suffix of ["", ", 2019 – 2020", " | 2019 – 2020"]) {
         const bullet = result + suffix;
@@ -65,9 +66,13 @@ test("results that name an employer stay with the preceding job with or without 
   }
 });
 
-test("numeric names on either side of a join do not describe a result", () => {
+test("numeric names and job levels stay in the title or employer instead of describing a result", () => {
   const blank = { ...draft, currentRole: "" };
-  for (const [title, company] of [["1 to 1 Tutor", "Rose Labs"], ["Tutor", "1 to 1 Learning"], ["K to 12 Tutor", "2 by 4 Studio"]]) {
+  for (const [title, company] of [
+    ["1 to 1 Tutor", "Rose Labs"], ["Tutor", "1 to 1 Learning"], ["K to 12 Tutor", "2 by 4 Studio"],
+    ["Cut and Sew Designer II", "Rose Labs"], ["Cut flower grower 2", "Rose Labs"],
+    ["Raised floor technician III", "Rose Labs"], ["Closed caption editor Level 2", "Rose Labs"],
+  ]) {
     for (const header of [`${title} at ${company}`, `● ${title} @ ${company}`, `${title}\n${company}`]) {
       const choices = proposals(parse([`Experience\n${header} | 2022 – Present`]), blank);
       assert.deepEqual(selectedChanges(choices, [], blank), { currentRole: title });
