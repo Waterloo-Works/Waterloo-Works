@@ -1,11 +1,12 @@
 // Intent: pressing a button that clears a search or saves a directory card leaves the keyboard focus in a sensible place.
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
-import { act, createElement as el, type ReactElement } from "react";
+import { act, createElement as el, startTransition, useEffect, useMemo, useState, type ReactElement } from "react";
 import { load, loaded } from "./loadTsx.ts";
 import { PageNode } from "./testPage.ts";
 
 const page: { activeElement?: Box; body?: Box } = {};
+let heard = "";
 
 // A page that also knows where the focus is. Like Chrome, it drops the focus to the body when the button that has it is
 // disabled or leaves.
@@ -24,7 +25,7 @@ class Box extends PageNode {
   remove() { this.parentElement?.removeChild(this); }
   contains(other?: Box | null): boolean { return !!other && (other === this || this.contains(other.parentElement)); }
   drop() { if (this.contains(page.activeElement)) page.activeElement = page.body; }
-  focus() { page.activeElement = this; }
+  focus() { page.activeElement = this; heard = this.textContent; }
   get isConnected(): boolean { return page.body!.contains(this); }
   get all(): Box[] { return [this, ...this.children.flatMap(child => child.all)]; }
   querySelector(tag: string) { return this.all.find(box => box.tagName === tag) ?? null; }
@@ -32,6 +33,14 @@ class Box extends PageNode {
 
 const blank = new Proxy({}, { get: (_, name) => name === "__esModule" ? true : () => null });
 const pass = ({ children }: { children?: unknown }) => children;
+
+// Next hands a page its new address in a transition, so it arrives a moment after the state the page set itself.
+const readers = new Set<(search: string) => void>();
+function useSearchParams() {
+  const [search, read] = useState(() => window.location.search);
+  useEffect(() => { readers.add(read); return () => { readers.delete(read); }; }, []);
+  return useMemo(() => new URLSearchParams(search), [search]);
+}
 
 async function open(t: TestContext, path: string, view: () => ReactElement) {
   const document = Object.assign(page, {
@@ -43,7 +52,10 @@ async function open(t: TestContext, path: string, view: () => ReactElement) {
   const window = {
     document, location, HTMLIFrameElement: class {}, addEventListener() {}, removeEventListener() {},
     matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
-    history: { state: null, replaceState: (_: unknown, __: string, next: string) => { location.href = String(new URL(next, location)); } },
+    history: { state: null, replaceState: (_: unknown, __: string, next: string) => {
+      startTransition(() => readers.forEach(read => read(new URL(next, location).search)));
+      location.href = String(new URL(next, location));
+    } },
   };
   // The list asks for a frame to scroll the open job into view, which has nothing to do with the focus.
   Object.assign(globalThis, { document, window, requestAnimationFrame: () => 0, cancelAnimationFrame() {}, IS_REACT_ACT_ENVIRONMENT: true });
@@ -80,7 +92,7 @@ async function open(t: TestContext, path: string, view: () => ReactElement) {
 }
 
 Object.assign(loaded, {
-  "next/navigation": { useSearchParams: () => new URL(window.location.href).searchParams, useRouter: () => ({ refresh: () => refreshed() }) },
+  "next/navigation": { useSearchParams, useRouter: () => ({ refresh: () => startTransition(() => refreshed()) }) },
   "next/link": { __esModule: true, default: ({ prefetch: _, ...props }: Record<string, unknown>) => el("a", props) },
   "posthog-js": { __esModule: true, default: { capture() {} } },
   "lucide-react": blank,
@@ -121,8 +133,8 @@ test("clearing Jobs moves to its results, or to the heading when it has none", a
   const search = () => el(load("@/components/job-search/JobSearchClient").default, { jobs, teams: [], archived });
   for (const [path, name, place] of [
     ["/job-search?loc=toronto", "Clear filters", "Job results"],
-    ["/job-search?q=loom&loc=remote&focus=all", "Clear search", "Job results"],
-    ["/job-search?q=loom&loc=remote&focus=all", "Without the location", "Job results"],
+    ["/job-search?q=kite&loc=toronto&focus=all", "Clear search", "Job results"],
+    ["/job-search?q=kite&loc=toronto&focus=all", "Without the location", "Job results"],
     ["/job-search?shortlist=job-0", "Show all jobs", "Job results"],
     ["/job-search?tab=saved&type=FULL_TIME", "Clear filters", "Saved jobs"],
   ]) {
@@ -159,6 +171,7 @@ test("a directory card keeps the focus while it saves, and Hide card gives it to
   assert.equal(focus(), "Hide card");
   await save("Hide card", "Your card is hidden.");
   assert.equal(focus(), "Your card is hidden.");
+  assert.equal(heard, "Your card is hidden.", "the answer is there when the focus arrives");
   assert.equal(button("Hide card"), undefined);
   assert.equal(saves, 4, "a second press while it saves sends nothing");
 });
