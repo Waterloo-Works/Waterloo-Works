@@ -23,4 +23,25 @@ test("the staged Worker setup module loads with every config export it imports",
   const { setup } = await import(pathToFileURL(join(stage, "setup.ts")).href);
   const html = await setup(new Request("https://mcp.waterloo.app/", { headers: { accept: "text/html" } }), true).text();
   assert.ok(html.includes('href="' + claudeDirectoryURL + '"'));
+  const guide = await setup(new Request(endpoint + "/setup.md"), false).text();
+  for (const body of [html, guide]) {
+    for (const step of ["https://grok.com/connectors", "New Connector → Custom", "https://gemini.google.com/apps",
+      "Add a custom app", "Create as a plugin", "project folder", "claude mcp add --transport http waterloo " + endpoint,
+      "codex mcp add waterloo --url " + endpoint]) assert.ok(body.includes(step), step);
+  }
+});
+
+test("matching stages the shared setup without replacing its local shell", async (t) => {
+  const stage = mkdtempSync(join(tmpdir(), "matching-setup-"));
+  t.after(() => rmSync(stage, { recursive: true, force: true }));
+  writeFileSync(join(stage, "setup.ts"), "export const shell = 'local';");
+  execFileSync(process.execPath, ["scripts/build-mcp-setup.ts", stage, "--matching"], { cwd: root });
+  assert.equal((await import(pathToFileURL(join(stage, "setup.ts")).href)).shell, "local");
+  const { renderSetup } = await import(pathToFileURL(join(stage, "providerSetup.ts")).href);
+  const names = renderSetup(endpoint, {
+    copy: (url: string) => url,
+    choice: ({ name }: { name: string }) => name,
+    layout: (url: string, choices: string[]) => [url, ...choices],
+  });
+  assert.deepEqual(names, [endpoint, "Claude", "ChatGPT", "Grok", "Gemini", "Codex", "Claude Code", "Other"]);
 });

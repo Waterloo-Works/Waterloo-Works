@@ -3,8 +3,6 @@ import { ArrowUpRight, ChevronDown } from "lucide-react";
 import { CampusGoose } from "@/components/CampusGoose";
 import { guideCommand } from "@/lib/agentGuide";
 import { draftURL } from "@/lib/drafts/config";
-import { endpoint } from "@/lib/mcp/config";
-import { CopyLine } from "./CopyLine";
 import { GuideCopy } from "./GuideCopy";
 import { Providers } from "./Providers";
 
@@ -23,8 +21,7 @@ export default async function Agents() {
       <h1 className="self-center font-header text-4xl tracking-tight-04 sm:text-h2">For agents</h1>
       <CampusGoose scene="search" className="w-full" />
     </header>
-    <CopyLine value={endpoint} label="Waterloo MCP URL" />
-    <div className="mt-3"><Providers /></div>
+    <Providers />
     <details className="group mt-1 text-sm">
       <summary className="inline-flex min-h-10 cursor-pointer list-none items-center gap-1.5 text-muted-foreground transition-colors hover:text-foreground">
         Privacy <ChevronDown size={15} aria-hidden className="transition-transform group-open:rotate-180" />
