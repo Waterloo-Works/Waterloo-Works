@@ -605,7 +605,7 @@ test("a bullet can still date the job above it, or the job below when it holds o
 // Beside a mark, a job type or place looks like a description that holds a date of its own.
 const besideMark = [
   "• Full-time, {date}", "- {date} | Remote", "- {date} Remote", "• Full time {date}", "- Permanent, full time, {date}", "- {date}, 20 hours per week",
-  "• Part time, {date}, 20 hours per week", "• Part time while in school, {date}", "- Full-time {date} Remote", "• Full-time ({date}) on site",
+  "• Part time, {date}, 20 hours per week", "• Part time while in school, {date}", "- Full-time {date} Remote", "- {date} on site", "• Full-time ({date}) on site",
 ];
 const markDate = (job: string[], form: string) => [job[0], job[1], form.replace("{date}", job[2])];
 
@@ -654,8 +654,10 @@ test("a date above the title keeps its job when a bullet wraps or holds a date o
     const joined = threeJobs.flatMap(([title, employer, date]) => [date, `${title} at ${employer}`, ...bullet]);
     assert.deepEqual(jobNames(joined), threeNames);
   }
-  const moved = ["2024 – Present", "Developer at Kite Works", ...dated, "Intern at Walnut Press", "2022 – 2023"];
-  assert.deepEqual(jobNames(moved), threeNames.slice(0, 2));
+  for (const bullet of [dated, [both[3], named]]) {
+    const moved = ["2024 – Present", "Developer at Kite Works", ...bullet, "Intern at Walnut Press", "2022 – 2023"];
+    assert.deepEqual(jobNames(moved), threeNames.slice(0, 2));
+  }
 });
 
 test("a wrapped description that names a title and employer leaves the jobs around it whole", () => {
@@ -713,6 +715,7 @@ test("a job in small letters below a dated description is read unless it continu
 test("a job written in small letters beside its dates is no description", () => {
   const job = "Lab assistant at the museum of fern street | 2022 – 2023";
   assert.deepEqual(jobNames([job]), ["Lab assistant, the museum of fern street, 2022"]);
+  assert.deepEqual(jobNames(["Lab assistant 2022 – 2023 at the museum"]), ["Lab assistant, the museum, 2022"]);
 });
 
 test("a job without dates of its own is not given those of a description", () => {
@@ -755,6 +758,10 @@ test("a first job that shows no layout, or another one, leaves the jobs below it
   for (const order of orders) {
     const below = threeJobs.slice(1).flatMap((job) => order.map((i) => job[i]));
     assert.deepEqual(jobNames(["Developer at Kite Works | 2024 – Present", ...below]), threeNames, below.join(" / "));
+  }
+  for (const date of ["2024 – Present", "• Full-time, 2024 – Present"]) {
+    const rows = [date, "Developer at Kite Works", "Intern", "Walnut Press", "2022 – 2023"];
+    assert.deepEqual(jobNames(rows), threeNames.slice(0, 2), date);
   }
   const unknownLast = ["Walnut Press", "2022 – 2023", "Intern", "Fern Labs", "2020 – 2021", "Barista"];
   assert.deepEqual(jobNames(["Developer at Kite Works | 2024 – Present", ...unknownLast]), threeNames.slice(0, 2));
