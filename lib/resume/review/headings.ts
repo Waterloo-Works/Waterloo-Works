@@ -48,7 +48,7 @@ function labelled(text: string) {
 
 // For files that set every row alike: words that name a section and never a skill.
 const sectionOnly = /\b(?:(?:additional|other) information|affiliations|courses|coursework|hackathons)$/i;
-// These can be skills, so they end a list only in capitals that the rest of the list does not share.
+// These can be skills, so they end a list only in capitals that set them apart from it.
 const capitalSection = /^(?:training|research)$/i;
 
 type Row = { text: string; page: number; look: string };
@@ -140,22 +140,22 @@ function endsSkills(
   if (startsSection(text)) return !hasTechnology(rest);
 
   if (rest || !below.length || list === noRows) return false;
-  const above = texts.slice(Math.max(opener + 1, id - 3), id);
-  if (capitalSection.test(label) && isCapitals(label)) return !above.length || !above.every(isShouted);
-  if (namesSkill(label)) return false;
   const [next] = below;
+  // Capitals set a row apart, unless the list is in them with one skill to a row. "SQL" is in capitals
+  // anyway, so it is no sign of that.
+  const alike = !list.many && list.capitals && list.shouted && isCapitals(next);
+  if (capitalSection.test(label) && isCapitals(label)) return !alike;
+  if (namesSkill(label)) return false;
   const capitals = isShouted(label) && label.includes(" ");
   const pair = label.includes(" & ") && !isCapitals(label);
   // Under "Skills" without a colon, "Frontend:" is a group in the list.
   const colon = text.endsWith(":") && texts[opener].includes(":");
   if ((capitals || pair || colon) && startsEntry("Experience", next)) return true;
-  // Capitals set a row apart, unless the list is in them with one skill to a row. "SQL" is in capitals
-  // anyway, so it is no sign of that.
-  const alike = !list.many && list.capitals && list.shouted && isCapitals(next);
   // A hyphen or slash is as likely a skill's: "CI/CD PIPELINES". Courses can name a technology: "Java, Linear Algebra".
   if (capitals && !alike && /^[A-Z]+( (& )?[A-Z]+)+$/.test(label))
     return (list.many && !isShortList(next)) || !isMostlyTechnologies(next);
   if (below.some(hasTechnology)) return false;
+  const above = texts.slice(Math.max(opener + 1, id - 3), id);
   return (colon || (pair && above.every(isShortList))) && !isShortList(next);
 }
 

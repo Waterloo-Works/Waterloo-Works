@@ -490,9 +490,16 @@ test("words that only name a section end the skills in a file that sets every ro
   assert.deepEqual(parse(["Skills: Python, SQL\nCoursework: Statistics"]).fields.skills, ["Python", "SQL"]);
   const groups = parse(["Skills\nLanguages: Python\nCoursework: Statistics\nMethods: Agile"]);
   assert.deepEqual(groups.fields.skills, ["Python", "Statistics", "Agile"]);
-  for (const list of [["Mentoring", "Training", "Research"], ["BUDGETING", "TRAINING", "RESEARCH", "MENTORING"], ["Python", "TRAINING"]]) {
+  for (const list of [
+    ["Mentoring", "Training", "Research"], ["BUDGETING", "TRAINING", "RESEARCH", "MENTORING"], ["Python", "TRAINING"],
+    ["SQL", "EXCEL", "RESEARCH", "WRITING"],
+  ]) {
     const review = parse([`Skills\n${list.join("\n")}\nHobbies\nChess`]);
     assert.deepEqual(review.fields.skills, list);
+  }
+  for (const list of ["BUDGETING\nSQL", "SQL\nAWS", "BUDGETING, PLANNING"]) {
+    const review = parse([`Skills\n${list}\nTRAINING\n${list.includes(",") ? "FIRST AID" : "First aid"}`]);
+    assert.deepEqual(review.fields.skills, list.split(/, |\n/));
   }
 });
 
