@@ -104,16 +104,10 @@ const around = [0, -1, 1, -2];
 const above = [0, -1, -2];
 const below = [0, 1, 2];
 
-// The dates a line gives a job. A mark can open them, "• Full-time, 2019 – 2020", or open a description that holds some
-// of its own. A description runs through them, "• Ran the 2019 – 2020 migration", or on in small letters, where the unit
-// of a number does not count: "20 hours per week".
+// The dates a line gives a job. A mark can open them, "• Full-time, 2019 – 2020". A marked sentence that runs on through
+// its dates keeps them, "• Ran the 2019 – 2020 migration".
 function jobDates({ text }: Line) {
-  const dates = span.exec(text);
-  if (!dates || !/^[-•*]/.test(text)) return dates;
-  const before = text.slice(0, dates.index);
-  const after = text.slice(dates.index + dates[0].length);
-  const smallWords = (before + after).match(/(?<!\d)\s\p{Ll}/gu) ?? [];
-  return smallWords.length > 2 || (/\p{L}\s+$/u.test(before) && /^\s+\p{L}/u.test(after)) ? null : dates;
+  return /^[-•*].*\p{L}\s\n\s\p{Ll}/u.test(text.replace(span, "\n")) ? null : span.exec(text);
 }
 
 type Candidate = { id: number; parts: string[] };
@@ -127,14 +121,16 @@ function titleAndEmployer(candidates: Candidate[]) {
   return title && employer ? { title, employer } : undefined;
 }
 
-// A description can wrap onto a line that names a title and employer of its own, "lead designer at Bay Studio". Without
-// dates there, that is no job when it goes on in small letters, or when the two lines below it name one between them.
+// A marked description with dates can wrap onto a line that names a title and employer, "lead designer at Bay Studio".
+// Without dates of its own, that line is no job when the two meet in small letters, or when the description keeps its
+// dates and the two lines below name a job between them.
 function wrapNamesJob(line: Line, entries: Map<number, Line>) {
   const [rest, next, last] = [1, 2, 3].map((offset) => entries.get(line.id + offset));
   if (!rest || jobDates(rest) || !titleAndEmployer(candidatesOf([rest]))) return false;
-  if (/^[-•*]\s*\p{Lu}.*\n\p{Ll}/u.test(line.text + "\n" + rest.text)) return true;
+  const words = line.text.replace(span, "").trim();
+  if (/^[-•*]\s*\p{Lu}.*\s\p{Ll}+\n\p{Ll}/u.test(words + "\n" + rest.text)) return true;
   // Two names on the last line are the next job's.
-  return !!next && !!last && jobParts(last).length < 2 && !!titleAndEmployer(candidatesOf([next, last]));
+  return !jobDates(line) && !!next && !!last && jobParts(last).length < 2 && !!titleAndEmployer(candidatesOf([next, last]));
 }
 
 function jobsAt(offsets: number[], entries: Map<number, Line>) {
@@ -147,11 +143,10 @@ function jobsAt(offsets: number[], entries: Map<number, Line>) {
   }[] = [];
   let last = -1;
   for (const line of entries.values()) {
-    const date = jobDates(line);
-    if (!date) {
-      if (span.test(line.text) && wrapNamesJob(line, entries)) last = line.id + 1;
-      continue;
-    }
+    const wraps = span.test(line.text) && wrapNamesJob(line, entries);
+    if (wraps) last = line.id + 1;
+    const date = wraps ? null : jobDates(line);
+    if (!date) continue;
     // `above` and `below` place a date on a line of its own, marked or not. Beside other words it can belong to a
     // description without a mark, which must not take a job from the lines around it.
     const reach = offsets === around || !jobParts(line).length ? offsets : [0];

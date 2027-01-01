@@ -605,6 +605,7 @@ test("a bullet can still date the job above it, or the job below when it holds o
 // Beside a mark, a job type or place looks like a description that holds a date of its own.
 const besideMark = [
   "• Full-time, {date}", "- {date} | Remote", "- {date} Remote", "• Full time {date}", "- Permanent, full time, {date}", "- {date}, 20 hours per week",
+  "• Part time, {date}, 20 hours per week", "• Part time while in school, {date}", "- Full-time {date} Remote", "• Full-time ({date}) on site",
 ];
 const markDate = (job: string[], form: string) => [job[0], job[1], form.replace("{date}", job[2])];
 
@@ -637,7 +638,10 @@ test("a date above the title keeps its job when a bullet wraps or holds a date o
   const wrapped = ["• Built a billing service with the", "lead designer on call"];
   const dated = ["• Ran the 2019 – 2020 migration"];
   const named = "lead designer at Bay Studio";
-  const both = ["• Coordinated the 2024 – 2025 rollout with the", "• Coordinated the rollout (2024 – 2025) with the"];
+  const both = [
+    "• Coordinated the 2024 – 2025 rollout with the", "• Coordinated the rollout (2024 – 2025) with the",
+    "• Led the rollout, 2024 – 2025, with the", "• Worked with the 2024 – 2025",
+  ];
   for (const bullet of both.map((line) => [line, named])) {
     for (const form of ["{date}", "- {date} | Remote"]) {
       const jobs = threeJobs.map((job) => markDate(job, form));
@@ -703,6 +707,7 @@ test("a job in small letters below a dated description is read unless it continu
   assert.deepEqual(small("• Ran the migration", ...own), names);
   const employer = ["lululemon", "Intern", "2022 – 2023"];
   assert.deepEqual(small("• Ran the 2019 – 2020 migration", ...employer), [threeNames[0], "Intern, lululemon, 2022"]);
+  assert.deepEqual(jobNames(["• Full-time, 2022 – 2023", own[0]]), names.slice(1));
 });
 
 test("a job written in small letters beside its dates is no description", () => {
@@ -720,7 +725,7 @@ test("a job without dates of its own is not given those of a description", () =>
 test("a short bullet that ends in a date never gives it to the job below", () => {
   for (const form of ["{date}", "• Full-time, {date}"]) {
     const jobs = threeJobs.map((job) => markDate(job, form));
-    for (const award of ["• Dean's List, 2018 – 2019", "• Ran the 2017 – 2018 migration"]) {
+    for (const award of ["• Dean's List, 2018 – 2019", "• Ran the 2017 – 2018 migration", "• Moved records to the new store, 2018 – 2019"]) {
       const last = jobs.flatMap(([title, employer, date]) => [`${title} at ${employer}`, date, award]);
       const first = jobs.flatMap(([title, employer, date]) => [date, `${title} at ${employer}`, award]);
       for (const rows of [last, first]) assert.deepEqual(jobNames(rows), threeNames, rows.join(" / "));
