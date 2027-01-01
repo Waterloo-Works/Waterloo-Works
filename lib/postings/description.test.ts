@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import Markdown from "react-markdown";
 import { readDescriptions } from "./documents.ts";
 import { readJobText } from "./jobText.ts";
-import { cleanText, descriptionMarkdown, savedDescription, structuredDescription } from "./parse.ts";
+import { cleanText, descriptionMarkdown, savedDescription, structuredDescription, unescapeText } from "./parse.ts";
 import { renderIndex, renderJob } from "./render.ts";
 
 const job = {
@@ -51,8 +51,30 @@ test("angle-bracket prose stays in its own paragraphs and bullets after approval
   }
 });
 
+test("punctuation and tag mentions do not join lines or hide later bullets", () => {
+  for (const line of [
+    "Use <your team's stack> or <language/framework of your choice>.",
+    "Send <link to your portfolio> and <title of your best project>.",
+    "Use `<div>` or \"<section>\" instead of nested <div>s. Compare <div>/<span>.",
+    "Build a <nav> with <form>, <select> and <input>. Draw on <canvas> and <svg>.",
+    "- Keep p99 latency <a few ms\n- Serve >1M requests a day",
+  ]) {
+    const lines = ["We build robots.", line, "Apply by Friday."];
+    const input = lines.join("\n"), expected = lines.join("\n\n");
+    assert.equal(unescapeText(savedDescription(input)), expected);
+    assert.equal(readJobText(input).description, expected);
+  }
+});
+
+test("indented HTML list items keep their bullets without closing tags", () => {
+  const input = "Duties:\n  <li> Write\n\t<li> Test";
+  assert.equal(savedDescription(input), "Duties:\n\n- Write\n- Test");
+  assert.equal(readJobText(input).description, "Duties:\n\n- Write\n- Test");
+});
+
 test("unclosed HTML still hides private text and keeps genuine paragraph breaks", () => {
-  for (const tag of ["<span hidden>", "<x-note inert>", "<script>", "<style>", "<button disabled>"]) {
+  for (const tag of ["<span hidden>", "<x-note inert>", "<script>", "<style>", "<button disabled>",
+    "<template>", "<noscript>", "<iframe>", "<textarea>", "<title>", "<script async>", "<div/hidden>"]) {
     assert.equal(savedDescription(`Write firmware. ${tag} Internal`), "Write firmware.", tag);
   }
   assert.equal(savedDescription("<p> Write firmware.\n<p> Test on robots."), "Write firmware.\n\nTest on robots.");

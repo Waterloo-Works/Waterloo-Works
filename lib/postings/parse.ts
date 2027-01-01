@@ -74,17 +74,19 @@ const withoutComments = (input: string) => input.replace(/<!--[\s\S]*?(?:-->|$)/
 const breakTag = /^(br|hr|wbr)$/;
 
 // A phrase like <your favourite language> is also legal HTML with valueless attributes.
-// Keep it as prose unless the description has other markup or the attributes hide content.
-function bracketMention(tag: string, rest: string, before: string, after: string) {
-  if (breakTag.test(tag)) return false;
-  if (rest) {
-    return !excluded.has(tag) && /^[\p{L}\p{M}\p{N} \t.,:+#()_-]+$/u.test(rest) && !/\b(?:hidden|inert|data-|aria-)/i.test(rest);
-  }
-  if (after && !/[\s.,:;!?)]/.test(after)) return false;
-  // Keep “build a <button> component” literal without exposing unclosed script or style bodies.
-  if (excluded.has(tag)) return tag === "button" && /[ \t]/.test(before);
-  // A paragraph or list item can start a line without a closing tag.
-  return !block.test(tag) || (before !== "" && before !== "\n");
+// Look for markup, not a particular spelling or punctuation of the phrase.
+const attributeSyntax = /=|[\s/](?:hidden|inert|disabled|checked|selected|multiple|readonly|required|async|defer|type)(?=[\s/]|$)|[\s/](?:aria|data)-/i;
+
+function bracketMention(tag: string, rest: string, input: string, at: number) {
+  if (breakTag.test(tag) || /^(script|style|template|noscript|iframe|textarea)$/.test(tag)) return false;
+  if (attributeSyntax.test(rest) || rest.endsWith("/")) return false;
+  if (rest.trim()) return true;
+  if (tag === "title") return false;
+  if (!block.test(tag) && !excluded.has(tag)) return true;
+
+  // An indented <li> can open a list item without a closing tag. Scan only the indent, not the whole line per tag.
+  while (at > 0 && /[ \t]/.test(input[at - 1])) at--;
+  return at > 0 && input[at - 1] !== "\n";
 }
 
 function descriptionMarkup(input: string, allowMentions = false) {
@@ -102,8 +104,7 @@ function descriptionMarkup(input: string, allowMentions = false) {
         !paired.has(tag) && (tag === "object" || (!excluded.has(tag) && !breakTag.test(tag)))) {
       return "&lt;" + name;
     }
-    if (allowMentions && !markup && input[close] === ">" &&
-        bracketMention(tag, rest, input.charAt(at - 1), input.charAt(close + 1))) return open;
+    if (allowMentions && !markup && bracketMention(tag, rest, input, at)) return open;
     if (at < end && (!bare || html.getTagID(tag) !== html.TAG_ID.UNKNOWN)) markup = true;
     return open;
   });
