@@ -41,10 +41,9 @@ const pass = ({ children }: { children?: unknown }) => children;
 // Next hands a page its new address in a transition, so it arrives a moment after the state the page set itself.
 const readers = new Set<(search: string) => void>();
 const deliver = () => startTransition(() => readers.forEach(read => read(window.location.search)));
-/** How often a page began to draw again while nothing had the focus, which a screen reader hears as leaving the page. */
+/** How often nothing had the focus once a page had drawn, which a screen reader hears as leaving the page. */
 let adrift = 0;
 function useSearchParams() {
-  if (page.activeElement === page.body) adrift++;
   const [search, read] = useState(() => window.location.search);
   useEffect(() => { readers.add(read); return () => { readers.delete(read); }; }, []);
   return useMemo(() => new URLSearchParams(search), [search]);
@@ -77,7 +76,10 @@ async function open(t: TestContext, path: string, view: () => ReactElement, hold
   });
   const line = (name: string, value: string) => place.all.findLast(box => box.attributes[name] === value)?.textContent;
   const status = () => line("role", "status"), lines: (string | undefined)[] = [];
-  const sample = () => { if (status() !== lines.at(-1)) lines.push(status()); };
+  const sample = () => {
+    if (status() !== lines.at(-1)) lines.push(status());
+    if (page.activeElement === page.body) adrift++;
+  };
   const draw = () => root.render(el(Profiler, { id: "page", onRender: sample }, view()));
   await act(async () => draw());
   const button = (name: string) => place.all.find(box => box.tagName === "button" && (box.attributes["aria-label"] ?? box.textContent).split(":")[0] === name)!;
