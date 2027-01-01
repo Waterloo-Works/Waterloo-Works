@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 import { Check } from "lucide-react";
@@ -82,21 +82,27 @@ export function MemberSettings({ member }: { member: DirectoryMember | null }) {
   const status = useRef<HTMLParagraphElement>(null);
   const router = useRouter();
   const ready = eligible(member);
+  // The refresh after a save also adds this card to the list above or takes it out, which on a phone can push the answer that
+  // has the focus off the screen.
+  useLayoutEffect(() => {
+    if (document.activeElement === status.current) status.current!.scrollIntoView({ block: "nearest" });
+  }, [member]);
   function save(form?: FormData) {
     if (busy) return;
     const pressed = form ? publish.current : hide.current;
-    // The same answer twice is only read out if the first has left the page.
+    // Drawn before the focus moves to it, so a screen reader never lands on an empty line. The focus is what gets it read out:
+    // VoiceOver skips a line that comes back with the same words, and the refresh takes Hide card away and renames Publish my card.
+    const answer = (words: string) => {
+      flushSync(() => setMessage(words));
+      if (status.current) focusStep(pressed!, status.current);
+    };
     setMessage("");
     run(async () => {
       try {
         const result = form ? await publishCard(Object.fromEntries(form)) : await hideCard();
-        // Drawn before the focus moves to it, so a screen reader never lands on an empty line.
-        flushSync(() => setMessage(result.message));
-        if (!result.ok) return;
-        // The refresh takes Hide card away and renames Publish my card, and VoiceOver would say the new name in place of the answer.
-        if (!form || !member?.listed) focusStep(pressed!, status.current!);
-        router.refresh();
-      } catch (error) { setMessage(actionError(error, "Please try again.", form ? outOfDateText : outOfDate)); }
+        answer(result.message);
+        if (result.ok) router.refresh();
+      } catch (error) { answer(actionError(error, "Please try again.", form ? outOfDateText : outOfDate)); }
     });
   }
   return <>
@@ -107,7 +113,7 @@ export function MemberSettings({ member }: { member: DirectoryMember | null }) {
     <p className="my-4 text-sm leading-relaxed text-muted-foreground">Only you can see your email addresses.</p>
     <Verify slot="campus" current={member?.campus}/>
     <Verify slot="other" current={member?.other}/>
-    {/* One press is one save: Update public card keeps the focus, so a key still held down would press it again. */}
+    {/* One press is one save: a text box keeps the focus, so Enter still held down there would save again. */}
     {ready && <form className="space-y-3 border-t pt-4" onKeyDown={ignoreHeldEnter}
       onSubmit={e => { e.preventDefault(); save(new FormData(e.currentTarget)); }}>
       <h3 className="font-body text-sm font-medium tracking-normal">Public details</h3>
@@ -119,6 +125,6 @@ export function MemberSettings({ member }: { member: DirectoryMember | null }) {
       <button ref={publish} aria-disabled={busy || undefined} className={action}>{member?.listed ? "Update public card" : "Publish my card"}</button>
       {member?.listed && <button ref={hide} aria-disabled={busy || undefined} className="ml-3 text-sm underline" type="button" onClick={() => save()}>Hide card</button>}
     </form>}
-    <p ref={status} role="status" tabIndex={-1} className="mt-2 w-fit text-sm outline-offset-4">{message}</p>
+    <p ref={status} role="status" tabIndex={-1} className="mt-2 w-fit scroll-my-2 text-sm outline-offset-4">{message}</p>
   </>;
 }

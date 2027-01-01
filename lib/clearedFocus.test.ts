@@ -7,7 +7,7 @@ import { load, loaded } from "./loadTsx.ts";
 import { PageNode } from "./testPage.ts";
 
 const page: { activeElement?: Box; body?: Box } = {};
-let heard = "", told: (string | undefined)[] | undefined;
+let heard = "", inView = "", told: (string | undefined)[] | undefined;
 
 // A page that also knows where the focus is. Like Chrome, it drops the focus to the body when the button that has it is
 // disabled or leaves.
@@ -16,18 +16,16 @@ class Box extends PageNode {
   declare parentElement: Box | null;
   removeEventListener() {}
   setAttribute(name: string, value: string) { super.setAttribute(name, String(value)); if (name === "disabled") this.drop(); }
-  appendChild(child: Box) { this.insertBefore(child, null); return child; }
-  insertBefore(child: Box, next: Box | null) {
-    child.parentElement?.children.splice(child.parentElement.children.indexOf(child), 1);
-    this.children.splice(next ? this.children.indexOf(next) : this.children.length, 0, child);
-    child.parentElement = this;
-  }
+  appendChild(child: Box) { child.leave(); super.appendChild(child); return child; }
+  insertBefore(child: Box, next: Box) { child.leave(); super.insertBefore(child, next); }
+  leave() { this.parentElement?.children.splice(this.parentElement.children.indexOf(this), 1); }
   removeChild(child: Box) { super.removeChild(child); child.parentElement = null; child.drop(); }
   remove() { this.parentElement?.removeChild(this); }
   set nodeValue(words: string) { this.words = words; }
   contains(other?: Box | null): boolean { return !!other && (other === this || this.contains(other.parentElement)); }
   drop() { if (this.contains(page.activeElement)) page.activeElement = page.body; }
   focus() { page.activeElement = this; heard = this.textContent; told = this.described; }
+  scrollIntoView() { inView = this.textContent; }
   /** The lines a screen reader reads together with this one, as it can skip a line that changes while the focus moves. */
   get described() { return this.attributes["aria-describedby"]?.split(" ").map(id => page.body!.all.find(box => box.attributes.id === id)?.textContent); }
   get isConnected(): boolean { return page.body!.contains(this); }
@@ -207,7 +205,7 @@ test("clearing Jobs moves to its results, or to the heading when it has none, an
   }
 });
 
-test("a directory card keeps the focus while it saves, and gives it to the answer when its button goes", async t => {
+test("a directory card keeps the focus while it saves, then gives it to the answer", async t => {
   let listed = false;
   const member = () => ({ campus: "ada@uwaterloo.ca", other: "ada@example.com", campusVerifiedAt: new Date(0), otherVerifiedAt: new Date(0), name: "Ada Example", listed });
   const { press, button, enter, focus, status, draw } = await open(t, "/directory", () => el(load("@/app/(shell)/directory/MemberSettings").MemberSettings, { member: member() }));
@@ -219,21 +217,19 @@ test("a directory card keeps the focus while it saves, and gives it to the answe
     assert.deepEqual([focus(), status()], [name, ""], `${name} while it saves`);
     await act(async () => press(name));
     if (ok) listed = name !== "Hide card";
+    inView = "";
     await act(async () => finish({ ok, message }));
-    assert.equal(status(), message);
+    assert.deepEqual([focus(), status()], [message, message]);
+    assert.equal(heard, message, "the answer is there when the focus arrives");
+    assert.equal(inView, ok ? message : "", "the answer is still on the screen after the refresh");
   };
 
   await save("Publish my card", "Your directory card is public.");
-  assert.equal(focus(), "Your directory card is public.");
-  assert.equal(heard, "Your directory card is public.", "the answer is there when the focus arrives");
   await save("Update public card", "Your directory card is public.");
-  assert.equal(focus(), "Update public card");
+  await save("Update public card", "The name contains an email address.", false);
   await save("Hide card", "Please try again.", false);
-  assert.equal(focus(), "Hide card");
   await save("Hide card", "Your card is hidden.");
-  assert.equal(focus(), "Your card is hidden.");
-  assert.equal(heard, "Your card is hidden.", "the answer is there when the focus arrives");
   assert.equal(button("Hide card"), undefined);
-  assert.equal(saves, 4, "a second press while it saves sends nothing");
+  assert.equal(saves, 5, "a second press while it saves sends nothing");
   assert.deepEqual([false, true, false].map(repeat => enter("Publish my card", repeat)), [true, false, true], "a held Enter presses once");
 });
