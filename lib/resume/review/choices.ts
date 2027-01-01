@@ -32,7 +32,8 @@ export function proposals(result: Preview["review"], current: Editable): Choice[
     if (!value || value === String(current[key] ?? "")) return [];
     const evidence =
       key === "experienceSummary" ? result.workHistory.flatMap((j) => j.evidence) : result.evidence[key];
-    return [{ key, value, evidence, checked: key !== "experienceSummary" && !current[key] }];
+    const optIn = key === "experienceSummary" || (key === "currentRole" && result.uncertainCurrentRole);
+    return [{ key, value, evidence, checked: !optIn && !current[key] }];
   });
 }
 

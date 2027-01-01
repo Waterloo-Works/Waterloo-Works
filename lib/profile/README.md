@@ -1,6 +1,6 @@
 # Resume review in the profile editor
 
-The current upload flow lives in `/profile/edit`. Selecting a file starts a browser worker. It reads text PDFs or DOCX files, builds a temporary search index and proposes edits with source lines. Existing values, inferred skills and the optional experience summary need explicit selection. Scans and legacy DOC files can be attached without importing fields. The attachment limit is 5 MB. The text preview supports up to 12 PDF pages and 100,000 characters.
+The current upload flow lives in `/profile/edit`. Selecting a file starts a browser worker. It reads text PDFs or DOCX files, builds a temporary search index and proposes edits with source lines. Existing values, inferred skills and the optional experience summary need explicit selection. Current role also starts unchecked when the only job lists its title and employer on separate lines with no clue to their order, or when a bullet and an unmarked line could both be the title. In the second case, the review suggests the unmarked line. Scans and legacy DOC files can be attached without importing fields. The attachment limit is 5 MB. The text preview supports up to 12 PDF pages and 100,000 characters.
 
 Review and undo operate on the current draft. Choosing an employer lookup sends just that company name to the authenticated Epochal route. It uses a server-side `EPOCHAL_API_KEY` when configured and otherwise the public, rate-limited tier. Lookups are optional and their results stay in the review.
 

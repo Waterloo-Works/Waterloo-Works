@@ -96,192 +96,194 @@ function educationEntries(lines: Line[]) {
 
 const site = /(?:^|\s)(https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,})(\/\S*)?(?=$|\s)/gi;
 
-function jobParts(line: Line, keepQualifier = false) {
-  if (
-    /^[-•*]|^(?:(?:professional|work|relevant) )?(?:experience|history|employment)$/i.test(line.text) ||
-    line.text.length > 150 ||
-    unfinishedDate(line.text)
-  )
-    return [];
-  const header = keepQualifier ? line.text.replace(span, "") : jobNames(line.text);
-  const parts = split(header.trim()).filter((s) => !workMode.test(s) && !/,\s*[A-Z]{2}$/.test(s));
-  if (parts.length === 1 && role.test(parts[0]) && /, /.test(parts[0])) {
+const marker = /^[-•*▪●]\s*/;
+const columnBreak = /\s*(?:[|•·・]|\s+[-–—]\s+)\s*/;
+const atEmployer = /\s(?:at|@)\s/i;
+const companyEnding = /\b(?:inc|ltd|llc|corp|company|labs|works|press|studio|group)\.?$/i;
+const occupationEnding = /\p{L}{2}(?:er|or|ist|ista|ian|ant)$/iu;
+const jobHeading = /^(?:(?:professional|work|relevant|selected) )?(?:experience|history|employment|roles|positions)$/i;
+const jobType = /^(?:permanent|contract|full[ -]?time|part[ -]?time|summer term)(?:$|\s*[,|(]|\s+(?:on[ -]?site|from home|remote|while\b))/i;
+const hours = /^\d+\s*(?:hours?|hrs?)\b/i;
+const action = /^(?:worked|led|built|ran|managed|moved|coordinated|helped|assisted|developed|supported|improved|wrote|won|trained|mentored|coached|supervised|hired|served)\s/i;
+const resultVerb = /^(?:increased|raised|grew|expanded|boosted|doubled|drove|achieved|generated|exceeded|reduced|cut|lowered|decreased|shortened|saved|streamlined|launched|optimized|delivered|designed|implemented|closed)\s/i;
+const continues = /\b(?:the|with|for|by|our|a|an)$/i;
+// A bare number needs a preceding action or object. A range like “1 to 1” can be part of either name.
+const measuredResult = /\p{L}{2}\s+(?:by|from|to)\s+[+-]?\d|\s[+-]?(?:\p{Sc}\d|\d+(?:[.,]\d+)?\s*(?:%|percent\b|x\b))/iu;
+
+function jobParts(text: string, dated: boolean) {
+  const parts = split(text).filter(
+    (s) => !workMode.test(s) && !/,\s*[A-Z]{2}$/.test(s) &&
+      !(dated && (jobType.test(s) || hours.test(s))),
+  );
+  if (parts.length === 1 && /, /.test(parts[0])) {
     const pair = parts[0].split(/, +/);
-    if (pair.length === 2 && role.test(pair[0]) !== role.test(pair[1])) return pair;
+    if (pair.length === 2 && !/^(?:inc|ltd|llc|corp)\.?$/i.test(pair[1])) return pair;
   }
-  return parts;
+  // A place between the employer and title must not become the title.
+  if (parts.length > 2 && !atEmployer.test(text) && !role.test(parts[0]) && !role.test(parts[1])) {
+    const title = parts.find((part) => role.test(part));
+    if (title) return [parts[0], title];
+  }
+  return parts.slice(0, 2);
 }
 
-// Where a job's title and employer sit, in lines from its date, best guess first.
-// Looking in one direction keeps an unknown title from borrowing a neighbour's.
-const around = [0, -1, 1, -2];
-const above = [0, -1, -2];
-const below = [0, 1, 2];
-
-// A lowercase word before a range and text after it ("the 2019 – 2020 migration"), or two lowercase words
-// before it ("new store, 2018 – 2019"), suggest prose. A job line like "Full time 2019 – 2020 on site" can match too.
-function runsOn({ text }: Line) {
-  return /(?:^|\s)\p{Ll}\S*(?:[\s(,]*\n[\s),]*\p{L}|\s\p{Ll}\S*[\s(,]*\n)/u.test(text.replace(span, "\n"));
+function looksLikeProse(name: string) {
+  const words = name.split(" ");
+  const link = /^(?:of|and|in|to|for|de|&)$/i;
+  // An article can be part of a title but, unlike a linking word, can start an action's object.
+  if (words.length > 1 && role.test(words[0]) && link.test(words[1])) return false;
+  return words.slice(1).some((word) =>
+    !/^\p{Lu}/u.test(word) && !link.test(word) && !/^the$/i.test(word) && !role.test(word) && !/^\d+$/.test(word),
+  );
 }
 
-type Candidate = { id: number; parts: string[] };
-const candidatesOf = (lines: Line[]) => lines.map((l) => ({ id: l.id, parts: jobParts(l) })).filter((c) => c.parts.length);
-
-function titleAndEmployer(candidates: Candidate[]) {
-  const together = candidates.find((c) => c.parts.length >= 2 && c.parts.some((part) => role.test(part)));
-  const title = together ?? candidates.find((c) => c.parts.length === 1 && role.test(c.parts[0]));
-  const employer =
-    together ?? candidates.find((c) => c.parts.length === 1 && !role.test(c.parts[0]) && !/[.!?]$/.test(c.parts[0]));
-  return title && employer ? { title, employer } : undefined;
+// A sentence can contain a date range, or wrap onto a line that looks exactly like a job.
+// Its original lines stay available for highlights, but cannot supply a header's missing names.
+function headerRow(line: Line, previous?: Line) {
+  const { id, text } = line;
+  if (describesEntry(line) || text.length > 150 || jobHeading.test(text) || unfinishedDate(text)) return;
+  const date = span.exec(text);
+  const words = text.replace(marker, "");
+  if (!date && previous?.id === id - 1 && (marker.test(previous.text) || action.test(previous.text))) {
+    if (continues.test(previous.text.replace(span, "").trim())) return;
+  }
+  const names = date ? jobNames(words).replace(dateJoint, "").trim() : words;
+  // An explicit pair belongs together even when hours or a work type come first.
+  const joined = names.split(columnBreak).find((part) => atEmployer.test(part));
+  const directed = !!joined;
+  const parts = jobParts(joined ?? names, !!date && !directed);
+  if (date && parts.length < 2 && yearBullet(date) && previous?.id === id - 1 && unfinishedDate(previous.text)) return;
+  const first = parts[0] ?? "";
+  // A result can put its amount on either side of the employer join. A level number alone is not a result.
+  if (parts.some((part) => measuredResult.test(part))) return;
+  // “Turnover” ends like “grower”, so a suffix alone cannot turn a result into a title.
+  // Ignore the level only when identifying the occupation, not in the suggested name.
+  if (directed && resultVerb.test(first)) {
+    const title = first.replace(/ \(?(?:(?:level|tier) )?(?:[ivx]+|L?\d+)\)?$/i, "");
+    const noun = title.slice(title.lastIndexOf(" ") + 1);
+    const trade = /^(?:cut (?:flowers?|(?:and|&) \p{L}+)|raised floor|closed caption(?:ing)?) /iu.test(title);
+    const occupation = role.test(noun) || (trade && occupationEnding.test(noun));
+    if (!occupation || /\b(?:as|by|for|per|with)\b/i.test(title)) return;
+  }
+  const startsAction = action.test(words) || (joined && action.test(joined));
+  if (startsAction && (!first.includes(" ") || /\s\p{Ll}/u.test(first))) return;
+  if (/^\p{L}+ed (?:\d|(?:as|with|for|the|a|an|to|on|in)\b)/iu.test(first)) return;
+  // Staff ends the object in "Trained new staff" but modifies a title in "Embedded Staff Engineer".
+  if (/^\p{L}+ed (?:[\p{L}-]+ )*(?:staff|team)$/iu.test(first)) return;
+  if (/^\p{L}+ed \p{Ll}+s$/u.test(first)) return;
+  if (date && !directed && parts.length) {
+    const aroundDate = words.replace(span, "\n");
+    if (/(?:^|\s)\p{Ll}\S*[\s(,]*\n[\s),]*\p{L}/u.test(aroundDate)) return;
+    if (parts.length === 1 && /,\s*\n/.test(aroundDate) && (marker.test(text) || /\s\p{Ll}/u.test(first))) return;
+  }
+  if (parts.some((part) => !/\p{L}/u.test(part) || /[<>:!?]|https?\b/i.test(part))) return;
+  const single = !date && parts.length === 1;
+  const bullet = single && marker.test(text);
+  const prose = single && (bullet || !companyEnding.test(first)) && looksLikeProse(first);
+  return { id, date, parts, directed, bullet, prose };
 }
 
-// A description can wrap onto a title and employer ("lead designer at Bay Studio"). A lowercase continuation
-// is less likely to be a new job unless other jobs are written that way. A line with its own dates is never a wrap.
-function wrapNamesJob(line: Line, entries: Map<number, Line>, before?: { position: string; evidence: number[] }) {
-  const [rest, next, last] = [1, 2, 3].map((offset) => entries.get(line.id + offset));
-  if (!rest || span.test(rest.text) || !titleAndEmployer(candidatesOf([rest]))) return false;
-  const words = line.text.replace(span, "").trim();
-  const smallJobs = before?.evidence.length === 2 && /^\p{Ll}/u.test(before.position);
-  if (!smallJobs && /^[-•*]\s*\p{Lu}.*\s\p{Ll}+\n\p{Ll}.*\p{Lu}/u.test(words + "\n" + rest.text)) return true;
-  // Two names on the last line are the next job's, and a mark on the first starts another description.
-  if (!runsOn(line) || !next || !last || /^[▪●]/.test(next.text) || jobParts(last).length > 1) return false;
-  return !!titleAndEmployer(candidatesOf([next, last]));
+type Row = NonNullable<ReturnType<typeof headerRow>>;
+
+const validEmployer = (name: string) => name.length <= 75 && !/[@/]/.test(name);
+
+function header(rows: Row[]) {
+  const dates = rows.flatMap((row) => (row.date ? [row.date] : []));
+  if (dates.length !== 1) return;
+  const [date] = dates;
+  const names = rows.flatMap((row) => row.parts);
+  // A final Co-op qualifier can supply a missing title, but yields to a separate name.
+  const coOp = /[|•·・(,]\s*co-op\)?$/i.test(date.input);
+  const fallback = coOp && names.length === 1 && !role.test(names[0]);
+  if (fallback) names.push("Co-op");
+  if (names.length !== 2) return;
+  const [first, second] = names;
+  const directed = rows.some((row) => row.directed);
+  let reversed: boolean | undefined;
+  if (directed) reversed = false;
+  else if (role.test(first) !== role.test(second)) reversed = role.test(second);
+  else if (companyEnding.test(first) !== companyEnding.test(second)) reversed = companyEnding.test(first);
+  // When the order depends on other headers, either name could still become the employer.
+  if (reversed !== true && !validEmployer(second)) return;
+  if (reversed !== false && !validEmployer(first)) return;
+  const evidence = rows.map((row) => row.id);
+  const stacked = rows.some((row) => row.parts.length === 1);
+  // The same employer can support both readings. Prefer two intact names over a
+  // lone bullet, but keep a recognizable marked title ahead of a trailing note.
+  const intact = rows.every((row) => !row.bullet && !row.prose);
+  const fragment = rows.some((row) => row.bullet && row.prose);
+  const title = reversed ? second : first;
+  const known = directed || role.test(title) || (!title.includes(" ") && occupationEnding.test(title));
+  // A Co-op qualifier outranks an unsupported bullet but yields even to a lowercase separate name.
+  const unsupported = coOp && (fallback || !known) && rows.some((row) => row.bullet);
+  const strength = fragment || unsupported ? -1 : fallback ? -0.5 : Number(intact) + Number(known);
+  const markedTitle = !known && !fragment && rows.some((row) => row.bullet && row.parts[0] === title) && title;
+  return { first, second, directed, reversed, stacked, fallback, date, evidence, strength, markedTitle, guess: intact && !known };
 }
 
-const titleInQualifier = ({ text }: Line) => role.test(text) && !role.test(jobNames(text));
+type Header = NonNullable<ReturnType<typeof header>>;
+type Reading = { count: number; confidence: number; job?: Header; previous?: Reading };
 
-function jobsAt(
-  offsets: number[],
-  entries: Map<number, Line>,
-  asFirst: Set<Line>,
-  skipped: Set<Line>,
-  apart: boolean,
-  reserveNextTitle = false,
-) {
-  const jobs: {
-    company: string;
-    position: string;
-    startDate: string;
-    endDate: string;
-    evidence: number[];
-  }[] = [];
-  let last = -1;
-  let layout = "";
-  for (const line of entries.values()) {
-    const date = span.exec(line.text);
-    if (!date) continue;
-    const wraps = !asFirst.has(line) && wrapNamesJob(line, entries, jobs.at(-1));
-    if (wraps) last = line.id + 1;
-    if (wraps || skipped.has(line)) continue;
-    // Beside other words a date might be prose. For a qualifier that could be a title,
-    // check both lines of a stacked header before using the qualifier itself.
-    const qualified = titleInQualifier(line);
-    const names = jobParts(line);
-    let reach = offsets === around || !names.length ? offsets : [0];
-    if (qualified) reach = offsets === above ? above : [...around, 2];
-    // Keep gaps left by labels. Don't reach across another date, past a bullet into its continuation,
-    // or back to the line just below a date we set aside.
-    const nearby = reach
-      .filter((offset) => {
-        if (Math.abs(offset) < 2) return true;
-        const between = entries.get(line.id + offset / 2)?.text ?? "";
-        const previous = offset === -2 && entries.get(line.id - 3);
-        if (previous && skipped.has(previous)) return false;
-        return !span.test(between) && !unfinishedDate(between) && !(offset > 0 && /^[-•*▪●]/.test(between));
-      })
-      .map((offset) => entries.get(line.id + offset))
-      .filter((l) => l !== undefined)
-      .filter((l) => l.id > last && (l === line || !span.test(l.text)))
-      .filter((l) => !reserveNextTitle || !qualified || l.id <= line.id || !role.test(l.text));
-    const candidates = candidatesOf(nearby).filter(({ id, parts }) => {
-      if (!qualified || id === line.id) return true;
-      // A separate title can complete a named employer, but another title and employer cannot replace it.
-      if (names.length && parts.length > 1 && !parts.includes(names[0])) return false;
-      if (/^[▪●]/.test(parts[0])) return false;
-      const prior = id > last + 1 ? entries.get(id - 1)?.text : undefined;
-      if (!prior || !/^[-•*▪●]/.test(prior)) return true;
-      // A bullet mentioning a role can wrap on either side of the article in “a lead designer”.
-      return !/\b(?:an?|the)$/i.test(prior) && !(/^(?:an?|the)\s/.test(parts[0]) && role.test(parts[0]));
-    });
-    if (qualified && !candidates.some((c) => c.parts.some((part) => role.test(part)))) {
-      candidates.unshift({ id: line.id, parts: jobParts(line, true) });
+// best[i] covers the first i lines. A header can use up to three consecutive lines, so compare
+// skipping the last line with adding that header to the best reading before it. This lets the
+// layout change between jobs without sharing names or dates. Prefer clearer pairs on a tie.
+function readJobs(original: Line[]) {
+  const { rows: lines, originalIds } = jobRows(original);
+  const rows = lines.map((line, i) => headerRow(line, lines[i - 1]));
+  // Candidates sharing one date row share its match object, even when another job has the same dates.
+  const markedTitles = new Map<RegExpExecArray, string>();
+  const best: Reading[] = [{ count: 0, confidence: 0 }];
+  for (const [i, row] of rows.entries()) {
+    let reading = best[i];
+    const block: Row[] = [];
+    for (let j = i; row && j >= 0 && j >= i - 2; j--) {
+      const part = rows[j];
+      if (row.id - lines[j].id !== i - j) break;
+      if (!part) break;
+      // A one-word city bullet could also be a title. Skip it only between a complete pair and its date.
+      if (j === i - 1 && !part.date && (!part.parts.length || /^[-•*▪●]\s*\p{Lu}\p{L}+$/u.test(lines[j].text))) {
+        const other = rows[j - 1];
+        const [range, pair] = row.date ? [row, other] : [other, row];
+        if (range?.date && !range.parts.length && pair && !pair.date && pair.parts.length === 2) continue;
+      }
+      if (!part.date && !part.parts.length) break;
+      block.unshift(part);
+      const job = header(block);
+      if (!job) continue;
+      const previous = best[j];
+      const count = previous.count + 1;
+      if (job.markedTitle) markedTitles.set(job.date, job.markedTitle);
+      const confidence = previous.confidence + job.strength;
+      if (count > reading.count || (count === reading.count && confidence > reading.confidence)) {
+        reading = { count, confidence, job, previous };
+      }
+      if (!job.fallback) break;
     }
-    // A line two away can end another job's description, so it counts only when the lines beside the date fall short.
-    const found = titleAndEmployer(candidates.filter((c) => Math.abs(c.id - line.id) < 2)) ?? titleAndEmployer(candidates);
-    if (!found) continue;
-    const { title, employer } = found;
-    const position = title.parts.find((part) => role.test(part));
-    const company = employer.parts.find((part) => part !== position);
-    if (!company || !position || company.length > 75 || /[@<>:/]|https?\b/i.test(company)) continue;
-    // A dated bullet can look like a job. Require the same layout as the preceding header, or separate title and
-    // employer lines if the unambiguous jobs use them. A round or square bullet must not set the next job's layout.
-    const place = [title.id - line.id, employer.id - line.id].join();
-    if (/^[-•*]/.test(line.text) && (layout ? place !== layout : apart && title === employer)) continue;
-    const evidence = [...new Set([line.id, title.id, employer.id])].sort((a, b) => a - b);
-    if (!evidence.some((id) => /^[▪●]/.test(entries.get(id)!.text))) layout = place;
-    jobs.push({ company, position, startDate: date[1], endDate: date[2], evidence });
-    last = Math.max(...evidence);
+    best.push(reading);
   }
-  return jobs;
-}
-
-// After an unfinished header, don't let an achievement set the layout when the next title and
-// employer have their own dates.
-function awardBeforeJob(line: Line, i: number, rows: Line[]) {
-  const date = span.exec(line.text);
-  if (!date || !yearBullet(date)) return false;
-  const before = rows[i - 1];
-  if (before?.id !== line.id - 1 || !unfinishedDate(before.text)) return false;
-  const header = rows.slice(i + 1, i + 4).filter((row, n) => row.id === line.id + n + 1 && !describesEntry(row));
-  const own = header.find((row) => span.test(row.text));
-  return !!own && !titleAndEmployer(candidatesOf([own])) && !!titleAndEmployer(candidatesOf(header));
-}
-
-// With nothing between jobs, each title and employer sits beside two dates. The wrong layout then leaves the
-// first or last date without a job, so the one that reads the most jobs is right. A tie goes to the layout the
-// first date shows, since only the heading comes before that job.
-function readJobs(lines: Line[]) {
-  const { rows, originalIds } = jobRows(lines);
-  const headers = rows.filter((line, i) => !describesEntry(line) && !awardBeforeJob(line, i, rows));
-  const entries = new Map(headers.map((line) => [line.id, line]));
-  const dated = [...entries.values()].filter((line) => span.test(line.text));
-  const [first] = dated;
-  if (!first) return [];
-  const partsAt = (offset: number) => {
-    const line = entries.get(first.id + offset);
-    return line ? jobParts(line).length : 0;
-  };
-  const wholeAbove = partsAt(-1) > 1 || (partsAt(-1) > 0 && partsAt(-2) > 0);
-  const shown = wholeAbove ? above : partsAt(-1) || partsAt(0) ? around : below;
-  // Repeated wording around the first date is evidence of a header, not a continuation. When the file also
-  // has bare dates, require a second occurrence before trusting a line that looks like prose.
-  const words = (line: Line) => line.text.replace(span, "");
-  const firstWords = words(first);
-  const asFirst = new Set(dated.filter((line) => words(line) === firstWords));
-  const bare = dated.some((line) => !words(line).trim());
-  const unsure = new Set(dated.filter((line) => runsOn(line) && !(asFirst.has(line) && (asFirst.size > 1 || !bare))));
-  // A date above its job needs a line below it, so a file that ends on a date does not place every job that way.
-  const fits = shown !== below || entries.has(dated.at(-1)!.id + 1);
-  function mostJobs(skipped: Set<Line>, apart = false) {
-    const layouts = [skipped.has(first) ? around : shown, around, above, below];
-    const readings = layouts.map((offsets) => jobsAt(offsets, entries, asFirst, skipped, apart));
-    // A title below Co-op may belong to the next job. Leave it there only if that recovers a job.
-    if (dated.some(titleInQualifier)) readings.push(jobsAt(around, entries, asFirst, skipped, apart, true));
-    const jobs = readings.reduce((best, jobs) => (jobs.length > best.length ? jobs : best));
-    // An unrecognized first title still occupies its block. Otherwise a later title can borrow the current dates.
-    const firstCounts = jobs.some((job) => job.evidence.includes(first.id)) || (jobs === readings[0] && !unsure.has(first));
-    return { jobs, worth: jobs.length + Number(firstCounts) + Number(fits && jobs === readings[0]) / 2 };
-  }
-  const sure = mostJobs(unsure);
-  const all = mostJobs(new Set(), sure.jobs.some((job) => job.evidence.length > 2));
-  // Keep the first date's extra vote. Half a vote breaks a tie in favour of the opening layout when it fits
-  // the end of the section too. If both readings still tie, don't turn likely prose into jobs.
-  const jobs = detailsForJobs((all.worth > sure.worth ? all : sure).jobs, rows);
-  for (const job of jobs) {
-    job.evidence = originalIds(job.evidence);
-    for (const point of job.highlights ?? []) point.evidence = originalIds(point.evidence);
-  }
-  return jobs;
+  const headers: Header[] = [];
+  for (let end: Reading | undefined = best[rows.length]; end?.job; end = end.previous) headers.push(end.job);
+  headers.reverse();
+  // Other split headers give the best clue to name order. Occupational endings alone are weak
+  // evidence, so use them to reverse the title-first default only when the headers agree.
+  const separate = headers.filter((job) => !job.directed);
+  const known = separate.find((job) => job.evidence.length > 1 && job.reversed !== undefined);
+  const employerFirst = known?.reversed ?? separate.every(({ first, second }) =>
+    !occupationEnding.test(first) && occupationEnding.test(second),
+  );
+  const jobs = headers.map(({ first, second, reversed, date, evidence }) => {
+    const [position, company] = (reversed ?? employerFirst) ? [second, first] : [first, second];
+    return { position, company, startDate: date[1], endDate: date[2], evidence: originalIds(evidence) };
+  });
+  // A lone stack has no neighboring layout to distinguish two equally plausible names.
+  const [only] = headers;
+  const uncertainOrder = headers.length === 1 && only.stacked && only.reversed === undefined &&
+    occupationEnding.test(only.first) === occupationEnding.test(only.second);
+  const workHistory = detailsForJobs(jobs, original);
+  const i = workHistory.findIndex((job) => /present|current|now/i.test(job.endDate));
+  const alternative = headers[i]?.guess && markedTitles.get(headers[i].date);
+  const competing = !!alternative && alternative !== workHistory[i].position;
+  return { workHistory, current: workHistory[i], uncertainCurrentRole: i >= 0 && (uncertainOrder || competing) };
 }
 
 function startsEntry(section: string, text: string, listed = false, next?: string) {
@@ -321,7 +323,7 @@ export function parse(pages: string[], links: DocumentLink[] = [], marks: Mark[]
     add("email", text.match(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/i)?.[0], id);
     add("phone", text.match(/\+?\d?[ (.-]*\d{3}[ ).-]*\d{3}[ .-]*\d{4}\b/)?.[0]?.trim(), id);
     // Unlike job headers, role and employer belong in the same contact column.
-    for (const part of text.split(/\s*(?:[|•·・]|\s+[-–—]\s+)\s*/)) {
+    for (const part of text.split(columnBreak)) {
       if (role.test(part) && /\s(?:at|@)\s/i.test(part)) continue;
       const description = school.test(part) || hasDegree(part) || role.test(part);
       if (!description && place.test(part) && !/\.\p{L}{2,}/u.test(part)) add("location", part, id);
@@ -345,8 +347,7 @@ export function parse(pages: string[], links: DocumentLink[] = [], marks: Mark[]
     }
   }
   if (bareSite) add("personalWebsite", bareSite.url, bareSite.id);
-  const workHistory = readJobs(group("Experience"));
-  const current = workHistory.find((job) => /present|current|now/i.test(job.endDate));
+  const { workHistory, current, uncertainCurrentRole } = readJobs(group("Experience"));
   if (current) {
     fields.currentRole = current.position;
     evidence.currentRole = current.evidence;
@@ -419,6 +420,7 @@ export function parse(pages: string[], links: DocumentLink[] = [], marks: Mark[]
     fields,
     evidence,
     workHistory,
+    uncertainCurrentRole,
     education,
     projects,
     skillSource: suggestions ? "mentions" : skills.length ? "listed" : "none",
