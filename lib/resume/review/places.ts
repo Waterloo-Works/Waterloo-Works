@@ -7,11 +7,7 @@ Idaho, Illinois, Indiana, Iowa, Kansas, Kentucky, Louisiana, Maine, Maryland, Ma
 Mississippi, Missouri, Montana, Nebraska, Nevada, New Hampshire, New Jersey, New Mexico, New York, North Carolina,
 North Dakota, Ohio, Oklahoma, Oregon, Pennsylvania, Rhode Island, South Carolina, South Dakota, Tennessee, Texas, Utah,
 Vermont, Virginia, Washington, West Virginia, Wisconsin, Wyoming`;
-const regionNames = `${provinces}, ${states}, District of Columbia, England, Scotland, Wales`.split(/,\s+/);
-const regions = new Set(regionNames.map(fold));
-// "B.C." stands for British Columbia, and "N.A." in "Birch Bank, N.A." for no region.
-const regionInitials = new Set(regionNames.map((name) => name.replace(/[^A-Z]/g, "")).filter((name) => name[1]));
-const isCode = (name: string) => /^[A-Z]{2}$/.test(name) || regionInitials.has(name.replaceAll(".", ""));
+const regions = new Set(`${provinces}, ${states}, England, Scotland, Wales`.split(/,\s+/).map(fold));
 
 // The runtime names every country in full and in short: "United Kingdom" and "UK".
 function countryNames() {
@@ -27,7 +23,7 @@ function countryNames() {
 }
 const countries = countryNames();
 
-const suffix = "inc|incorporated|ltd|limited|lt[ée]e|llc|llp|lp|plc|corp|corporation|gmbh";
+const suffix = "inc|incorporated|ltd|limited|lt[ée]e|llc|llp|lp|plc|corp|corporation|gmbh|s\\.a|n\\.a|b\\.v|l\\.p";
 // The comma in "Kite Works, Inc." joins one name. The one in "Developer, Limited Brands" does not.
 export const commas = new RegExp(`,(?!\\s*(?:${suffix})\\.?\\s*(?:,|$))\\s+`, "i");
 // Initials end a name too: "Kite Works S.A."
@@ -36,8 +32,8 @@ export const school = /\b(?:university|college|institute|polytechnic|school|univ
 const cityLike = /^[\p{L} .’'-]{2,36}$/u;
 
 // Takes the place off "Kite Works, Toronto, ON" and leaves nothing of "Toronto, ON". Without a province code,
-// "Kite Works, Canada" and "Toronto, Canada" read alike, as do "Birch Bank, N.A." and "Boston, M.A.": `named` says to
-// keep such a name.
+// "Kite Works, Canada" and "Toronto, Canada" read alike, as do "Skyline Motors, S.A." and "Adelaide, S.A.": `named`
+// says to keep such a name.
 export function withoutPlace(text: string, title: RegExp, named: boolean) {
   if (/^(?:remote|hybrid|on-?site)$/i.test(text)) return "";
   const names = text.replace(/\s*\((?:remote|hybrid|on-?site)\)$/i, "").split(commas);
@@ -46,8 +42,8 @@ export function withoutPlace(text: string, title: RegExp, named: boolean) {
   const country = endsIn(countries);
   if (country) names.pop();
   let code = false;
-  while (names.length > 1 && isCode(names.at(-1)!)) code = !!names.pop();
-  if (names.length === 2 && /^[A-Z]\.[A-Z]\.$/.test(names[1])) return named ? names.join(", ") : "";
+  while (names.length > 1 && /^[A-Z]{2}$/.test(names.at(-1)!.replaceAll(".", ""))) code = !!names.pop();
+  if (/, [A-Z]\.[A-Z]\.?$/.test(names.at(-1)!)) return named ? names.join(", ") : "";
   const province = code || endsIn(regions);
   if (province && !code) names.pop();
   if (!country && !province && !metro) return text;

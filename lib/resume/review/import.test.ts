@@ -1043,6 +1043,7 @@ test("a place on its own line is never an employer and never parts a job", () =>
     "Toronto, ON", "Vancouver, B.C.", "Toronto, Ontario", "Montréal, Québec, Canada", "New York, New York", "Washington, D.C.",
     "Bengaluru, Karnataka, India", "Berlin, Germany", "Singapore", "Hong Kong SAR", "Greater Toronto Area", "Toronto, Canada Area",
     "Toronto, ON, CA", "Remote", "Toronto, ON (Hybrid)", "Los Angeles, C.A.",
+    "Adelaide, S.A.", "Cape Town, S.A",
   ]) {
     for (const layout of [
       (title: string, employer: string, date: string) => [employer, place, title, date],
@@ -1191,7 +1192,10 @@ test("an employer that ends in initials after a comma is not lost to a place", (
 });
 
 test("a place after \"at\" never replaces the job's employer", () => {
-  for (const place of ["Toronto, ON", "Vancouver, B.C.", "Vancouver, B.C., Canada", "Washington, D.C.", "Remote"]) {
+  for (const place of [
+    "Toronto, ON", "Vancouver, B.C.", "Vancouver, B.C., Canada", "Washington, D.C.", "Remote",
+    "Los Angeles, C.A.", "Boston, M.A.", "Austin, T.X.", "Portland, O.R.", "Toronto, O.N.",
+  ]) {
     const title = `Developer at ${place}`;
     for (const rows of [
       [title, "Kite Works | 2024 – Present"], [title, "Kite Works", "2024 – Present"], ["Kite Works", title, "2024 – Present"],
@@ -1203,19 +1207,28 @@ test("a place after \"at\" never replaces the job's employer", () => {
   for (const place of ["Toronto, ON", "Vancouver, B.C."]) assert.deepEqual(jobNames([`Developer at ${place} | 2024 – Present`]), []);
 });
 
-test("a city before UK or US after \"at\" leaves the job the employer beside it", () => {
-  for (const place of ["London, UK", "Austin, US"]) {
-    const title = `Developer at ${place}`;
-    for (const rows of [
-      [title, "Kite Works | 2024 – Present"], [title, "Kite Works", "2024 – Present"], ["Kite Works", title, "2024 – Present"],
-      [`${title} | Kite Works | 2024 – Present`], [`${title} | 2024 – Present`, "Kite Works"],
-      [title, "Kite Works | 2024 – Present", `Intern at ${place}`, "Walnut Press | 2022 – 2023"],
-    ]) assert.deepEqual(jobNames(rows), threeNames.slice(0, rows.join().includes("Intern") ? 2 : 1), rows.join(" / "));
+test("a place, office or duty beside the job never replaces an employer named after \"at\"", () => {
+  const name = ["Developer, Maple Labs, 2024"];
+  for (const country of ["UK", "US"]) {
+    const title = `Developer at Maple Labs, ${country}`;
+    for (const beside of ["Belfast", "Reading", "Berkshire", "Head office", "● Built billing tools"]) {
+      for (const rows of [
+        [`${title} | 2024 – Present`, beside], [title, "2024 – Present", beside], [title, beside, "2024 – Present"],
+        [title, `${beside} | 2024 – Present`], ["Selected roles", `${title} | 2024 – Present`, beside],
+      ]) assert.deepEqual(jobNames(rows), name, rows.join(" / "));
+    }
   }
-  assert.deepEqual(jobNames(["Developer at Kite Works, UK | 2024 – Present"]), threeNames.slice(0, 1));
-  for (const employer of ["Kite Works, USA", "Kite Works, London, UK", "Northlake University, ON"]) {
-    const name = [`Developer, ${employer.split(",")[0]}, 2024`];
+  for (const employer of ["Maple Labs, UK", "Maple Labs, USA", "Maple Labs, London, UK"])
     assert.deepEqual(jobNames(["Selected roles", `Developer at ${employer} | 2024 – Present`]), name);
+});
+
+test("a province's short name leaves the employer before it", () => {
+  for (const [province, employer] of [
+    ["PEI, Canada", "Spruce Design"], ["Prince Edward Island", "Spruce Design"], ["PEI", "Spruce Design, PEI"],
+    ["P.E.I.", "Spruce Design, P.E.I."], ["P.E.I., Canada", "Spruce Design, P.E.I."],
+  ]) {
+    for (const rows of [[`Developer at Spruce Design, ${province} | 2022 – Present`], ["Developer", `Spruce Design, ${province}`, "2022 – Present"]])
+      assert.deepEqual(jobNames(rows), [`Developer, ${employer}, 2022`], rows.join(" / "));
   }
 });
 
