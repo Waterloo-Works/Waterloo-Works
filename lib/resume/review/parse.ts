@@ -21,8 +21,8 @@ const statedYear = new RegExp(
   "i",
 );
 
-const rangeEnd = new RegExp("^[-–—]\\s*(" + dateToken + "|present|current|now)\\b(.*)$", "i");
-const eachDate = new RegExp("\\b" + dateToken + "\\b", "gi");
+const rangeEnd = new RegExp("^[-–—]\\s*(" + dateToken + ")\\b", "i");
+const lastDate = new RegExp("\\b" + dateToken + "$", "i");
 const yearOf = (date: string) => Number(date.slice(-4));
 
 // A year alone has no month: NaN, which is neither before nor after another month.
@@ -31,30 +31,19 @@ function monthOf(date: string) {
   return at < 0 ? Number(/^\d+(?=\/)/.exec(date)?.[0]) : at / 3 + 1;
 }
 
-// A dash that opens the next line is a bullet, unless it leads to a later date that ends there or
-// stops at a column's mark. A bullet runs on in words: "- 2024 Hackathon winner".
-function endsRange(text: string, next: string) {
-  const [, end, rest] = rangeEnd.exec(next) ?? [];
-  if (!end) return false;
-  const after = rest.replace(/^[\s.)]+/, "");
-  const [column] = split(after);
-  const stops = !after || /\bc?gpa\b\W*\d|^\d\S*\s+c?gpa\b/i.test(column);
-  const marked = /^[|•·・,;(]/.test(after);
-  const start = text.match(eachDate)?.at(-1);
-  if (!start || !/\d/.test(end)) return stops || marked;
-
+// A range cannot end before it starts, so a dash that leads to an earlier date is a bullet.
+function startsBullet(text: string, next: string) {
+  const end = rangeEnd.exec(next)?.[1];
+  const start = lastDate.exec(text)?.[0];
+  if (!end || !start) return false;
   const years = yearOf(end) - yearOf(start);
-  if (years < 0 || (years === 0 && !(monthOf(end) > monthOf(start)))) return false;
-  // Studies end in these months, and a range writes both its dates alike, so under "May 2024" the row
-  // "- 2025 | Alumni award" is a bullet.
-  const ended = [3, 4, 5, 6, 7, 11, 12].includes(monthOf(start)) && /^\d{4}$/.test(end) && years < 2;
-  return stops || (marked && !ended);
+  return years < 0 || (years === 0 && monthOf(end) < monthOf(start));
 }
 
 // A range or label can wrap. A match starting on the next line belongs to that line instead.
 function educationDate(pattern: RegExp, line: Line, next?: Line) {
   const { text, id } = line;
-  const wraps = next?.id === id + 1 && (!/^[-–—]/.test(next.text) || endsRange(text, next.text));
+  const wraps = next?.id === id + 1 && !startsBullet(text, next.text);
   const match = pattern.exec(wraps ? text + " " + next.text : text);
   if (!match || match.index >= text.length) return;
   const ids = match.index + match[0].length > text.length ? [id, id + 1] : [id];
