@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { proposals, selectedChanges } from "./choices.ts";
 import { parse } from "./parse.ts";
 
 function check(rows: string[], expected: string[][]) {
@@ -105,5 +106,83 @@ test("a date in prose is not employment, even next to an undated title", () => {
   ]) {
     check(["Cook at Oak Street", line], []);
     check([line, "Tester at Fern Labs | 2020 – 2021"], [tester]);
+  }
+});
+
+const pastDeveloper = ["Developer", "Kite Works", "2019", "2020"];
+const currentDeveloper = ["Developer", "Kite Works", "2022", "Present"];
+
+test("a marked header after a complete job is not a location", () => {
+  for (const mark of ["●", "▪", "•", "-"]) {
+    const rows = ["Developer at Kite Works | 2019 – 2020", `${mark} Barista at Rose Labs`, "2022 – Present"];
+    const review = check(rows, [pastDeveloper, barista]);
+    assert.deepEqual(review.evidence.currentRole, [2, 3]);
+    check(["Rose Labs", `${mark} Barista`, "2022 – Present"], [barista]);
+    check(["2022 – Present", `${mark} Barista`, "Rose Labs"], [barista]);
+  }
+});
+
+test("a marked or plain work location can separate a paired header and its dates", () => {
+  for (const location of ["Remote", "Hybrid", "On-site", "• Toronto", "Toronto, ON", "▪ Remote"]) {
+    for (const rows of [["Developer at Kite Works", location, "2022 – Present"], ["2022 – Present", location, "Developer at Kite Works"]]) {
+      const review = check(rows, [currentDeveloper]);
+      assert.deepEqual(review.evidence.currentRole, [1, 3]);
+    }
+  }
+  check(["Developer at Kite Works", "• Trained staff at Rose Labs", "2022 – Present"], []);
+});
+
+test("training and other action clauses stay in highlights even when they name an employer", () => {
+  for (const action of ["Trained staff", "Mentored students", "Supervised volunteers", "Hired staff", "Served customers"]) {
+    const line = `• ${action} at Rose Labs`;
+    check([`${line}, 2019 – 2020`], []);
+    for (const bullet of [line, `${line}, 2019 – 2020`]) {
+      const review = check([
+        "Developer at Kite Works", "2019 – 2020", bullet, "2022 – Present", "Intern at Walnut Press",
+      ], [pastDeveloper, ["Intern", "Walnut Press", "2022", "Present"]]);
+      assert.deepEqual(review.workHistory[0].highlights, [{ text: bullet.slice(2), evidence: [3] }]);
+    }
+  }
+  check(["● Registered nurse at Rose Labs", "2022 – Present"], [["Registered nurse", "Rose Labs", "2022", "Present"]]);
+});
+
+test("an undated action cannot claim the next current role", () => {
+  const review = parse([[
+    "Experience", "Developer at Kite Works", "2019 – 2020", "• Trained staff at Rose Labs", "2022 – Present", "Intern at Walnut Press",
+  ].join("\n")]);
+  const blank = {
+    currentRole: "", skills: [], location: "", school: "", degree: "", graduationYear: null,
+    linkedinUrl: "", githubUrl: "", personalWebsite: "", experienceSummary: "",
+  };
+  assert.deepEqual(selectedChanges(proposals(review, blank), [], blank), { currentRole: "Intern" });
+});
+
+test("explicit joins cannot change the order of names in other jobs", () => {
+  const rows = ["Oak & Ash", "Barista", "May 2024 – Present", "Blue Harbour", "Tester", "2021 – 2023"];
+  const expected = [["Barista", "Oak & Ash", "May 2024", "Present"], ["Tester", "Blue Harbour", "2021", "2023"]];
+  for (const join of ["at", "@"]) {
+    const header = `Developer ${join} Kite Works`;
+    for (const other of [[`${header} | 2019 – 2020`], [header, "2019 – 2020"], ["2019 – 2020", header]]) {
+      check([...rows, ...other], [...expected, pastDeveloper]);
+      check([...other, ...rows], [pastDeveloper, ...expected]);
+    }
+  }
+});
+
+test("separated work types and hours are not names on either side of a date", () => {
+  for (const label of ["Full-time", "Part time", "Contract", "20 hours per week", "20 hrs/week", "Full-time | Remote"]) {
+    for (const dates of [`2022 – Present | ${label}`, `${label} | 2022 – Present`]) {
+      check(["Developer at Kite Works", dates], [currentDeveloper]);
+      check([`• ${dates}`, "Barista at Rose Labs"], [barista]);
+    }
+  }
+});
+
+test("an invalid employer cannot win the date of a complete job", () => {
+  for (const line of ["• Maintained CI/CD pipelines", "CI/CD pipelines", "A".repeat(76), "staff@example.org"]) {
+    check(["Analyst at Pine Labs | 2018 – 2020", line, "2022 – Present", "Developer", "Kite Works"], [
+      ["Analyst", "Pine Labs", "2018", "2020"], currentDeveloper,
+    ]);
+    check([`Developer at ${line} | 2022 – Present`], []);
   }
 });

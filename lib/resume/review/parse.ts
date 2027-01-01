@@ -101,13 +101,15 @@ const atEmployer = /\s(?:at|@)\s/i;
 const companyEnding = /\b(?:inc|ltd|llc|corp|company|labs|works|press|studio|group)\.?$/i;
 const occupationEnding = /\p{L}{2}(?:er|or|ist|ista|ian|ant)$/iu;
 const jobHeading = /^(?:(?:professional|work|relevant|selected) )?(?:experience|history|employment|roles|positions)$/i;
-const jobType = /^(?:permanent|contract|full[ -]?time|part[ -]?time|summer term)(?:$|\s*[,|(]|\s+(?:on site|from home|remote|while\b))/i;
+const jobType = /^(?:permanent|contract|full[ -]?time|part[ -]?time|summer term)(?:$|\s*[,|(]|\s+(?:on[ -]?site|from home|remote|while\b))/i;
+const hours = /^\d+\s*(?:hours?|hrs?)\b/i;
 const action = /^(?:worked|led|built|ran|managed|moved|coordinated|helped|assisted|developed|supported|improved|wrote|won)\s/i;
 const continues = /\b(?:the|with|for|by|our|a|an)$/i;
 
-function jobParts(text: string) {
+function jobParts(text: string, dated: boolean) {
   const parts = split(text).filter(
-    (s) => !/^(?:remote|hybrid|on[ -]?site)$/i.test(s) && !/,\s*[A-Z]{2}$/.test(s),
+    (s) => !/^(?:remote|hybrid|on[ -]?site)$/i.test(s) && !/,\s*[A-Z]{2}$/.test(s) &&
+      !(dated && (jobType.test(s) || hours.test(s))),
   );
   if (parts.length === 1 && /, /.test(parts[0])) {
     const pair = parts[0].split(/, +/);
@@ -133,15 +135,14 @@ function headerRow(line: Line, previous?: Line) {
   }
   const names = date ? words.replace(span, "").replace(dateJoint, "").trim() : words;
   const directed = atEmployer.test(names);
-  const parts = jobParts(names);
+  // The type and hours can be columns on either side of the range.
+  const parts = jobParts(names, !!date && !directed);
   const first = parts[0] ?? "";
   if (action.test(words) && (!first.includes(" ") || /\s\p{Ll}/u.test(first))) return;
-  if (/^\p{L}+ed (?:\d|(?:as|with|for|the|a|an|to|on|in)\b)/iu.test(first)) return;
-  if (date && !directed) {
-    // A work type, location or hours can share the date line without naming either party.
-    if (jobType.test(names) || (words.startsWith(date[0]) && /^(?:\d+ hours?|part[ -]?time|on site)\b/i.test(names))) {
-      return { id, date, parts: [], directed };
-    }
+  if (/^\p{L}+ed (?:\d|(?:as|with|for|the|a|an|to|on|in|staff|team)\b)/iu.test(first)) return;
+  // A plural object after a verb ("Mentored students") differs from a title like "Registered nurse".
+  if (/^\p{L}+ed \p{Ll}+s$/u.test(first)) return;
+  if (date && !directed && parts.length) {
     const aroundDate = words.replace(span, "\n");
     if (/(?:^|\s)\p{Ll}\S*[\s(,]*\n[\s),]*\p{L}/u.test(aroundDate)) return;
     if (parts.length === 1 && /,\s*\n/.test(aroundDate) && (marker.test(text) || /\s\p{Ll}/u.test(first))) return;
@@ -151,6 +152,8 @@ function headerRow(line: Line, previous?: Line) {
 }
 
 type Row = NonNullable<ReturnType<typeof headerRow>>;
+
+const validEmployer = (name: string) => name.length <= 75 && !/[@/]/.test(name);
 
 function header(rows: Row[]) {
   const dates = rows.flatMap((row) => (row.date ? [row.date] : []));
@@ -164,8 +167,11 @@ function header(rows: Row[]) {
   if (directed) reversed = false;
   else if (role.test(first) !== role.test(second)) reversed = role.test(second);
   else if (companyEnding.test(first) !== companyEnding.test(second)) reversed = companyEnding.test(first);
+  // When the order depends on other headers, either name could still become the employer.
+  if (reversed !== true && !validEmployer(second)) return;
+  if (reversed !== false && !validEmployer(first)) return;
   const evidence = rows.map((row) => row.id);
-  return { first, second, reversed, startDate: date[1], endDate: date[2], evidence };
+  return { first, second, directed, reversed, startDate: date[1], endDate: date[2], evidence };
 }
 
 type Header = NonNullable<ReturnType<typeof header>>;
@@ -184,10 +190,14 @@ function readJobs(original: Line[]) {
     for (let j = i; row && j >= 0 && j >= i - 2; j--) {
       const part = rows[j];
       if (row.id - lines[j].id !== i - j) break;
-      // A marked location between a paired header and its dates need not split the job.
-      const between = j === i - 1 && row.date && !row.parts.length && rows[j - 1]?.parts.length === 2;
-      if (between && marker.test(lines[j].text) && !span.test(lines[j].text)) continue;
-      if (!part || (!part.date && !part.parts.length)) break;
+      if (!part) break;
+      // A one-word city bullet could also be a title. Skip it only between a complete pair and its date.
+      if (j === i - 1 && !part.date && (!part.parts.length || /^[-•*▪●]\s*\p{Lu}\p{L}+$/u.test(lines[j].text))) {
+        const other = rows[j - 1];
+        const [range, pair] = row.date ? [row, other] : [other, row];
+        if (range?.date && !range.parts.length && pair && !pair.date && pair.parts.length === 2) continue;
+      }
+      if (!part.date && !part.parts.length) break;
       block.unshift(part);
       const job = header(block);
       if (!job) continue;
@@ -207,15 +217,16 @@ function readJobs(original: Line[]) {
   for (const job of headers) job.evidence = originalIds(job.evidence);
   // Other split headers give the best clue to name order. Occupational endings alone are weak
   // evidence, so use them to reverse the title-first default only when the headers agree.
-  const known = headers.find((job) => job.evidence.length > 1 && job.reversed !== undefined);
-  const employerFirst = known?.reversed ?? headers.every(({ first, second }) =>
+  const separate = headers.filter((job) => !job.directed);
+  const known = separate.find((job) => job.evidence.length > 1 && job.reversed !== undefined);
+  const employerFirst = known?.reversed ?? separate.every(({ first, second }) =>
     !occupationEnding.test(first) && occupationEnding.test(second),
   );
-  const jobs = headers.map(({ first, second, reversed, ...job }) => {
+  const jobs = headers.map(({ first, second, reversed, startDate, endDate, evidence }) => {
     const [position, company] = (reversed ?? employerFirst) ? [second, first] : [first, second];
-    return { ...job, position, company };
+    return { position, company, startDate, endDate, evidence };
   });
-  return detailsForJobs(jobs.filter(({ company }) => company.length <= 75 && !/[@/]/.test(company)), original);
+  return detailsForJobs(jobs, original);
 }
 
 function startsEntry(section: string, text: string, listed = false, next?: string) {
