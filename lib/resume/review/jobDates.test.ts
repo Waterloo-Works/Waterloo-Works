@@ -122,3 +122,29 @@ test("a marked achievement after an unfinished job cannot date the next title", 
     assert.deepEqual(jobs(review), [["Designer", "Fern Labs", "2024", "Present"]]);
   }
 });
+
+test("a work qualifier after a wrapped date stays with its own job, not the employer name", () => {
+  for (const suffix of [" (contract)", " (Part-time)", " | Full time", ", 20 hours per week"]) {
+    const review = read(`${header} –`, `May 2024${suffix}`);
+    assert.deepEqual(jobs(review), [developer]);
+    assert.deepEqual(review.workHistory[0].evidence, [1, 2]);
+    for (const names of [["Designer at Fern Labs"], ["Designer", "Fern Labs"]]) {
+      const next = read(`${header} –`, "Jun 2024", `– Present${suffix}`, ...names);
+      assert.deepEqual(jobs(next), [designer]);
+      assert.equal(next.fields.currentRole, "Designer");
+    }
+  }
+  for (const prose of ["(contract award)", "(contract) won", "20 hours per week volunteering"]) {
+    assert.deepEqual(jobs(read(header, `- 2024 ${prose}`)), []);
+  }
+});
+
+test("weekly hours on consecutive marked ranges do not turn the first date into an award", () => {
+  for (const hours of [", 20 hours per week", " (20 hrs/wk)", " | 20 hours/week"]) {
+    const review = read(
+      `${header} –`, `- 2024 – Present${hours}`, "Designer", "Fern Labs", `- 2022 – 2023${hours}`, "Analyst", "Plum Studio",
+    );
+    assert.deepEqual(jobs(review), [["Designer", "Fern Labs", "2024", "Present"], ["Analyst", "Plum Studio", "2022", "2023"]]);
+    assert.deepEqual(review.evidence.currentRole, [2, 3, 4]);
+  }
+});

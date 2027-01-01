@@ -1,5 +1,5 @@
 import {
-  dateToken, educationDate, jobRows, openStart, span, unfinishedDate, workMode, wrappedJobDate, yearBullet,
+  dateToken, educationDate, jobNames, jobRows, openStart, span, unfinishedDate, workMode, wrappedJobDate, yearBullet,
 } from "./dates.ts";
 import { linesOf, sectionContent, describesEntry } from "./headings.ts";
 import { buildIndex, type Line } from "./index.ts";
@@ -55,7 +55,7 @@ function jobParts(line: Line) {
     unfinishedDate(line.text)
   )
     return [];
-  const parts = split(line.text.replace(span, "").trim()).filter((s) => !workMode.test(s) && !/,\s*[A-Z]{2}$/.test(s));
+  const parts = split(jobNames(line.text).trim()).filter((s) => !workMode.test(s) && !/,\s*[A-Z]{2}$/.test(s));
   if (parts.length === 1 && role.test(parts[0]) && /, /.test(parts[0])) {
     const pair = parts[0].split(/, +/);
     if (pair.length === 2 && role.test(pair[0]) !== role.test(pair[1])) return pair;
@@ -151,8 +151,8 @@ function jobsAt(offsets: number[], entries: Map<number, Line>, asFirst: Set<Line
   return jobs;
 }
 
-// A marked range with trailing words might give hours or describe an achievement. After an unfinished
-// header, don't let it set the layout when the next title and employer have their own dates.
+// After an unfinished header, don't let an achievement set the layout when the next title and
+// employer have their own dates.
 function awardBeforeJob(line: Line, i: number, rows: Line[]) {
   const date = span.exec(line.text);
   if (!date || !yearBullet(date)) return false;

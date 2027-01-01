@@ -44,12 +44,23 @@ export function educationDate(pattern: RegExp, line: Line, next?: Line) {
 export const workMode = /^(?:remote|hybrid|on-?site)$/i;
 const cityRegion = /^(?:\p{Lu}[\p{L}.’'-]* ){0,3}\p{Lu}[\p{L}.’'-]*,\s*[A-Z]{2}$/u;
 
-// A location can share the date row. Other words after a year can start an achievement instead.
+const employment = /^(?:contract|internship|(?:full|part)[ -]?time|permanent|temporary|co-?op)$/i;
+const weeklyHours = /^\d{1,3}(?:\.\d+)?\s*(?:hours?|hrs?|h)\s*(?:per\s+|\/\s*)(?:week|wk)$/i;
+
+// Only a complete job qualifier may follow the date. A year followed by prose can open an achievement.
 function endsDateRow(date: RegExpExecArray) {
-  const tail = date.input.slice(date.index + date[0].length);
+  const tail = date.input.slice(date.index + date[0].length).trim();
   if (!tail) return true;
-  const column = /^\s*[|•·・]\s*([^|•·・]+)$/.exec(tail);
-  return !!column && (workMode.test(column[1]) || cityRegion.test(column[1]));
+  const column = /^[|•·・]\s*([^|•·・]+)$/.exec(tail)?.[1];
+  if (column && (workMode.test(column) || cityRegion.test(column))) return true;
+  const qualifier = column ?? /^\(([^()]+)\)$/.exec(tail)?.[1] ?? /^,\s*(.+)$/.exec(tail)?.[1];
+  return qualifier ? employment.test(qualifier) || weeklyHours.test(qualifier) : weeklyHours.test(tail);
+}
+
+// A qualifier left behind on a date-only row could be picked as the employer on a stacked job.
+export function jobNames(text: string) {
+  const date = span.exec(text);
+  return date && endsDateRow(date) ? text.slice(0, date.index) : text.replace(span, "");
 }
 
 export function wrappedJobDate(text: string, next?: string) {
