@@ -344,6 +344,148 @@ test("a file with thousands of short rows under its skills is read within second
   }
 });
 
+type Part = { bold: boolean; text: string };
+
+function wordFile(rows: Part[][], headingStyle: boolean) {
+  const paragraphs = rows.map((parts) => {
+    const isHeading = headingStyle && parts.every((part) => part.bold);
+    const runs = parts.map(({ bold, text }) =>
+      `<w:r>${bold && !isHeading ? "<w:rPr><w:b/></w:rPr>" : ""}<w:t>${text.replace(/&/g, "&amp;")}</w:t></w:r>`);
+    return `<w:p>${isHeading ? '<w:pPr><w:pStyle w:val="Heading1"/></w:pPr>' : ""}${runs.join("")}</w:p>`;
+  });
+  const xml = `<w:document xmlns:w="urn:demo"><w:body>${paragraphs.join("")}</w:body></w:document>`;
+  return new File([new Uint8Array(zipSync({ "word/document.xml": strToU8(xml) }))], "spring.docx", { type: docMime });
+}
+
+function pdfFile(rows: Part[][]) {
+  const lines = rows.map((parts, i) => {
+    // Many PDFs set bullets in a symbol font.
+    const runs = parts.map(({ bold, text }) => `/${bold ? "B" : "P"} 11 Tf (${text.replace(/•/g, ") Tj /S 11 Tf (\\267) Tj /P 11 Tf (")}) Tj`);
+    return `BT 1 0 0 1 72 ${740 - i * 20} Tm ${runs.join(" ")} ET`;
+  }).join("\n");
+  const font = (name: string) => `<< /Type /Font /Subtype /Type1 /BaseFont /${name} >>`;
+  const fonts = `<< /P ${font("Helvetica")} /B ${font("Helvetica-Bold")} /S ${font("Symbol")} >>`;
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font ${fonts} >> >>`,
+    `<< /Length ${lines.length} >>\nstream\n${lines}\nendstream`,
+  ].map((object, i) => `${i + 1} 0 obj\n${object}\nendobj`);
+  return new File([`%PDF-1.4\n${objects.join("\n")}\ntrailer << /Root 1 0 R >>\n%%EOF`], "spring.pdf", { type: "application/pdf" });
+}
+
+// A star sets a row in bold, or only its label where the row has text after a colon. Each file says the same thing another way.
+async function skillsIn(rows: string[]) {
+  const parts = rows.map((row) => row.split(/(?<=: )/).map((text) => ({ bold: text.startsWith("*"), text: text.replaceAll("*", "") })));
+  const [first, ...others] = await Promise.all(
+    [pdfFile(parts), wordFile(parts, true), wordFile(parts, false)].map(async (file) => {
+      const { pages, links, marks } = await extract(file);
+      const { fields, lines } = parse(pages, links, marks);
+      assert.deepEqual(lines.map((line) => line.text), rows.map((row) => row.replaceAll("*", "")));
+      assert.equal(fields.school, "Northlake University");
+      return fields.skills;
+    }),
+  );
+  for (const other of others) assert.deepEqual(other, first);
+  return first;
+}
+const school = ["*Education", "Northlake University", "Chess club treasurer", "Ran the spring fair"];
+
+// The words alone cannot tell "AZURE TRAINING" from "REACT NATIVE". The type a file sets them in does.
+test("a row set like the Skills heading ends the skills, whatever it says", async () => {
+  const list = ["Python", "SPRING BOOT", "Teamwork"];
+  for (const [heading, row] of [
+    ["Coursework", "Data Structures, Algorithms"],
+    ["Training", "First aid"],
+    ["RELEVANT COURSEWORK", "Python, Statistics"],
+    ["AZURE TRAINING", "Cloud Practitioner course"],
+    ["Git & Coffee Meetup", "Ran a weekly meetup"],
+    ["Open Source", "React, SQL"],
+    ["Talks, Panels & Posters (2024)", "Fern | React, SQL"],
+  ]) {
+    assert.deepEqual(await skillsIn(["*Skills", ...list, `*${heading}`, row, ...school]), list, heading);
+  }
+  const spoken = ["*Skills", "Svelte", "Koa", "*Languages", "English, French", ...school];
+  assert.deepEqual(await skillsIn(spoken), ["Svelte", "Koa"]);
+  const inline = ["*Summary", "Builds small tools", "*Skills: Svelte, Koa", "*Open Source", "Fern | React, SQL", ...school];
+  assert.deepEqual(await skillsIn(inline), ["Svelte", "Koa"]);
+});
+
+test("a skill set like the rest of the list stays, however much it reads like a heading", async () => {
+  for (const list of [
+    ["Sketching", "ADOBE PHOTOSHOP", "Typography", "SPECIAL PROJECTS"],
+    ["MANAGING PROJECTS", "REACT NATIVE", "Negotiation", "STAFF TRAINING", "Budgeting"],
+  ]) {
+    assert.deepEqual(await skillsIn(["*SKILLS", ...list, "*PATENTS", "Folding chair", ...school]), list);
+  }
+  const groups = ["*Design:", "Sketching", "Kanban", "*Cloud:", "GOOGLE CLOUD"];
+  assert.deepEqual(await skillsIn(["*Skills", ...groups, "*Talks", "Fern", ...school]), ["Sketching", "Kanban", "GOOGLE CLOUD"]);
+});
+
+test("labels and bold skills set like the Skills heading stay in the list", async () => {
+  const groups = ["*Frontend:", "Svelte, Koa", "*Backend:", "Express, Kanban"];
+  const skills = ["Svelte", "Koa", "Express", "Kanban"];
+  assert.deepEqual(await skillsIn(["*Skills", ...groups, "*Talks", "Fern", ...school]), skills);
+  assert.deepEqual(await skillsIn(["*SKILLS", "Svelte, Koa", "*Backend", "Express, Kanban", "*TALKS", "Fern", ...school]), [
+    "Svelte", "Koa", "Backend", "Express", "Kanban",
+  ]);
+  const more = ["*Skills", "Svelte", "*Skills (continued)", "Koa", "*Tools", "Jira", "*SQL", "Express", "*Talks", "Fern", ...school];
+  assert.deepEqual(await skillsIn(more), ["Svelte", "Skills (continued)", "Koa", "Tools", "Jira", "SQL", "Express"]);
+  const labels = ["*Skills", "*Data: Koa", "*Hosting: *Fly, Render", "*Side Projects: React, SQL", "*Talks", "Fern", ...school];
+  assert.deepEqual(await skillsIn(labels), ["Koa", "Fly", "Render", "React", "SQL"]);
+  const technologies = ["*Skills", "Svelte", "Technologies", "Koa", "*Talks", "Fern", ...school];
+  assert.deepEqual(await skillsIn(technologies), ["Svelte", "Koa"]);
+});
+
+test("a Skills heading set like the text below it tells nothing about other rows", async () => {
+  for (const first of [["*Web: Svelte, Koa"], ["*Web:", "Svelte, Koa"]]) {
+    const labels = ["Skills", ...first, "Kanban, Scrum", "*Data: Forecasting", ...school];
+    assert.deepEqual(await skillsIn(labels), ["Svelte", "Koa", "Kanban", "Scrum", "Forecasting"]);
+  }
+  const bold = ["*Skills", "*Svelte", "*Kanban", "Scrum", "Jira", ...school];
+  assert.deepEqual(await skillsIn(bold), ["Svelte", "Kanban", "Scrum", "Jira"]);
+  const bullets = ["Skills", "Svelte • Koa", "Kanban", "Scrum • Jira", ...school];
+  assert.deepEqual(await skillsIn(bullets), ["Svelte", "Koa", "Kanban", "Scrum", "Jira"]);
+});
+
+test("a known section in the type of the list still ends the skills", async () => {
+  const rows = ["*Skills", "Svelte", "Koa", "Volunteer Experience", "Food bank helper", ...school];
+  assert.deepEqual(await skillsIn(rows), ["Svelte", "Koa"]);
+});
+
+test("a plain row after a Word bullet list of skills is a heading when Skills is plain too", async () => {
+  const item = (text: string) => `<w:p><w:pPr><w:numPr/></w:pPr><w:r><w:t>${text}</w:t></w:r></w:p>`;
+  const row = (text: string) => `<w:p><w:r><w:t>${text}</w:t></w:r></w:p>`;
+  const body = [row("Skills"), item("Svelte"), item("REACT NATIVE"), row("Open Source"), item("Fern"), item("Oak")];
+  const xml = `<w:document xmlns:w="urn:demo">${body.join("")}</w:document>`;
+  const file = new File([new Uint8Array(zipSync({ "word/document.xml": strToU8(xml) }))], "spring.docx", { type: docMime });
+  const { pages, links, marks } = await extract(file);
+  assert.deepEqual(parse(pages, links, marks).fields.skills, ["Svelte", "REACT NATIVE"]);
+});
+
+test("words that only name a section end the skills in a file that sets every row alike", () => {
+  const rows = "Python\nSQL\nTeamwork";
+  for (const heading of [
+    "Coursework", "Relevant Coursework", "RELEVANT COURSEWORK", "Selected Courses", "HACKATHONS",
+    "Additional Information", "PROFESSIONAL AFFILIATIONS", "TRAINING", "RESEARCH",
+  ]) {
+    for (const below of ["Data Structures, Algorithms\nOperating Systems", "Python, Statistics"]) {
+      const review = parse([`Skills\n${rows}\n${heading}\n${below}\nEducation\nNorthlake University`]);
+      assert.deepEqual(review.fields.skills, ["Python", "SQL", "Teamwork"], heading);
+      assert.equal(review.fields.school, "Northlake University");
+      const inline = parse([`Skills: Python, SQL\n${heading}\n${below}`]);
+      assert.deepEqual(inline.fields.skills, ["Python", "SQL"], heading);
+    }
+  }
+  assert.deepEqual(parse(["Skills: Python, SQL\nCoursework: Statistics"]).fields.skills, ["Python", "SQL"]);
+  const groups = parse(["Skills\nLanguages: Python\nCoursework: Statistics\nMethods: Agile"]);
+  assert.deepEqual(groups.fields.skills, ["Python", "Statistics", "Agile"]);
+  for (const list of [["Mentoring", "Training", "Research"], ["BUDGETING", "TRAINING", "RESEARCH", "MENTORING"], ["Python", "TRAINING"]]) {
+    const review = parse([`Skills\n${list.join("\n")}\nHobbies\nChess`]);
+    assert.deepEqual(review.fields.skills, list);
+  }
+});
+
 test("a labelled line between skills leaves the skills below it in the list", () => {
   const review = parse(["Skills\nLanguages: Python\nCertifications: First aid\nTools: Git, Jira\nInterests: Chess"]);
   assert.deepEqual(review.fields.skills, ["Python", "Git", "Jira"]);

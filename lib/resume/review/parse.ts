@@ -2,7 +2,7 @@ import { linesOf, sectionContent, describesEntry } from "./headings.ts";
 import { buildIndex, type Line } from "./index.ts";
 import { listedSkills } from "./skills.ts";
 import { detailsForJobs, readProjects, skillMentions } from "./sections.ts";
-import type { DocumentLink } from "./extract.ts";
+import type { DocumentLink, Mark } from "./extract.ts";
 
 const role =
   /\b(?:engineer|analyst|developer|manager|intern|scientist|designer|consultant|researcher|assistant|specialist|director|lead|founder|associate|architect|coordinator|co-op|technician|writer|officer|president|tutor|representative|administrator)\b/i;
@@ -141,8 +141,8 @@ function startsEntry(section: string, text: string, listed = false) {
   return school.test(names) || hasDegree(names);
 }
 
-export function parse(pages: string[], links: DocumentLink[] = []) {
-  const lines = linesOf(pages, startsEntry);
+export function parse(pages: string[], links: DocumentLink[] = [], marks: Mark[][] = []) {
+  const lines = linesOf(pages, startsEntry, marks);
   const group = (section: string) => lines.filter((l) => l.section === section).map(sectionContent);
   const contact = group("Contact").slice(0, 8);
   const fields: Record<string, string | number | string[]> = {};

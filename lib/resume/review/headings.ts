@@ -1,4 +1,5 @@
 import { draftLine } from "../../profile/draftText.ts";
+import type { Mark } from "./extract.ts";
 import type { Line } from "./index.ts";
 import { hasTechnology, isCategory, isMostlyTechnologies, isShortList, namesSkill } from "./skills.ts";
 
@@ -45,6 +46,13 @@ function labelled(text: string) {
   };
 }
 
+// For files that set every row alike: words that name a section and never a skill.
+const sectionOnly = /\b(?:(?:additional|other) information|affiliations|courses|coursework|hackathons)$/i;
+// These can be skills, so they end a list only in capitals that the rest of the list does not share.
+const capitalSection = /^(?:training|research)$/i;
+
+type Row = { text: string; page: number; look: string };
+
 const languages = /\blanguages$/i;
 const isTitle = (label: string) => label.length <= 50 && /^\p{L}[\p{L} &/-]*$/u.test(label);
 const isCapitals = (text: string) => text === text.toUpperCase() && /\p{Lu}/u.test(text);
@@ -73,12 +81,49 @@ function startsSection(text: string) {
   return namesSection(label) || (styled && /\b(?:certifications|projects)\b/i.test(label));
 }
 
-// A heading and a skill can read alike, such as "Languages" or "SPRING BOOT". The rows around it
-// settle which: a heading has a list above it and introduces something other than more of that list.
-function endsSkills(texts: string[], id: number, opener: number, list: typeof noRows, startsEntry: StartsEntry) {
+const lastLook = (row: Row) => row.look.split("; ").at(-1)!;
+
+// How a file sets most of its rows. A heading that looks the same tells nothing about other rows.
+function commonLook(rows: Row[]) {
+  const counts = new Map<string, number>();
+  for (const row of rows) counts.set(lastLook(row), (counts.get(lastLook(row)) ?? 0) + 1);
+  return [...counts].reduce((most, entry) => (entry[1] > most[1] ? entry : most), ["", 0])[0];
+}
+
+// Whether a file sets a row like its section heading or like the rest of its list, where it tells them apart.
+function setLike(rows: Row[], id: number, heading: number) {
+  const title = rows[heading];
+  const row = rows[id];
+  if (!title?.look || !row.look) return;
+  // "Frontend:" under "Skills", or "Frontend" under "SKILLS", can be a group label in the heading's type.
+  const isGroup = ({ text }: Row) =>
+    (text.endsWith(":") && !title.text.endsWith(":")) || (isCapitals(title.text) && !isCapitals(text));
+  const first = rows[heading + 1];
+  if (lastLook(first) === title.look && !isGroup(first)) return;
+  if (row.look === title.look) return isGroup(row) ? undefined : "heading";
+  if (rows.some((near, i) => i > heading && i <= id + 1 && i !== id && near.look === row.look)) return "text";
+}
+
+// A heading and a skill can read alike, such as "Languages" or "SPRING BOOT". How the file sets the row
+// settles which. Where that tells nothing, the rows around it do: a heading has a list above it and
+// introduces something other than more of that list.
+function endsSkills(
+  rows: Row[],
+  texts: string[],
+  id: number,
+  opener: number,
+  heading: number,
+  list: typeof noRows,
+  startsEntry: StartsEntry,
+) {
   const text = texts[id];
   const { label, rest } = labelled(text);
-  if (!isTitle(label) || /\bskills$/i.test(label) || isCategory(rest ? label + ":" : text)) return false;
+  if (/\bskills$/i.test(label) || isCategory(rest ? label + ":" : text)) return false;
+  const set = rest ? undefined : setLike(rows, id, heading);
+  // "Skills (continued)", "Tools" or a skill in bold can look like a heading too.
+  if (set === "heading" && !languages.test(label))
+    return !/\bskills\b/i.test(label) && !isCategory(label + ":") && !hasTechnology(text);
+  if (!isTitle(label)) return false;
   const below = texts.slice(id + 1, id + 4);
   const end = below.findIndex((row) => {
     const next = labelled(row);
@@ -86,9 +131,16 @@ function endsSkills(texts: string[], id: number, opener: number, list: typeof no
   });
   if (end >= 0) below.length = end;
   if (languages.test(label)) return !rest && !below.some(hasTechnology);
+  // Where a file writes "Skills: Python", "Coursework: Statistics" is a section too, not a group in the list.
+  const inline = !!labelled(texts[opener]).rest;
+  if (sectionOnly.test(label)) return !rest || inline;
+  if (set === "text") return namesSection(label);
   if (startsSection(text)) return !hasTechnology(rest);
 
-  if (rest || namesSkill(label) || !below.length || list === noRows) return false;
+  if (rest || !below.length || list === noRows) return false;
+  const above = texts.slice(Math.max(opener + 1, id - 3), id);
+  if (capitalSection.test(label) && isCapitals(label)) return !above.length || !above.every(isShouted);
+  if (namesSkill(label)) return false;
   const [next] = below;
   const capitals = isShouted(label) && label.includes(" ");
   const pair = label.includes(" & ") && !isCapitals(label);
@@ -102,7 +154,6 @@ function endsSkills(texts: string[], id: number, opener: number, list: typeof no
   if (capitals && !alike && /^[A-Z]+( (& )?[A-Z]+)+$/.test(label))
     return (list.many && !isShortList(next)) || !isMostlyTechnologies(next);
   if (below.some(hasTechnology)) return false;
-  const above = texts.slice(Math.max(opener + 1, id - 3), id);
   return (colon || (pair && above.every(isShortList))) && !isShortList(next);
 }
 
@@ -119,18 +170,28 @@ function jobsBelow(texts: string[], startsEntry: StartsEntry) {
   return below;
 }
 
-export function linesOf(pages: string[], startsEntry: StartsEntry) {
-  const rows = pages.flatMap((source, i) =>
-    source
-      .split(/\r\n?|\n/)
-      .map((raw) => ({ page: i + 1, text: draftLine(raw.normalize("NFKC").replace(/\s+/g, " ")).trim() }))
-      .filter((row) => row.text),
-  );
+function rowsOf(source: string, page: number, marks: Mark[] = []): Row[] {
+  let next = 0;
+  return [...source.matchAll(/[^\r\n]+/g)]
+    .map(({ 0: raw, index }) => {
+      const looks = new Set<string>();
+      for (; marks[next]?.at < index + raw.length; next++) looks.add(marks[next].look);
+      const text = draftLine(raw.normalize("NFKC").replace(/\s+/g, " ")).trim();
+      return { page, text, look: [...looks].join("; ") };
+    })
+    .filter((row) => row.text);
+}
+
+export function linesOf(pages: string[], startsEntry: StartsEntry, marks: Mark[][] = []) {
+  const rows = pages.flatMap((source, i) => rowsOf(source, i + 1, marks[i]));
   const texts = rows.map((row) => row.text);
+  const common = commonLook(rows);
   const jobBelow = jobsBelow(texts, startsEntry);
   let section = "Contact";
   let opener = -1;
   let list = noRows;
+  // The last section heading that has a row and a look of its own.
+  let heading = -1;
   // A labelled line can interrupt a section. Only at the row `until` can that section go on.
   let outer = "";
   let until = -1;
@@ -177,8 +238,9 @@ export function linesOf(pages: string[], startsEntry: StartsEntry) {
       const next = row.named === "Skills" && row.rest && withEntries.has(section) ? entryAfter(id) : undefined;
       if (next) [outer, until] = [section, next];
       else [opener, list] = [id, row.rest ? withRow(noRows, row.rest) : noRows];
+      if (!row.rest && row.named !== section) heading = rows[id].look === common ? -1 : id;
       section = row.named;
-    } else if (section === "Skills" && (row.named || endsSkills(texts, id, opener, list, startsEntry))) {
+    } else if (section === "Skills" && (row.named || endsSkills(rows, texts, id, opener, heading, list, startsEntry))) {
       if (row.rest) [outer, until] = [section, id + 1];
       section = row.named ?? row.label;
     }
