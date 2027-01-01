@@ -91,7 +91,7 @@ export const publicPosting = cache(async (key: string, slug?: string) => {
   };
 });
 
-export const renamedDescription = (job: SourceRow, contactUrl: string | null) => descriptionBeforeRename(job, contactUrl, seed);
+export const renamedDescription = (job: SourceRow, renamed: Omit<SourceRow, "id">) => descriptionBeforeRename(job, renamed, seed);
 
 export async function getCard(kind: string, id: string) {
   if (kind === "collection") return collectionCard(id);

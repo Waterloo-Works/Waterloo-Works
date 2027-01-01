@@ -20,7 +20,7 @@ before(async () => {
     "@/utils/supabase/server": { createClient: async () => ({ auth: { getUser } }) },
     "next/cache": { revalidatePath() {} },
     "server-only": {},
-    // Reads a file each build generates. Only a new title on a job without a description calls it from here.
+    // Reads a file each build generates. Only a new title or company on a job without a description calls it.
     "@/lib/publicListings": {},
   });
   actions = load<typeof actions>("@/app/actions/jobs");
