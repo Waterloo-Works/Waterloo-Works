@@ -44,6 +44,24 @@ async function inbox(person: string) {
   return { html, unread, button: html.includes("Mark all as read") };
 }
 
+test("Inbox sends the client only the four job fields, even when an alert stores more", async () => {
+  const job = { jobId: "job-7", company: "Avidbots", position: "Firmware Developer", location: "Kitchener, ON" };
+  const { id } = await prisma.notification.create({ data: {
+    userId: "ada", type: "job_alert", createdAt: new Date(Date.now() - 86_400_000),
+    payload: { ...job, notes: "Internal", review: { draft: true } },
+  } });
+
+  signedIn = "ada";
+  const { default: InboxPage } = load<typeof import("../app/(shell)/inbox/page.tsx")>("@/app/(shell)/inbox/page");
+  const page = await InboxPage();
+  // HTML alone cannot tell us which unused fields React sends to the client.
+  assert.deepEqual(page.props.children.props.alerts, [{ id, job, readAt: null, age: "1 day ago" }]);
+  const html = renderToStaticMarkup(page);
+  assert.match(html, /Firmware Developer/);
+  assert.match(html, /Avidbots · Kitchener, ON/);
+  assert.match(html, /href="\/job-search\?selected=job-7"/);
+});
+
 test("Mark all as read clears the mark on this person's unread alerts only", async () => {
   await alert("ada", "Firmware Developer");
   await alert("ada", "Backend Developer", { readAt: new Date("2026-12-01T17:00:00Z") });
