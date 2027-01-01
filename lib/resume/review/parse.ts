@@ -104,7 +104,10 @@ const around = [0, -1, 1, -2];
 const above = [0, -1, -2];
 const below = [0, 1, 2];
 
-function jobsAt(offsets: number[], entries: Map<number, Line>) {
+// A mark and words beside the dates: "• Ran the 2019 – 2020 migration", but also "• Full-time, 2019 – 2020".
+const isDatedBullet = (line: Line) => /^[-•*].*\p{L}/u.test(line.text.replace(span, ""));
+
+function jobsAt(offsets: number[], entries: Map<number, Line>, guarded = true) {
   const jobs: {
     company: string;
     position: string;
@@ -116,8 +119,8 @@ function jobsAt(offsets: number[], entries: Map<number, Line>) {
   for (const line of entries.values()) {
     const date = span.exec(line.text);
     if (!date) continue;
-    // A bullet such as "Ran the 2019 – 2020 migration" never dates the job below it.
-    const inBullet = /^[-•*].*\p{L}/u.test(line.text.replace(span, ""));
+    // A description never dates the job below it.
+    const inBullet = guarded && isDatedBullet(line);
     // `above` and `below` place a date on a line of its own. Beside other words it can belong to a description,
     // which must not take a job from the lines around it.
     const reach = offsets === around || !jobParts(line).length ? offsets : [0];
@@ -156,7 +159,11 @@ function readJobs(lines: Line[]) {
     return !!line && jobParts(line).length > 0;
   };
   const shown = has(-1) && has(-2) ? above : has(-1) || has(0) ? around : below;
-  const readings = [shown, around, above, below].map((offsets) => jobsAt(offsets, entries));
+  const guarded = [shown, around, above, below].map((offsets) => jobsAt(offsets, entries));
+  // The guard hides a job whose own date line is such a bullet. No description comes before the first job, so a
+  // first date written that way is how the file marks its jobs, and a tie then goes to the reading without the guard.
+  const unguarded = jobsAt(around, entries, false);
+  const readings = isDatedBullet(first) ? [unguarded, ...guarded] : [...guarded, unguarded];
   return detailsForJobs(readings.reduce((best, jobs) => (jobs.length > best.length ? jobs : best)), lines);
 }
 

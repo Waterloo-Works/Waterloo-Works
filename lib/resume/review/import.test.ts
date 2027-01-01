@@ -601,6 +601,32 @@ test("a bullet can still date the job above it, or the job below when it holds o
   assert.deepEqual(jobNames(["• 2024 – Present", "Developer at Kite Works"]), threeNames.slice(0, 1));
 });
 
+// Beside a mark, a job type or place looks like a description that holds a date of its own.
+for (const marked of ["• Full-time, {date}", "- {date} | Remote"]) {
+  test(`a date line written "${marked}" keeps the title above it and the employer below it`, () => {
+    const rows = threeJobs.flatMap(([title, employer, date]) => [title, marked.replace("{date}", date), employer]);
+    for (const count of [1, 2, 3]) assert.deepEqual(jobNames(rows.slice(0, count * 3)), threeNames.slice(0, count));
+    assert.equal(parse([["Experience", ...rows].join("\n")]).fields.currentRole, "Developer");
+  });
+}
+
+test("jobs on three lines each keep their own title and employer when the date line is marked", () => {
+  const typed = threeJobs.flatMap(([title, employer, date]) => [title, employer, `• Full-time, ${date}`]);
+  const bare = threeJobs.flatMap(([title, employer, date]) => [`• ${date}`, title, employer]);
+  for (const rows of [typed, bare]) assert.deepEqual(jobNames(rows), threeNames, rows[0]);
+});
+
+test("a marked date line with a place beside it dates the job on the line below", () => {
+  const rows = threeJobs.map(([title, employer, date]) => [`- ${date} | Remote`, `${title} at ${employer}`]);
+  assert.deepEqual(jobNames(rows[0]), threeNames.slice(0, 1));
+  assert.deepEqual(jobNames(rows.flatMap((job) => [...job, "• Ran the 2018 – 2019 migration"])), threeNames);
+});
+
+test("a date line marked only on a later job still dates that job", () => {
+  const rows = threeJobs.flatMap(([title, employer, date], i) => [title, i ? `- ${date} | Remote` : date, employer]);
+  assert.deepEqual(jobNames(rows), threeNames);
+});
+
 test("a date above the title keeps its job when a bullet wraps or holds a date of its own", () => {
   const wrapped = ["• Built a billing service with the", "lead designer on call"];
   const dated = ["• Ran the 2019 – 2020 migration"];
@@ -610,6 +636,8 @@ test("a date above the title keeps its job when a bullet wraps or holds a date o
     const joined = threeJobs.flatMap(([title, employer, date]) => [date, `${title} at ${employer}`, ...bullet]);
     assert.deepEqual(jobNames(joined), threeNames);
   }
+  const moved = ["2024 – Present", "Developer at Kite Works", ...dated, "Intern at Walnut Press", "2022 – 2023"];
+  assert.deepEqual(jobNames(moved), threeNames.slice(0, 2));
 });
 
 test("a dated description line never gives its dates to the job below it or takes the title above it", () => {
