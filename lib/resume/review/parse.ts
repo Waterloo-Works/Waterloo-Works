@@ -130,8 +130,9 @@ function wrapNamesJob(line: Line, entries: Map<number, Line>, before?: { positio
   const words = line.text.replace(span, "").trim();
   const smallJobs = before?.evidence.length === 2 && /^\p{Ll}/u.test(before.position);
   if (!smallJobs && /^[-•*]\s*\p{Lu}.*\s\p{Ll}+\n\p{Ll}/u.test(words + "\n" + rest.text)) return true;
-  // Two names on the last line are the next job's.
-  return runsOn(line) && !!next && !!last && jobParts(last).length < 2 && !!titleAndEmployer(candidatesOf([next, last]));
+  // Two names on the last line are the next job's, and a mark on the first starts another description.
+  if (!runsOn(line) || !next || !last || /^[▪●]/.test(next.text) || jobParts(last).length > 1) return false;
+  return !!titleAndEmployer(candidatesOf([next, last]));
 }
 
 function jobsAt(offsets: number[], entries: Map<number, Line>, first: Line, doubtful: boolean) {
@@ -171,10 +172,11 @@ function jobsAt(offsets: number[], entries: Map<number, Line>, first: Line, doub
     const position = title.parts.find((part) => role.test(part));
     const company = employer.parts.find((part) => part !== position);
     if (!company || !position || company.length > 75 || /[@<>:/]|https?\b/i.test(company)) continue;
-    // A doubtful date belongs to a job only where its title and employer sit as they did for the job before.
+    // A doubtful date belongs to a job only where its title and employer sit as they did for the job before. A date
+    // behind one of these marks can be a description's, so it shows no place for the next.
     const place = [title.id - line.id, employer.id - line.id].join();
     if (runsOn(line) && layout && place !== layout) continue;
-    layout = place;
+    if (!/^[▪●]/.test(line.text)) layout = place;
     const evidence = [...new Set([line.id, title.id, employer.id])].sort((a, b) => a - b);
     jobs.push({ company, position, startDate: date[1], endDate: date[2], evidence });
     last = Math.max(...evidence);
