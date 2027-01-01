@@ -28,7 +28,7 @@ export function ArchivedSavedCard({ job }: { job: ArchiveSummary }) {
 
   function noteNearby() {
     const own = card.current!;
-    const items = [document.querySelector("main h1"), ...own.parentElement!.children] as HTMLElement[];
+    const items = [document.querySelector("main h1"), ...own.parentElement!.children].filter(item => item !== null) as HTMLElement[];
     nearby.current = nearbyFocusTargets(items, items.indexOf(own));
   }
 
