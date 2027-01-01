@@ -258,6 +258,12 @@ test("a skill that reads like a heading stays in the list with every skill after
     ["Budgeting", "Managing Projects", "Negotiation"],
     ["SCHEDULING", "SQL", "PUBLIC SPEAKING", "BUDGETING"],
     ["Java", "SPRING BOOT", "Docker"],
+    ["Java", "TEST-DRIVEN DEVELOPMENT", "JUnit", "Git"],
+    ["Java", "TEST-DRIVEN DEVELOPMENT", "Scrum", "Jira"],
+    ["Java", "CI/CD & TESTING", "JUnit", "Git"],
+    ["Java", "WEB FRONT-END", "Scrum"],
+    ["Java", "R&D MANAGEMENT", "Scrum"],
+    ["Java", "GESTIÓN FINANCIERA", "Scrum"],
   ];
   for (const rows of lists) {
     const review = parse([`Skills\n${rows.join("\n")}\nHobbies\nChess\nEducation\nNorthlake University`]);
@@ -265,6 +271,8 @@ test("a skill that reads like a heading stays in the list with every skill after
     assert.equal(review.fields.school, "Northlake University");
   }
   assert.deepEqual(parse(["SKILLS: DOCKER\nPUBLIC SPEAKING\nBUDGETING"]).fields.skills, ["DOCKER", "PUBLIC SPEAKING", "BUDGETING"]);
+  const slashed = parse(["Skills: Python\nCI/CD PIPELINES\nDocker, Jenkins"]);
+  assert.deepEqual(slashed.fields.skills, ["Python", "CI/CD PIPELINES", "Docker", "Jenkins"]);
   for (const list of ["Skills\nWEB DEVELOPMENT\nReact, Remix", "Skills: React, Remix"]) {
     const labels = parse([`${list}\nDATA ANALYSIS\nExcel, Tableau, Looker`]);
     assert.ok((labels.fields.skills as string[] | undefined)?.includes("Looker"), list);
@@ -325,6 +333,17 @@ test("a heading with no known name ends the skills when what follows is not more
   }
 });
 
+// Each row used to read every row above it again, which took over ten seconds for a file of this size.
+test("a file with thousands of short rows under its skills is read within seconds", () => {
+  for (const row of ["R", "ALPHA BRAVO"]) {
+    const text = `Skills\n${`${row}\n`.repeat(20_000)}`;
+    const start = process.cpuUsage();
+    assert.deepEqual(parse([text]).fields.skills, [row]);
+    const { user, system } = process.cpuUsage(start);
+    assert.ok(user + system < 3_000_000, `${row}: ${(user + system) / 1e6} s of processor time`);
+  }
+});
+
 test("a labelled line between skills leaves the skills below it in the list", () => {
   const review = parse(["Skills\nLanguages: Python\nCertifications: First aid\nTools: Git, Jira\nInterests: Chess"]);
   assert.deepEqual(review.fields.skills, ["Python", "Git", "Jira"]);
@@ -340,7 +359,6 @@ test("a labelled line inside a job keeps the jobs around it", () => {
   for (const label of [
     "Awards: Employee of the month",
     "Leadership: Team Lead, Debate Club | 2021 – 2022",
-    "Projects: Billing – moved to Go",
     "Skills: React, SQL",
   ]) {
     const rows = ["Experience", "Developer at Kite Works | 2024 – Present", label, "Intern at Walnut Press | 2022 – 2023"];
@@ -360,7 +378,7 @@ test("a labelled line inside a job keeps the jobs around it", () => {
 });
 
 test("a labelled line inside a school keeps the degree and year below it", () => {
-  for (const label of ["Awards: Westbridge College Medal 2021", "Interests: Robotics", "Projects: Compiler, ray tracer"]) {
+  for (const label of ["Awards: Westbridge College Medal 2021", "Interests: Robotics"]) {
     const review = parse([`Education\nNorthlake University\n${label}\nBachelor of Science | 2022 – 2026`]);
     assert.equal(review.fields.school, "Northlake University", label);
     assert.equal(review.fields.degree, "Bachelor of Science", label);
@@ -387,6 +405,29 @@ Education: Northlake University
 Bachelor of Science | 2022 – 2026`]);
   assert.equal(mixed.fields.degree, "Bachelor of Science");
   assert.equal(mixed.fields.graduationYear, 2026);
+});
+
+// Such a line used to stay in the section above it unless its text held a date, a school or a degree.
+test("a jobs, school or projects heading beside its text opens that section", () => {
+  const jobs = "Experience\nDeveloper at Kite Works | 2024 – Present\nIntern at Walnut Press | 2022 – 2023";
+  const school = "Education\nNorthlake University\nBachelor of Science | 2018 – 2022";
+  const analyst = "Experience: Data Analyst at Acorn Labs\n2023 – Present";
+
+  const graduate = parse([`${school}\n${analyst}\n• Built an app for the Class of 2028`]);
+  assert.equal(graduate.fields.graduationYear, 2022);
+  assert.equal(graduate.fields.currentRole, "Data Analyst");
+  for (const above of [jobs, school]) {
+    const review = parse([`${above}\nProjects: Fern | A field guide`]);
+    assert.deepEqual(review.projects.map((project) => project.name), ["Fern"], above);
+  }
+  const degree = parse([`${jobs}\nEducation: Northlake\nBachelor of Science | 2018 – 2022`]);
+  assert.equal(degree.fields.degree, "Bachelor of Science");
+  assert.equal(degree.fields.graduationYear, 2022);
+  const job = parse([`Projects\nFern | A field guide\n${analyst}`]);
+  assert.deepEqual(job.workHistory.map(({ position, company }) => [position, company]), [["Data Analyst", "Acorn Labs"]]);
+  assert.deepEqual(job.projects.map((project) => project.name), ["Fern"]);
+  const skills = parse([`${jobs}\nSkills: React, SQL\nKanban\nEducation: Northlake\nBachelor of Science | 2018 – 2022`]);
+  assert.deepEqual(skills.fields.skills, ["React", "SQL", "Kanban"]);
 });
 
 test("inline technologies belong to the project or job, not a new list of skills", () => {

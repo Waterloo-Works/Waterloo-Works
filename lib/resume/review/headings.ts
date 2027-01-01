@@ -50,6 +50,12 @@ const isTitle = (label: string) => label.length <= 50 && /^\p{L}[\p{L} &/-]*$/u.
 const isCapitals = (text: string) => text === text.toUpperCase() && /\p{Lu}/u.test(text);
 const isShouted = (text: string) => isCapitals(text) && /\p{Lu}{5}/u.test(text);
 
+// What all rows of a list share, kept row by row because a file can hold thousands. `many` is several skills to a row.
+const noRows = { many: true, capitals: true, shouted: false };
+function withRow({ many, capitals, shouted }: typeof noRows, row: string) {
+  return { many: many && isShortList(row), capitals: capitals && isCapitals(row), shouted: shouted || isShouted(row) };
+}
+
 function namesSection(label: string) {
   if (!isTitle(label)) return false;
   return label.split(/\s*(?:&|\/|\band\b)\s*/i).some((name) => {
@@ -69,11 +75,10 @@ function startsSection(text: string) {
 
 // A heading and a skill can read alike, such as "Languages" or "SPRING BOOT". The rows around it
 // settle which: a heading has a list above it and introduces something other than more of that list.
-function endsSkills(texts: string[], id: number, opener: number, startsEntry: StartsEntry) {
+function endsSkills(texts: string[], id: number, opener: number, list: typeof noRows, startsEntry: StartsEntry) {
   const text = texts[id];
   const { label, rest } = labelled(text);
   if (!isTitle(label) || /\bskills$/i.test(label) || isCategory(rest ? label + ":" : text)) return false;
-  const above = texts.slice(Math.max(opener + 1, id - 3), id);
   const below = texts.slice(id + 1, id + 4);
   const end = below.findIndex((row) => {
     const next = labelled(row);
@@ -83,7 +88,7 @@ function endsSkills(texts: string[], id: number, opener: number, startsEntry: St
   if (languages.test(label)) return !rest && !below.some(hasTechnology);
   if (startsSection(text)) return !hasTechnology(rest);
 
-  if (rest || namesSkill(label) || !below.length || (!above.length && !labelled(texts[opener]).rest)) return false;
+  if (rest || namesSkill(label) || !below.length || list === noRows) return false;
   const [next] = below;
   const capitals = isShouted(label) && label.includes(" ");
   const pair = label.includes(" & ") && !isCapitals(label);
@@ -92,12 +97,12 @@ function endsSkills(texts: string[], id: number, opener: number, startsEntry: St
   if ((capitals || pair || colon) && startsEntry("Experience", next)) return true;
   // Capitals set a row apart, unless the list is in them with one skill to a row. "SQL" is in capitals
   // anyway, so it is no sign of that.
-  const list = [labelled(texts[opener]).rest, ...texts.slice(opener + 1, id)].filter(Boolean);
-  const manyPerRow = list.every(isShortList);
-  const alike = !manyPerRow && isCapitals(next) && list.every(isCapitals) && list.some(isShouted);
-  // Courses can name a technology too, as in "Java, Linear Algebra".
-  if (capitals && !alike) return (manyPerRow && !isShortList(next)) || !isMostlyTechnologies(next);
+  const alike = !list.many && list.capitals && list.shouted && isCapitals(next);
+  // A hyphen or slash is as likely a skill's: "CI/CD PIPELINES". Courses can name a technology: "Java, Linear Algebra".
+  if (capitals && !alike && /^[A-Z]+( (& )?[A-Z]+)+$/.test(label))
+    return (list.many && !isShortList(next)) || !isMostlyTechnologies(next);
   if (below.some(hasTechnology)) return false;
+  const above = texts.slice(Math.max(opener + 1, id - 3), id);
   return (colon || (pair && above.every(isShortList))) && !isShortList(next);
 }
 
@@ -108,7 +113,7 @@ function jobsBelow(texts: string[], startsEntry: StartsEntry) {
   for (let id = texts.length - 1; id >= 0; id--) {
     below[id] = found;
     const { label, rest, named } = labelled(texts[id]);
-    if (!rest && (named || namesSection(label))) found = false;
+    if (rest ? withEntries.has(named ?? "") : named || namesSection(label)) found = false;
     else if (!named && startsEntry("Experience", texts[id])) found = true;
   }
   return below;
@@ -125,6 +130,7 @@ export function linesOf(pages: string[], startsEntry: StartsEntry) {
   const jobBelow = jobsBelow(texts, startsEntry);
   let section = "Contact";
   let opener = -1;
+  let list = noRows;
   // A labelled line can interrupt a section. Only at the row `until` can that section go on.
   let outer = "";
   let until = -1;
@@ -154,33 +160,26 @@ export function linesOf(pages: string[], startsEntry: StartsEntry) {
     if (section === "Experience" ? jobBelow[id] : startsEntry(section, texts[next] ?? "")) return next;
   }
 
-  // Under a heading of its own, a labelled line describes the entry above it: "Awards: Dean's list".
-  // Where a file puts headings beside their text, the same line opens a section.
+  // Under a job, school or project, "Awards: Dean's list" describes the entry above it.
   function opens({ label, rest, named = "" }: ReturnType<typeof labelled>) {
-    if (!rest) return true;
+    if (!rest || withEntries.has(named)) return true;
+    if (named !== "Skills") return !withEntries.has(section) && section !== "Skills";
     // A project's or job's technology list is evidence of use, not a new list of proficiencies.
-    if (named === "Skills")
-      return !/^technologies$/i.test(label) || !["Projects", "Experience"].includes(section);
-    if (!withEntries.has(named)) return !withEntries.has(section) && section !== "Skills";
-    return !withEntries.has(section) || !!labelled(texts[opener]).rest || startsEntry(named, rest);
+    return !/^technologies$/i.test(label) || !["Projects", "Experience"].includes(section);
   }
 
   return rows.map(({ text, page }, id): Line => {
+    if (id > opener + 1) list = withRow(list, texts[id - 1]);
     if (id < until) return { id, text, page, section };
     if (id === until && resumes(text)) section = outer;
     const row = labelled(text);
     if (row.named && opens(row)) {
       const next = row.named === "Skills" && row.rest && withEntries.has(section) ? entryAfter(id) : undefined;
-      if (next) {
-        outer = section;
-        until = next;
-      } else opener = id;
+      if (next) [outer, until] = [section, next];
+      else [opener, list] = [id, row.rest ? withRow(noRows, row.rest) : noRows];
       section = row.named;
-    } else if (section === "Skills" && (row.named || endsSkills(texts, id, opener, startsEntry))) {
-      if (row.rest) {
-        outer = section;
-        until = id + 1;
-      }
+    } else if (section === "Skills" && (row.named || endsSkills(texts, id, opener, list, startsEntry))) {
+      if (row.rest) [outer, until] = [section, id + 1];
       section = row.named ?? row.label;
     }
     return { id, text, page, section };
