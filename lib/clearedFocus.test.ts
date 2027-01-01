@@ -39,7 +39,10 @@ const pass = ({ children }: { children?: unknown }) => children;
 // Next hands a page its new address in a transition, so it arrives a moment after the state the page set itself.
 const readers = new Set<(search: string) => void>();
 const deliver = () => startTransition(() => readers.forEach(read => read(window.location.search)));
+/** How often a page began to draw again while nothing had the focus, which a screen reader hears as leaving the page. */
+let adrift = 0;
 function useSearchParams() {
+  if (page.activeElement === page.body) adrift++;
   const [search, read] = useState(() => window.location.search);
   useEffect(() => { readers.add(read); return () => { readers.delete(read); }; }, []);
   return useMemo(() => new URLSearchParams(search), [search]);
@@ -89,6 +92,7 @@ async function open(t: TestContext, path: string, view: () => ReactElement, hold
     press(name: string) {
       const box = button(name);
       box.focus();
+      adrift = 0;
       if (drawn(box).disabled) return;
       if (drawn(box).onClick) return drawn(box).onClick({});
       let form = box.parentElement!;
@@ -161,6 +165,7 @@ test("clearing Jobs moves to its results, or to the heading when it has none, an
   for (const [path, name, before, place, after] of [
     ["/job-search?loc=toronto", "Clear filters", one, "Job results", `Showing all jobs, ${two}`],
     ["/job-search?q=kite&loc=toronto&focus=all", "Clear search", none, "Job results", `Showing jobs with filters, ${one}`],
+    ["/job-search?q=enginer&focus=all", "engineer", none, "Job results", `Showing jobs matching engineer, ${two}`],
     ["/job-search?q=kite&loc=toronto&focus=all", "Without the location", none, "Job results", `Showing jobs matching kite, ${one}`],
     ["/job-search?shortlist=job-0", "Show all jobs", one, "Job results", `Showing all jobs, ${two}`],
     ["/job-search?shortlist=job-1,job-0", "Show all jobs", two, "Job results", `Showing all jobs, ${two}`],
@@ -174,6 +179,7 @@ test("clearing Jobs moves to its results, or to the heading when it has none, an
       assert.deepEqual([focus(), status()], ["nothing", before]);
       await act(async () => press(name));
       assert.deepEqual([focus(), status(), described()], [place, after, after.endsWith(none) ? [after, "No matching jobs"] : [after]]);
+      assert.equal(adrift, 0, "the focus is never on nothing in between");
     });
   }
 

@@ -4,7 +4,7 @@ import { parseJobShortlist } from "@/lib/mcp/jobLinks";
 import { companyKey } from "@/lib/company";
 import { jobCard, touchIcon } from "@/lib/listingBrand";
 import posthog from "posthog-js";
-import { useEffect, useMemo, useState, useDeferredValue, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState, useDeferredValue, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { Sheet } from "glisse";
@@ -157,8 +157,9 @@ export default function JobSearchClient({ jobs, teams, archived = [], archiveFai
   function clearQuery() {
     clear({ q: "" });
   }
-  // Each list is drawn anew. Saved has none when every match is archived.
-  useEffect(() => {
+  // Each list is drawn anew. Saved has none when every match is archived. The focus moves in the same step as the drawing, because
+  // a screen reader that first hears that nothing has the focus can skip the status line.
+  useLayoutEffect(() => {
     if (cleared.at(-1) !== directoryKey) return;
     restoreLostFocus([list.current ?? page.current!.querySelector("h1")!], document.activeElement, document.body,
       place => place.focus({ preventScroll: true }));
@@ -182,7 +183,7 @@ export default function JobSearchClient({ jobs, teams, archived = [], archiveFai
   }), [facetRows, filters, query]);
   const empty = useMemo(() => results.length ? null : {
     removals: removals(facetRows, { ...filters, q: query }),
-    suggestion: filters.q.trim() ? didYouMean(facetRows, filters.q) : null,
+    suggestion: query.trim() ? didYouMean(facetRows, query) : null,
   }, [results.length, facetRows, filters, query]);
 
   const namedJob = selectedId ? jobs.find(job => job.id === selectedId) : undefined;
@@ -224,10 +225,12 @@ export default function JobSearchClient({ jobs, teams, archived = [], archiveFai
     ? filterByRole(filterDirectory(archiveRows, { ...filters, q: query }), filters.focus).results
     : [];
   const hideEmptyDirectory = tab === "saved" && !folders.length && (savedArchive.length > 0 || archiveFailed);
+  // The list gets the words it was drawn for. With newer ones, a button that clears them would leave before its new list is here,
+  // and the focus would be on nothing in between.
   const directory = hideEmptyDirectory ? null : <JobDirectory key={directoryKey} list={list}
     folders={folders} bookmarkedIds={bookmarkedIds} selectedId={displayJob?.id}
     onSelect={onListSelect} onClear={clearFilters} onClearQuery={clearQuery}
-    filtered={filtersActive} query={filters.q} empty={empty} onChange={clear} />;
+    filtered={filtersActive} query={query} empty={empty} onChange={clear} />;
   const archivedList = savedArchive.length > 0 && <div className="grid grid-cols-1 gap-3 px-3 py-3 sm:grid-cols-2">
     {savedArchive.map(job => <ArchivedSavedCard key={job.id} job={job} />)}
   </div>;
