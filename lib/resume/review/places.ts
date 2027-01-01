@@ -32,16 +32,22 @@ export const school = /\b(?:university|college|institute|polytechnic|school|univ
 const cityLike = /^[\p{L} .’'-]{2,36}$/u;
 
 // Takes the place off "Kite Works, Toronto, ON" and leaves nothing of "Toronto, ON". Without a province code,
-// "Kite Works, Canada" and "Toronto, Canada" read alike: `named` says to keep such a name.
-export function withoutPlace(text: string, title: RegExp, named: boolean) {
+// "Kite Works, Canada" and "Toronto, Canada" read alike: `named` says to keep such a name. So do "Birch Bank, N.A."
+// and "Vancouver, B.C.", but `alone` on a line either one is a place.
+export function withoutPlace(text: string, title: RegExp, named: boolean, alone: boolean) {
   if (/^(?:remote|hybrid|on-?site)$/i.test(text)) return "";
-  const names = text.replace(/\s*\((?:remote|hybrid|on-?site)\)$/i, "").split(commas);
+  const whole = text.replace(/\s*\((?:remote|hybrid|on-?site)\)$/i, "");
+  const names = whole.split(commas);
   const endsIn = (places: Set<string>) => places.has(fold(names.at(-1) ?? ""));
   const metro = /\barea$/i.test(names.at(-1) ?? "");
   const country = endsIn(countries);
   if (country) names.pop();
   let code = false;
-  while (names.length > 1 && /^[A-Z]{2}$/.test(names.at(-1)!.replaceAll(".", ""))) code = !!names.pop();
+  let initials = "";
+  while (names.length > 1 && /^[A-Z]{2}$/.test(names.at(-1)!.replaceAll(".", ""))) {
+    if (names.at(-1)!.endsWith(".")) initials = names.join(", ");
+    code = !!names.pop();
+  }
   const province = code || endsIn(regions);
   if (province && !code) names.pop();
   if (!country && !province && !metro) return text;
@@ -52,7 +58,8 @@ export function withoutPlace(text: string, title: RegExp, named: boolean) {
   const [first] = names;
   const isSchool = school.test(first);
   const sure = !cityLike.test(first) || title.test(first) || (isSchool && !province);
-  if (names.length === 1) return (code ? isSchool && named : sure || named) ? first : "";
+  if (names.length === 1 && code) return !named ? "" : isSchool ? first : alone && initials === whole ? "" : initials;
+  if (names.length === 1) return sure || named ? first : "";
   if (province || names.length > 2) return names.slice(0, -1).join(", ");
   // Two names before a country are an employer and its city, a title and its employer, or a city and its province.
   if (title.test(first)) return named ? names.join(", ") : first;

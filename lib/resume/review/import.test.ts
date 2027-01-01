@@ -1172,6 +1172,26 @@ test("a name after \"at\" is the employer whatever line sits beside the job", ()
   }
 });
 
+test("an employer that ends in initials after a comma is not lost to a place", () => {
+  for (const employer of ["Skyline Motors, S.A.", "Birch Bank, N.A.", "Global Plastics, B.V.", "First Valley, L.P."]) {
+    const name = [`Developer, ${employer}, 2024`];
+    for (const rows of [
+      [`Developer at ${employer} | 2024 – Present`], [`Developer @ ${employer}`, "2024 – Present"],
+      [`${employer} | Developer | 2024 – Present`], [`Developer | ${employer}`, "2024 – Present"],
+      ["Developer", `${employer}, Canada`, "2024 – Present"], [`${employer}, Canada`, "Developer", "2024 – Present"],
+      [`Developer at ${employer}, Toronto, ON | 2024 – Present`], [employer + ", ON", "Developer", "2024 – Present"],
+    ]) assert.deepEqual(jobNames(rows), name, rows.join(" / "));
+  }
+  // Nothing tells "AG" from "ON", so a name after "at" keeps either.
+  for (const employer of ["Skyline Motors, AG", "Kite Works, ON", "Remote"])
+    for (const row of [`Developer at ${employer} | Toronto, ON`, `Toronto, ON | Developer at ${employer}`])
+      assert.deepEqual(jobNames([`${row} | 2024 – Present`]), [`Developer, ${employer}, 2024`], row);
+  const capital = written((title, employer, date) => [title, date, employer, "Washington, D.C."]);
+  assert.deepEqual(jobNames(["Selected roles", ...capital]), threeNames);
+  const university = ["Developer", "University of British Columbia, B.C.", "2024 – Present"];
+  assert.deepEqual(jobNames(university), ["Developer, University of British Columbia, 2024"]);
+});
+
 test("an employer written in lower case is still an employer", () => {
   const names = ["lululemon", "Société de transport de Montréal", "Engineers without Borders", "Boeing canada"];
   for (const name of names) {
