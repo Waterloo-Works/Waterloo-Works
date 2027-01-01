@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Button, SearchField, Select } from "glisse";
@@ -47,9 +48,10 @@ export function BoardList({ jobs, saved }: { jobs: Job[]; saved: Set<string> }) 
     // Let Next copy its own history state and update the router's search params.
     window.history.replaceState(null, "", url);
   }
-  // The pressed button leaves the page. The results stay, and a key still held down opens no job there.
+  // The pressed button leaves the page. The results stay, and a key still held down opens no job there. The new total is drawn
+  // before the focus moves, because a screen reader reads it with the results.
   function clear() {
-    update(empty);
+    flushSync(() => update(empty));
     list.current!.focus({ preventScroll: true });
   }
 

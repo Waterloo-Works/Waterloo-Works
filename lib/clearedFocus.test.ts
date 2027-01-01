@@ -7,7 +7,7 @@ import { load, loaded } from "./loadTsx.ts";
 import { PageNode } from "./testPage.ts";
 
 const page: { activeElement?: Box; body?: Box } = {};
-let heard = "";
+let heard = "", told: (string | undefined)[] | undefined;
 
 // A page that also knows where the focus is. Like Chrome, it drops the focus to the body when the button that has it is
 // disabled or leaves.
@@ -27,7 +27,9 @@ class Box extends PageNode {
   set nodeValue(words: string) { this.words = words; }
   contains(other?: Box | null): boolean { return !!other && (other === this || this.contains(other.parentElement)); }
   drop() { if (this.contains(page.activeElement)) page.activeElement = page.body; }
-  focus() { page.activeElement = this; heard = this.textContent; }
+  focus() { page.activeElement = this; heard = this.textContent; told = this.described; }
+  /** The lines a screen reader reads together with this one, as it can skip a line that changes while the focus moves. */
+  get described() { return this.attributes["aria-describedby"]?.split(" ").map(id => page.body!.all.find(box => box.attributes.id === id)?.textContent); }
   get isConnected(): boolean { return page.body!.contains(this); }
   get all(): Box[] { return [this, ...this.children.flatMap(child => child.all)]; }
   querySelector(tag: string) { return this.all.find(box => box.tagName === tag) ?? null; }
@@ -85,8 +87,7 @@ async function open(t: TestContext, path: string, view: () => ReactElement, hold
     draw, button, status,
     /** Each wording the status line has had, including one that lasts for a single drawing. */
     lines,
-    /** What a screen reader reads together with the place that has the focus, as it can skip a line that changes at that moment. */
-    described: () => page.activeElement!.attributes["aria-describedby"]?.split(" ").map(id => line("id", id)),
+    described: () => page.activeElement!.described,
     /** The Labs board's line, which has no role. */
     live: () => line("aria-live", "polite"),
     press(name: string) {
@@ -154,6 +155,7 @@ test("clearing the Labs board moves to its results and names them", async t => {
       await act(async () => press(name));
       const said = "Showing all openings, 2 openings";
       assert.deepEqual([focus(), live(), described()], ["Job results", said, [said]]);
+      assert.deepEqual(told, [said], "the new line is there when the focus arrives");
     });
   }
 });
@@ -179,6 +181,7 @@ test("clearing Jobs moves to its results, or to the heading when it has none, an
       assert.deepEqual([focus(), status()], ["nothing", before]);
       await act(async () => press(name));
       assert.deepEqual([focus(), status(), described()], [place, after, after.endsWith(none) ? [after, "No matching jobs"] : [after]]);
+      assert.deepEqual(told, described(), "the new line is there when the focus arrives");
       assert.equal(adrift, 0, "the focus is never on nothing in between");
     });
   }
