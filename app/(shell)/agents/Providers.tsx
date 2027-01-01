@@ -1,5 +1,8 @@
+import { createElement } from "react";
 import { ArrowUpRight, ChevronDown, Plus } from "lucide-react";
-import { agentLinks, claudeDirectoryURL, cursorInstallURL } from "@/lib/mcp/config";
+import { agentLinks, chatgptPluginsURL, endpoint, cursorInstallURL } from "@/lib/mcp/config";
+import { renderSetup, type SetupChoice } from "@/lib/mcp/providerSetup";
+import { CopyLine } from "./CopyLine";
 import { ProviderIcon, type Provider } from "./ProviderIcon";
 
 const otherApps = "https://mcp.waterloo.app/?ref=waterloo.app";
@@ -10,10 +13,7 @@ function Open({ href, text }: { href: string; text: string }) {
   return <a className="underline underline-offset-4" href={href} target="_blank" rel="noreferrer">{text}</a>;
 }
 
-const steps = {
-  ChatGPT: <>Open <Open href="https://chatgpt.com/plugins?ref=waterloo.app" text="ChatGPT Plugins" /> and choose <strong>Add → Add custom MCP server</strong>. Name it Waterloo, paste the URL above and choose <strong>No authentication</strong>.</>,
-  Gemini: <>Open <Open href="https://gemini.google.com/customize/connectors?ref=waterloo.app" text="Gemini Connectors" /> and add a custom app. Paste the URL above, leave OAuth blank and review both tools before connecting.</>,
-  Grok: <>In <Open href="https://grok.com/?ref=waterloo.app" text="Grok" />, choose <strong>Connect apps → Add a custom connector</strong>. Paste the URL above and leave headers blank.</>,
+const extras = {
   Perplexity: <>In <Open href="https://www.perplexity.ai/?ref=waterloo.app" text="Perplexity" />, open <strong>Settings → Connectors → Custom connector → Remote</strong>. Name it Waterloo and paste the URL above.</>,
   Cursor: <>Open the <Open href={cursorInstallURL} text="Cursor installer" /> and confirm the Waterloo URL. To add it manually, use the URL above in your MCP settings.</>,
 };
@@ -34,31 +34,45 @@ function LinkRow({ icon, name, href, label }: { icon: Provider; name: string; hr
   </a>;
 }
 
-function StepRow({ name }: { name: keyof typeof steps }) {
+function StepRow({ name, children }: { name: Provider; children: React.ReactNode }) {
   return <details name="provider" className="group">
     <summary className={row + " cursor-pointer list-none"}>
       <Label icon={name} name={name} />
       <ChevronDown size={18} aria-hidden className={mark + " transition-transform group-open:rotate-180"} />
     </summary>
-    <p className="mb-4 ml-12 mr-5 text-sm leading-relaxed">{steps[name]}</p>
+    <p className="mb-4 ml-12 mr-5 text-sm leading-relaxed">{children}</p>
   </details>;
 }
 
-// Published directory links and the app links from lib/mcp/config belong here.
-// Private review and personal install URLs stay out.
+function providerRow(choice: SetupChoice) {
+  const { name } = choice;
+  switch (name) {
+    case "Claude":
+      return <LinkRow icon={name} name={name} href={choice.href} label="Connect Waterloo to Claude" />;
+    case "Claude Code":
+      return <LinkRow icon="Claude" name={name} href={agentLinks.claudeCode} label="Connect Waterloo to Claude Code" />;
+    case "Codex":
+      return <LinkRow icon={name} name={name} href={agentLinks.codex} label="Connect Waterloo to Codex" />;
+    case "Other":
+      return <a className={row} href={otherApps} target="_blank" rel="noreferrer" aria-label="Set up Waterloo in other apps">
+        <span className="inline-flex items-center gap-3 font-medium"><Plus size={24} strokeWidth={1.5} aria-hidden />Other apps</span>
+        <ArrowUpRight size={18} aria-hidden className={mark} />
+      </a>;
+    default:
+      return <StepRow name={name}><Open href={choice.href} text={"Open " + name} />. {choice.tip}</StepRow>;
+  }
+}
+
 export function Providers() {
-  return <div className="overflow-hidden rounded-2xl border bg-card">
-    <StepRow name="ChatGPT" />
-    <LinkRow icon="Claude" name="Claude" href={claudeDirectoryURL} label="Connect Waterloo to Claude" />
-    <StepRow name="Gemini" />
-    <StepRow name="Grok" />
-    <StepRow name="Perplexity" />
-    <LinkRow icon="Claude" name="Claude Code" href={agentLinks.claudeCode} label="Connect Waterloo to Claude Code" />
-    <LinkRow icon="Codex" name="Codex" href={agentLinks.codex} label="Connect Waterloo to Codex" />
-    <StepRow name="Cursor" />
-    <a className={row} href={otherApps} target="_blank" rel="noreferrer" aria-label="Set up Waterloo in other apps">
-      <span className="inline-flex items-center gap-3 font-medium"><Plus size={24} strokeWidth={1.5} aria-hidden />Other apps</span>
-      <ArrowUpRight size={18} aria-hidden className={mark} />
-    </a>
-  </div>;
+  return renderSetup<React.ReactElement>(endpoint, {
+    variant: "list",
+    chatgptPluginsURL,
+    copy: url => <CopyLine key="url" value={url} label="Waterloo MCP URL" />,
+    row: providerRow,
+    extras: {
+      Perplexity: <StepRow name="Perplexity">{extras.Perplexity}</StepRow>,
+      Cursor: <StepRow name="Cursor">{extras.Cursor}</StepRow>,
+    },
+    group: (key, rows) => createElement("div", { key, className: "mt-3 overflow-hidden rounded-2xl border bg-card" }, ...rows),
+  });
 }
