@@ -1,5 +1,6 @@
 import {
-  dateToken, educationDate, jobNames, jobRows, openStart, span, unfinishedDate, workMode, wrappedJobDate, yearBullet,
+  dateToken, educationDate, jobNames, jobRows, lastDate, openStart, rangeEnd, span, unfinishedDate, workMode,
+  wrappedJobDate, yearBullet,
 } from "./dates.ts";
 import { linesOf, sectionContent, describesEntry } from "./headings.ts";
 import { buildIndex, type Line } from "./index.ts";
@@ -46,6 +47,36 @@ function educationEntry(line: Line) {
 }
 
 const place = /^[\p{L} .’'-]{2,36},\s*[\p{L} .’'-]{2,25}$/u;
+const activityTitle = /\b(?:award|medal|prize|winner|finalist|tutor|host|volunteer|mentor)(?:\.?$| (?:for|with|of) )/i;
+
+// Only the first description can identify a bullet. A later column may name an
+// award beside a real end date, as in “– 2024 | Boston, MA | University Medal”.
+function datedActivity(text: string, schoolDate: string) {
+  const date = rangeEnd.exec(text);
+  if (!date) return false;
+  const [description] = split(text.slice(date[0].length).replace(/^[\s,:;]+/, ""));
+  if (!description) return false;
+  const [title, detail] = description.split(",", 2);
+  // “Mentor, Ohio” is a place, “Volunteer, Westbridge College” a role.
+  if (place.test(description) && !school.test(detail)) return false;
+  // Dean's list can accompany a multi-year degree. Treat it as a bullet only on a repeated date.
+  if (/^dean['’]s list$/i.test(title)) return schoolDate === date[1];
+  return activityTitle.test(title) || /^exchange (?:term|semester|year) in\b/i.test(title);
+}
+
+function educationEntries(lines: Line[]) {
+  const entries = [];
+  let schoolDate: string | undefined;
+  for (const [i, line] of lines.entries()) {
+    // Keep the original lines searchable, but don't offer “Master's thesis prize” as a degree.
+    if (schoolDate && line.id === lines[i - 1].id + 1 && datedActivity(line.text, schoolDate)) continue;
+    const entry = educationEntry(line);
+    schoolDate = entry.institution || entry.credential ? lastDate.exec(line.text)?.[0] : undefined;
+    entries.push(entry);
+  }
+  return entries;
+}
+
 const site = /(?:^|\s)(https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,})(\/\S*)?(?=$|\s)/gi;
 
 function jobParts(line: Line, keepQualifier = false) {
@@ -322,7 +353,7 @@ export function parse(pages: string[], links: DocumentLink[] = [], marks: Mark[]
     evidence: [],
   };
   let inferredYear: { year: number; ids: number[] } | undefined;
-  const entries = entriesOf("Education").map(educationEntry);
+  const entries = educationEntries(entriesOf("Education"));
   for (const [i, line] of entries.entries()) {
     const { text, id, institution, credential } = line;
     const next = entries[i + 1];

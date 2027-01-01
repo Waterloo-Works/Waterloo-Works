@@ -9,8 +9,8 @@ export const span = new RegExp(
 );
 export const openStart = new RegExp("\\b" + dateToken + "\\s*(?:[-–—]|to\\b)\\s*(?:date\\b|$|[|•·・])", "i");
 
-const rangeEnd = new RegExp("^[-–—]\\s*(" + dateToken + ")\\b", "i");
-const lastDate = new RegExp("\\b" + dateToken + "$", "i");
+export const rangeEnd = new RegExp("^[-–—]\\s*(" + dateToken + ")\\b", "i");
+export const lastDate = new RegExp("\\b" + dateToken + "$", "i");
 const yearOf = (date: string) => Number(date.slice(-4));
 
 // A year alone has no month: NaN, which is neither before nor after another month.
