@@ -9,7 +9,7 @@ import { actionError } from "@/lib/actionError";
 import { placeClearOf, WIDE_PAGE } from "@/lib/messagePlace";
 import posthog from 'posthog-js';
 
-export default function BookmarkButton({ jobId, initial, onAccent }: { jobId: string; initial: boolean; onAccent?: boolean }) {
+export default function BookmarkButton({ jobId, initial, onAccent, inDetails }: { jobId: string; initial: boolean; onAccent?: boolean; inDetails?: boolean }) {
   // Local fallback until query loads
   const [local, setLocal] = useState(initial);
   useEffect(() => { setLocal(initial); }, [initial]);
@@ -20,7 +20,7 @@ export default function BookmarkButton({ jobId, initial, onAccent }: { jobId: st
   const { mutateAsync } = useToggleBookmark();
   const router = useRouter();
   const mark = useRef<HTMLButtonElement>(null);
-  const place = () => ({ position: placeClearOf(mark.current) });
+  const place = () => ({ position: placeClearOf(mark.current, inDetails) });
 
   const onClick = () => {
     const next = !bookmarked;
