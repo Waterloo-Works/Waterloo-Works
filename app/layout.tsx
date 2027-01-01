@@ -73,7 +73,7 @@ export default function RootLayout({
                     <SessionProvider>
                       <Suspense fallback={null}>
                         {children}
-                        <Toaster richColors closeButton position="top-right" />
+                        <Toaster richColors closeButton />
                       </Suspense>
                     </SessionProvider>
                   </QueryProvider>
