@@ -1134,6 +1134,19 @@ test("a wrapped line that ends in a place leaves every job its employer", () => 
   }
 });
 
+test("neither line of a wrapped description that names a job is part of a job beside it", () => {
+  const wraps = [
+    ["• Coordinated the 2024 – 2025 rollout with the", "Lead Designer at Bay Studio"],
+    ["• Worked with the 2024 – 2025", "lead designer at Bay Studio"],
+    ["• Coordinated the 2024 – 2025 rollout with the", "lead designer, Bay Studio, Canada"],
+  ];
+  const files = [
+    threeJobs.flatMap(([title, employer, date], i) => [date, `${title} at ${employer}`, ...wraps[i]]),
+    threeJobs.flatMap(([title, employer, date], i) => [`${employer} | ${date}`, title, ...wraps[2 - (i % 2)]]),
+  ];
+  for (const rows of files) assert.deepEqual(jobNames(rows), threeNames, rows.join(" / "));
+});
+
 test("a line below the job never replaces an employer that a place follows", () => {
   const first = threeNames.slice(0, 1);
   const [skills, prose, role] = ["Python, SQL", "Built billing tools for shops", "Worked with the lead at Oak Inc."];
@@ -1185,6 +1198,8 @@ test("an employer that ends in initials after a comma is not lost to a place", (
       [`Developer at ${employer}`, "2024 – Present", "Built billing tools for shops"],
       ["Developer", employer, "2024 – Present"], [employer, "Developer", "2024 – Present"], [`Developer at ${employer}`, "Toronto, Canada", "2024 – Present"],
     ]) assert.deepEqual(jobNames(rows), name, rows.join(" / "));
+    const beside = ["2024 – Present", `Developer, ${employer}`, "Intern | Walnut Press", "2022 – 2023"];
+    assert.deepEqual(jobNames(beside), [...name, threeNames[1]], beside.join(" / "));
   }
   const capital = written((title, employer, date) => [title, date, employer, "Washington, D.C."]);
   assert.deepEqual(jobNames(["Selected roles", ...capital]), threeNames);
