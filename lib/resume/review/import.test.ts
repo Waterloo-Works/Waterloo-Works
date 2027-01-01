@@ -1181,7 +1181,8 @@ test("an employer that ends in initials after a comma is not lost to a place", (
       [`${employer} | Developer | 2024 – Present`], [`Developer | ${employer}`, "2024 – Present"],
       ["Developer", `${employer}, Canada`, "2024 – Present"], [`${employer}, Canada`, "Developer", "2024 – Present"],
       [`Developer at ${employer}, Toronto, ON | 2024 – Present`], [employer + ", ON", "Developer", "2024 – Present"],
-      [`Developer at ${employer} | 2024 – Present`, "Python, SQL"], [`Developer at ${employer}`, "2024 – Present", "Built billing tools for shops"],
+      [`Developer at ${employer} | 2024 – Present`, "Python, SQL"], [`Developer | ${employer}`, "2024 – Present", "Python, SQL"],
+      [`Developer at ${employer}`, "2024 – Present", "Built billing tools for shops"],
       ["Developer", employer, "2024 – Present"], [employer, "Developer", "2024 – Present"], [`Developer at ${employer}`, "Toronto, Canada", "2024 – Present"],
     ]) assert.deepEqual(jobNames(rows), name, rows.join(" / "));
   }
@@ -1189,6 +1190,37 @@ test("an employer that ends in initials after a comma is not lost to a place", (
   assert.deepEqual(jobNames(["Selected roles", ...capital]), threeNames);
   const university = ["Developer", "University of British Columbia, B.C.", "2024 – Present"];
   assert.deepEqual(jobNames(university), ["Developer, University of British Columbia, 2024"]);
+});
+
+test("a place that ends in initials never replaces the employer on another line of its job", () => {
+  const [first, second] = ["Stirling, S.A.", "Adelaide, S.A."];
+  const names = ["Developer, Chestnut Works, 2022", "Intern, Maple Systems, 2019"];
+  for (const layout of [
+    (title: string, place: string, date: string, employer: string) => [title, place, date, employer],
+    (title: string, place: string, date: string, employer: string) => [title, `${place} | ${date}`, employer],
+    (title: string, place: string, date: string, employer: string) => [title, `${date} | ${place}`, employer],
+    (title: string, place: string, date: string, employer: string) => [place, title, date, employer],
+    (title: string, place: string, date: string, employer: string) => [place, `${title} | ${date}`, employer],
+    (title: string, place: string, date: string, employer: string) => [employer, place, date, title],
+    (title: string, place: string, date: string, employer: string) => [employer, `${date} | ${place}`, title],
+  ]) {
+    const job = layout("Developer", first, "2022 – Present", "Chestnut Works");
+    for (const place of [first, second, "Toronto, ON"]) {
+      const rows = [...job, ...layout("Intern", place, "2019 – 2021", "Maple Systems")];
+      assert.deepEqual(jobNames(rows), names, rows.join(" / "));
+    }
+    assert.deepEqual(jobNames(job), names.slice(0, 1), job.join(" / "));
+  }
+});
+
+test("an employer that ends in initials is read beside jobs whose employers do not", () => {
+  const [first, second] = [["Developer", "Skyline Motors, S.A.", "2022 – Present"], ["Intern", "Maple Systems", "2019 – 2021"]];
+  const names = ["Developer, Skyline Motors, S.A., 2022", "Intern, Maple Systems, 2019"];
+  for (const order of [[0, 1, 2], [1, 0, 2], [0, 2, 1], [1, 2, 0], [2, 0, 1], [2, 1, 0]]) {
+    const [a, b] = [first, second].map((job) => order.map((i) => job[i]));
+    assert.deepEqual(jobNames([...a, ...b]), names, order.join());
+    assert.deepEqual(jobNames([...b, ...a]), names.toReversed(), order.join());
+  }
 });
 
 test("a place after \"at\" never replaces the job's employer", () => {

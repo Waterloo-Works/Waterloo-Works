@@ -28,6 +28,8 @@ const suffix = "inc|incorporated|ltd|limited|lt[ée]e|llc|llp|lp|plc|corp|corpor
 export const commas = new RegExp(`,(?!\\s*(?:${suffix})\\.?\\s*(?:,|$))\\s+`, "i");
 // Initials end a name too: "Kite Works S.A."
 export const companyEnd = new RegExp(`\\b(?:${suffix}|co|bros)\\.?$|(?:\\b\\p{L}\\.){2,}$`, "iu");
+// Ends "Skyline Motors, S.A." and "Adelaide, S.A." alike.
+export const initials = /, [A-Z]\.[A-Z]\.?$/;
 export const school = /\b(?:university|college|institute|polytechnic|school|université)\b/i;
 const cityLike = /^[\p{L} .’'-]{2,36}$/u;
 
@@ -43,7 +45,7 @@ export function withoutPlace(text: string, title: RegExp, named: boolean) {
   if (country) names.pop();
   let code = false;
   while (names.length > 1 && /^[A-Z]{2}$/.test(names.at(-1)!.replaceAll(".", ""))) code = !!names.pop();
-  if (/, [A-Z]\.[A-Z]\.?$/.test(names.at(-1)!)) return named ? names.join(", ") : "";
+  if (initials.test(names.at(-1)!)) return named ? names.join(", ") : "";
   const province = code || endsIn(regions);
   if (province && !code) names.pop();
   if (!country && !province && !metro) return text;
