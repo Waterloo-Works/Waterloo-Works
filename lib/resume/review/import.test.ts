@@ -1061,6 +1061,73 @@ test("a place on its own line is never an employer and never parts a job", () =>
   }
 });
 
+test("a place between a job's lines never replaces the employer on the other side", () => {
+  const layouts: ((title: string, employer: string, date: string, place: string) => string[])[] = [
+    (title, employer, date, place) => [title, `${date} | ${place}`, employer],
+    (title, employer, date, place) => [title, `${place}, ${date}`, employer],
+    (title, employer, date, place) => [title, date, place, employer],
+    (title, employer, date, place) => [title, place, date, employer],
+    (title, employer, date, place) => [`${title} | ${place}`, date, employer],
+    (title, employer, date, place) => [employer, `${date} | ${place}`, title],
+  ];
+  const same = [
+    "Toronto, Ontario, Canada", "Toronto, Ontario", "Ontario, Canada", "Atlanta, Georgia", "Greater Toronto Area",
+    "San Francisco Bay Area, United States", "Singapore", "Toronto, Ontario (Hybrid)", "Toronto, ON",
+  ].map((place) => [place, place, place]);
+  const mixed = [["Toronto, Ontario, Canada", "San Francisco Bay Area", "Berlin, Germany"], ["Pune, India", ...placesInFull.slice(1)]];
+  for (const places of [...same, ...mixed]) for (const length of ["", " (1 year)"]) for (const below of [[], ["• Built a billing service"]]) {
+    for (const layout of layouts) {
+      const rows = written((title, employer, date, i) => [...layout(title, employer, date + length, places[i]), ...below]);
+      assert.deepEqual(jobNames(rows), threeNames, rows.join(" / "));
+    }
+  }
+});
+
+test("a province after the employer leaves it the employer above a line of a description", () => {
+  const lines = ["React, TypeScript, Node", "Built billing tools for shops", "Worked with the lead at Oak Inc.", "Pune, India"];
+  for (const place of ["Ontario", "Ontario, Canada", "California, United States"]) for (const line of lines) {
+    for (const rows of [
+      written((title, employer, date) => [title, `${employer}, ${place}`, date, line]),
+      written((title, employer, date) => [`${employer}, ${place}`, title, date, line]),
+    ]) assert.deepEqual(jobNames(rows), threeNames, rows.join(" / "));
+  }
+  const wrapped = ["• Worked on billing with the", "wider team"];
+  const rows = written((title, employer, date) => [title, date, `${employer}, Ontario`, ...wrapped]);
+  assert.deepEqual(jobNames(rows), threeNames, rows.join(" / "));
+  // "Oak & Ash" cannot be a city, so this file mixes an employer that is clear with two that are not.
+  const clearFirst = rows.map((row) => row.replace("Kite Works", "Oak & Ash"));
+  assert.deepEqual(jobNames(clearFirst), ["Developer, Oak & Ash, 2024", ...threeNames.slice(1)]);
+});
+
+test("a first job without an employer never takes the next one's from past its place", () => {
+  const later = [["Kite Works", "Intern", "2022 – 2023", "Montreal, QC"], ["Walnut Press", "Designer", "2020 – 2021", "Waterloo, ON"]];
+  const names = ["Intern, Kite Works, 2022", "Designer, Walnut Press, 2020"];
+  for (const above of [[], ["Siemens, A.G."]]) for (const length of ["", " (1 year)"]) for (const count of [1, 2]) {
+    const jobs = [[...above, "Developer", "2024 – Present", "Toronto, ON"], ...later.slice(0, count)];
+    const rows = jobs.flat().map((row) => (/^20/.test(row) ? row + length : row));
+    assert.deepEqual(jobNames(rows), names.slice(0, count), rows.join(" / "));
+  }
+  const first = ["Developer", "2024 – Present"];
+  assert.deepEqual(jobNames([...first, ...later.flat()]), names);
+  const [second, [employer, title, date, place]] = later;
+  assert.deepEqual(jobNames([...first, ...second, employer, place, title, date, place]), names);
+  // A line after the last date shows that every employer stands below its place, whether or not it can be read.
+  const below = written((title, employer, date) => [title, date, "Toronto, ON", employer]);
+  assert.deepEqual(jobNames([...below.slice(0, -1), "Yahoo!"]), threeNames.slice(0, 2));
+  assert.deepEqual(jobNames(["Barista", ...below.slice(1)]), threeNames.slice(1));
+  // So does an employer right under its date.
+  const beside = written((title, employer, date, i) => [title, date, ...(i < 2 ? [employer] : []), "Toronto, ON"]);
+  assert.deepEqual(jobNames(beside), threeNames.slice(0, 2));
+  // A dated bullet after the last employer does not hide that line.
+  for (const layout of [
+    (title: string, employer: string, date: string) => [date, title, employer],
+    (title: string, employer: string, date: string) => [title, date, "Toronto, ON", employer],
+  ]) {
+    const listed = written((title, employer, date) => [...layout(title, employer, date), "• Dean's List, 2018 – 2019"]);
+    assert.deepEqual(jobNames(listed), threeNames, listed.join(" / "));
+  }
+});
+
 test("a title loses the place after it, and the job keeps its employer", () => {
   for (const place of ["Toronto, ON", "Toronto, Ontario, Canada", "Berlin, Germany", "Canada", "Greater Toronto Area"]) {
     assert.deepEqual(jobNames(written((title, employer, date) => [`${title}, ${place}`, employer, date])), threeNames, place);
@@ -1169,6 +1236,8 @@ test("a name that could be a city and one that could not are read in the same re
   assert.deepEqual(jobNames(place), threeNames.slice(0, 2));
   const names = ["Kite Works, Canada", "Developer | 2024 – Present", "Walnut & Ash, Canada", "Intern | 2022 – 2023"];
   assert.deepEqual(jobNames(names), ["Developer, Kite Works, 2024", "Intern, Walnut & Ash, 2022"]);
+  const between = written((title, employer, date) => [`${title} | ${date}`, "Toronto, ON", employer, "Pune, India"]);
+  assert.deepEqual(jobNames(between), threeNames);
 });
 
 test("a place above the title is not the employer below it", () => {

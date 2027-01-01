@@ -33,12 +33,26 @@ export const initials = /, [A-Z]\.[A-Z]\.?$/;
 export const school = /\b(?:university|college|institute|polytechnic|school|université)\b/i;
 const cityLike = /^[\p{L} .’'-]{2,36}$/u;
 
+const namesIn = (text: string) => text.replace(/\s*\((?:remote|hybrid|on-?site)\)$/i, "").split(commas);
+
+// "Toronto, Ontario, Canada", "Toronto, Ontario", "Greater Toronto Area" and "Singapore" hardly ever name an employer.
+// "Toronto, Canada" reads like "Kite Works, Canada".
+export function isWholePlace(text: string) {
+  const names = namesIn(text);
+  const isRegion = (name: string) => regions.has(fold(name));
+  const isCountry = (name: string) => countries.has(fold(name));
+  // Georgia is both, and after a city it is the state.
+  if (names.length > 1 && isCountry(names.at(-1)!) && !isRegion(names.at(-1)!)) names.pop();
+  const [first, region] = names;
+  return region ? isRegion(region) : isRegion(first) || isCountry(first) || /\barea$/i.test(first);
+}
+
 // Takes the place off "Kite Works, Toronto, ON" and leaves nothing of "Toronto, ON". Without a province code,
 // "Kite Works, Canada" and "Toronto, Canada" read alike, as do "Skyline Motors, S.A." and "Adelaide, S.A.": `named`
 // says to keep such a name.
 export function withoutPlace(text: string, title: RegExp, named: boolean) {
   if (/^(?:remote|hybrid|on-?site)$/i.test(text)) return "";
-  const names = text.replace(/\s*\((?:remote|hybrid|on-?site)\)$/i, "").split(commas);
+  const names = namesIn(text);
   const endsIn = (places: Set<string>) => places.has(fold(names.at(-1) ?? ""));
   const metro = /\barea$/i.test(names.at(-1) ?? "");
   const country = endsIn(countries);
