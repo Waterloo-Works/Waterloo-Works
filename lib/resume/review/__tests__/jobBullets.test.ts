@@ -201,6 +201,35 @@ test("a marked title that opens like a description is read on lines of its own",
   }
 });
 
+test("a marked description that names a role never replaces a complete job or adds one", () => {
+  const layouts = [
+    ([title, employer, date]: string[]) => [`${title} at ${employer} | ${date}`],
+    ([title, employer, date]: string[]) => [`${title} at ${employer}`, date],
+    ([title, employer, date]: string[]) => [date, `${title} at ${employer}`],
+    ([title, employer, date]: string[]) => [title, `${employer} | ${date}`],
+    ([title, employer, date]: string[]) => [`${title} | ${date}`, employer],
+    ([title, employer, date]: string[]) => [employer, `${title} | ${date}`],
+    ...orders.map((order) => (job: string[]) => order.map((i) => job[i])),
+  ];
+  const descriptions = [
+    "Worked for Senior Designer at Rose Labs",
+    "Built workflows for Product Manager at Rose Labs",
+    "Filled in for Team Lead at North Clinic, 2018 – 2019",
+  ];
+  const jobs = [["Content Designer", "Rose Labs", "2022 – Present"], ["Intern", "Walnut Press", "2020 – 2021"]];
+  const names = ["Content Designer, Rose Labs, 2022", "Intern, Walnut Press, 2020"];
+  for (const mark of marks) {
+    for (const description of descriptions) {
+      for (const layout of layouts) {
+        for (const count of [1, 2]) {
+          const rows = jobs.slice(0, count).flatMap((job) => [...layout(job), `${mark} ${description}`]);
+          assert.deepEqual(jobNames(rows), names.slice(0, count), rows.join(" / "));
+        }
+      }
+    }
+  }
+});
+
 test("a description marked like a line of each job never stands in for an employer, title or date", () => {
   const rows = [
     ...["Product Designer", "● Peak Works", "2023 – Present", "● Ran the 2018 – 2019 migration"],
