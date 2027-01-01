@@ -82,6 +82,8 @@ async function open(t: TestContext, path: string, view: () => ReactElement, hold
     draw, button, status,
     /** Each wording the status line has had, including one that lasts for a single drawing. */
     lines,
+    /** What a screen reader reads together with the place that has the focus, as it can skip a line that changes at that moment. */
+    described: () => page.activeElement!.attributes["aria-describedby"]?.split(" ").map(id => line("id", id)),
     /** The Labs board's line, which has no role. */
     live: () => line("aria-live", "polite"),
     press(name: string) {
@@ -143,10 +145,11 @@ test("clearing the Labs board moves to its results and names them", async t => {
     ["/labs/board?q=zzzz", "Show all openings", "0 openings"],
   ]) {
     await t.test(`${name} at ${path}`, async t => {
-      const { press, focus, live } = await open(t, path, board);
+      const { press, focus, live, described } = await open(t, path, board);
       assert.deepEqual([focus(), live()], ["nothing", before]);
       await act(async () => press(name));
-      assert.deepEqual([focus(), live()], ["Job results", "Showing all openings, 2 openings"]);
+      const said = "Showing all openings, 2 openings";
+      assert.deepEqual([focus(), live(), described()], ["Job results", said, [said]]);
     });
   }
 });
@@ -167,10 +170,10 @@ test("clearing Jobs moves to its results, or to the heading when it has none, an
     ["/job-search?tab=saved&type=FULL_TIME", "Clear filters", one, "Saved jobs", `Showing all saved jobs, ${one}`],
   ]) {
     await t.test(`${name} at ${path}`, async t => {
-      const { press, focus, status } = await open(t, path, search);
+      const { press, focus, status, described } = await open(t, path, search);
       assert.deepEqual([focus(), status()], ["nothing", before]);
       await act(async () => press(name));
-      assert.deepEqual([focus(), status()], [place, after]);
+      assert.deepEqual([focus(), status(), described()], [place, after, after.endsWith(none) ? [after, "No matching jobs"] : [after]]);
     });
   }
 
@@ -193,7 +196,7 @@ test("clearing Jobs moves to its results, or to the heading when it has none, an
   }
 });
 
-test("a directory card keeps the focus while it saves, and Hide card gives it to the answer", async t => {
+test("a directory card keeps the focus while it saves, and gives it to the answer when its button goes", async t => {
   let listed = false;
   const member = () => ({ campus: "ada@uwaterloo.ca", other: "ada@example.com", campusVerifiedAt: new Date(0), otherVerifiedAt: new Date(0), name: "Ada Example", listed });
   const { press, button, enter, focus, status, draw } = await open(t, "/directory", () => el(load("@/app/(shell)/directory/MemberSettings").MemberSettings, { member: member() }));
@@ -210,7 +213,8 @@ test("a directory card keeps the focus while it saves, and Hide card gives it to
   };
 
   await save("Publish my card", "Your directory card is public.");
-  assert.equal(focus(), "Update public card");
+  assert.equal(focus(), "Your directory card is public.");
+  assert.equal(heard, "Your directory card is public.", "the answer is there when the focus arrives");
   await save("Update public card", "Your directory card is public.");
   assert.equal(focus(), "Update public card");
   await save("Hide card", "Please try again.", false);

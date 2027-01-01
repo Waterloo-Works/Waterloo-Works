@@ -77,13 +77,14 @@ function Verify({ slot, current }: { slot: "campus" | "other"; current?: string 
 export function MemberSettings({ member }: { member: DirectoryMember | null }) {
   const [busy, run] = useTransition();
   const [message, setMessage] = useState("");
+  const publish = useRef<HTMLButtonElement>(null);
   const hide = useRef<HTMLButtonElement>(null);
   const status = useRef<HTMLParagraphElement>(null);
   const router = useRouter();
   const ready = eligible(member);
   function save(form?: FormData) {
     if (busy) return;
-    const pressed = hide.current;
+    const pressed = form ? publish.current : hide.current;
     // The same answer twice is only read out if the first has left the page.
     setMessage("");
     run(async () => {
@@ -92,8 +93,8 @@ export function MemberSettings({ member }: { member: DirectoryMember | null }) {
         // Drawn before the focus moves to it, so a screen reader never lands on an empty line.
         flushSync(() => setMessage(result.message));
         if (!result.ok) return;
-        // Hide card leaves with the refresh.
-        if (!form) focusStep(pressed!, status.current!);
+        // The refresh takes Hide card away and renames Publish my card, and VoiceOver would say the new name in place of the answer.
+        if (!form || !member?.listed) focusStep(pressed!, status.current!);
         router.refresh();
       } catch (error) { setMessage(actionError(error, "Please try again.", form ? outOfDateText : outOfDate)); }
     });
@@ -106,7 +107,7 @@ export function MemberSettings({ member }: { member: DirectoryMember | null }) {
     <p className="my-4 text-sm leading-relaxed text-muted-foreground">Only you can see your email addresses.</p>
     <Verify slot="campus" current={member?.campus}/>
     <Verify slot="other" current={member?.other}/>
-    {/* One press is one save: the button that saves keeps the focus, so a key still held down would press it again. */}
+    {/* One press is one save: Update public card keeps the focus, so a key still held down would press it again. */}
     {ready && <form className="space-y-3 border-t pt-4" onKeyDown={ignoreHeldEnter}
       onSubmit={e => { e.preventDefault(); save(new FormData(e.currentTarget)); }}>
       <h3 className="font-body text-sm font-medium tracking-normal">Public details</h3>
@@ -115,7 +116,7 @@ export function MemberSettings({ member }: { member: DirectoryMember | null }) {
       <input className={field} aria-label="Organization" name="organization" defaultValue={member?.organization} maxLength={70} placeholder="Organization"/>
       <input className={field} aria-label="LinkedIn URL" name="linkedin" defaultValue={member?.linkedin} type="url" placeholder="LinkedIn profile URL"/>
       <p className="text-sm leading-relaxed text-muted-foreground">Publishing makes these fields searchable on the web and through the public API. Your resume and private profile stay off the card.</p>
-      <button aria-disabled={busy || undefined} className={action}>{member?.listed ? "Update public card" : "Publish my card"}</button>
+      <button ref={publish} aria-disabled={busy || undefined} className={action}>{member?.listed ? "Update public card" : "Publish my card"}</button>
       {member?.listed && <button ref={hide} aria-disabled={busy || undefined} className="ml-3 text-sm underline" type="button" onClick={() => save()}>Hide card</button>}
     </form>}
     <p ref={status} role="status" tabIndex={-1} className="mt-2 w-fit text-sm outline-offset-4">{message}</p>

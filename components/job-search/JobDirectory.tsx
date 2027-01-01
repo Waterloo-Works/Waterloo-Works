@@ -68,7 +68,8 @@ export function JobDirectory({ list, folders, selectedId, bookmarkedIds, onSelec
       return next;
     });
   };
-  return <nav ref={list} aria-label="Job results" aria-describedby={folders.length ? undefined : `${id}-none`} tabIndex={-1}
+  // VoiceOver can skip the status line when the focus arrives here at the same moment, so the results are described by it too.
+  return <nav ref={list} aria-label="Job results" aria-describedby={folders.length ? "job-totals" : `job-totals ${id}-none`} tabIndex={-1}
     className="h-full overflow-y-auto overscroll-contain px-2 py-2 outline-offset-[-2px] focus-visible:outline-primary sm:px-3">
     {!folders.length && <div className="px-4 py-8 text-center">
       <p id={`${id}-none`} className="font-header text-xl">No matching jobs</p>

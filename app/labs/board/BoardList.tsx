@@ -73,13 +73,14 @@ export function BoardList({ jobs, saved }: { jobs: Job[]; saved: Set<string> }) 
           items={[{value:"",label:"All job types"}, ...types.map(value => ({value, label: formatEmploymentType(value)}))]} />
       </div>
       <div className="flex min-h-14 items-center justify-between gap-3 text-sm">
-        <p className="font-medium tabular-nums" aria-live="polite" aria-atomic="true">
+        <p id="job-totals" className="font-medium tabular-nums" aria-live="polite" aria-atomic="true">
           {cleared && <span className="sr-only">{listName("openings", { words: filters.q, filters: !!(filters.city || filters.type) })}, </span>}
           {(filtered || results.length > 0) && <>{results.length} {results.length === 1 ? "opening" : "openings"}</>}
         </p>
         {filtered && <button className="min-h-11 underline underline-offset-4" onClick={clear}>Clear filters</button>}
       </div>
-      <div ref={list} role="group" aria-label="Job results" tabIndex={-1} className="outline-offset-2 focus-visible:outline-primary">{results.length ? (
+      {/* VoiceOver can skip the line above when the focus arrives here at the same moment, so the results are described by it too. */}
+      <div ref={list} role="group" aria-label="Job results" aria-describedby="job-totals" tabIndex={-1} className="outline-offset-2 focus-visible:outline-primary">{results.length ? (
         <ul className="divide-y border-y">
           {results.map(job => <li key={job.id} className="relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-1 py-3 hover:bg-muted/70 md:grid-cols-[auto_minmax(0,1fr)_25%_7rem_4rem_auto] md:px-2 md:py-4">
             <div className="col-start-1 row-start-1 self-start md:self-center">
