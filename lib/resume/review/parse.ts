@@ -104,10 +104,19 @@ const around = [0, -1, 1, -2];
 const above = [0, -1, -2];
 const below = [0, 1, 2];
 
-// A mark and words beside the dates: "• Ran the 2019 – 2020 migration", but also "• Full-time, 2019 – 2020".
-const isDatedBullet = (line: Line) => /^[-•*].*\p{L}/u.test(line.text.replace(span, ""));
+// The dates a line gives a job. A mark can open them, "• Full-time, 2019 – 2020", or open a description that holds some
+// of its own. A description runs through them, "• Ran the 2019 – 2020 migration", or on in small letters, where the unit
+// of a number does not count: "20 hours per week".
+function jobDates({ text }: Line) {
+  const dates = span.exec(text);
+  if (!dates || !/^[-•*]/.test(text)) return dates;
+  const before = text.slice(0, dates.index);
+  const after = text.slice(dates.index + dates[0].length);
+  const smallWords = (before + after).match(/(?<!\d)\s\p{Ll}/gu) ?? [];
+  return smallWords.length > 2 || (/\p{L}\s+$/u.test(before) && /^\s+\p{L}/u.test(after)) ? null : dates;
+}
 
-function jobsAt(offsets: number[], entries: Map<number, Line>, guarded = true) {
+function jobsAt(offsets: number[], entries: Map<number, Line>) {
   const jobs: {
     company: string;
     position: string;
@@ -117,16 +126,15 @@ function jobsAt(offsets: number[], entries: Map<number, Line>, guarded = true) {
   }[] = [];
   let last = -1;
   for (const line of entries.values()) {
-    const date = span.exec(line.text);
+    const date = jobDates(line);
     if (!date) continue;
-    // A description never dates the job below it.
-    const inBullet = guarded && isDatedBullet(line);
-    // `above` and `below` place a date on a line of its own. Beside other words it can belong to a description,
-    // which must not take a job from the lines around it.
+    // `above` and `below` place a date on a line of its own, marked or not. Beside other words it can belong to a
+    // description without a mark, which must not take a job from the lines around it.
     const reach = offsets === around || !jobParts(line).length ? offsets : [0];
-    // By place in the file, so a labelled line between two jobs keeps the next title out of this one.
+    // By place in the file, so a labelled line between two jobs keeps the next title out of this one. What lies
+    // past another date belongs to that date.
     const nearby = reach
-      .filter((offset) => !inBullet || offset <= 0)
+      .filter((offset) => Math.abs(offset) < 2 || !span.test(entries.get(line.id + offset / 2)?.text ?? ""))
       .map((offset) => entries.get(line.id + offset))
       .filter((l) => l !== undefined)
       .filter((l) => l.id > last && (l === line || !span.test(l.text)));
@@ -152,18 +160,15 @@ function jobsAt(offsets: number[], entries: Map<number, Line>, guarded = true) {
 // first date shows, since only the heading comes before that job.
 function readJobs(lines: Line[]) {
   const entries = new Map(lines.filter((line) => !describesEntry(line)).map((line) => [line.id, line]));
-  const first = [...entries.values()].find((line) => span.test(line.text));
+  const first = [...entries.values()].find(jobDates);
   if (!first) return [];
-  const has = (offset: number) => {
+  const partsAt = (offset: number) => {
     const line = entries.get(first.id + offset);
-    return !!line && jobParts(line).length > 0;
+    return line ? jobParts(line).length : 0;
   };
-  const shown = has(-1) && has(-2) ? above : has(-1) || has(0) ? around : below;
-  const guarded = [shown, around, above, below].map((offsets) => jobsAt(offsets, entries));
-  // The guard hides a job whose own date line is such a bullet. No description comes before the first job, so a
-  // first date written that way is how the file marks its jobs, and a tie then goes to the reading without the guard.
-  const unguarded = jobsAt(around, entries, false);
-  const readings = isDatedBullet(first) ? [unguarded, ...guarded] : [...guarded, unguarded];
+  const wholeAbove = partsAt(-1) > 1 || (partsAt(-1) > 0 && partsAt(-2) > 0);
+  const shown = wholeAbove ? above : partsAt(-1) || partsAt(0) ? around : below;
+  const readings = [shown, around, above, below].map((offsets) => jobsAt(offsets, entries));
   return detailsForJobs(readings.reduce((best, jobs) => (jobs.length > best.length ? jobs : best)), lines);
 }
 
