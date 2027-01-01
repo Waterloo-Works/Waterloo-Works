@@ -39,6 +39,7 @@ const none = () => null, nothing = { __esModule: true, default: none };
 const sent: string[] = [];
 // Each notes what it was asked for. An alert answers with the state it was asked for, its second value, as the server does.
 const answer = (what: string) => async (...asked: unknown[]) => { sent.push([what, ...asked].join(" ")); return { ok: true, success: true, active: asked[1], message: what }; };
+const directory = { sendProof: answer("address"), confirmProof: answer("code") };
 // Node cannot load the icons. The rest reach the server, another page or the visitor's browser.
 Object.assign(loaded, {
   "lucide-react": new Proxy({}, { get: () => none }),
@@ -53,7 +54,7 @@ Object.assign(loaded, {
   "@/components/profile/ResumeReview": { ResumeReview: none },
   "@/app/actions/bookmarks": { removeBookmark: answer("removal") },
   "@/app/actions/alerts": { setRegionAlert: answer("alert") },
-  "@/app/actions/directory": { sendProof: answer("address"), confirmProof: answer("code") },
+  "@/app/actions/directory": directory,
 });
 
 async function open(t: TestContext, view: ReactElement) {
@@ -149,6 +150,25 @@ test("removing the last skill with a held Enter does not add the words already i
   assert.deepEqual([names("Remove"), focus()], [["Remove Rust"], "box"]);
   await press();
   assert.deepEqual([names("Remove"), focus()], [["Remove Rust", "Remove Ja"], "box"]);
+});
+
+test("directory status replaces each result while sending and verifying a code", async t => {
+  const send = Promise.withResolvers<object>(), verify = Promise.withResolvers<object>();
+  t.mock.method(directory, "sendProof", () => send.promise);
+  t.mock.method(directory, "confirmProof", () => verify.promise);
+  const { MemberSettings } = load("@/app/(shell)/directory/MemberSettings");
+  const { change, hold } = await open(t, el(MemberSettings, { member: null }));
+  const status = () => page.body!.all.find(box => box.attributes.role === "status")!.textContent;
+  await change("Waterloo email", { value: "ada@uwaterloo.ca" });
+  await hold("Waterloo email");
+  const sending = status();
+  await act(async () => send.resolve({ ok: true, message: "Check your inbox." }));
+  assert.equal(status(), "Check your inbox.");
+  await change("Waterloo email code", { value: "12345678" });
+  await hold("Waterloo email code");
+  const verifying = status();
+  await act(async () => verify.resolve({ ok: false, message: "Incorrect code." }));
+  assert.deepEqual([sending, verifying, status()], ["Sending code.", "Verifying code.", "Incorrect code."]);
 });
 
 test("a held Enter takes one step with an email address, and a new press takes the next", async t => {
