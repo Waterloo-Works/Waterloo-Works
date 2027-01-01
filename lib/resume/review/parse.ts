@@ -106,10 +106,11 @@ const jobType = /^(?:permanent|contract|full[ -]?time|part[ -]?time|summer term)
 const hours = /^\d+\s*(?:hours?|hrs?)\b/i;
 const action = /^(?:worked|led|built|ran|managed|moved|coordinated|helped|assisted|developed|supported|improved|wrote|won|trained|mentored|coached|supervised|hired|served)\s/i;
 const continues = /\b(?:the|with|for|by|our|a|an)$/i;
+const measuredResult = /\b(?:by|from|to)\s+[+-]?\d|\s[+-]?(?:\p{Sc}\d|\d+(?:[.,]\d+)?\s*(?:%|percent\b|x\b))/iu;
 
 function jobParts(text: string, dated: boolean) {
   const parts = split(text).filter(
-    (s) => !/^(?:remote|hybrid|on[ -]?site)$/i.test(s) && !/,\s*[A-Z]{2}$/.test(s) &&
+    (s) => !workMode.test(s) && !/,\s*[A-Z]{2}$/.test(s) &&
       !(dated && (jobType.test(s) || hours.test(s))),
   );
   if (parts.length === 1 && /, /.test(parts[0])) {
@@ -136,18 +137,21 @@ function looksLikeProse(name: string) {
 // Its original lines stay available for highlights, but cannot supply a header's missing names.
 function headerRow(line: Line, previous?: Line) {
   const { id, text } = line;
-  if (describesEntry(line) || text.length > 150 || jobHeading.test(text)) return;
+  if (describesEntry(line) || text.length > 150 || jobHeading.test(text) || unfinishedDate(text)) return;
   const date = span.exec(text);
   const words = text.replace(marker, "");
   if (!date && previous?.id === id - 1 && (marker.test(previous.text) || action.test(previous.text))) {
     if (continues.test(previous.text.replace(span, "").trim())) return;
   }
-  const names = date ? words.replace(span, "").replace(dateJoint, "").trim() : words;
+  const names = date ? jobNames(words).replace(dateJoint, "").trim() : words;
   // An explicit pair belongs together even when hours or a work type come first.
   const joined = names.split(columnBreak).find((part) => atEmployer.test(part));
   const directed = !!joined;
   const parts = jobParts(joined ?? names, !!date && !directed);
+  if (date && parts.length < 2 && yearBullet(date) && previous?.id === id - 1 && unfinishedDate(previous.text)) return;
   const first = parts[0] ?? "";
+  // A result can put its amount on either side of the employer join. A level number alone is not a result.
+  if (parts.some((part) => measuredResult.test(part))) return;
   const startsAction = action.test(words) || (joined && action.test(joined));
   if (startsAction && (!first.includes(" ") || /\s\p{Ll}/u.test(first))) return;
   if (/^\p{L}+ed (?:\d|(?:as|with|for|the|a|an|to|on|in)\b)/iu.test(first)) return;
@@ -175,6 +179,9 @@ function header(rows: Row[]) {
   if (dates.length !== 1) return;
   const [date] = dates;
   const names = rows.flatMap((row) => row.parts);
+  // A final Co-op qualifier can supply a missing title, but yields to a separate name.
+  const fallback = names.length === 1 && /[|•·・(,]\s*co-op\)?$/i.test(date.input) && !role.test(names[0]);
+  if (fallback) names.push("Co-op");
   if (names.length !== 2) return;
   const [first, second] = names;
   const directed = rows.some((row) => row.directed);
@@ -187,7 +194,15 @@ function header(rows: Row[]) {
   if (reversed !== false && !validEmployer(first)) return;
   const evidence = rows.map((row) => row.id);
   const stacked = rows.some((row) => row.parts.length === 1);
-  return { first, second, directed, reversed, stacked, startDate: date[1], endDate: date[2], evidence };
+  // The same employer can support both readings. Prefer two intact names over a
+  // lone bullet, but keep a recognizable marked title ahead of a trailing note.
+  const intact = rows.every((row) => !row.bullet && !row.prose);
+  const fragment = rows.some((row) => row.bullet && row.prose);
+  const title = reversed ? second : first;
+  const known = directed || role.test(title) || (!title.includes(" ") && occupationEnding.test(title));
+  const strength = fragment || fallback ? -1 : Number(intact) + Number(known);
+  const markedTitle = !known && !fragment && rows.some((row) => row.bullet && row.parts[0] === title) && title;
+  return { first, second, directed, reversed, stacked, fallback, date, evidence, strength, markedTitle, guess: intact && !known };
 }
 
 type Header = NonNullable<ReturnType<typeof header>>;
@@ -199,6 +214,8 @@ type Reading = { count: number; confidence: number; job?: Header; previous?: Rea
 function readJobs(original: Line[]) {
   const { rows: lines, originalIds } = jobRows(original);
   const rows = lines.map((line, i) => headerRow(line, lines[i - 1]));
+  // Candidates sharing one date row share its match object, even when another job has the same dates.
+  const markedTitles = new Map<RegExpExecArray, string>();
   const best: Reading[] = [{ count: 0, confidence: 0 }];
   for (const [i, row] of rows.entries()) {
     let reading = best[i];
@@ -219,25 +236,18 @@ function readJobs(original: Line[]) {
       if (!job) continue;
       const previous = best[j];
       const count = previous.count + 1;
-      // The same employer can support both readings. Prefer two intact names over a
-      // lone bullet, but keep a recognizable marked title ahead of a trailing note.
-      const intact = block.every((part) => !part.bullet && !part.prose);
-      const fragment = block.some((part) => part.bullet && part.prose);
-      const title = job.reversed ? job.second : job.first;
-      const known = job.directed || role.test(title) || (!title.includes(" ") && occupationEnding.test(title));
-      const strength = fragment ? -1 : Number(intact) + Number(known);
-      const confidence = previous.confidence + strength;
+      if (job.markedTitle) markedTitles.set(job.date, job.markedTitle);
+      const confidence = previous.confidence + job.strength;
       if (count > reading.count || (count === reading.count && confidence > reading.confidence)) {
         reading = { count, confidence, job, previous };
       }
-      break;
+      if (!job.fallback) break;
     }
     best.push(reading);
   }
   const headers: Header[] = [];
   for (let end: Reading | undefined = best[rows.length]; end?.job; end = end.previous) headers.push(end.job);
   headers.reverse();
-  for (const job of headers) job.evidence = originalIds(job.evidence);
   // Other split headers give the best clue to name order. Occupational endings alone are weak
   // evidence, so use them to reverse the title-first default only when the headers agree.
   const separate = headers.filter((job) => !job.directed);
@@ -245,15 +255,19 @@ function readJobs(original: Line[]) {
   const employerFirst = known?.reversed ?? separate.every(({ first, second }) =>
     !occupationEnding.test(first) && occupationEnding.test(second),
   );
-  const jobs = headers.map(({ first, second, reversed, startDate, endDate, evidence }) => {
+  const jobs = headers.map(({ first, second, reversed, date, evidence }) => {
     const [position, company] = (reversed ?? employerFirst) ? [second, first] : [first, second];
-    return { position, company, startDate, endDate, evidence };
+    return { position, company, startDate: date[1], endDate: date[2], evidence: originalIds(evidence) };
   });
   // A lone stack has no neighboring layout to distinguish two equally plausible names.
   const [only] = headers;
   const uncertainOrder = headers.length === 1 && only.stacked && only.reversed === undefined &&
     occupationEnding.test(only.first) === occupationEnding.test(only.second);
-  return { workHistory: detailsForJobs(jobs, original), uncertainOrder };
+  const workHistory = detailsForJobs(jobs, original);
+  const i = workHistory.findIndex((job) => /present|current|now/i.test(job.endDate));
+  const alternative = headers[i]?.guess && markedTitles.get(headers[i].date);
+  const competing = !!alternative && alternative !== workHistory[i].position;
+  return { workHistory, current: workHistory[i], uncertainCurrentRole: i >= 0 && (uncertainOrder || competing) };
 }
 
 function startsEntry(section: string, text: string, listed = false, next?: string) {
@@ -317,8 +331,7 @@ export function parse(pages: string[], links: DocumentLink[] = [], marks: Mark[]
     }
   }
   if (bareSite) add("personalWebsite", bareSite.url, bareSite.id);
-  const { workHistory, uncertainOrder } = readJobs(group("Experience"));
-  const current = workHistory.find((job) => /present|current|now/i.test(job.endDate));
+  const { workHistory, current, uncertainCurrentRole } = readJobs(group("Experience"));
   if (current) {
     fields.currentRole = current.position;
     evidence.currentRole = current.evidence;
@@ -391,7 +404,7 @@ export function parse(pages: string[], links: DocumentLink[] = [], marks: Mark[]
     fields,
     evidence,
     workHistory,
-    uncertainCurrentRole: !!current && uncertainOrder,
+    uncertainCurrentRole,
     education,
     projects,
     skillSource: suggestions ? "mentions" : skills.length ? "listed" : "none",

@@ -34,6 +34,52 @@ const text = [
   "Skills: SQL, C++, React",
 ];
 
+test("quantified results that name an employer stay with the preceding job", () => {
+  const blank = { ...draft, currentRole: "" };
+  for (const join of ["at", "@"]) {
+    const employer = `${join} Pine Labs`;
+    for (const result of [
+      `Increased revenue by 20% ${employer}`, `Saved clients $500 ${employer}`,
+      `Cut wait times ${employer} by 30%`, `Raised sales 2x ${employer}`,
+    ]) {
+      for (const suffix of ["", ", 2019 – 2020", " | 2019 – 2020"]) {
+        const bullet = result + suffix;
+        const review = parse([`Experience\nAnalyst at Pine Labs | 2018 – 2020\n• ${bullet}\n2022 – Present\nWalnut Press\nIntern`]);
+        const choices = proposals(review, blank);
+        assert.deepEqual(selectedChanges(choices, [], blank), { currentRole: "Intern" }, bullet);
+        assert.equal(choices.find((c) => c.key === "experienceSummary")?.value,
+          "Analyst at Pine Labs · 2018 – 2020\nIntern at Walnut Press · 2022 – Present");
+        assert.deepEqual(review.evidence.currentRole, [3, 4, 5]);
+        assert.deepEqual(review.workHistory[0].highlights, [{ text: bullet, evidence: [2] }]);
+      }
+    }
+    for (const title of ["Tier 2 Support", "3D Artist", "100% Remote Developer", "Director of Operations"]) {
+      assert.equal(parse([`Experience\n● ${title} ${join} Rose Labs | 2022 – Present`]).fields.currentRole, title);
+    }
+  }
+});
+
+test("competing marked and plain titles without a clue need explicit selection", () => {
+  const blank = { ...draft, currentRole: "" };
+  const earlier = "Experience\nAnalyst at Pine Labs | 2018 – 2020";
+  for (const title of ["Line Cook", "Pilot"]) {
+    const review = parse([`${earlier}\n● ${title}\n2022 – Present\nRose Labs\nToronto`]);
+    const choices = proposals(review, blank);
+    const role = choices.find((c) => c.key === "currentRole")!;
+    assert.equal(role.value, "Toronto");
+    assert.equal(role.checked, false);
+    assert.deepEqual(selectedChanges(choices, [], blank), {});
+    assert.deepEqual(selectedChanges([{ ...role, checked: true }], [], blank), { currentRole: "Toronto" });
+    assert.deepEqual(selectedChanges([{ ...role, checked: true, value: title }], [], blank), { currentRole: title });
+  }
+  for (const title of ["Tester", "Barista", "Director of Operations"]) {
+    const review = parse([`${earlier}\n● ${title}\n2022 – Present\nRose Labs\nToronto`]);
+    assert.deepEqual(selectedChanges(proposals(review, blank), [], blank), { currentRole: title });
+  }
+  const separate = parse([`${earlier}\nPilot at Willow | 2022 – Present\n● Line Cook\n2022 – Present\nRose Labs\nToronto`]);
+  assert.deepEqual(selectedChanges(proposals(separate, blank), [], blank), { currentRole: "Pilot" });
+});
+
 test("DOCX extraction, source evidence and exact same-line search", async () => {
   const xml =
     '<w:document xmlns:w="urn:demo">' +
