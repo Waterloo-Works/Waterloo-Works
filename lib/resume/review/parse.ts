@@ -47,7 +47,8 @@ function educationEntry(line: Line) {
 }
 
 const place = /^[\p{L} .’'-]{2,36},\s*[\p{L} .’'-]{2,25}$/u;
-const activityTitle = /\b(?:award|medal|prize|winner|finalist|tutor|host|volunteer|mentor)(?:\.?$| (?:for|with|of) )/i;
+const awardTitle = /\b(?:award|medal|prize)(?:\.?$| (?:for|with|of) )/i;
+const activityTitle = /\b(?:winner|finalist|tutor|host|volunteer|mentor)(?:\.?$| (?:for|with|of) )/i;
 
 // Only the first description can identify a bullet. A later column may name an
 // award beside a real end date, as in “– 2024 | Boston, MA | University Medal”.
@@ -56,9 +57,11 @@ function datedActivity(text: string, schoolDate: string) {
   if (!date) return false;
   const [description] = split(text.slice(date[0].length).replace(/^[\s,:;]+/, ""));
   if (!description) return false;
-  const [title, detail] = description.split(",", 2);
-  // “Mentor, Ohio” is a place, “Volunteer, Westbridge College” a role.
-  if (place.test(description) && !school.test(detail)) return false;
+  const [title, detail] = description.split(/\s*,\s*/, 2);
+  // A medal can name its subject after a comma. For roles that double as cities,
+  // check the city and region even when a country follows them.
+  if (awardTitle.test(title)) return true;
+  if (detail && place.test(`${title}, ${detail}`) && !school.test(detail)) return false;
   // Dean's list can accompany a multi-year degree. Treat it as a bullet only on a repeated date.
   if (/^dean['’]s list$/i.test(title)) return schoolDate === date[1];
   return activityTitle.test(title) || /^exchange (?:term|semester|year) in\b/i.test(title);

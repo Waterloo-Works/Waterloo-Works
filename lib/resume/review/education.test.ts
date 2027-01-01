@@ -15,7 +15,10 @@ test("a dated award or activity is neither an education date nor a school or deg
     ["May 2024", 2024, [
       "- 2025 | Alumni award",
       "- 2025 | University Medal",
+      "- 2025 | University Medal, Engineering",
       "- 2025 | Master's thesis prize",
+      "- 2025 | Master's thesis prize, Physics",
+      "- 2025 | Alumni award, Computing",
       "- 2025 | Grade 12 tutor",
       "- 2025, College radio host",
       "- 2025 | Volunteer, Westbridge College",
@@ -55,7 +58,7 @@ Bachelor of Science`]);
 });
 
 test("a nearby honour or activity name does not erase a wrapped enrollment", () => {
-  for (const [start, continuation] of [
+  for (const [start, continuation, endDate = "2024"] of [
     ["2020", "– 2024 | Dean's list"],
     ["2024", "- 2024 | Toronto, Ontario"],
     ["2020", "– 2024 | Boston, MA | Alumni award"],
@@ -64,11 +67,13 @@ test("a nearby honour or activity name does not erase a wrapped enrollment", () 
     ["2020", "- 2024 | Bachelor of Science, Merit Scholarship"],
     ["2020", "- 2024 | Winner, SD"],
     ["2020", "- 2024 | Mentor, Ohio"],
+    ["Sep 2020", "– May 2024 | Mentor, Ohio, USA", "May 2024"],
+    ["2020", "- 2024 | Winner, SD, USA"],
     ["Sep 2023", "- 2024 | Exchange semester"],
     ["Sep 2020", "- 2024 | Bachelor of Science with scholarship"],
   ]) {
     const result = parse([`Education\nNorthlake University | ${start}\n${continuation}`]);
-    assert.deepEqual(result.education, { startDate: start, endDate: "2024", evidence: [1, 2] }, continuation);
+    assert.deepEqual(result.education, { startDate: start, endDate, evidence: [1, 2] }, continuation);
     assert.equal(result.fields.graduationYear, 2024);
     assert.deepEqual(result.evidence.graduationYear, [1, 2]);
   }
