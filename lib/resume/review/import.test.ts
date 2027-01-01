@@ -1249,20 +1249,22 @@ test("a promotion or an employer that cannot be read leaves each job beside it i
   const odd = [
     ["Maple Systems", "Team Lead", "2018 – 2019", place, "", "Analyst", "2016 – 2017", place],
     ["Maple Systems", "Team Lead", "2018 – 2019", "", "", "Analyst", "2016 – 2017", place],
+    ["Maple Systems", "Team Lead", "2018 – 2019", place, "", "Analyst", "2016 – 2017", ""],
+    ["Maple Systems", "Team Lead", "2018 – 2019", "", "", "Analyst", "2016 – 2017", ""],
     ["Maple Systems\n3 years 2 months", "Team Lead", "2018 – 2019", place, "", "Analyst", "2016 – 2017", place],
     ["Yahoo!", "Team Lead", "2018 – 2019", place],
     ["The President's Office", "Team Lead", "2018 – 2019", place],
     ["Siemens, A.G.", "Team Lead", "2018 – 2019", place],
   ];
   const jobs = threeJobs.slice(0, 2).map(([title, employer, date]) => [employer, title, date, place]);
-  for (const layout of layouts) for (const length of ["", " (1 year 3 months)"]) for (const entry of odd) {
+  for (const layout of layouts) for (const length of ["", " (1 year 3 months)"]) for (const entry of odd) for (const count of [1, 2]) {
     const write = ([employer, title, date, where]: string[]) => layout(employer, title, date + length, where);
     const beside = [entry.slice(0, 4), entry.slice(4)].filter((job) => job.length);
     // "Siemens, A.G." reads as a place, so above the other jobs it leaves the section without an employer to open it.
-    for (const at of entry[0] === "Siemens, A.G." ? [1, 2] : [0, 1, 2]) {
-      const rows = jobs.toSpliced(at, 0, ...beside).flatMap(write).join("\n").split("\n").filter(Boolean);
+    for (const at of [0, 1, 2].slice(entry[0] === "Siemens, A.G." ? 1 : 0, count + 1)) {
+      const rows = jobs.slice(0, count).toSpliced(at, 0, ...beside).flatMap(write).join("\n").split("\n").filter(Boolean);
       const names = jobNames(rows);
-      assert.deepEqual(threeNames.slice(0, 2).filter((name) => !names.includes(name)), [], `${rows.join(" / ")}: ${names.join("; ")}`);
+      assert.deepEqual(threeNames.slice(0, count).filter((name) => !names.includes(name)), [], `${rows.join(" / ")}: ${names.join("; ")}`);
     }
   }
   const two = ["Kite Works", "Developer", "2024 – Present", place, "Yahoo!", "Team Lead", "2018 – 2019", "Ottawa, Ontario, Canada"];
@@ -1298,6 +1300,11 @@ test("a line of a description never replaces the employer above or below it", ()
     "Opened the store in Toronto", "Walnut Press, Canada", "Intern | 2022 – 2023", "Built billing tools for shops",
   ];
   assert.deepEqual(jobNames(sentences).slice(1), threeNames.slice(0, 2));
+  const dated = [
+    "Team Lead", "Maple Systems | 2026 – Present", "Worked with the lead at Oak Inc.", "Developer", "Kite Works, Canada | 2024 – 2025",
+    "Opened the store in Toronto", "Intern", "Walnut Press, Canada | 2022 – 2023", "Opened the store in Toronto",
+  ];
+  assert.deepEqual(jobNames(dated).slice(1), threeNames.slice(0, 2));
 });
 
 test("a place after \"at\" never replaces the job's employer", () => {
@@ -1359,6 +1366,8 @@ test("a line under the heading is no employer when the jobs below it show theirs
     assert.deepEqual(jobNames(["Selected roles", "2024 – Present", employer, "Developer"]), [`Developer, ${employer.split(",")[0]}, 2024`]);
   const below = written((title, employer, date) => [title, date, employer, "Toronto, ON"]);
   assert.deepEqual(jobNames(["Selected roles", ...below]), threeNames);
+  const oneLine = ["Developer, Kite Works, Canada | 2024 – Present", "Intern, Walnut Press | 2022 – 2023"];
+  assert.deepEqual(jobNames(["Selected roles", ...oneLine]), threeNames.slice(0, 2));
 });
 
 test("an employer named like a place or a suffix is still read", () => {
