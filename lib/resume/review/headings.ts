@@ -133,7 +133,7 @@ function endsSkills(
   if (/\bskills$/i.test(label) || isCategory(rest ? label + ":" : text)) return false;
   // "Skills (continued)", "Tools" or a skill in bold can look like a heading too.
   if (set === "heading" && !languages.test(label))
-    return !/\bskills\b/i.test(label) && !isCategory(label + ":") && !hasTechnology(text);
+    return !/\bskills\b/i.test(label) && !isCategory(label + ":") && !hasTechnology(text) && !isMostlyTechnologies(text);
   if (!isTitle(label)) return false;
   const below = texts.slice(id + 1, id + 4);
   const end = below.findIndex((row) => {

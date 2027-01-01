@@ -431,6 +431,8 @@ test("labels and bold skills set like the Skills heading stay in the list", asyn
   ]);
   const more = ["*Skills", "Svelte", "*Skills (continued)", "Koa", "*Tools", "Jira", "*SQL", "Express", "*Talks", "Fern", ...school];
   assert.deepEqual(await skillsIn(more), ["Svelte", "Skills (continued)", "Koa", "Tools", "Jira", "SQL", "Express"]);
+  const whole = ["*Skills", "Svelte", "*SPRING BOOT", "Koa", "*React Native", "Express", "*Git, Fly", "Jira", "*Talks", "Fern", ...school];
+  assert.deepEqual(await skillsIn(whole), ["Svelte", "SPRING BOOT", "Koa", "React Native", "Express", "Git", "Fly", "Jira"]);
   const labels = ["*Skills", "*Data: Koa", "*Hosting: *Fly, Render", "*Side Projects: React, SQL", "*Talks", "Fern", ...school];
   assert.deepEqual(await skillsIn(labels), ["Koa", "Fly", "Render", "React", "SQL"]);
   const technologies = ["*Skills", "Svelte", "Technologies", "Koa", "*Talks", "Fern", ...school];
