@@ -494,7 +494,7 @@ test("a plain row after a Word bullet list of skills is a heading when Skills is
 test("words that only name a section end the skills in a file that sets every row alike", () => {
   const rows = "Python\nSQL\nTeamwork";
   for (const heading of [
-    "Coursework", "Relevant Coursework", "RELEVANT COURSEWORK", "Selected Courses", "HACKATHONS",
+    "Coursework", "Relevant Coursework", "RELEVANT COURSEWORK", "Selected Graduate Courses", "HACKATHONS", "Hackathons",
     "Additional Information", "PROFESSIONAL AFFILIATIONS", "TRAINING", "RESEARCH",
   ]) {
     for (const below of ["Data Structures, Algorithms\nOperating Systems", "Python, Statistics"]) {
@@ -510,6 +510,7 @@ test("words that only name a section end the skills in a file that sets every ro
   assert.deepEqual(groups.fields.skills, ["Python", "Statistics", "Agile"]);
   for (const list of [
     ["Mentoring", "Training", "Research"], ["BUDGETING", "TRAINING", "RESEARCH", "MENTORING"], ["Python", "TRAINING"],
+    ["Python", "Organizing Hackathons", "Developing Coursework", "Managing Affiliations", "Teaching Online Courses", "Teamwork"],
     ["SQL", "UX", "RESEARCH", "CSS", "HTML"], ["R", "TRAINING", "C++"], ["AWS", "CI/CD", "TRAINING", "RESEARCH", "S3"],
     ["SQL", "EXCEL", "RESEARCH", "WRITING"], ["Java", "SPRING BOOT", "REACT NATIVE", "HTML & CSS", "Git & GitHub", "Teamwork"],
     ["Negotiation", "PUBLIC SPEAKING", "MACHINE LEARNING", "Teamwork"], ["Python", "SPRING BOOT", "Teamwork"],

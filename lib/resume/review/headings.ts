@@ -46,8 +46,10 @@ function labelled(text: string) {
   };
 }
 
-// For files that set every row alike: words that name a section and never a skill.
-const sectionOnly = /\b(?:(?:additional|other) information|affiliations|courses|coursework|hackathons)$/i;
+// For files that set every row alike: headings that are never a skill. Only these words may stand in front,
+// because "Organizing Hackathons" is a skill.
+const sectionOnly =
+  /^(?:(?:academic|additional|advanced|completed|current|graduate|key|notable|online|other|professional|related|relevant|selected|technical|undergraduate) )*(?:(?:additional|other) information|affiliations|courses|coursework|hackathons)$/i;
 // These can be skills, so they end a list only in capitals that set them apart from it.
 const capitalSection = /^(?:training|research)$/i;
 
