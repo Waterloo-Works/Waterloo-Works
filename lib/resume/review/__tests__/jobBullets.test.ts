@@ -127,5 +127,89 @@ test("a resume that marks only some jobs keeps them all in order, each with its 
     }
     const between = [`${mark} Developer at Kite Works | 2024 – Present`, "Intern at Walnut Press | 2022 – 2023", `${mark} Designer at Fern Labs | 2020 – 2021`];
     assert.deepEqual(jobNames(between), threeNames);
+    for (const two of [
+      [`${mark} Developer at Kite Works, 2024 – Present`, `${mark} Built billing tools`, "Intern | 2022 – 2023", "Walnut Press"],
+      [`${mark} Kite Works`, "Developer | 2024 – Present", `${mark} Intern at Walnut Press, 2022 – 2023`],
+      ["Developer | 2024 – Present", "Kite Works", `${mark} Platform team`, "Intern | 2022 – 2023", "Walnut Press"],
+    ]) {
+      assert.deepEqual(jobNames(two), threeNames.slice(0, 2), two.join(" / "));
+    }
   }
+});
+
+test("a marked job is read whatever small words its title holds", () => {
+  const layouts = [
+    ([title, employer, date]: string[]) => [`${title} | ${employer} | ${date}`],
+    ([title, employer, date]: string[]) => [`${employer} | ${title} | ${date}`],
+    ([title, employer, date]: string[]) => [`${title} at ${employer} | ${date}`],
+    ...orders.map((order) => (job: string[]) => order.map((i) => job[i])),
+  ];
+  const above = ["Developer at Kite Works | 2024 – Present", "▪ Ran the 2018 – 2019 migration"];
+  const titles = ["Design for Manufacturing Engineer", "AI for Good Researcher", "Business to Business Sales Representative"];
+  for (const mark of marks) {
+    for (const title of titles) {
+      for (const layout of layouts) {
+        const [first, ...rest] = layout([title, "Pine Labs", "2021 – 2022"]);
+        const rows = [`${mark} ${first}`, ...rest];
+        assert.deepEqual(jobNames(rows), [`${title}, Pine Labs, 2021`], rows.join(" / "));
+        if (!rest.length) assert.deepEqual(jobNames([...above, ...rows]), ["Developer, Kite Works, 2024", `${title}, Pine Labs, 2021`]);
+      }
+    }
+    // Opens like a description, but each part has its own place.
+    for (const title of ["Applied AI for Good Researcher", "Certified Business to Business Sales Representative"]) {
+      const rows = [...above, `${mark} ${title} | Pine Labs | 2021 – 2022`];
+      assert.deepEqual(jobNames(rows), ["Developer, Kite Works, 2024", `${title}, Pine Labs, 2021`]);
+    }
+  }
+});
+
+test("a description marked like a line of each job never stands in for an employer, title or date", () => {
+  const rows = [
+    ...["Product Designer", "● Peak Works", "2023 – Present", "● Ran the 2018 – 2019 migration"],
+    ...["Software Developer", "● Cedar Labs", "2021 – 2023", "● Ran the 2018 – 2019 migration"],
+  ];
+  const [, second] = parse([["Experience", ...rows].join("\n")]).workHistory;
+  assert.deepEqual([second.position, second.company, second.startDate, second.endDate], ["Software Developer", "Cedar Labs", "2021", "2023"]);
+  const descriptions = [
+    "Ran the 2018 – 2019 migration",
+    "Moved records to the new store, 2018 – 2019",
+    "Moved billing to the cloud | 2018 – 2019",
+    "Worked with the lead designer",
+    "Spoke at the founder night",
+  ];
+  for (const mark of marks) {
+    for (const description of descriptions) {
+      for (const order of orders) {
+        for (const at of [0, 1, 2]) {
+          const jobs = threeJobs.flatMap((job) => [...order.map((i, k) => (k === at ? `${mark} ${job[i]}` : job[i])), `${mark} ${description}`]);
+          assert.deepEqual(jobNames(jobs), threeNames, jobs.join(" / "));
+        }
+      }
+    }
+  }
+  // Its own dates are not a range, so it has none to read.
+  const undated = ["Developer at Kite Works | 2024 – Present", "● Ran the 2018 – 2019 migration", "Intern at Walnut Press", "Summer 2022"];
+  assert.deepEqual(jobNames(undated), threeNames.slice(0, 1));
+});
+
+test("a job with no mark on it stays as it is when the first job or a description misleads", () => {
+  const sentence = "● Worked with the lead writer at Pine Labs, 2018 – 2019";
+  const underLabel = threeJobs.flatMap(([title, employer, date]) => [date, title, employer, sentence]);
+  assert.deepEqual(jobNames(["Selected roles", ...underLabel]), threeNames);
+  const certified = ["● Worked with the lead writer", "● Platform team", "2022 – 2023", "Certified Kitchen Designer", "Walnut Press"];
+  const names = jobNames(["Selected roles", "2024 – Present", "Developer", "Kite Works", ...certified, "● Ran the 2018 – 2019 migration"]);
+  assert.deepEqual(names, [threeNames[0], "Certified Kitchen Designer, Walnut Press, 2022"]);
+  const wrongEmployer = [
+    ...["Kite Works", "Developer", "2024 – Present", "● Platform team"],
+    ...["Walnut Press", "Intern", "2022 – 2023", "● Shipped Billing 2.0 | 2018 – 2019", "● Platform team", "● Shipped Billing 2.0"],
+    ...["Fern Labs", "Designer", "2020 – 2021", "● Moved records to the new store, 2018 – 2019", "● Worked with the lead writer, 2018 – 2019"],
+    ...["Pine Labs", "Tutor", "2016 – 2017", "● Hackathon Winner, 2015 – 2016", "● Platform team"],
+  ];
+  const wrongDates = [
+    ...["2024 – Present", "Barista at Kite Works", "● Best Booth | 2018 – 2019", "● Assistant to two managers", "● Spoke at the founder night"],
+    ...["2022 – 2023", "Intern at Walnut Press", "● Rebuilt the 2018 – 2019 course site", "● Wrote unit tests"],
+    ...["2020 – 2021", "Designer at Fern Labs", "● Chaired the 2018 – 2019 student council"],
+  ];
+  for (const rows of [wrongEmployer, wrongDates]) assert.ok(jobNames(rows).includes(threeNames[2]), rows.join(" / "));
+  assert.ok(jobNames(wrongEmployer).includes(threeNames[1]));
 });

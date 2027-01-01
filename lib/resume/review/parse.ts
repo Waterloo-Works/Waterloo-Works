@@ -143,6 +143,7 @@ function headerRow(line: Line, previous?: Line) {
   const { id, text } = line;
   if (describesEntry(line) || text.length > 150 || jobHeading.test(text) || unfinishedDate(text)) return;
   const date = span.exec(text);
+  const listed = /^[▪●]/.test(text);
   const words = text.replace(marker, "");
   if (!date && previous?.id === id - 1 && (marker.test(previous.text) || action.test(previous.text))) {
     if (continues.test(previous.text.replace(span, "").trim())) return;
@@ -165,7 +166,8 @@ function headerRow(line: Line, previous?: Line) {
     const occupation = role.test(noun) || (trade && occupationEnding.test(noun));
     if (!occupation || /\b(?:as|by|for|per|with)\b/i.test(title)) return;
   }
-  const startsAction = action.test(words) || (joined && action.test(joined));
+  const startsAction = action.test(words) || (joined && action.test(joined)) ||
+    (listed && /^(?:spoke|taught|interviewed)\s/i.test(words));
   if (startsAction && (!first.includes(" ") || /\s\p{Ll}/u.test(first))) return;
   if (/^\p{L}+ed (?:\d|(?:as|with|for|the|a|an|to|on|in)\b)/iu.test(first)) return;
   // Staff ends the object in "Trained new staff" but modifies a title in "Embedded Staff Engineer".
@@ -180,7 +182,7 @@ function headerRow(line: Line, previous?: Line) {
   const single = !date && parts.length === 1;
   const bullet = single && marker.test(text);
   const prose = single && (bullet || !companyEnding.test(first)) && looksLikeProse(first);
-  return { id, date, parts, directed, bullet, prose };
+  return { id, date, parts, directed, listed, bullet, prose };
 }
 
 type Row = NonNullable<ReturnType<typeof headerRow>>;
@@ -211,7 +213,9 @@ function header(rows: Row[]) {
   // The same employer can support both readings. Prefer two intact names over a
   // lone bullet, but keep a recognizable marked title ahead of a trailing note.
   const intact = rows.every((row) => !row.bullet && !row.prose);
-  const fragment = rows.some((row) => row.bullet && row.prose);
+  // Two listed roles can be the last highlight and the next title. Prefer a title beside an employer.
+  const twoRoles = stacked && rows.every((row) => row.listed) && role.test(first) && role.test(second);
+  const fragment = twoRoles || rows.some((row) => row.bullet && row.prose);
   const title = reversed ? second : first;
   const known = directed || role.test(title) || (!title.includes(" ") && occupationEnding.test(title));
   // A Co-op qualifier outranks an unsupported bullet but yields even to a lowercase separate name.
