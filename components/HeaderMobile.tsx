@@ -9,8 +9,12 @@ const accountToolbar =
   "[&_.lg-toolbar-group]:h-11 [&_.lg-toolbar-group]:rounded-[22px] [&_.lg-toolbar-item]:-mx-1 [&_.lg-toolbar-item]:h-11 [&_.lg-toolbar-item]:rounded-[22px] [&_.lg-toolbar-item]:px-3.5";
 
 export default function HeaderMobile({ signedIn }: { signedIn: boolean }) {
+  // Glisse can draw the page backdrop inside each button even through an opaque header.
   return (
-    <header className="fixed inset-x-0 top-0 z-[15] flex h-14 items-center justify-between gap-2 px-3 lg:hidden">
+    <header
+      data-glisse-refraction="off"
+      className="fixed inset-x-0 top-0 z-[15] flex h-14 items-center justify-between gap-2 bg-background px-3 lg:hidden"
+    >
       <SidebarTrigger size="lg" icon={<Menu size={20} aria-hidden />} className="!size-11" aria-label="Open menu" />
       <Link href="/" className="absolute left-1/2 -translate-x-1/2 py-3 font-header text-base italic">
         waterloo.app
