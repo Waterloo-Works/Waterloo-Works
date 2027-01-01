@@ -33,17 +33,10 @@ const handsBack = /[=→⇒>"“‘«(]| [-–—]+ /;
 // "Maple is the password" and "use maple as the password" give the value first.
 const givenBefore = /\b(?:is|(?<!\b(?:such|well) )as|use|enter|type)(?: [\w'’-]+){0,3} $/i;
 
-const eligibility = /\b(?:citizens?|residents?|permits?|visas?|eligib\w+|entitled|legally|sponsor\w*)\b/i;
 const eligibleBefore = /\b(?:work|employment|legal|government) $/i;
 const eligibleNext = /^ to (?:work|live|be employed)\b/i;
 // How much text around a name is read for that name alone.
 const near = 200;
-
-// "Authorization: Canadian citizens only" is a requirement, not a header.
-export const statesEligibility = (clause: string) => {
-  const [first] = clause.split(/(?<=[.!?]) /, 1);
-  return eligibility.test(first) && /^[\p{L} ,/'’()&-]+[.!]?$/u.test(first);
-};
 
 const isPermit = (before: string, after: string) =>
   eligibleBefore.test(before) || eligibleNext.test(after) || /^ *[:=]/.test(after);
@@ -96,7 +89,5 @@ const roleNext = new RegExp(`^ (?:${roles.join("|")})\\b`, "i");
 // `single` means the value cannot contain spaces.
 export function endsValue(value: string, after: string, single: boolean) {
   if (!/\S/.test(after) || roleNext.test(after)) return true;
-  if (/[.!?]$/.test(value)) return /^ +["“(]?[\p{Lu}\p{N}]/u.test(after);
-  if (/^[.!?)]+(?: |$)/.test(after)) return true;
   return single && /^ +["“(]?\p{Lu}[\p{L}'’-]* +\p{Ll}/u.test(after);
 }

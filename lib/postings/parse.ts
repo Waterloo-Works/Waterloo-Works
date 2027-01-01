@@ -1,5 +1,5 @@
 import { defaultTreeAdapter, html, Parser, parseFragment, type DefaultTreeAdapterTypes as Tree } from "parse5";
-import { isCredentialLabel, normalizePosting, withoutCredentials, withoutPhones } from "./postingText.ts";
+import { hideCredentials, isCredentialLabel, normalizePosting, withoutCredentials, withoutPhones } from "./postingText.ts";
 import { hidePhones } from "./publicPhones.ts";
 
 const excluded = new Set([
@@ -51,7 +51,7 @@ const decodeColon = (value: string) => value.replace(/&colon;|&#(?:58|x0*3a);/gi
 function escapedText(value: string, title = false) {
   const line = decodeColon(normalizePosting(value).replace(/[\s\p{Cc}]+/gu, " ")).trim();
   if (!line || unsafe.test(line)) return "";
-  const visible = withoutCredentials(labelsOnly(line), title)
+  const visible = (title ? withoutCredentials : hideCredentials)(labelsOnly(line))
     .replace(/(?:https?:\/\/|mailto:|tel:|www\.)\S+/gi, "")
     .replace(/<?[^\s<>]{1,120}\s*(?:@|[[({] ?at ?[\])}])\s*[^\s<>]+(?: ?(?:[[({] ?dot ?[\])}] ?|dot )[^\s<>]+)*>?/gi, "");
   const s = (title ? withoutPhones : hidePhones)(visible).replace(/\s+/g, " ").trim();

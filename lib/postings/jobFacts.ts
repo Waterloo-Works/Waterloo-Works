@@ -46,7 +46,7 @@ export function plain(value: unknown, max = 200) {
   if (typeof value !== "string" || value.length > max * 4) return;
   const text = normalizePosting(value).replace(/[\s\p{Cc}]+/gu, " ").trim();
   if (text && text.length <= max && !unsafeText.test(text) &&
-      withoutContact(text, withoutPhones) === text && withoutCredentials(text, true) === text) return text;
+      withoutContact(text, withoutPhones) === text && withoutCredentials(text) === text) return text;
 }
 
 export const sameWords = (a: string, b: string) => fold(a) === fold(b);

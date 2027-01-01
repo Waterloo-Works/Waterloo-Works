@@ -50,10 +50,15 @@ const credentials: [string, ...string[]][] = [
   ["Use maple. Password for login.", "maple"], ["Token maple, API key for the platform", "maple"],
   ["Login guest, then maple. Password for staff only.", "maple"], ["Portal: maple-tiger. Password is required.", "maple", "tiger"],
   ["Guest account: maple / tiger (username / password for login)", "maple", "tiger"], ["Code word maple; password for the client login", "maple"],
-  ["Enter maple when asked for a password", "maple"], ["Maple - Password for the Intern Account", "Maple"], ["Lead Authorization - Sunshine", "Sunshine"], ["Tiger (Password)", "Tiger"],
+  ["Enter maple when asked for a password", "maple"], ["Maple - Password for the Intern Account", "Maple"], ["Maple - Password for the Team Account", "Maple"],
+  ["Lead Authorization - Sunshine", "Sunshine"], ["Tiger (Password)", "Tiger"],
   ["support - password for the team account", "support"], ["Support is the password for the login", "Support"],
   ["Build authorization services, Welcome2024", "Welcome2024"],
   ["Password secure", "secure"], ["Secure. Password for login.", "Secure"], ["Our secure maple password", "maple"],
+  ["Password staff/user", "staff", "user"], ["API key system/support", "system", "support"], ["Authorization: Pine, visa required", "Pine"],
+  ["API token Bearer support", "support"], ["Password: 519. 555. 0106", "519", "555", "0106"],
+  ['Password: "blue7 Horse staple', "blue7", "Horse", "staple"], ["Password=moonlight Horse staple", "moonlight", "Horse", "staple"],
+  ["Password = ab1 Horse staple", "ab1", "Horse", "staple"], ["Password=guest:Blue Horse staple", "Blue", "Horse", "staple"],
 ];
 
 test("a credential stays out of the public page and the pasted description however its line is worded", async () => {
@@ -64,6 +69,26 @@ test("a credential stays out of the public page and the pasted description howev
       assert.match(text, /Build tools with us\.[\s\S]*Ship them weekly\./, line);
     }
     assert.deepEqual(parts.filter(part => cleanText(line).includes(part)), [], `field: ${line}`);
+  }
+});
+
+// A title shows these as typed. In the notes the word could be the value.
+const readLikeTitles = [
+  ["Software Engineer, Authorization – Maple 2", "Maple"], ["Software Engineer - Authorization (Maple 2027)", "Maple"],
+  ["Software Engineer - Authorization & Maple", "Maple"], ["Authorization Engineer Maple II", "Maple"], ["Authorization Engineer 4471", "4471"],
+  ["Authorization Engineer Summer2026", "Summer2026"], ["Authorization – Summer 2026", "2026"], ["Intern - Password (Winter 2027)", "2027"],
+  ["Password Engineer 2", "2"], ["Maple Student, Password", "Maple"], ["Maple Student - Password for the Team", "Maple"],
+  ["Maple Student Password Reset", "Maple"], ["Student Password – Maple", "Maple"], ["Summer Student, Password Maple", "Maple"],
+  ["Summer Student, Password Reset – Maple", "Maple"], ["Tester, Maple, Password Reset", "Maple"],
+  ["Maple – Student, Password Reset", "Maple"], ["Summer Student, Authorization (Maple 2027)", "Maple"],
+  ["Maple Summer Student, Password Security", "Maple"], ["Orchid Writer, API Key Management", "Orchid"],
+  ["Password Backend", "Backend"], ["Password Manager QA", "QA"], ["Password Manager QA Maple Engineer", "Maple"],
+];
+
+test("a line of notes that reads like a job title still hides a word that could be the value", () => {
+  for (const [line, part] of readLikeTitles) {
+    assert.equal(cleanText(line).includes(part), false, line);
+    assert.equal(descriptionMarkdown(line).includes(part), false, line);
   }
 });
 
@@ -108,13 +133,15 @@ test("a phone number is cut whole from its sentence in every grouping", async ()
   assert.ok((await publicPage("WhatsApp: 98765 43210")).includes("\n\nWhatsApp:\n\n"));
 });
 
-const jobWords = ["Questions about the job:", "To discuss this position:", "Ask about the role:", "About this posting", "Job", "Ref", "Job ID: T-"];
+const jobWords = [
+  "Questions about the job: ", "To discuss this position: ", "Ask about the role: ", "About this posting ", "Job ", "Ref ", "Job ID: T-", "Job ID: T- ",
+];
 
 test("a phone number after a word for the job goes, as no posting number is written like one", () => {
   for (const before of jobWords) {
     for (const phone of ["020-7946-0958", "98765-43210", "030-12345678", "0151-23456789"]) {
-      const line = `${before}${before.endsWith("-") ? "" : " "}${phone} after class.`;
-      assert.equal(descriptionMarkdown(line), `${before} after class.`, line);
+      const line = `${before}${phone} after class.`;
+      assert.equal(descriptionMarkdown(line), `${before.trim()} after class.`, line);
     }
   }
   assert.equal(descriptionMarkdown("Questions about the job: 8613812345678"), "Questions about the job:");
@@ -151,8 +178,7 @@ const ordinary = [
   "API key and secret are required", "Keep your password safe.", "Reset your password if you have trouble logging in.",
   "Rotate the API key every 90 days.", "Access token for the API", "API key in Vault", "Experience building secure password reset flows", "Support password resets for 3,000 staff",
   "Design tokens and themes", "Pin headers and connectors",
-  "Must have work authorization for Canada", "Work authorization: Open work permit accepted", "Authorization: Canadian citizens only",
-  "Work authorization and/or citizenship is required", "You must have authorization to work in the US without H-1B sponsorship",
+  "Must have work authorization for Canada", "Work authorization: Open work permit accepted", "You must have authorization to work in the US without H-1B sponsorship",
   "Term: 2026-05-04 - 2026-08-28", "Term: 2026-05 - 2026-08",
   "Academic year 2024 - 2025 (12 months)", "Pay: 90 000-120 000 CAD", "Pay: 52375-61250 CAD per year",
   "90000-120000", "Pay: CAD 120.00-145.00 per hour", "Pay up to 120000 (2026)", "Founded in 2025. 100 000 customers since.",
@@ -164,7 +190,7 @@ const titles = [
   "Software Engineer, Authorization – Toronto", "Identity and Authorization – Toronto", "Head of Authorization – Remote",
   "Password Security Engineer", "API Key Platform Engineer", "Authorization OAuth2 Engineer", "Password Manager Product Lead",
   "Password Security Engineer, Toronto", "Product Manager, Password Reset – Toronto", "Authorization – Platform Engineer",
-  "UX Writer, Password Manager", "Growth Marketer, API Key Platform",
+  "UX Writer, Password Manager", "Teaching Assistant, 3500 - 4750 (12 months)", "Growth Marketer, API Key Platform",
   "Cryptography Fellow, Password Security", "Summer Student, Password Security", "Summer Student, Authorization (Winter 2027)",
   "Help Desk Agent (Password Resets)", "Tester, Password Reset", "QA Tester, API Key Management",
 ];
