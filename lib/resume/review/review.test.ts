@@ -59,6 +59,32 @@ test("quantified results that name an employer stay with the preceding job", () 
   }
 });
 
+test("numeric names on either side of a join do not describe a result", () => {
+  const blank = { ...draft, currentRole: "" };
+  for (const [title, company] of [["1 to 1 Tutor", "Rose Labs"], ["Tutor", "1 to 1 Learning"], ["K to 12 Tutor", "2 by 4 Studio"]]) {
+    for (const header of [`${title} at ${company}`, `● ${title} @ ${company}`, `${title}\n${company}`]) {
+      const choices = proposals(parse([`Experience\n${header} | 2022 – Present`]), blank);
+      assert.deepEqual(selectedChanges(choices, [], blank), { currentRole: title });
+      assert.equal(choices.find((c) => c.key === "experienceSummary")?.value, `${title} at ${company} · 2022 – Present`);
+    }
+  }
+});
+
+test("a Co-op qualifier beats an award bullet but yields to a separate title", () => {
+  const blank = { ...draft, currentRole: "" };
+  for (const date of ["Sep 2022 – Present", "Sep 2022 –\nPresent", "Sep 2022\n– Present"]) {
+    const header = `Kite Works | ${date} | Co-op`;
+    const review = parse([`Experience\n${header}\n• Employee of the Month`]);
+    const choices = proposals(review, blank);
+    assert.deepEqual(selectedChanges(choices, [], blank), { currentRole: "Co-op" });
+    assert.equal(choices.find((c) => c.key === "experienceSummary")?.value, "Co-op at Kite Works · Sep 2022 – Present");
+    assert.deepEqual(review.workHistory[0].highlights, [{ text: "Employee of the Month", evidence: [date.includes("\n") ? 3 : 2] }]);
+    for (const title of ["● Barista", "Line Cook", "line cook", "Software Developer", "1 to 1 Tutor", "● 1 to 1 Tutor"]) {
+      assert.equal(parse([`Experience\n${header}\n${title}`]).fields.currentRole, title.replace("● ", ""));
+    }
+  }
+});
+
 test("competing marked and plain titles without a clue need explicit selection", () => {
   const blank = { ...draft, currentRole: "" };
   const earlier = "Experience\nAnalyst at Pine Labs | 2018 – 2020";

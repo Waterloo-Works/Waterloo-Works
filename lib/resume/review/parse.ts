@@ -106,7 +106,8 @@ const jobType = /^(?:permanent|contract|full[ -]?time|part[ -]?time|summer term)
 const hours = /^\d+\s*(?:hours?|hrs?)\b/i;
 const action = /^(?:worked|led|built|ran|managed|moved|coordinated|helped|assisted|developed|supported|improved|wrote|won|trained|mentored|coached|supervised|hired|served)\s/i;
 const continues = /\b(?:the|with|for|by|our|a|an)$/i;
-const measuredResult = /\b(?:by|from|to)\s+[+-]?\d|\s[+-]?(?:\p{Sc}\d|\d+(?:[.,]\d+)?\s*(?:%|percent\b|x\b))/iu;
+// A bare number needs a preceding action or object. A range like “1 to 1” can be part of either name.
+const measuredResult = /\p{L}{2}\s+(?:by|from|to)\s+[+-]?\d|\s[+-]?(?:\p{Sc}\d|\d+(?:[.,]\d+)?\s*(?:%|percent\b|x\b))/iu;
 
 function jobParts(text: string, dated: boolean) {
   const parts = split(text).filter(
@@ -130,7 +131,9 @@ function looksLikeProse(name: string) {
   const link = /^(?:of|and|in|to|for|de|&)$/i;
   // An article can be part of a title but, unlike a linking word, can start an action's object.
   if (words.length > 1 && role.test(words[0]) && link.test(words[1])) return false;
-  return words.slice(1).some((word) => !/^\p{Lu}/u.test(word) && !link.test(word) && !/^the$/i.test(word) && !role.test(word));
+  return words.slice(1).some((word) =>
+    !/^\p{Lu}/u.test(word) && !link.test(word) && !/^the$/i.test(word) && !role.test(word) && !/^\d+$/.test(word),
+  );
 }
 
 // A sentence can contain a date range, or wrap onto a line that looks exactly like a job.
@@ -180,7 +183,8 @@ function header(rows: Row[]) {
   const [date] = dates;
   const names = rows.flatMap((row) => row.parts);
   // A final Co-op qualifier can supply a missing title, but yields to a separate name.
-  const fallback = names.length === 1 && /[|•·・(,]\s*co-op\)?$/i.test(date.input) && !role.test(names[0]);
+  const coOp = /[|•·・(,]\s*co-op\)?$/i.test(date.input);
+  const fallback = coOp && names.length === 1 && !role.test(names[0]);
   if (fallback) names.push("Co-op");
   if (names.length !== 2) return;
   const [first, second] = names;
@@ -200,7 +204,9 @@ function header(rows: Row[]) {
   const fragment = rows.some((row) => row.bullet && row.prose);
   const title = reversed ? second : first;
   const known = directed || role.test(title) || (!title.includes(" ") && occupationEnding.test(title));
-  const strength = fragment || fallback ? -1 : Number(intact) + Number(known);
+  // A Co-op qualifier outranks an unsupported bullet but yields even to a lowercase separate name.
+  const unsupported = coOp && (fallback || !known) && rows.some((row) => row.bullet);
+  const strength = fragment || unsupported ? -1 : fallback ? -0.5 : Number(intact) + Number(known);
   const markedTitle = !known && !fragment && rows.some((row) => row.bullet && row.parts[0] === title) && title;
   return { first, second, directed, reversed, stacked, fallback, date, evidence, strength, markedTitle, guess: intact && !known };
 }
