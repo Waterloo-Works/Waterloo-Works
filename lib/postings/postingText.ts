@@ -77,7 +77,7 @@ export function withoutCredentials(text: string) {
     const quoted = /^(?:"[^"]*"|'[^']*'|“[^”]*”|‘[^’]*’)$/.test(value);
     const opaque = /^["'“‘]|^\d{6,}$/.test(value) || (mixed && value.length >= 6) || value.length >= 24;
     // One plain word may be the first of several, so only what follows can show where the value ends.
-    const word = /^[^\p{L}\p{N}]*(?:\p{L}\p{Ll}*)?[^\p{L}\p{N}]*$/u.test(value);
+    const word = value.length > 64 || /^[^\p{L}\p{N}]*(?:\p{L}\p{Ll}*)?[^\p{L}\p{N}]*$/u.test(value);
     const cut = (single: boolean) => {
       if (!endsValue(value, after, quoted || (single && !word && !/^["'“‘]|[:=][^=]/.test(value)))) unclear = true;
       return "";

@@ -1,6 +1,7 @@
 // Intent: a pasted link is hostile input. Public network access only, site rules honored, bounded work.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { processorTime } from "./fixtures/cost.ts";
 import { importJobWith } from "./importJob.ts";
 import { checkLink } from "./jobLink.ts";
 import { descriptionMarkdown } from "./parse.ts";
@@ -217,18 +218,12 @@ test("oversized, stalled and slow responses stop inside the limits", async () =>
   finally { clearInterval(socket); }
 });
 
-// Processor time, because clock time also counts the wait for a busy computer. Measured against ordinary text of
-// the same length, so a slow processor lengthens both. Rescanning costs these inputs over 20 times as much. The
-// ordinary text needs the same word lengths too: one unbroken word costs several times its length in short words.
+// Measured against ordinary text of the same length, so a slow processor lengthens both. Rescanning costs these inputs
+// over 20 times as much. The ordinary text needs the same word lengths too: one unbroken word costs several times its
+// length in short words.
 function assertNoRescan(hostile: () => unknown, ordinary: () => unknown) {
-  const cost = (run: () => unknown) => {
-    const before = process.cpuUsage();
-    run();
-    const { user, system } = process.cpuUsage(before);
-    return user + system;
-  };
-  const allowed = 8 * cost(ordinary), spent = cost(hostile);
-  assert.ok(spent < allowed, `${spent} µs of processor time, over the ${allowed} µs allowed`);
+  const allowed = 8 * processorTime(ordinary, 60), spent = processorTime(hostile, 60);
+  assert.ok(spent < allowed, `${spent} ms of processor time, over the ${allowed} ms allowed`);
 }
 
 test("pages built to stall the parser are refused before the slow work", () => {

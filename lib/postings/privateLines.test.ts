@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readDescriptions } from "./documents.ts";
+import { assertGrowsWithLength } from "./fixtures/cost.ts";
 import { readJobText } from "./jobText.ts";
 import { cleanText, descriptionMarkdown } from "./parse.ts";
 import { renderJob } from "./render.ts";
@@ -66,20 +67,15 @@ test("a word this filter does not know hides the line wherever it follows the na
   }
 });
 
-// Counts the characters handed to a pattern or copied out, because a clock would fail on a busy computer.
-function charactersRead(text: string) {
-  const { test: match } = RegExp.prototype, { slice } = String.prototype;
-  let read = 0;
-  RegExp.prototype.test = function (value) { read += String(value).length; return match.call(this, value); };
-  String.prototype.slice = function (...range) { const part = slice.apply(this, range); read += part.length; return part; };
-  try { descriptionMarkdown(text); } finally { RegExp.prototype.test = match; String.prototype.slice = slice; }
-  return read;
-}
+// Each piece is repeated after its first words. Job notes may hold 100,000 characters and anyone can post them.
+const hostile: [string, string, string?][] = [
+  ["", "api key and "], ["", "authorization and "], ["", "password is required. "], ["", "authorization: a "], ["", "[a]("],
+  ["password is x ", "[a]("], ["password is x ", "a@"], ["password ", "(", "1"], ["password rotation a", "-", "a"], ["call ", "1 ("],
+];
 
-test("a line that repeats a credential name costs its length, not its square", () => {
-  for (const part of ["api key and ", "authorization and ", "password is required. ", "authorization: a "]) {
-    const short = charactersRead(part.repeat(500)), long = charactersRead(part.repeat(2000));
-    assert.ok(long < short * 5, `${part}: four times the text read ${(long / short).toFixed(1)} times the characters`);
+test("text that repeats a name, a mark or one long word costs its length, not its square", () => {
+  for (const [start, piece, end = ""] of hostile) {
+    assertGrowsWithLength(length => descriptionMarkdown(start + piece.repeat(length / piece.length) + end), 25_000, start + piece);
   }
 });
 

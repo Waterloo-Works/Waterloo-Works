@@ -1,7 +1,8 @@
 // Decides whether a line that names a credential can stay public. A password can be any word, so nothing here tries to
 // recognize one: the line stays only when every word after the name is on one short list of words job posts use, and is
 // dropped otherwise. Hiding a sentence costs less than showing a password.
-// Each name reads only a short stretch around it, and the words are read once, so a long line costs its length.
+// Anyone can post this text. Each name reads only a short stretch around it, every word is read once, and no pattern
+// here may search to the end of a word or line from more than one start, so a hostile line costs only its length.
 
 const list = (words: string) => words.trim().split(/\s+/);
 const states = list(`required needed optional mandatory important critical essential stored hashed encrypted kept rotated
@@ -56,9 +57,10 @@ function namesAuthorization(name: string, before: string, after: string) {
 // "Welcome2024", anywhere in the line. "OAuth2", "SHA-256" and "16-week" are ordinary.
 const looksGenerated = (text: string) => text.split(/[\s/-]+/).some(word => word.length >= 6 && /\p{L}/u.test(word) && /\d\D*\d/.test(word));
 
+const longestWord = 40;
 function hasUnknownWord(text: string) {
   const words = text.toLowerCase().replace(/\b24\/7\b/g, " ").split(/[\s/;.!?()&–—]+|,(?!\d)/)
-    .map(word => word.replace(/^['’-]+|['’-]+$/g, "")).filter(Boolean);
+    .map(word => word.length > longestWord ? word : word.replace(/^['’-]+|['’-]+$/g, "")).filter(Boolean);
   // "Every 90 days" and "for 3,000 staff" count something. A number on its own could be a code.
   return words.some((word, i) => !isKnown(word) &&
     !(/^\d{1,3}(?:,\d{3})*\+?$/.test(word) && nouns.includes((words[i + 1] ?? "").replace(/s$/, ""))));
@@ -74,7 +76,9 @@ function titleHolds(before: string, rest: string, authorization: boolean) {
 
 // `line` is the whole line, with any recognized value already cut out of it.
 export function couldHoldCredential(line: string, names: RegExp) {
-  const text = line.replace(/[*\x60]/g, "").replace(/(?:https?:\/\/|www\.)\S+|\S+@\S+\.\S+/gi, "");
+  // Links and addresses are taken out later, whatever they say.
+  const text = line.replace(/[*\x60]/g, "").replace(/(?:https?:\/\/|www\.)\S+/gi, "")
+    .split(" ").filter(word => !(word.includes("@") && word.length <= 120)).join(" ");
   let checked = false;
   for (const found of text.matchAll(names)) {
     const end = found.index + found[0].length, authorization = /^authorization$/i.test(found[1]);
