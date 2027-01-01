@@ -5,7 +5,7 @@ import { listingLink, referred } from "@/lib/referral";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/utils/prisma";
 import { charge, hash } from "@/lib/directory/server";
-import { listing, pageOf, jobQuery, canonicalApplyUrl } from "@/lib/listings";
+import { apiJobContact, apiJobIdPrefix, listing, pageOf, jobQuery, canonicalApplyUrl } from "@/lib/listings";
 
 export const dynamic = "force-dynamic";
 const json = (value: unknown, status = 200) => NextResponse.json(value, {
@@ -48,7 +48,7 @@ export async function POST(req: NextRequest) {
   const { applyUrl, ...fields } = parsed.data;
   const contactUrl = canonicalApplyUrl(applyUrl);
   if (preview) return json({ valid: true, dryRun: true, listing: { ...fields, applyUrl: contactUrl } });
-  const id = "submission-" + hash(contactUrl);
+  const id = apiJobIdPrefix + hash(contactUrl);
   try {
     return await prisma.$transaction(async tx => {
       const token = await tx.listingToken.findUnique({ where: { digest: hash(key!) } });
@@ -57,7 +57,7 @@ export async function POST(req: NextRequest) {
       const existing = await tx.job.findFirst({ where: { OR: [{ id }, { contactUrl }] }, select: { id: true } });
       if (existing) return json({ error: "Application URL already submitted" }, 409);
       await tx.job.create({ data: {
-        ...fields, id, postedBy: token.userId, status: "PENDING", contactUrl, contact: "Apply at " + fields.company,
+        ...fields, id, postedBy: token.userId, status: "PENDING", contactUrl, contact: apiJobContact(fields.company),
       } });
       return json({ id, status: "PENDING", message: "Queued for review" }, 201);
     });

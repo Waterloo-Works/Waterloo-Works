@@ -26,6 +26,14 @@ export const jobQuery = paging.extend({
   company: text(90).optional(), location: text(100).optional(), type: z.enum(kinds).optional(),
 }).strict();
 
+export const apiJobIdPrefix = "submission-";
+
+export function apiJobContact(company: string) {
+  const contact = `Apply at ${company}`;
+  // The editor allows 300 characters for both fields. Keep the whole name editable on the next save.
+  return contact.length <= 300 ? contact : company;
+}
+
 export function canonicalApplyUrl(raw: string) {
   const url = new URL(raw);
   for (const key of Array.from(url.searchParams.keys())) {

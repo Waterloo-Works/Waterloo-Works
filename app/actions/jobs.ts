@@ -8,6 +8,7 @@ import { revalidatePath } from "next/cache";
 import { publicJobs, renamedDescription } from "@/lib/publicListings";
 import { getFaviconUrl } from "@/lib/favicon";
 import { provisionOAuthUser } from "@/lib/auth/provision-user";
+import { apiJobContact, apiJobIdPrefix } from "@/lib/listings";
 import { readJobSubmission, staleJob } from "@/lib/postings/jobSubmission";
 import { publicPay } from "@/lib/postings/pay";
 import { cleanUpAttachments, uploadAttachments } from "@/lib/postings/jobStorage";
@@ -44,13 +45,17 @@ async function saveJob(form: FormData, jobId?: string): Promise<{ status: number
     where: { id: jobId, postedBy: user.id },
     select: {
       id: true, updatedAt: true, status: true, notes: true, attachments: true,
-      company: true, position: true, contactUrl: true,
+      company: true, position: true, contact: true, contactUrl: true,
     },
   }) : null;
   if (jobId && !previous) return { status: 404, error: "Job not found." };
   const submission = await readJobSubmission(form, previous, filesOffered(process.env.SUPABASE_SECRET_KEY));
   if ("error" in submission) return submission;
   const { fields, files, remove } = submission;
+  if (previous && previous.id.startsWith(apiJobIdPrefix) && fields.company !== previous.company &&
+      previous.contact === apiJobContact(previous.company) && fields.contact === previous.contact) {
+    fields.contact = apiJobContact(fields.company);
+  }
   if (previous && fields.notes === null &&
       (fields.position !== previous.position || fields.company !== previous.company)) {
     const copy = await renamedDescription(previous, fields);

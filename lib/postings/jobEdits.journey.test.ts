@@ -69,6 +69,37 @@ async function edit({ id, updatedAt }: Version, notes: string, changes: object =
   return actions.updateJob(id, form);
 }
 
+test("an API job's default hiring contact follows company edits and stays editable at the length limit", async () => {
+  let job = await submit({ id: "submission-" + "a".repeat(64) });
+  const longest = "R".repeat(300);
+  for (const [company, expected] of [
+    ["Ramp Business", "Apply at Ramp Business"], [longest, longest], ["Ramp Labs", "Apply at Ramp Labs"],
+  ]) {
+    assert.equal((await edit(job, "", { company, contact: job.contact })).status, 200);
+    job = await stored(job.id);
+    assert.equal(job.contact, expected);
+    assert.equal(job.contactUrl, details.contactUrl);
+    assert.equal(job.status, "PENDING");
+  }
+});
+
+test("a company edit keeps contacts written before or during the edit, including lookalikes", async () => {
+  const written = "Apply at Ramp through the London team";
+  const api = await submit({ id: "submission-" + "b".repeat(64) });
+  assert.equal((await edit(api, "", { company: "Ramp UK", contact: written })).status, 200);
+  const saved = await stored(api.id);
+  assert.equal(saved.contact, written);
+  assert.equal((await edit(saved, "", { company: "Ramp Europe", contact: saved.contact })).status, 200);
+  const europe = await stored(api.id);
+  assert.equal(europe.contact, written);
+  assert.equal((await edit(europe, "", { company: "Ramp Group", contact: "Apply at Ramp Europe" })).status, 200);
+  assert.equal((await stored(api.id)).contact, "Apply at Ramp Europe");
+
+  const manual = await submit();
+  assert.equal((await edit(manual, "", { company: "Ramp Business" })).status, 200);
+  assert.equal((await stored(manual.id)).contact, "Apply at Ramp");
+});
+
 test("a board description survives a blank edit and approval, but not an intentional replacement or clear", async () => {
   const job = await submit();
   assert.ok((await approve(job)).success);
