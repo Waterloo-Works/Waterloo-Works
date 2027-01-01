@@ -2,7 +2,7 @@ import type { Line } from "./index.ts";
 import { isTechnology, namesTechnology } from "./sections.ts";
 
 const category = /^(?:(?:programming )?languages|tools|frameworks|libraries|databases|platforms|technologies|other)$/i;
-const compound = /^(?:Visual Studio(?: Code)?|Power BI|Machine Learning)(?:$|[,;|•·・])/i;
+const compound = /^(?:Visual Studio(?: Code)?|Power BI|Machine Learning|React Native|Spring Boot)(?:$|[,;|•·・])/i;
 
 // "REACT NATIVE" and "MACHINE LEARNING" are skills, however much the capitals look like a heading.
 export const namesSkill = (text: string) => compound.test(text) || namesTechnology(text);
@@ -100,7 +100,7 @@ export const hasTechnology = (text: string) => itemsOf(text).some(isNamed);
 
 export function isMostlyTechnologies(text: string) {
   const items = itemsOf(text);
-  return items.filter(isNamed).length > items.length / 2;
+  return items.filter((item) => isNamed(item) || compound.test(item)).length > items.length / 2;
 }
 
 export function isShortList(text: string) {
