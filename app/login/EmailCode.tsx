@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { requestLoginCode, verifyLoginCode } from "@/app/actions/email-login";
+import { checkWithin, CODE_ACTION_TIMEOUT_MS } from "@/lib/auth/codeCheck";
 import { pendingCodeStep, rememberCodeStep, type CodeStep } from "@/lib/auth/codeStep";
 import { afterLogin } from "@/lib/auth/provision-user";
 import { useTurnstile } from "@/hooks/use-turnstile";
@@ -17,7 +18,9 @@ export function EmailCode({ alternatives }: { alternatives?: ReactNode }) {
   const { expiresAt = 0, resendAt = 0 } = step ?? {};
   const [now, setNow] = useState(0);
   const [code, setCode] = useState("");
-  const [pending, start] = useTransition();
+  const [sending, start] = useTransition();
+  const [checking, setChecking] = useState(false);
+  const pending = sending || checking;
   const [error, setError] = useState("");
   const emailField = useRef<HTMLInputElement>(null);
   const codeField = useRef<HTMLInputElement>(null);
@@ -104,10 +107,14 @@ export function EmailCode({ alternatives }: { alternatives?: ReactNode }) {
       } else if (outcome.result !== "sent") setError(refusalMessage(outcome.result));
     } catch (err) { setError(actionError(err, refusalMessage("failed"))); }
   });
-  const check = (entered: string) => start(async () => {
+  // A stalled server action can keep the router transition open even after our timer fires.
+  // Keep the field's lock independent of that transition so the timer can release it.
+  const check = async (entered: string) => {
+    if (pending) return;
+    setChecking(true);
     setError("");
     try {
-      const result = await verifyLoginCode(email, entered);
+      const result = await checkWithin(CODE_ACTION_TIMEOUT_MS, () => verifyLoginCode(email, entered));
       if (result === "signed-in") {
         rememberCodeStep(null);
         const next = new URLSearchParams(window.location.search).get("next");
@@ -120,8 +127,12 @@ export function EmailCode({ alternatives }: { alternatives?: ReactNode }) {
         setCode("");
         setError("That code didn't work.");
       } else setError("Couldn't check the code.");
-    } catch (err) { setError(actionError(err, "Couldn't check the code.")); }
-  });
+    } catch (err) {
+      setError(actionError(err, "Couldn't check the code."));
+    } finally {
+      setChecking(false);
+    }
+  };
   // Pasted codes often carry a space or dash, so keep the digits rather than let maxLength cut the paste short.
   const enterCode = (value: string) => {
     const digits = value.replace(/\D/g, "").slice(0, 8);
@@ -151,8 +162,8 @@ export function EmailCode({ alternatives }: { alternatives?: ReactNode }) {
         className="w-full px-4 py-3 rounded-xl border bg-background" />}
       {/* Stays mounted on the code step so Send again can take a fresh token. Hidden unless Cloudflare asks for a click. */}
       {turnstile.box && <div ref={turnstile.box} className={turnstile.shown ? undefined : "!mt-0"} />}
-      {/* --destructive is a fill red: as text it reads about 3.8:1 on the white card and 1.4:1 on the dark one. React clears
-          the message only when its request ends, so hiding it while pending keeps its Try again from running a second time. */}
+      {/* --destructive is a fill red: as text it reads about 3.8:1 on the white card and 1.4:1 on the dark one.
+          Hide Try again during a request so it cannot submit a second check. */}
       {error && !pending && <p role="alert" className="text-sm text-red-700 dark:text-red-300">
         {error}{retry && <> <button type="submit" className="underline">Try again</button>.</>}
       </p>}
