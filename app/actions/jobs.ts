@@ -52,11 +52,9 @@ async function saveJob(form: FormData, jobId?: string): Promise<{ status: number
   if ("error" in submission) return submission;
   const { fields, files, remove } = submission;
   if (previous && fields.notes === null && fields.position !== previous.position) {
-    const notes = await renamedDescription(previous, fields.contactUrl);
-    if (notes === undefined) {
-      return { status: 502, error: "Could not read the description at the application link. Try again, or write one." };
-    }
-    fields.notes = notes;
+    const copy = await renamedDescription(previous, fields.contactUrl);
+    if ("error" in copy) return copy;
+    fields.notes = copy.notes;
   }
   if (!previous) {
     await provisionOAuthUser(user, async account => {

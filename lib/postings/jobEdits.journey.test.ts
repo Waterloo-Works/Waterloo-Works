@@ -10,7 +10,7 @@ import { unconfirmed } from "../jobs/unconfirmed.ts";
 import { jobSubmission } from "./attachments.ts";
 import { readDescriptions } from "./documents.ts";
 import board from "./fixtures/ashby.json" with { type: "json" };
-import { scrape } from "./sources.ts";
+import { scrape, type Snapshot } from "./sources.ts";
 
 const role = board.jobs[0];
 const details = {
@@ -22,6 +22,7 @@ let actions: typeof import("../../app/actions/jobs.ts");
 let publicPosting: typeof import("../publicListings.ts").publicPosting;
 let signedIn: string;
 let loseReply = false;
+const seed: Snapshot = {};
 
 before(async () => {
   db = await siteDatabase();
@@ -42,7 +43,7 @@ before(async () => {
     "@/utils/supabase/server": { createClient: async () => ({ auth: { getUser } }) },
     "next/cache": { revalidatePath() {} },
     "server-only": {},
-    "@/lib/postings/snapshot.generated.json": {},
+    "@/lib/postings/snapshot.generated.json": seed,
   });
   actions = load<typeof actions>("@/app/actions/jobs");
   ({ publicPosting } = load<typeof import("../publicListings.ts")>("@/lib/publicListings"));
@@ -141,6 +142,41 @@ test("a new title never brings text from another link or a removed posting, or u
   assert.equal(await save("", ""), "");
   jobs = [];
   assert.equal(await save(null, ""), null);
+});
+
+test("a new title does not bring back a removed posting's text once its board stops answering", async t => {
+  let up = true;
+  boardAnswers(t, () => up ? Response.json({ jobs: [] }) : new Response(null, { status: 503 }));
+  const job = await submit();
+  const { docs } = await scrape([job], async () => Response.json(board));
+  seed[job.id] = { ...docs[job.id], fetched: role.publishedAt };
+  assert.deepEqual(await studentReads(job.id), [role.title, null]);
+  up = false;
+  assert.equal((await edit(await stored(job.id), "", { position: title })).status, 200);
+  assert.equal((await stored(job.id)).notes, null);
+  assert.deepEqual(await studentReads(job.id), [title, null]);
+});
+
+test("a new title is refused when a copy of the board text would lose words, and students keep the old page", async t => {
+  let descriptionHtml = "";
+  boardAnswers(t, () => Response.json({ jobs: [{ ...role, descriptionHtml }] }));
+  for (const text of ["&lt;button&gt; UI development &lt;/button&gt;", "Style every &lt;button type=submit&gt; and test it &gt; twice."]) {
+    descriptionHtml = `<p>${text}</p>`;
+    const { id } = await submit();
+    const page = await studentReads(id);
+    assert.match(page[1] ?? "", /button/);
+    const job = await stored(id);
+    const refused = await edit(job, "", { position: title });
+    assert.equal(refused.status, 422);
+    assert.match(refused.error ?? "", /description.*Write one/);
+    assert.deepEqual(await stored(id), job);
+    assert.equal((await publicPosting(id))?.job.notes, page[1]);
+  }
+
+  descriptionHtml = "<ul><li>Design<ul><li>Sensors</li></ul></li></ul>";
+  const { id } = await submit();
+  assert.equal((await edit(await stored(id), "", { position: title })).status, 200);
+  assert.deepEqual(await studentReads(id), [title, "- Design\n- Sensors"]);
 });
 
 test("a new posting can leave the description blank", async () => {

@@ -81,6 +81,9 @@ test("cached descriptions never supply a new job, a changed source or a confirme
   assert.equal((await readDescriptions([row],cache,absent,now))[0].body,doc.body);
   assert.equal((await readDescriptions([{...row,company:"Other"}],cache,absent,now))[0].body,"");
   assert.equal((await readDescriptions([row],cache,absent,now+90_000_000))[0].body,"");
+  const unreachable = async () => ({ docs:{}, failed:new Set([id]) });
+  for (const later of [180_000_000, 181_000_000])
+    assert.equal((await readDescriptions([row],cache,unreachable,now+later))[0].body,"");
   const local = {...row,contactUrl:null,notes:"<h3>Requirements</h3><p>Linux</p>"};
   assert.equal((await readDescriptions([local],cache,absent,now))[0].body, "## Requirements\n\nLinux");
 });
