@@ -34,13 +34,16 @@ const text = [
   "Skills: SQL, C++, React",
 ];
 
-test("quantified results that name an employer stay with the preceding job", () => {
+test("results that name an employer stay with the preceding job with or without a number", () => {
   const blank = { ...draft, currentRole: "" };
   for (const join of ["at", "@"]) {
     const employer = `${join} Pine Labs`;
     for (const result of [
       `Increased revenue by 20% ${employer}`, `Saved clients $500 ${employer}`,
       `Cut wait times ${employer} by 30%`, `Raised sales 2x ${employer}`,
+      `Increased revenue ${employer}`, `Cut wait times ${employer}`, `Saved clients money ${employer}`,
+      `Raised sales across Canada ${employer}`, `Grew enrollment ${employer}`, `Increased engineer output ${employer}`,
+      `Cut Wait Times ${employer}`, `Increased revenue as manager ${employer}`, `Increased revenue per customer ${employer}`,
     ]) {
       for (const suffix of ["", ", 2019 – 2020", " | 2019 – 2020"]) {
         const bullet = result + suffix;
@@ -53,7 +56,10 @@ test("quantified results that name an employer stay with the preceding job", () 
         assert.deepEqual(review.workHistory[0].highlights, [{ text: bullet, evidence: [2] }]);
       }
     }
-    for (const title of ["Tier 2 Support", "3D Artist", "100% Remote Developer", "Director of Operations"]) {
+    for (const title of [
+      "Tier 2 Support", "3D Artist", "100% Remote Developer", "Director of Operations", "Registered nurse", "Barista",
+      "Cut and Sew Designer", "Cut flower grower", "Raised floor technician",
+    ]) {
       assert.equal(parse([`Experience\n● ${title} ${join} Rose Labs | 2022 – Present`]).fields.currentRole, title);
     }
   }

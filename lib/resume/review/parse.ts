@@ -105,6 +105,7 @@ const jobHeading = /^(?:(?:professional|work|relevant|selected) )?(?:experience|
 const jobType = /^(?:permanent|contract|full[ -]?time|part[ -]?time|summer term)(?:$|\s*[,|(]|\s+(?:on[ -]?site|from home|remote|while\b))/i;
 const hours = /^\d+\s*(?:hours?|hrs?)\b/i;
 const action = /^(?:worked|led|built|ran|managed|moved|coordinated|helped|assisted|developed|supported|improved|wrote|won|trained|mentored|coached|supervised|hired|served)\s/i;
+const resultVerb = /^(?:increased|raised|grew|expanded|boosted|doubled|drove|achieved|generated|exceeded|reduced|cut|lowered|decreased|shortened|saved|streamlined|launched|optimized|delivered|designed|implemented|closed)\s/i;
 const continues = /\b(?:the|with|for|by|our|a|an)$/i;
 // A bare number needs a preceding action or object. A range like “1 to 1” can be part of either name.
 const measuredResult = /\p{L}{2}\s+(?:by|from|to)\s+[+-]?\d|\s[+-]?(?:\p{Sc}\d|\d+(?:[.,]\d+)?\s*(?:%|percent\b|x\b))/iu;
@@ -155,6 +156,11 @@ function headerRow(line: Line, previous?: Line) {
   const first = parts[0] ?? "";
   // A result can put its amount on either side of the employer join. A level number alone is not a result.
   if (parts.some((part) => measuredResult.test(part))) return;
+  // An unmeasured result can name the employer too. “Cut wait times” describes work, but “Cut and Sew Designer” names it.
+  if (directed && resultVerb.test(first)) {
+    const last = first.slice(first.lastIndexOf(" ") + 1);
+    if (/\b(?:as|by|for|per|with)\b/i.test(first) || (!role.test(last) && !occupationEnding.test(last))) return;
+  }
   const startsAction = action.test(words) || (joined && action.test(joined));
   if (startsAction && (!first.includes(" ") || /\s\p{Ll}/u.test(first))) return;
   if (/^\p{L}+ed (?:\d|(?:as|with|for|the|a|an|to|on|in)\b)/iu.test(first)) return;
