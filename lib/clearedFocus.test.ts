@@ -3,53 +3,41 @@ import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import { act, createElement as el, type ReactElement } from "react";
 import { load, loaded } from "./loadTsx.ts";
+import { PageNode } from "./testPage.ts";
 
 const page: { activeElement?: Box; body?: Box } = {};
 
-// Node has no page, so this stands in for one. Like Chrome, it drops the focus to the body when the button that has it
-// is disabled or leaves.
-class Box {
-  nodeType = 1;
-  namespaceURI = "http://www.w3.org/1999/xhtml";
-  ownerDocument = page;
-  style = { setProperty() {} };
-  attributes: Record<string, string> = {};
-  children: Box[] = [];
-  parentNode: Box | null = null;
-  words = "";
-  tagName: string;
-  constructor(tagName: string) { this.tagName = tagName; }
-  addEventListener() {}
+// A page that also knows where the focus is. Like Chrome, it drops the focus to the body when the button that has it is
+// disabled or leaves.
+class Box extends PageNode {
+  declare children: Box[];
+  declare parentElement: Box | null;
   removeEventListener() {}
-  setAttribute(name: string, value: string) { this.attributes[name] = String(value); if (name === "disabled") this.drop(); }
-  removeAttribute(name: string) { delete this.attributes[name]; }
-  appendChild(child: Box) { return this.insertBefore(child, null); }
+  setAttribute(name: string, value: string) { super.setAttribute(name, String(value)); if (name === "disabled") this.drop(); }
+  appendChild(child: Box) { this.insertBefore(child, null); return child; }
   insertBefore(child: Box, next: Box | null) {
-    child.parentNode?.children.splice(child.parentNode.children.indexOf(child), 1);
+    child.parentElement?.children.splice(child.parentElement.children.indexOf(child), 1);
     this.children.splice(next ? this.children.indexOf(next) : this.children.length, 0, child);
-    child.parentNode = this;
-    return child;
+    child.parentElement = this;
   }
-  removeChild(child: Box) { this.children.splice(this.children.indexOf(child), 1); child.parentNode = null; child.drop(); }
-  remove() { this.parentNode?.removeChild(this); }
-  contains(other?: Box | null): boolean { return !!other && (other === this || this.contains(other.parentNode)); }
+  removeChild(child: Box) { super.removeChild(child); child.parentElement = null; child.drop(); }
+  remove() { this.parentElement?.removeChild(this); }
+  contains(other?: Box | null): boolean { return !!other && (other === this || this.contains(other.parentElement)); }
   drop() { if (this.contains(page.activeElement)) page.activeElement = page.body; }
   focus() { page.activeElement = this; }
   get isConnected(): boolean { return page.body!.contains(this); }
   get all(): Box[] { return [this, ...this.children.flatMap(child => child.all)]; }
   querySelector(tag: string) { return this.all.find(box => box.tagName === tag) ?? null; }
-  get textContent(): string { return this.words + this.children.map(child => child.textContent).join(""); }
-  set textContent(words) { this.words = words; this.children = []; }
 }
 
 const blank = new Proxy({}, { get: (_, name) => name === "__esModule" ? true : () => null });
 const pass = ({ children }: { children?: unknown }) => children;
 
 async function open(t: TestContext, path: string, view: () => ReactElement) {
-  const body = page.body = page.activeElement = new Box("body"), place = body.appendChild(new Box("div"));
   const document = Object.assign(page, {
-    nodeType: 9, head: new Box("head"), createElement: (name: string) => new Box(name),
-    createTextNode: (words: string) => Object.assign(new Box("text"), { nodeType: 3, words }), addEventListener() {}, removeEventListener() {},
+    createElement: (name: string) => new Box(name),
+    createTextNode: (words: string) => Object.assign(new Box("text"), { words }),
+    addEventListener() {}, removeEventListener() {},
   });
   const location = new URL(path, "https://example.com");
   const window = {
@@ -59,6 +47,8 @@ async function open(t: TestContext, path: string, view: () => ReactElement) {
   };
   // The list asks for a frame to scroll the open job into view, which has nothing to do with the focus.
   Object.assign(globalThis, { document, window, requestAnimationFrame: () => 0, cancelAnimationFrame() {}, IS_REACT_ACT_ENVIRONMENT: true });
+  Object.assign(document, { head: new Box("head"), body: page.activeElement = new Box("body") });
+  const place = page.body!.appendChild(new Box("div"));
   const root = load("react-dom/client").createRoot(place);
   t.after(async () => {
     await act(async () => root.unmount());
@@ -76,8 +66,8 @@ async function open(t: TestContext, path: string, view: () => ReactElement) {
       box.focus();
       if (drawn(box).disabled) return;
       if (drawn(box).onClick) return drawn(box).onClick({});
-      let form = box.parentNode!;
-      while (form.tagName !== "form") form = form.parentNode!;
+      let form = box.parentElement!;
+      while (form.tagName !== "form") form = form.parentElement!;
       // Node's FormData takes no form.
       drawn(form).onSubmit({ preventDefault() {}, currentTarget: undefined });
     },
