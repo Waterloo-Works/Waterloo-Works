@@ -85,6 +85,32 @@ test("a listed job stays when the description below it holds a title and an empl
   }
 });
 
+test("only what stands between a title and an employer sets them apart", () => {
+  const sentence = "Worked with the lead designer at Fern Labs";
+  for (const mark of marks) {
+    // A tab after the mark, or beside the date, is read as a bar.
+    for (const tab of [`${mark} |`, `${mark} | |`]) {
+      for (const job of [["Developer", "Pine Labs | 2022 – Present"], [`${tab} Developer at Pine Labs | 2022 – Present`]]) {
+        const rows = ["Experience", ...job, `${tab} ${sentence}`];
+        assert.deepEqual(readAll(rows), { jobs: [developerRead], role: "Developer" }, rows.join(" / "));
+      }
+    }
+    for (const first of [analyst, [`${mark} ${analyst[0]}`]]) {
+      for (const join of [" at ", " AT ", " – ", " - ", ", "]) {
+        const line = `Worked with the lead designer${join}Fern Labs`;
+        const leading = [" | ", " · ", "・", " • ", " – ", " - ", ": ", ", ", " ("].map((s) => `2022 – Present${s}${line}`);
+        for (const dated of [
+          `${line} 2022 – Present`, `${line}, 2022 – Present`, `${line} | 2022 – Present`,
+          `${line} · Remote | 2022 – Present`, ...leading, `· ${line} | 2022 – Present`, `1. ${line} | 2022 – Present`,
+        ]) {
+          const rows = ["Experience", ...first, `${mark} ${dated}`];
+          assert.deepEqual(readAll(rows), { jobs: [analystRead], role: undefined }, rows.join(" / "));
+        }
+      }
+    }
+  }
+});
+
 test("a marked title or employer beside its date beats the end of a wrapped bullet above it", () => {
   for (const mark of marks) {
     const jobs = [

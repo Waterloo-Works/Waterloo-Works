@@ -168,10 +168,12 @@ function headerRow(line: Line, previous?: Line) {
     const occupation = role.test(noun) || (trade && occupationEnding.test(noun));
     if (!occupation || /\b(?:as|by|for|per|with)\b/i.test(title)) return;
   }
+  // A date column or list number can hide the verb. Keep numeric titles such as “24/7 Support Engineer” intact.
+  const opener = listed ? first.replace(/^(?:[-–—(]+\s*|\d+[.)]\s+)/, "") : first;
   const startsAction = action.test(words) || (joined && action.test(joined)) ||
-    (listed && /^(?:spoke|taught|interviewed)\s/i.test(words));
-  if (startsAction && (!first.includes(" ") || /\s\p{Ll}/u.test(first))) return;
-  if (/^\p{L}+ed (?:\d|(?:as|with|for|the|a|an|to|on|in)\b)/iu.test(first)) return;
+    (listed && (action.test(opener) || /^(?:spoke|taught|interviewed)\b/i.test(opener)));
+  if (startsAction && (!opener.includes(" ") || /\s\p{Ll}/u.test(opener))) return;
+  if (/^\p{L}+ed (?:\d|(?:as|with|for|the|a|an|to|on|in)\b)/iu.test(opener)) return;
   // Staff ends the object in "Trained new staff" but modifies a title in "Embedded Staff Engineer".
   if (/^\p{L}+ed (?:[\p{L}-]+ )*(?:staff|team)$/iu.test(first)) return;
   if (/^\p{L}+ed \p{Ll}+s$/u.test(first)) return;
