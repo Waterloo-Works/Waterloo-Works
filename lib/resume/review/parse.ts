@@ -152,7 +152,8 @@ function headerRow(line: Line, previous?: Line) {
     if (parts.length === 1 && /,\s*\n/.test(aroundDate) && (marker.test(text) || /\s\p{Ll}/u.test(first))) return;
   }
   if (parts.some((part) => !/\p{L}/u.test(part) || /[<>:!?]|https?\b/i.test(part))) return;
-  return { id, date, parts, directed };
+  const fragment = !date && parts.length === 1 && marker.test(text) && /\s[^\p{Lu}]/u.test(first);
+  return { id, date, parts, directed, fragment };
 }
 
 type Row = NonNullable<ReturnType<typeof headerRow>>;
@@ -175,11 +176,12 @@ function header(rows: Row[]) {
   if (reversed !== true && !validEmployer(second)) return;
   if (reversed !== false && !validEmployer(first)) return;
   const evidence = rows.map((row) => row.id);
-  return { first, second, directed, reversed, startDate: date[1], endDate: date[2], evidence };
+  const stacked = rows.some((row) => row.parts.length === 1);
+  return { first, second, directed, reversed, stacked, startDate: date[1], endDate: date[2], evidence };
 }
 
 type Header = NonNullable<ReturnType<typeof header>>;
-type Reading = { count: number; certain: number; job?: Header; previous?: Reading };
+type Reading = { count: number; confidence: number; job?: Header; previous?: Reading };
 
 // best[i] covers the first i lines. A header can use up to three consecutive lines, so compare
 // skipping the last line with adding that header to the best reading before it. This lets the
@@ -187,7 +189,7 @@ type Reading = { count: number; certain: number; job?: Header; previous?: Readin
 function readJobs(original: Line[]) {
   const { rows: lines, originalIds } = jobRows(original);
   const rows = lines.map((line, i) => headerRow(line, lines[i - 1]));
-  const best: Reading[] = [{ count: 0, certain: 0 }];
+  const best: Reading[] = [{ count: 0, confidence: 0 }];
   for (const [i, row] of rows.entries()) {
     let reading = best[i];
     const block: Row[] = [];
@@ -207,9 +209,11 @@ function readJobs(original: Line[]) {
       if (!job) continue;
       const previous = best[j];
       const count = previous.count + 1;
-      const certain = previous.certain + Number(job.reversed !== undefined);
-      if (count > reading.count || (count === reading.count && certain > reading.certain)) {
-        reading = { count, certain, job, previous };
+      // A sentence-like bullet can still be a name, but an intact pair sharing its date wins the tie.
+      const strength = block.some((part) => part.fragment) ? -1 : Number(job.reversed !== undefined);
+      const confidence = previous.confidence + strength;
+      if (count > reading.count || (count === reading.count && confidence > reading.confidence)) {
+        reading = { count, confidence, job, previous };
       }
       break;
     }
@@ -230,7 +234,11 @@ function readJobs(original: Line[]) {
     const [position, company] = (reversed ?? employerFirst) ? [second, first] : [first, second];
     return { position, company, startDate, endDate, evidence };
   });
-  return detailsForJobs(jobs, original);
+  // A lone stack has no neighboring layout to distinguish two equally plausible names.
+  const [only] = headers;
+  const uncertainOrder = headers.length === 1 && only.stacked && only.reversed === undefined &&
+    occupationEnding.test(only.first) === occupationEnding.test(only.second);
+  return { workHistory: detailsForJobs(jobs, original), uncertainOrder };
 }
 
 function startsEntry(section: string, text: string, listed = false, next?: string) {
@@ -294,7 +302,7 @@ export function parse(pages: string[], links: DocumentLink[] = [], marks: Mark[]
     }
   }
   if (bareSite) add("personalWebsite", bareSite.url, bareSite.id);
-  const workHistory = readJobs(group("Experience"));
+  const { workHistory, uncertainOrder } = readJobs(group("Experience"));
   const current = workHistory.find((job) => /present|current|now/i.test(job.endDate));
   if (current) {
     fields.currentRole = current.position;
@@ -368,6 +376,7 @@ export function parse(pages: string[], links: DocumentLink[] = [], marks: Mark[]
     fields,
     evidence,
     workHistory,
+    uncertainCurrentRole: !!current && uncertainOrder,
     education,
     projects,
     skillSource: suggestions ? "mentions" : skills.length ? "listed" : "none",

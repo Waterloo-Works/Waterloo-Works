@@ -159,15 +159,40 @@ test("training and other action clauses stay in highlights even when they name a
   check(["● Registered nurse at Rose Labs", "2022 – Present"], [["Registered nurse", "Rose Labs", "2022", "Present"]]);
 });
 
+const blank = {
+  currentRole: "", skills: [], location: "", school: "", degree: "", graduationYear: null,
+  linkedinUrl: "", githubUrl: "", personalWebsite: "", experienceSummary: "",
+};
+
 test("an undated action cannot claim the next current role", () => {
   const review = parse([[
     "Experience", "Developer at Kite Works", "2019 – 2020", "• Trained staff at Rose Labs", "2022 – Present", "Intern at Walnut Press",
   ].join("\n")]);
-  const blank = {
-    currentRole: "", skills: [], location: "", school: "", degree: "", graduationYear: null,
-    linkedinUrl: "", githubUrl: "", personalWebsite: "", experienceSummary: "",
-  };
   assert.deepEqual(selectedChanges(proposals(review, blank), [], blank), { currentRole: "Intern" });
+});
+
+test("a lone stack without an order clue suggests the first name but leaves the role unchecked", () => {
+  for (const [first, second] of [["Willow", "Pilot"], ["Pilot", "Willow"]]) {
+    for (const rows of [
+      [first, second, "2021 – Present"], [first, "2021 – Present", second], ["2021 – Present", first, second],
+      [first, `${second} | 2021 – Present`], [`${first} | 2021 – Present`, second],
+    ]) {
+      const review = check(rows, [[first, second, "2021", "Present"]]);
+      const choices = proposals(review, blank);
+      const role = choices.find((choice) => choice.key === "currentRole")!;
+      assert.equal(role.value, first);
+      assert.equal(role.checked, false);
+      assert.deepEqual(selectedChanges(choices, [], blank), {});
+      assert.deepEqual(selectedChanges([{ ...role, checked: true }], [], blank), { currentRole: first });
+    }
+  }
+  for (const [title, ...rows] of [
+    ["Pilot", "Pilot at Willow"], ["Pilot", "Willow Labs", "Pilot"], ["Barista", "Willow", "Barista"],
+    ["Pilot", "Cedar", "Developer", "2019 – 2020", "Willow", "Pilot"],
+  ]) {
+    const review = parse([["Experience", ...rows, "2021 – Present"].join("\n")]);
+    assert.deepEqual(selectedChanges(proposals(review, blank), [], blank), { currentRole: title });
+  }
 });
 
 test("explicit joins cannot change the order of names in other jobs", () => {
@@ -201,6 +226,26 @@ test("a leading work type or hours cannot replace either explicitly joined name"
     }
     check([`2022 – Present | Full-time | Trained new staff ${join} Rose Labs`], []);
   }
+});
+
+test("a marked achievement cannot replace either name in a stacked job", () => {
+  const analyst = ["Analyst", "Pine Labs", "2018", "2020"];
+  const earlier = "Analyst at Pine Labs | 2018 – 2020";
+  for (const bullet of ["• Increased revenue by 20%", "▪ Cut wait times in half", "● Sales +20%"]) {
+    for (const [title, company] of [["Intern", "Walnut Press"], ["Barista", "Rose Labs"], ["● Barista", "Rose Labs"]]) {
+      const current = [title.replace("● ", ""), company, "2022", "Present"];
+      for (const [first, second] of [[company, title], [title, company]]) {
+        for (const rows of [["2022 – Present", first, second], [first, "• Full time 2022 – Present", second]]) {
+          const review = check([earlier, bullet, ...rows], [analyst, current]);
+          assert.deepEqual(review.evidence.currentRole, [3, 4, 5]);
+          assert.deepEqual(review.workHistory[0].highlights, [{ text: bullet.slice(2), evidence: [2] }]);
+        }
+      }
+    }
+  }
+  check([earlier, "● Pastry Chef", "2022 – Present", "Rose Labs", "Volunteer work"], [
+    analyst, ["Pastry Chef", "Rose Labs", "2022", "Present"],
+  ]);
 });
 
 test("an invalid employer cannot win the date of a complete job", () => {
