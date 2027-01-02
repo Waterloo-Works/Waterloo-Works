@@ -5,9 +5,8 @@ import {
   cashFrom, employment, equityFrom, ImportError, notBasePay, plain, saysClosed, withoutContact, type Cash, type Equity,
 } from "./jobFacts.ts";
 import { checkLink } from "./jobLink.ts";
-import { descriptionMarkdown, parses, unescapeText } from "./parse.ts";
+import { descriptionMarkdown, parses, readable, unescapeText } from "./parse.ts";
 import { readAmount, readPercent } from "./pay.ts";
-import { normalizePosting } from "./postingText.ts";
 
 const labels = {
   title: "(?:job )?title|position|role",
@@ -80,7 +79,7 @@ export function readJobText(text: string): Suggestion {
   if (saysClosed(text)) throw new ImportError("closed");
   if (!parses(text)) throw new ImportError("unreadable");
   const lines = text.split(/\r?\n/).map(line =>
-    normalizePosting(line).replace(/^[\s*•#-]+/, "").replace(/\*\*/g, "").trim());
+    readable(line).replace(/^[\s*•#-]+/, "").replace(/\*\*/g, "").trim());
   const used = new Set<number>();
   function field<T>(label: string, read: (value: string) => T | undefined) {
     const found = lines.flatMap((line, at) => {

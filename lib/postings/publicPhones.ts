@@ -1,7 +1,7 @@
 // Titles and form fields use the lighter phone filter, with the same check for ambiguous pay ranges.
 // Ten or more digits in a row are a phone number unless they read as dates, amounts or a posting's own number.
 // Separators must not join numbers on different lines in the posting form.
-import { withoutPhones } from "./postingText.ts";
+import { withoutPhones, type Cut } from "./postingText.ts";
 
 const year = String.raw`(?:19|20)\d{2}`;
 const day = String.raw`(?:${year}[-. ](?:0?[1-9]|1[0-2])[-. ](?:0?[1-9]|[12]\d|3[01])|${year}-(?:0[1-9]|1[0-2])(?![ -]?\d)|(?:(?:0?[1-9]|[12]\d|3[01])[-. ]){2}${year})(?!\.?\d| \d{1,2}[ .]\d)`;
@@ -25,7 +25,8 @@ const reference = String.raw`(?<=\b(?:(?:requisition|req|reference|ref)(?: (?:id
 const dateOrPay = String.raw` +\(?(?:${day}|${range})`;
 const upTo = (digits: string, most: string) => `(?:${digits}{9,${most}}?(?=${dateOrPay})|${digits}{9,${most}})`;
 const spaced = String.raw`(?:[ ()-]{0,3}\d|\.\d)`;
-const labeled = String.raw`(?<=\b(?:call|tel|telephone|phone|mobile|cell|fax|text|whatsapp)[:. ]{1,3})\(?\d${upTo(spaced, "14")}`;
+const phoneLabel = String.raw`\b(?:call|tel|telephone|phone|mobile|cell|fax|text|whatsapp)[:. ]{1,3}`;
+const labeled = String.raw`(?<=${phoneLabel})\(?\d${upTo(spaced, "14")}`;
 const gap = "(?: *[.-] *| ?)";
 const northAmerican = String.raw`(?:\+?1[ .-]?)?(?:\(\d{3}\)|\d{3})${gap}(?:\(\d{3}\)|\d{3})${gap}(?:\d{4}|\((?!${year})\d{4}\))(?![.-]\d| \d{2})`;
 // "Salary: 60000. 226 555 0199" keeps its pay.
@@ -64,12 +65,29 @@ export function hideTitlePhones(text: string) {
 
 // What the title filter cuts goes as well. Both read the whole line, because a number one of them had cut in part would be
 // too short for the other.
-export function hidePhones(text: string) {
+function blankPhones(text: string) {
   const blank = (phone: string) => "\0".repeat(phone.length), light = withoutPhones(text, blank);
   const strict = text.replace(number, (match, kept, amounts, at) => {
     const short = amounts?.replace(/\D/g, "").length < 10;
     return kept || short || (amounts && readsAsAmounts(amounts, text, at))
       ? match : blank(match);
   });
-  return strict.replace(/[^]/g, (shown, at) => shown === "\0" || light[at] === "\0" ? "" : shown);
+  return strict.replace(/[^]/g, (shown, at) => light[at] === "\0" ? "\0" : shown);
+}
+export const hidePhones = (text: string) => blankPhones(text).replaceAll("\0", "");
+
+const afterLabel = new RegExp(phoneLabel + "$", "i");
+const wholeNorthAmerican = /^(?:\+?1[ .-]?)?\(?[2-9]\d\d\)?[ .-]*[2-9]\d\d[ .-]*\d{4}$/;
+// One line can end and the next can start with a year, a count or pay. Only what reads as half a phone joins them.
+export function phoneAcross(first: string, second: string): Cut | undefined {
+  if (!/\d[ ().\/-]*$/.test(first) || !/^[ ()+.\/-]*\d/.test(second)) return;
+  const joined = first + " " + second, hidden = blankPhones(joined);
+  // The end of a date or a pay range is no half of a phone.
+  if (hidden[first.length] !== "\0" || /\d *-\0*$/.test(hidden.slice(0, first.length))) return;
+  let start = first.length, end = start;
+  while (hidden[start - 1] === "\0") start--;
+  while (hidden[end] === "\0") end++;
+  const before = first.slice(0, start), half = first.slice(start);
+  const named = (afterLabel.test(before) || contact.test(before)) && !paid.test(before) && !payUnit.test(joined.slice(end));
+  if (named || /^\(?[0+]|[-/] *$/.test(half) || wholeNorthAmerican.test(joined.slice(start, end))) return [start, joined.length - end];
 }

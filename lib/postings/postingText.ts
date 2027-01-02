@@ -2,27 +2,51 @@ import { couldHoldCredential, eligibleBefore, endsValue, looksGenerated, statesV
 
 // NFKC expands ½ and flattens raised digits. Mark the number boundaries first.
 export function normalizePosting(value: string) {
-  return value.replace(/\p{Cf}/gu, "")
+  return value.replace(/\p{Cf}/gu, "").replace(/[\u2010\u2011]/g, "-")
     .replace(/(\p{Nd})(?=[¼½¾⅐-⅟↉])/gu, "$1 ")
     .replace(/[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g, "^$&")
     .normalize("NFKC");
 }
 
-// A literal @ needs a domain, not just a word on each side. The written-out (at) and
-// [at] forms are already explicit; consume any spelled-out dot parts with the address.
+// An at sign needs a domain, not just a word on each side, also when it is written out as (at) or [at]:
+// "Software Engineer (at) Acme" is a title. Spelled-out dot parts go with the address.
 const writtenAt = /[[({] ?(?:at|@) ?[\])}]/i;
 const writtenDot = /[[({] ?(?:dot|\.) ?[\])}]/i;
 const domain = String.raw`(?:\[[\da-f:.]+\]|[\p{L}\p{N}_-]+(?: ?\.[\p{L}\p{N}]| \. | ?${writtenDot.source}| dot ))`;
 const atSign = `(?:@|${writtenAt.source})`;
 // One address can repeat the sign to put off scrapers, as in "ada@@example.com" or "ada@(at)example.com".
 const repeatedAt = new RegExp(`${atSign}(?: ?${atSign})+`, "gi");
-const address = new RegExp(String.raw`<?[^\s<>@]{1,120} ?(?:@ ?(?=${domain})|${writtenAt.source} ?)` +
+// "ada@example. com" holds a stray space. In "We use @Input. Ship weekly." the sign starts a word.
+const spacedDot = /([^\s<>@]@[\p{L}\p{N}-]+\.) (?=\p{Ll}{2,}(?![\p{L}\p{N}]))/gu;
+const address = new RegExp(String.raw`<?[^\s<>@]{1,120} ?${atSign} ?(?=${domain})` +
   String.raw`[^\s<>@,;]+(?: ?(?:${writtenDot.source} ?|dot |\. *)[^\s<>@,;]+)*>?`, "giu");
+// A spaced @ can introduce a company, including a domain like Scale.ai. "Reach jane @ Doe.ca" gives an address.
+const company = new RegExp(String.raw` (?:@ (?=\p{Lu})|[[({] ?[Aa][Tt] ?[\])}] \p{Lu}[\p{L}\p{N}-]* Dot )`, "u");
+const contacted = /\b(?:reach|contact|e-?mail|message|write to)(?: (?:me|us|at|to|on))*:? $/i;
+const isCompany = (match: string, before: string) =>
+  company.test(match) && !(/^\p{Ll}/u.test(match) && contacted.test(before.slice(-40)));
+const foldedAt = (text: string) => text.replace(repeatedAt, "@").replace(spacedDot, "$1");
+
 export function withoutAddresses(text: string) {
-  text = text.replace(/&commat;|&#(?:0*64|x0*40);/gi, "@").replace(repeatedAt, "@");
+  text = foldedAt(text.replace(/&commat;|&#(?:0*64|x0*40);/gi, "@"));
   if (!text.includes("@") && !writtenAt.test(text)) return text;
-  // A spaced @ can introduce a company, including a domain like Scale.ai.
-  return text.replace(address, match => / @ \p{Lu}/u.test(match) ? match : "");
+  return text.replace(address, (match, at) => isCompany(match, text.slice(0, at)) ? match : "");
+}
+
+// Where something private starts in the first line, and how much of the second line is left after it.
+export type Cut = [start: number, rest: number];
+function crossing(first: string, second: string, joined: string, start: number, length: number): Cut | undefined {
+  const rest = joined.length - start - length;
+  if (start < first.length && rest < second.length) return [start, rest];
+}
+
+export function addressAcross(first: string, second: string) {
+  const joined = foldedAt(first + " " + second);
+  if (!joined.includes("@") && !writtenAt.test(joined)) return;
+  for (const { 0: match, index } of joined.matchAll(address)) {
+    const cut = crossing(first, second, joined, index, match.length);
+    if (cut && !isCompany(match, joined.slice(0, index))) return cut;
+  }
 }
 
 // An explicit label or domestic dialing prefix takes priority over a possible pay
@@ -51,17 +75,20 @@ export function withoutPhones(text: string, hide = (_phone: string) => "") {
   });
 }
 
-const token = /(?:ww_submit_|sb_secret_|sk-[\w-]{15}|gh[pousr]_\w{10}|eyJ[\w-]{12}\.|[a-z0-9_-]{60})[^ ,;]*/gi;
-const longName = /authorization|password|passwd|bearer|passcode|client[_ -]?secret|api[_ -]?(?:key|secret|token)|(?:access|refresh|auth|session)[_ -]?token/;
-// A bare "token" or "pin" also names ordinary things. Require an assignment or a code.
+const token = /(?:ww_submit_|sb_secret_|sk-[\w-]{15}|gh[pousr]_\w{10}|eyJ[\w-]{5,}|[a-z0-9_-]{60})[^ ,;]*/gi;
+const longName = /authorization|password|passwd|pass ?phrase|bearer|passcode|client[_ -]?secret|api[_ -]?(?:key|secret|token)|(?:access|refresh|auth|session)[_ -]?token/;
+// A bare "token", "secret" or "pin" also names ordinary things. Require an assignment or a code.
 const suffix = String.raw`(?:s|\d+)?(?:_\w+)?\b(?:\*\*|["'])?`;
-const shortName = String.raw`(?:token|pin|(?:secret|access)[_ -]?key)(?=${suffix} *(?:[:=]|(?:is +)?\d{4,}|(?:for|to) [^.!?;]{1,120}[:=]))`;
-const label = new RegExp(String.raw`(?:\*\*|["'])?\b(${longName.source}|${shortName})${suffix}`, "i");
+const shortNames = String.raw`token|pin|secret|(?:secret|access)[_ -]?key`;
+// "The secret to great software: small teams" shares no secret.
+const shortName = String.raw`(?:${shortNames})(?=${suffix} *(?:[:=]|(?:is +)?\d{4,}|(?:for|(?<!secret )to) [^.!?;]{1,120}[:=]))`;
+// A name can carry a short prefix, as in DB_PASSWORD or APP_SECRET. Each word is read from a few places at most.
+const label = new RegExp(String.raw`(?:\*\*|["'])?\b(?:[a-z\d]{1,20}_){0,3}?(${longName.source}|${shortName})${suffix}`, "i");
 const names = new RegExp(label.source, "gi");
 
 // The value may be on the next nonblank line, including after a longer label or an HTML line break.
 export function isCredentialLabel(line: string) {
-  if (!/(?:[:=]|\bis)(?:\*\*)?$/i.test(line)) return false;
+  if (!/(?:[:=]| [-–—]|\bis)(?:\*\*)?$/i.test(line)) return false;
   const found = label.exec(line);
   if (!found || /[.!?]\s/.test(line.slice(found.index))) return false;
   if (/^authorization$/i.test(found[1])) {
@@ -71,12 +98,17 @@ export function isCredentialLabel(line: string) {
   return true;
 }
 
+// "API key" or "Portal password" on a line of its own names a credential without a mark for its value.
+const nameOnly = new RegExp(String.raw`^(?:[\p{L}'’-]+ ){0,4}(?!authorization)(?:${longName.source}|${shortNames})s?$`, "iu");
+export const namesCredential = (line: string) => nameOnly.test(line);
+
 // Curly quotes stop at the next opener. Breaking on an ambiguous ending below bounds the scan for unclosed values.
 const assignedValue = /( *[:=] *(?:\*\* *)?| +is +| +)((?:bearer|basic|token) +)?("[^"]*"|'[^']*'|“[^“”]*”|‘[^‘’]*’|[^ ,;]+)/;
 const credential = new RegExp(label.source + assignedValue.source, "gi");
 
 // A year can be part of a work term, unlike an isolated code.
 const code = /\b(?!(?:19|20)\d\d\b)\d{4,}\b/;
+export const isCode = (text: string) => code.test(text);
 
 function isValue(name: string, separator: string, scheme: string | undefined, value: string, before: string, title: boolean) {
   const authorization = /^authorization$/i.test(name);
@@ -149,6 +181,22 @@ function cutCredentials(text: string, title: boolean) {
   }
   const rest = (kept + text.slice(done)).replace(token, "");
   return title ? titleRemainder(rest) : rest;
+}
+
+// The value that reaches the end of a line and could go on in the next one.
+export function valueRunsOn(line: string) {
+  for (const { 0: match, 1: name, 2: separator, 3: scheme, 4: value, index } of line.matchAll(credential)) {
+    const before = line.slice(Math.max(0, index - 20), index), after = line.slice(index + match.length);
+    if (isValue(name, separator, scheme, value, before, false) && (!after || !endsValue(value, after, before))) return value + after;
+  }
+}
+
+// "Log in with the API" and "key: maple" break inside the name. A label that ends the first line is not broken.
+export function credentialAcross(first: string, second: string): Cut | undefined {
+  for (const { 0: match, 2: separator, index } of (first + " " + second).matchAll(credential)) {
+    if (index < first.length && index + match.length > first.length && /[:=]/.test(separator) &&
+      !/[:=]/.test(first.slice(index))) return [index, 0];
+  }
 }
 
 export const withoutCredentials = (text: string) => cutCredentials(text, true);
