@@ -137,14 +137,16 @@ export function periodContradicted(cash: Cash, shown: string) {
 }
 
 // Written-out pounds are not here: on a job page they are usually a weight.
-const currencyName = "(?:USD|CAD|EUR|GBP|INR|AUD|NZD|SGD|HKD|CHF|JPY|CNY|SEK|NOK|DKK|PLN|ILS|AED|BRL|MXN|COP|ZAR|Rs|LPA|[Ll]akhs?|[Cc]rores?|[Rr]upees?|[Ee]uros?)(?!\\p{L})";
+const currencyName = "(?:USD|CAD|EUR|GBP|INR|PKR|LKR|NPR|AUD|NZD|SGD|HKD|CHF|JPY|CNY|SEK|NOK|DKK|PLN|ILS|AED|BRL|MXN|COP|ZAR" +
+  "|[Rr][Ss]|[Ll][Pp][Aa]|(?:[Ll]akh|LAKH|[Cc]rore|CRORE|[Rr]upee|RUPEE|[Ee]uro|EURO)[Ss]?)(?!\\p{L})";
 const markBefore = `((?:(?<!\\p{L})${currencyName}[.):]{0,2} ?)?(?:(?:(?<!\\p{L})(?:US|CDN|CA?|AU?|NZ|SG?|HK|MX|R))?\\p{Sc} ?)?)`;
 const figure = "(\\d[\\d,.]{0,14})(?: ?([KkMm])(?!\\p{L}))?\\+?";
 // One figure or a range, with every currency mark beside it: "$120K - $140K CAD" is in Canadian dollars.
 const amountShown = new RegExp(`${markBefore}${figure}(?: ?(?:[-–—]|to) ?${markBefore}${figure})?` +
   `(?: ?(?:\\/|per|an?) ?(?:year|yr|annum|hour|hr)(?!\\p{L})| annually)?[ (]{0,2}((?<!\\p{L})${currencyName}|(?!\\$)\\p{Sc}(?! ?\\d))?`, "gu");
-// A bare "$" agrees with either dollar.
 const ownMark = { USD: /USD|US\$|\$/g, CAD: /CAD|CDN\$|CA?\$|\$/g };
+// Currencies that are also written with a bare "$".
+const dollarMark = /\$|USD|CAD|AUD|NZD|SGD|HKD|MXN|COP/;
 
 // "$173K" may stand for 172,600, so an amount counts as the figure it rounds.
 function shows(figure: string, digits = "", scale = "") {
@@ -154,20 +156,22 @@ function shows(figure: string, digits = "", scale = "") {
 }
 
 // Some boards call every currency US dollars. Once a page shows an amount in another one, pay stays only when the page
-// also shows its figures in the data's own currency, and does not show those same figures in the other.
+// also shows its figures in the data's own currency. A bare "$" does not say whose dollars it means, so it stops counting
+// when the page shows the same figures in another dollar: "$120K - $140K CAD" above, "$120,000 to $140,000" below.
 export function currencyContradicted(cash: Cash, shown: string) {
   const figures = [...new Set([cash.min, cash.max])].filter(value => value !== undefined);
-  const agreed = new Set<string>(), denied = new Set<string>();
+  const named = new Set<string>(), bare = new Set<string>(), otherDollar = new Set<string>();
   let other = false;
   for (const [, lowMark, low, lowScale, highMark = "", high, highScale, after = ""] of shown.matchAll(amountShown)) {
     const marks = [lowMark, highMark, after].join(" ");
     if (!/[\p{L}\p{Sc}]/u.test(marks)) continue;
     const foreign = /[\p{L}\p{Sc}]/u.test(marks.replace(ownMark[cash.currency], ""));
     other ||= foreign;
+    const seen = !foreign ? /\p{L}/u.test(marks) ? named : bare : dollarMark.test(marks) ? otherDollar : undefined;
     for (const value of figures) {
-      if (shows(value, low, lowScale) || shows(value, low, highScale) || shows(value, high, highScale))
-        (foreign ? denied : agreed).add(value);
+      if (shows(value, low, lowScale) || shows(value, low, highScale) || shows(value, high, highScale)) seen?.add(value);
     }
   }
-  return denied.size === figures.length || (other && agreed.size < figures.length);
+  const bareCounts = otherDollar.size < figures.length;
+  return other && !figures.every(value => named.has(value) || (bareCounts && bare.has(value)));
 }

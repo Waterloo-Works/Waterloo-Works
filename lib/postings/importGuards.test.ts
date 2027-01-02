@@ -418,7 +418,9 @@ test("job data that is already doubtful gives no pay beside any other period", (
 test("pay shown in another currency than its job data is left out", () => {
   for (const says of ["₹5K - ₹10K INR", "€5K - €10K EUR", "£5K - £10K GBP", "$5K - $10K CAD", "£5,000–£10,000", "CA$5,000 to CA$10,000",
     "5,000 - 10,000 EUR per year", "$5,000 - $10,000 per year (CAD)", "CAD $5K - $10K", "Rs. 4,00,000 - 8,00,000", "Up to 25 LPA",
+    "PKR 5K - PKR 10K", "LKR 5,000", "NPR 5,000", "RS 5,000 - 10,000", "12 - 18 lpa", "12 LAKHS",
     "£4K - £8K", "5K to £10K", "5.000 - 10.000 €", "£4K - £8K</span><p>Signing bonus: $5K</p><span>",
+    "£4K - £8K</span><p>We raised $1M.</p><span>",
     "$5K - $10K</span><p>Base salary: CAD 5,000 to 10,000</p><span>"]) {
     assert.equal(page(shownPay(says), intern).cash, undefined, says);
   }
@@ -429,7 +431,9 @@ test("pay shown in another currency than its job data is left out", () => {
 
 test("pay the page shows in its data's currency stays beside other amounts in another one", () => {
   for (const says of ["We raised €5M last year.", "You will run £1m+ of ad spend.", "In London this role pays £4,000 to £8,000.",
-    "In Toronto it pays $7K - $14K CAD.", "Family insurance: 5 Lakhs of cover.", `We raised €5M last year. ${about}Our office is open five days a week.`]) {
+    "In Toronto it pays $7K - $14K CAD.", "Family insurance: 5 Lakhs of cover.", "You own a €5K - €10K budget.",
+    "Relocation help: up to $5K CAD.",
+    "We pay $5K - $10K USD, or $5K - $10K CAD in Canada.", `We raised €5M last year. ${about}Our office is open five days a week.`]) {
     assert.deepEqual(page(below(says), intern).cash, yearly, says);
   }
   assert.deepEqual(page(shownPay("You can lift 50 pounds."), intern).cash, yearly);
