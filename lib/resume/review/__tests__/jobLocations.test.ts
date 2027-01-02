@@ -95,3 +95,26 @@ test("a promotion or unreadable employer cannot take the job above a three-part 
     }
   }
 });
+
+test("employers that a state and country follow are not places below the jobs above them", () => {
+  check([
+    "Oak & Ash", "Developer", "May 2024 – Present", "Pine Street Bakery, California, United States", "Lab Technician", "2022 – 2023",
+    "Blue Harbour, California, United States", "Product Manager", "2021 – 2022", "Quill", "Research Assistant", "2019 – 2020",
+  ], [
+    ["Developer", "Oak & Ash", "May 2024", "Present"], ["Lab Technician", "Pine Street Bakery", "2022", "2023"],
+    ["Product Manager", "Blue Harbour", "2021", "2022"], ["Research Assistant", "Quill", "2019", "2020"],
+  ]);
+});
+
+test("the employer above a place keeps the job when either line could be a city", () => {
+  const first = ["Quill, Pune, India", "Toronto, Ontario", "Developer", "May 2024 – Present", "• Built a billing service"];
+  const second = ["Blue Harbour, Canada", "Pune, India", "Barista", "2022 – 2023"];
+  const names = [["Developer", "Quill", "May 2024", "Present"], ["Barista", "Blue Harbour", "2022", "2023"]];
+  check(first, names.slice(0, 1));
+  check([...first, ...second], names);
+  // With nothing between the jobs, the place below the first one can belong to it.
+  check([
+    "Oak & Ash, India", "Developer | May 2024 – Present", "Toronto, Canada",
+    "Quill, Canada", "Barista | 2022 – 2023", "Pune, India",
+  ], [["Developer", "Oak & Ash", "May 2024", "Present"], ["Barista", "Quill", "2022", "2023"]]);
+});

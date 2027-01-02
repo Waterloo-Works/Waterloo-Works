@@ -290,11 +290,23 @@ function header(rows: Row[]) {
   return {
     first, second, directed, reversed, stacked, date, evidence, strength, markedTitle, award, awardLike, possible,
     location: !!extra && extra.location, fallback: fallback || !!extra, guess: intact && !known,
+    passesPlace: !!extra && rows.some((row) => row !== extra && row.possible),
   };
 }
 
 type Header = NonNullable<ReturnType<typeof header>>;
 type Reading = { count: number; confidence: number; placed: number; job?: Header; previous?: Reading };
+
+// “Oak & Ash, Texas, United States” above each title looks like the place below each job.
+// It is a place when the last one in the run has no dates within two lines under it.
+function placeBelow(rows: (Row | undefined)[], i: number) {
+  while (rows[i]?.location) {
+    const dated = rows.slice(i + 1, i + 3).findIndex((row) => row?.date);
+    if (dated < 0) return true;
+    i += dated + 2;
+  }
+  return false;
+}
 
 // best[i] covers the first i lines. A header can span three rows plus a place or length. Compare
 // skipping the last line with adding that header to the best reading before it. This lets the
@@ -349,7 +361,7 @@ function readJobs(original: Line[]) {
       if (block.length > 3 && !block.some((item) => !item.date && !item.parts.length)) break;
       const job = header(dateOnly ? block.map((r) => r === dateOnly ? { ...r, parts: [] } : r) : block);
       if (!job) continue;
-      if (job.location && startsWithEmployer && (job.first !== job.possible || rows[i + 1]?.location)) continue;
+      if (job.location && startsWithEmployer && (job.first !== job.possible || placeBelow(rows, i + 1))) continue;
       const previous = best[j];
       if (job.markedTitle) markedTitles.set(job.date, job.markedTitle);
       // An award adds no job. A name like one adds a job that loses a tie to any other, or nothing when it takes a line
@@ -363,7 +375,9 @@ function readJobs(original: Line[]) {
       const joinedNames = block[0].parts.length && block[1]?.parts.length;
       const hasPlace = ((joinedNames || last?.date) && block.some((item) => item.detail)) ||
         (joinedNames && last?.detail && next?.detail && !next.date);
-      const placed = previous.placed + Number(!!row.date && !!hasPlace && !job.possible);
+      // Of two lines that could each be a place, the first is the employer unless it can belong to the job above.
+      const opensJob = job.passesPlace && !rows[j - 1];
+      const placed = previous.placed + Number(!!row.date && (opensJob || (!!hasPlace && !job.possible)));
       const clearer = confidence > reading.confidence ||
         (confidence === reading.confidence && (placed > reading.placed || previous === reading));
       if (count > reading.count || (count === reading.count && clearer)) {
