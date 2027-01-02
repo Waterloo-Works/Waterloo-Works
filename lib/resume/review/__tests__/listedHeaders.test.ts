@@ -208,6 +208,10 @@ test("an employer resembling an award keeps its own job directly beside another"
     check([`${mark} Best Buy | 2018 – 2020`, `${mark} Team member`, "Kite Works", "2015 – 2016", "Developer"], [
       ["Team member", "Best Buy", "2018", "2020"], ["Developer", "Kite Works", "2015", "2016"],
     ]);
+    // With a place, a job can be whole on four lines.
+    check(["Developer", "Kite Works", "2021 – 2023", "Berlin, Germany", `${mark} Top Hat | 2018 – 2020`, "Walnut Press", "Cashier", "Berlin, Germany", "2015 – 2016"], [
+      ["Developer", "Kite Works", "2021", "2023"], ["Cashier", "Walnut Press", "2015", "2016"],
+    ]);
   }
 });
 

@@ -1,4 +1,5 @@
 import type { Line } from "./index.ts";
+import { locationColumn, mode } from "./places.ts";
 
 const month =
   "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
@@ -41,18 +42,28 @@ export function educationDate(pattern: RegExp, line: Line, next?: Line) {
   return { match, ids };
 }
 
-export const workMode = /^(?:remote|hybrid|on[ -]?site)$/i;
+export const workMode = new RegExp(`^${mode}$`, "i");
 const cityRegion = /^(?:\p{Lu}[\p{L}.’'-]* ){0,3}\p{Lu}[\p{L}.’'-]*,\s*[A-Z]{2}$/u;
 
 const employment = /^(?:contract|internship|(?:full|part)[ -]?time|permanent|temporary|co-?op)$/i;
 export const weeklyHours = /^\d{1,3}(?:\.\d+)?\s*(?:hours?|hrs?|h)\s*(?:per\s+|\/\s*)(?:week|wk)$/i;
 
+const count = "\\d+\\s*(?:years?|yrs?|months?|mos?|weeks?)\\b\\.?";
+const duration = `(?:less than a year|${count}(?:,?\\s+(?:and\\s+)?${count})?)`;
+export const durationRow = new RegExp(`^(?:${duration}|\\(\\s*${duration}\\s*\\))$`, "i");
+const afterRange = new RegExp(`^(?:\\(\\s*${duration}\\s*\\)|[,·•|]?\\s*${duration}(?=\\s*(?:$|[)|·•,])))`, "i");
+
+// A saved profile can put a length before the location. Only remove it at a column boundary:
+// “52 Weeks Bakery” is a name, not the amount of time worked.
+function dateTail(date: RegExpExecArray) {
+  return date.input.slice(date.index + date[0].length).trim().replace(afterRange, "").trim();
+}
+
 // Only a complete job qualifier may follow the date. A year followed by prose can open an achievement.
-function endsDateRow(date: RegExpExecArray) {
-  const tail = date.input.slice(date.index + date[0].length).trim();
+function endsDateRow(date: RegExpExecArray, tail = dateTail(date)) {
   if (!tail) return true;
   const column = /^[|•·・]\s*([^|•·・]+)$/.exec(tail)?.[1];
-  if (column && cityRegion.test(column)) return true;
+  if (column && (cityRegion.test(column) || locationColumn(column))) return true;
   const qualifier = column ?? /^\(([^()]+)\)$/.exec(tail)?.[1] ?? /^,\s*(.+)$/.exec(tail)?.[1];
   if (qualifier && employment.test(qualifier)) return true;
   return workMode.test(qualifier ?? tail) || weeklyHours.test(qualifier ?? tail);
@@ -61,7 +72,11 @@ function endsDateRow(date: RegExpExecArray) {
 // A qualifier left behind on a date-only row could be picked as the employer on a stacked job.
 export function jobNames(text: string) {
   const date = span.exec(text);
-  return date && endsDateRow(date) ? text.slice(0, date.index) : text.replace(span, "");
+  if (!date) return { text, qualified: false };
+  const before = text.slice(0, date.index);
+  const tail = dateTail(date);
+  if (endsDateRow(date, tail)) return { text: before, qualified: !!tail };
+  return { text: `${before} ${tail}`, qualified: false };
 }
 
 export function wrappedJobDate(text: string, next?: string) {

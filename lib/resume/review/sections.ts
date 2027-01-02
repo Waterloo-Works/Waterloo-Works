@@ -24,11 +24,17 @@ export function detailsForJobs(jobs: Role[], lines: Line[]) {
     const header = lines.find((l) => l.id === begin)?.text ?? "";
     const titleEnd = header.indexOf(job.position) + job.position.length;
     const rest = header.includes(job.position) ? header.slice(titleEnd).split(job.startDate)[0] : "";
-    const place = rest.match(/^\s*[-–—|]\s*([\p{L}][\p{L}.,'’ -]{1,60})\s*\|?\s*$/u)?.[1]?.trim();
+    const after = rest.match(/^\s*[-–—|]\s*([\p{L}][\p{L}.,'’ -]{1,60})\s*\|?\s*$/u)?.[1]?.trim();
+    // Strip the employer in “Developer - Kite Works, Toronto, ON”, but keep “York, ON”
+    // when another column or line already supplies the employer “York”.
+    const companyBefore = header.slice(0, titleEnd).includes(job.company) ||
+      lines.some((l) => l.id !== begin && job.evidence.includes(l.id) && l.text.includes(job.company));
+    const place = !companyBefore && after?.startsWith(job.company + ",") ? after.slice(job.company.length + 1).trim() : after;
+    const location = place?.replace(/,+$/, "").trim();
     const highlights = bullets(lines.filter((l) => l.id > begin && l.id < end));
     return {
       ...job,
-      ...(place && place !== job.company ? { location: place } : {}),
+      ...(location && location !== job.company ? { location } : {}),
       ...(highlights.length ? { highlights } : {}),
     };
   });

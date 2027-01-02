@@ -123,3 +123,16 @@ test("a separate award after a wrapped end supplies neither a missing school nor
     }
   }
 });
+
+test("a grade beside a degree keeps its minus", () => {
+  const school = "Northlake University";
+  for (const degree of ["Bachelor of Science, GPA A-", "Bachelor of Science, GPA: B–", "Bachelor of Science (GPA C-)"]) {
+    for (const rows of [[degree, school], [school, degree]]) assert.deepEqual(parse([["Education", ...rows].join("\n")]).fields, { school, degree });
+    for (const date of [" | May 2024", ", May 2024", " May 2024", " – May 2024", " | Sep 2020 – May 2024"]) {
+      for (const rows of [[degree + date, school], [school, degree + date]]) {
+        const { fields } = parse([["Education", ...rows].join("\n")]);
+        assert.deepEqual(fields, { school, degree, graduationYear: 2024 }, rows.join(" / "));
+      }
+    }
+  }
+});
