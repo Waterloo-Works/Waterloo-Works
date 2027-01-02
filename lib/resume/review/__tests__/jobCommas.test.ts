@@ -133,6 +133,19 @@ test("the letters after a title's comma are not a place", () => {
   }
 });
 
+test("a title that ends in letters is whole on a line of its own", () => {
+  for (const title of ["Manager, HR", "Director, H.R.", "Teaching Assistant, CS"]) {
+    for (const layout of [...titleFirst, ...employerFirst]) {
+      const jobs = [[title, "Cedar"], ["Barista", "Blue Harbour"]];
+      check(layout(title, "Cedar", dates[0]), jobs.slice(0, 1));
+      for (const pair of [jobs, [...jobs].reverse()]) check(pair.flatMap(([name, employer], i) => layout(name, employer, dates[i])), pair);
+    }
+    check([`${title} | Quill, Canada | ${dates[0]}`], [[title, "Quill"]]);
+  }
+  check(["Developer, TD, Toronto, ON", dates[0]], [["Developer", "TD"]]);
+  check(["Manager, HR, Toronto, ON", "Cedar", dates[0]], [["Manager, HR", "Cedar"]]);
+});
+
 test("a title with a comma is whole beside an employer that ends in letters", () => {
   for (const title of ["Software Engineer, Payments", "Director, H.R."]) {
     for (const employer of ["Holt Law, P.C.", "Banco Azul, S.A."]) {

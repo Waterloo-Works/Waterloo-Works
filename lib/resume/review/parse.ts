@@ -161,8 +161,10 @@ function jobParts(text: string, dated: boolean, listed: boolean, followsTitle = 
   const detail = names.some((part, i) => part.name !== columns[i]);
   if (parts.length === 1 && !directed && /, /.test(parts[0])) {
     const pair = parts[0].split(commas);
-    // In “Barista, IBM” the letters name the employer. Below a title, “Studio, C” can be one name.
-    const together = followsTitle && !role.test(pair[0]) && /^(?:[A-Z]\.?){1,3}$/.test(pair[1]);
+    // “Manager, HR” is one title, but in “Barista, IBM” and “Developer, TD, Toronto, ON” the letters can name the
+    // employer. Below a title, “Studio, C” can be one name.
+    const together = role.test(pair[0]) ? columns.includes(parts[0]) && /^[A-Z]\.?[A-Z]\.?$/.test(pair[1])
+      : followsTitle && /^(?:[A-Z]\.?){1,3}$/.test(pair[1]);
     // “Engineer, Payments | Shopify, Ottawa, Canada” has its employer, and so has “Engineer, Payments | Holt Law, P.C.”.
     // “Developer, Quill | Toronto, Canada” may not.
     const separate = !!possible && (qualifies(pair[1]) || names.some((part, i) =>
