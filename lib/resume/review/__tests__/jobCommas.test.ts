@@ -88,3 +88,13 @@ test("a dash between a name and its dates is not part of the name", () => {
     }
   }
 });
+
+test("a title and an employer that both have a comma and a place are whole", () => {
+  for (const [title, employer, titleRead, employerRead] of [
+    ["Developer, Munich, Bavaria, Germany", "Shopify, Munich, Bavaria, Germany", "Developer, Munich", "Shopify, Munich"],
+    ["Software Engineer, Payments, Toronto, Canada", "RBC, Capital Markets, Toronto, Canada", "Software Engineer, Payments", "RBC, Capital Markets"],
+    ["Software Engineer, Payments, Toronto, ON", "RBC, Capital Markets, Toronto, ON", "Software Engineer, Payments", "RBC, Capital Markets"],
+  ]) {
+    for (const layout of [...titleFirst, ...employerFirst]) check(layout(title, employer, dates[0]), [[titleRead, employerRead]]);
+  }
+});

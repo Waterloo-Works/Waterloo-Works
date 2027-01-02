@@ -279,7 +279,7 @@ function header(rows: Row[]) {
   const countNames = () => rows.reduce((n, row) => n + row.parts.length, 0);
   // “Barista, Quill, Toronto, ON” has both names, but “Shopify, Bengaluru, Karnataka, India” is one when another line
   // has the title. Reading two names there is a little weaker, so that the other line is found.
-  if (countNames() === 3) rows = rows.map((row) => (row.whole ? { ...row, parts: [row.whole] } : row));
+  if (countNames() > 2) rows = rows.map((row) => (row.whole ? { ...row, parts: [row.whole] } : row));
   const divided = rows.some((row) => row.whole && row.parts.length === 2);
   const count = countNames();
   const extra = count === 1 && rows.find((row) => row.possible);
