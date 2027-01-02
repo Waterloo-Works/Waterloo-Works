@@ -118,3 +118,35 @@ test("a work type that comes last, or beside a known title, is not the title", (
   }
   check(["Food Bank | Volunteer", day], [["Volunteer", "Food Bank", "May 2024", "Present"]]);
 });
+
+test("Co-op after the dates is the title beside an employer before a country", () => {
+  const coOp = (employer: string) => [["Co-op", employer, "May 2024", "Present"]];
+  for (const [line, employer] of [
+    ["Shopify, Ottawa, Canada", "Shopify"], ["Shopify, Toronto, Ontario, Canada", "Shopify"],
+    ["Shopify, Bengaluru, Karnataka, India", "Shopify, Bengaluru"], ["RBC, Capital Markets, Toronto, Canada", "RBC, Capital Markets"],
+  ]) {
+    for (const rows of [[`${line} | May 2024 – Present | Co-op`], [`${line} | May 2024 – Present (Co-op)`], [line, "May 2024 – Present | Co-op"],
+      ["May 2024 – Present | Co-op", line]]) {
+      check(rows, coOp(employer));
+      check([...rows, "• Wrote weekly reports"], coOp(employer));
+    }
+  }
+});
+
+test("a place on its own line does not replace Co-op after the dates", () => {
+  const [day, earlier] = ["May 2024 – Present | Co-op", "May 2023 – April 2024 | Co-op"];
+  for (const place of ["Toronto, Ontario, Canada", "Toronto, ON"]) {
+    for (const rows of [["Manulife", day, place], ["Manulife", place, day], [`Manulife | ${day}`, place]]) {
+      check(rows, [["Co-op", "Manulife", "May 2024", "Present"]]);
+    }
+    check(["Manulife", day, place, "Oak Grill", earlier, place],
+      [["Co-op", "Manulife", "May 2024", "Present"], ["Co-op", "Oak Grill", "May 2023", "April 2024"]]);
+  }
+  for (const title of ["Developer", "Barista"]) {
+    for (const rows of [[title, shopify, day], [shopify, title, day], [title, "Shopify", day, "Toronto, Ontario, Canada"],
+      [`${title}, Shopify, Toronto, ON | ${day}`]]) {
+      check(rows, [[title, "Shopify", "May 2024", "Present"]]);
+    }
+  }
+  check(["Line Cook", shopify, day, "Cashier", oak, earlier], [["Line Cook", ...jobs[0].slice(1)], jobs[1]]);
+});

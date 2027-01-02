@@ -282,15 +282,17 @@ function header(rows: Row[]) {
   }
   const countNames = () => rows.reduce((n, row) => n + row.parts.length, 0);
   // “Barista, Quill, Toronto, ON” has both names, but “Shopify, Bengaluru, Karnataka, India” is one when another line
-  // has the title. Reading two names there is a little weaker, so that the other line is found.
-  if (countNames() > 2) rows = rows.map((row) => (row.whole ? { ...row, parts: [row.whole] } : row));
+  // has the title. Reading two names there is a little weaker, so that the other line is found. Without a known title, a
+  // Co-op after the dates is the title too, and a line that is only a place then hides no employer.
+  const coOp = /[|•·・(,]\s*co-op\)?$/i.test(date.input);
+  const untitled = coOp && !rows.some((row) => row.parts.some(isOccupation));
+  if (countNames() + Number(untitled) > 2) rows = rows.map((row) => (row.whole ? { ...row, parts: [row.whole] } : row));
   const divided = rows.some((row) => row.whole && row.parts.length === 2);
   const count = countNames();
-  const extra = count === 1 && rows.find((row) => row.possible);
+  const extra = count < 2 && rows.find((row) => row.possible && !(untitled && row.location));
   const names = rows.flatMap((row) =>
     row !== extra ? row.parts : row.possibleFirst ? [row.possible!, ...row.parts] : [...row.parts, row.possible!]);
   // A final Co-op qualifier can supply a missing title, but yields to a separate name.
-  const coOp = /[|•·・(,]\s*co-op\)?$/i.test(date.input);
   const fallback = coOp && names.length === 1 && !role.test(names[0]);
   if (fallback) names.push("Co-op");
   if (names.length !== 2) return;
@@ -339,7 +341,7 @@ function header(rows: Row[]) {
   const name = dated && !role.test(dated.parts[0]) ? dated.parts[0] : "";
   const award = / (?:winner|finalist)$/i.test(name) || awardTitle.test(name);
   const awardLike = !award && /^(?:best|top|outstanding) /i.test(name);
-  const strength = fragment || unsupported ? -1 : fallback ? -0.5 : Number(intact) + Number(known || secondTitle) - penalty - (divided ? 0.1 : 0);
+  const strength = fragment || unsupported ? -1 : fallback ? -0.5 - penalty : Number(intact) + Number(known || secondTitle) - penalty - (divided ? 0.1 : 0);
   return {
     first, second, directed, reversed, stacked, date, evidence, strength, markedTitle, award, awardLike, possible,
     location: !!extra && extra.location, fallback: fallback || !!extra || divided, guess: intact && !known,
