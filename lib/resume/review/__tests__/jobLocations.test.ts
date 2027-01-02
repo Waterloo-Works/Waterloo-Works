@@ -223,3 +223,48 @@ test("a place after an unreadable employer does not become the next job's employ
   ], later);
   check(["Quill, Germany", "Cashier | May 2024 – Present", "Berlin, Germany"], [["Cashier", "Quill", "May 2024", "Present"]]);
 });
+
+const longBullet = "• Moved every billing report to a new database for the finance team";
+
+test("the end of a wrapped description does not replace an employer before a country", () => {
+  const jobs = [["Developer", "Quill", "May 2024", "Present"], ["Line Cook", "Walnut Bay", "2022", "2023"], ["Analyst", "Fern Harvest", "2020", "2021"]];
+  const ends = [
+    ["• Presented the results at a national conference in", "Berlin, Germany"],
+    ["• Helped the team move its systems to a new", "office in Toronto, Canada"],
+    ["• Served up to 200 customers a day and kept the counter ready for the next", "shift"],
+    ["Maintained lab equipment, prepared samples", "and recorded results for two", "studies."],
+    ["Wrote unit and integration tests in TypeScript,", "React Testing Library and Playwright"],
+    ["- Analyzed survey data from students", "across Canada, Mexico and the", "States"],
+    ["- Analyzed survey data from students across the United", "States"],
+    ["• Wrote unit and integration tests in React Testing", "Library and Playwright."],
+    ["• Presented the results in Berlin, Germany"],
+  ];
+  for (const write of [
+    (title: string, employer: string, dates: string) => [title, employer, dates],
+    (title: string, employer: string, dates: string) => [employer, title, dates],
+    (title: string, employer: string, dates: string) => [title, `${employer} | ${dates}`],
+    (title: string, employer: string, dates: string) => [`${title} | ${employer} | ${dates}`],
+    (title: string, employer: string, dates: string) => [title, dates, employer],
+  ]) for (const country of [", Canada", ", Toronto, Canada"]) for (const end of ends) {
+    for (const only of [false, true]) {
+      check(jobs.flatMap(([title, employer, start, finish], i) =>
+        [...write(title, employer + country, `${start} – ${finish}`), ...(only && i ? [] : end)]), jobs);
+    }
+  }
+  check(["May 2024 – Present", "Cashier", "Maple Labs, Toronto, Canada", "• Presented the results in Berlin, Germany",
+    "2022 – 2023", "Analyst", "Oak Grill, Toronto, Canada"], [["Cashier", "Maple Labs", "May 2024", "Present"], ["Analyst", "Oak Grill", "2022", "2023"]]);
+});
+
+test("a job right under a long description is still read", () => {
+  for (const [title, employer] of [["Educator", "lululemon"], ["barista", "fern cafe"], ["Line Cook", "Oak Grill Intl."], ["Analyst", "Walnut Bay"]]) {
+    for (const line of [longBullet, "• Kept the store open and helped customers check in", "• Ran the register, the counter and the stockroom,"]) {
+      check(["Developer", "Kite Works", "May 2024 – Present", line, title, employer, "2022 – 2023"], [developer, [title, employer, "2022", "2023"]]);
+    }
+  }
+  const cook = (title: string, employer: string) => [[title, employer, "2022", "2023"]];
+  check([longBullet, "Line Cook, Quill Inc.", "2022 – 2023", "Python, SQL"], cook("Line Cook", "Quill Inc."));
+  check([longBullet, "maple labs", "Line Cook | Toronto, Canada | 2022 – 2023"], cook("Line Cook", "maple labs"));
+  check(["• Ran the register, the counter and the stockroom,", "● Intern", "Walnut Press", "2022 – 2023", "Python, SQL"], [intern]);
+  // “cook” is too short to be a wrapped line.
+  check(["cook", "quill", "2022 – 2023", "Python, SQL"], cook("cook", "quill"));
+});

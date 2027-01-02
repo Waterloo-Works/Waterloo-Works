@@ -110,6 +110,8 @@ const action = /^(?:worked|led|built|ran|managed|moved|coordinated|helped|assist
 const compoundTitle = /^(?:assisted living|built environment|led lighting|managed (?:care|services)|supported (?:employment|housing|living))\s/i;
 const resultVerb = /^(?:increased|raised|grew|expanded|boosted|doubled|drove|achieved|generated|exceeded|reduced|cut|lowered|decreased|shortened|saved|streamlined|launched|optimized|delivered|designed|implemented|closed)\s/i;
 const continues = /\b(?:the|with|for|by|our|a|an)$/i;
+// A line that ends in one of these is unfinished. The last six open a place's name, such as “the United / States”.
+const joins = /(?:,|\b(?:and|or|in|at|of|to|from|near|across|united|new|san|los|las|hong))$/i;
 // A bare number needs a preceding action or object. A range like “1 to 1” can be part of either name.
 const measuredResult = /\p{L}{2}\s+(?:by|from|to)\s+[+-]?\d|\s[+-]?(?:\p{Sc}\d|\d+(?:[.,]\d+)?\s*(?:%|percent\b|x\b))/iu;
 
@@ -219,7 +221,12 @@ function headerRow(line: Line, previous?: Line) {
   if (parts.some((part) => !/\p{L}/u.test(part) || /[<>:!?]|https?\b/i.test(part))) return;
   const single = !date && parts.length === 1;
   const bullet = single && marker.test(text);
-  const prose = single && (bullet || !companyEnding.test(first)) && (looksLikeProse(first) || commas.test(first));
+  // A wrapped description can end in “shift” or “Berlin, Germany”. Only weaken that line, since the next job can start
+  // there with “lululemon”. A line under 25 characters, such as “Toronto, Ontario, Canada”, rarely wraps.
+  const endsText = !marker.test(text) && previous?.id === id - 1 && previous.text.length >= 25 && (/^\p{Ll}/u.test(text) ||
+    (text.endsWith(".") && !companyEnding.test(text)) || continues.test(previous.text) || joins.test(previous.text));
+  const prose = !date && (bullet || !companyEnding.test(first)) &&
+    (endsText || (parts.length < 2 && (looksLikeProse(first || possible || "") || commas.test(first))));
   return { id, date, parts, directed, listed, bullet, prose, possible, possibleFirst, location, detail: detail || column.qualified };
 }
 
