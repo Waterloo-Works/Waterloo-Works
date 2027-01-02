@@ -1,7 +1,7 @@
 import { defaultTreeAdapter, html, Parser, parseFragment, type DefaultTreeAdapterTypes as Tree } from "parse5";
-import { hideCredentials, isCredentialLabel, normalizePosting, withoutAddresses, withoutCredentials } from "./postingText.ts";
-import { sentence } from "./credentialWording.ts";
+import { hideCredentials, normalizePosting, withoutAddresses, withoutCredentials } from "./postingText.ts";
 import { hidePhones, hideTitlePhones } from "./publicPhones.ts";
+import { credentialLines, cutAcross, withoutLinkAddress } from "./splitLines.ts";
 
 const excluded = new Set([
   "script", "style", "title", "meta", "link", "svg", "math", "template", "noscript",
@@ -47,20 +47,32 @@ export const cleanText = (value: string) => escapedText(fieldText(value));
 export const publicTitle = (value: string) => publicText(fieldText(value), true);
 export const cleanTitle = (value: string) => escapeMarkdown(publicTitle(value));
 
-// &#58; is still the label separator. Decoding every entity would turn markup back into tags.
-const decodeColon = (value: string) => value.replace(/&colon;|&#(?:58|x0*3a);/gi, ":");
+// Only what the page would decode too: a name needs its semicolon, so "R&D" and "a&copy" stay. A < is not markup here.
+const decodeOnce = (text: string) => !text.includes("&") ? text
+  : decodeEntities(text.replace(/&(?!#\d|#x[\da-f]|[a-z][a-z\d]*;)|</gi, mark => mark === "<" ? "&lt;" : "&amp;"));
+
+// The line as a reader sees it. A page decodes character codes in Markdown, so the filters have to read past them first.
+// One code can hide another, as in "&amp;#64;". A line that hides them deeper than anyone writes by accident is dropped.
+export function readable(value: string) {
+  for (let round = 0; round < 6; round++) {
+    const text = decodeOnce(normalizePosting(value).replace(/[\s\p{Cc}]+/gu, " ").trim());
+    if (text === value) return text;
+    value = text;
+  }
+  return "";
+}
 
 function escapedText(value: string) {
   return escapeMarkdown(publicText(value, false));
 }
 
 function publicText(value: string, title: boolean) {
-  const line = decodeColon(normalizePosting(value).replace(/[\s\p{Cc}]+/gu, " ")).trim();
+  const line = readable(value);
   if (!line || unsafe.test(line)) return "";
-  const visible = withoutAddresses((title ? withoutCredentials : hideCredentials)(labelsOnly(line))
+  const visible = withoutAddresses((title ? withoutCredentials : hideCredentials)(withoutLinkAddress(labelsOnly(line)))
     .replace(/(?:https?:\/\/|mailto:|tel:|www\.)\S+/gi, ""));
   const s = (title ? hideTitlePhones : hidePhones)(visible).replace(/\s+/g, " ").trim();
-  return /%40|javascript:|data:text/i.test(s) ? "" : s;
+  return /%40|javascript:|data:text/i.test(s) || decodeOnce(s) !== s ? "" : s;
 }
 
 function escapeMarkdown(text: string) {
@@ -159,43 +171,34 @@ export function markdown(input: Tree.ChildNode[] | string[], skip?: (el: Tree.El
 }
 
 function fullMarkdown(input: Tree.ChildNode[] | string[], audience: "public" | "submission", skip?: (el: Tree.Element) => boolean) {
-  const lines: string[] = [];
-  let buffer = "", awaitingValue = false, heading = false, strong = false, bullet = 0;
+  type Line = { prefix: string; text: string };
+  const submission = audience === "submission", lines: Line[] = [], linesLost = credentialLines();
+  let last: Line | undefined, buffer = "", adjacent = false, heading = false, strong = false, bullet = 0;
   function flush() {
     const raw = buffer.trim();
-    buffer = "";
-    // A blank line does not clear a label.
-    if (!raw) {
-      strong = false;
-      heading = false;
-      bullet = 0;
-      return;
-    }
-    const submission = audience === "submission";
-    const unmarked = raw.replace(/^#{1,6}\s+|^[-*•]\s+|^\*\*|\*\*$/g, "");
-    const label = !submission && isCredentialLabel(decodeColon(normalizePosting(unmarked)).trim());
-    const value = awaitingValue && !sentence.test(unmarked);
-    awaitingValue = label;
-    if (value) {
-      strong = false;
-      heading = false;
-      bullet = 0;
-      return;
-    }
     const title = heading || (strong && raw.length < 100) || /^#{1,6}\s+/.test(raw);
-    const list = bullet || (/^[-*•]\s/.test(raw) ? 1 : 0);
-    const text = submission ? escapeMarkdown(labelsOnly(unmarked)) : escapedText(unmarked);
-    if (text && (submission || /[\p{N}\p{L}]/u.test(text))) {
-      const prefix = list ? "  ".repeat(Math.min(list - 1, 3)) + "- " : title ? "## " : "";
-      const line = prefix + text;
-      if (submission || line !== lines.at(-1)) {
-        if (lines.length && !(list && /^\s*- /.test(lines.at(-1)!))) lines.push("");
-        lines.push(line);
-      }
-    }
+    const list = bullet || (/^[-*•]\s/.test(raw) ? 1 : 0), follows = adjacent;
+    // Bold alone is no heading here: a password is often bold.
+    const marked = heading || !!list || /^#{1,6}\s+/.test(raw);
+    buffer = "";
     strong = false;
     heading = false;
     bullet = 0;
+    adjacent = !!raw;
+    if (!raw) return;
+    const prefix = list ? "  ".repeat(Math.min(list - 1, 3)) + "- " : title ? "## " : "";
+    const unmarked = raw.replace(/^#{1,6}\s+|^[-*•]\s+|^\*\*|\*\*$/g, "");
+    if (submission) {
+      lines.push({ prefix, text: labelsOnly(unmarked) });
+      return;
+    }
+    const line = readable(unmarked), lost = line ? linesLost(line, marked, follows) : 1;
+    if (lost === 2) lines.at(-1)!.text = "";
+    if (lost) return;
+    const next = { prefix, text: publicText(line, false) };
+    if (last && !marked) [last.text, next.text] = cutAcross(last.text, next.text);
+    lines.push(next);
+    if (next.text) last = next;
   }
 
   function walk(node: Tree.ChildNode, depth = 0, list = 0, bold = false) {
@@ -226,7 +229,14 @@ function fullMarkdown(input: Tree.ChildNode[] | string[], audience: "public" | "
     else walk(item);
   }
   flush();
-  return lines.join("\n");
+  const shown: string[] = [];
+  for (const { prefix, text } of lines) {
+    const line = prefix + escapeMarkdown(text);
+    if (submission ? !text : !/[\p{N}\p{L}]/u.test(text) || line === shown.at(-1)) continue;
+    if (shown.length && !(/^ *- $/.test(prefix) && /^\s*- /.test(shown.at(-1)!))) shown.push("");
+    shown.push(line);
+  }
+  return shown.join("\n");
 }
 
 // Only the description of the exact JobPosting is eligible, never the surrounding page.
