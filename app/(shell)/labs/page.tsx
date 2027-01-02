@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getAccountAlerts } from "@/app/actions/alerts";
 import AlertControl from "@/components/CreateAlertButton";
 import { ArrowRight, Rows3, Bell } from "lucide-react";
-import { CampusGoose, DirectoryArt, EventsArt, InboxArt, ResourcesArt } from "@/components/CampusGoose";
+import { CampusGoose, DirectoryArt, EventsArt, InboxArt } from "@/components/CampusGoose";
 import { TourSettings } from "./TourSettings";
 import { labs } from "@/lib/labs";
 
@@ -11,7 +11,6 @@ export const metadata = { title: "Labs · Waterloo.app" };
 const styles = {
   Events: [EventsArt, "from-orange-100/40 dark:from-orange-900/20 hover:border-orange-400"],
   Directory: [DirectoryArt, "from-emerald-100/30 dark:from-emerald-900/20 hover:border-emerald-500"],
-  Resources: [ResourcesArt, "from-blue-100/40 dark:from-blue-900/20 hover:border-blue-400"],
   Inbox: [InboxArt, "from-violet-100/40 dark:from-violet-900/20 hover:border-violet-400"],
 } as const;
 
@@ -25,7 +24,7 @@ export default async function Labs() {
         <CampusGoose scene="labs" className="relative w-full"/>
       </div>
     </header>
-    <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
+    <div className="grid gap-3 sm:grid-cols-3 sm:gap-4">
       {labs.map(({title, href}) => {
         const [Art, tint] = styles[title];
         return <Link key={href} href={href} className={`group relative flex items-center gap-4 rounded-2xl border bg-card bg-gradient-to-br to-transparent px-4 py-5 pr-8 transition-all motion-safe:hover:-translate-y-0.5 sm:flex-col sm:items-start sm:gap-2 sm:px-6 ${tint}`}>

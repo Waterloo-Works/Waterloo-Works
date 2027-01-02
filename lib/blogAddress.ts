@@ -56,6 +56,7 @@ const listingPaths = [
   /^\/companies\/[^/]+\/?$/,
   /^\/companies\/[^/]+\/jobs\/[^/]+\/?$/,
   /^\/resources\/[^/]+\/?$/,
+  /^\/resources\/(category|tag)\/[^/]+\/?$/,
 ];
 
 /**

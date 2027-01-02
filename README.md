@@ -125,6 +125,18 @@ A run reads at most 200 jobs, four at a time, with no more than four requests of
 
 It costs one Worker request a day and its CPU time. On Cloudflare's Standard plan, use past the included amounts is $0.30 per million requests and $0.02 per million CPU milliseconds, and requests the Worker sends out are free. It uses no AI and no paid scraper.
 
+## Goods directory
+
+`/resources` lists free internet goods from the `Resource` table, with a page for each good, category and tag. A tag gets its page at three goods. `lib/goods/categories.ts` holds the categories, and no good may take the addresses `category`, `tag`, `submit` or `feed.xml`.
+
+Before deploying, apply `prisma/migrations/manual_goods_directory.sql` once to the Supabase database used by the app, then regenerate the Prisma client. Apply it before the new code serves traffic: the pages sort by a new column. It only adds empty columns and one empty table, so the previous code keeps working.
+
+`lib/goods/firstBatch.json` holds the first batch. `node scripts/printFirstBatch.ts` prints the statement that adds it unpublished, without connecting to a database. Preview shows the first batch before it is published. waterloo.app shows a good as soon as its row is published, whichever site published it, because both use one database.
+
+Check the batch's links by hand with `node scripts/checkGoodLinks.ts`. CI never runs it, because another site's outage is not a fault here.
+
+`lib/goods/sponsors.ts` lists the sold places: one after the sixth good on a list and one under a good. An empty list draws nothing.
+
 ## Job pay and equity
 
 Before deploying, apply `prisma/migrations/manual_job_pay.sql` once to the Supabase database used by the app, then regenerate the Prisma client. Apply it before the new code serves traffic: listing pages read the new columns. It only adds columns and checks, so the previous code keeps working against the migrated table. Existing rows are not backfilled and keep showing their `salaryMin` and `salaryMax` text.

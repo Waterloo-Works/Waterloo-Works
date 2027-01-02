@@ -5,12 +5,12 @@ import { test } from "node:test";
 import { listingAnswer } from "./blogAddress.ts";
 import { load } from "./loadTsx.ts";
 
-const open = new Set(["/jobs/designer", "/companies/north", "/companies/north/jobs/designer", "/resources/guide"]);
+const open = new Set(["/jobs/designer", "/companies/north", "/companies/north/jobs/designer", "/resources/guide", "/resources/tag/maps"]);
 const site = async (url: URL) => new Response(null, { status: open.has(url.searchParams.get("path") ?? "") ? 204 : 404 });
 const visit = (path: string, method = "GET") => new Request("https://waterloo.app" + path, { method });
 
 test("an address with no public page is unknown, and a page's own address is not", async () => {
-  for (const path of ["/jobs/nope", "/jobs/nope/", "/companies/nope", "/companies/north/jobs/nope", "/resources/nope?ref=x"]) {
+  for (const path of ["/jobs/nope", "/jobs/nope/", "/companies/nope", "/companies/north/jobs/nope", "/resources/nope?ref=x", "/resources/category/nope", "/resources/tag/nope"]) {
     assert.equal(await listingAnswer(visit(path), site), "missing", path);
   }
   for (const path of open) assert.equal(await listingAnswer(visit(path), site), null, path);
@@ -64,7 +64,7 @@ test("a lookup that fails twice answers 503, which no cache may keep", async () 
 test("the middleware sees every job, company and resource address, even one that ends like an image", () => {
   const { unstable_doesMiddlewareMatch: matches } = load("next/experimental/testing/server");
   const { config } = load("@/middleware");
-  for (const url of ["/jobs/nope.png", "/companies/nope.webp", "/companies/north/jobs/nope.jpg", "/resources/nope.gif"]) {
+  for (const url of ["/jobs/nope.png", "/companies/nope.webp", "/companies/north/jobs/nope.jpg", "/resources/nope.gif", "/resources/tag/nope.gif"]) {
     assert.equal(matches({ config, url }), true, url);
   }
   for (const url of ["/logo.png", "/companies/north/jobs/covers/nope.png"]) assert.equal(matches({ config, url }), false, url);

@@ -6,6 +6,7 @@ import { DraftStep } from "@/app/(shell)/post-job/DraftStep";
 import { Skeleton, SkeletonLine as Line } from "@/components/ui/skeleton";
 import ExploreHeader from "@/components/ExploreHeader";
 import ExploreQuickSearches from "@/components/ExploreQuickSearches";
+import { GoodSkeleton, GoodsPageSkeleton, ResourcesSkeleton } from "@/components/ResourcesSkeletons";
 import SavedSignedOut from "@/components/SavedSignedOut";
 import { JobSearchSkeleton } from "@/components/job-search/JobSearchSkeleton";
 import { useSignedIn } from "@/components/SignedIn";
@@ -190,6 +191,8 @@ function PageSkeleton() {
 }
 
 const companyPage = /^\/companies\/[^/]+$/;
+const goodsPage = /^\/resources\/(category|tag)\/[^/]+$/;
+const goodPage = /^\/resources\/[^/]+$/;
 
 // The title and goose are the page's own, so they do not jump when the list arrives.
 function AgentsSkeleton() {
@@ -268,6 +271,9 @@ export function RouteSkeleton() {
   if (path === "/job-search") return <JobSearchSkeleton />;
   if (path === "/companies") return <CompaniesSkeleton />;
   if (companyPage.test(path)) return <CompanySkeleton />;
+  if (path === "/resources") return <ResourcesSkeleton />;
+  if (goodsPage.test(path)) return <GoodsPageSkeleton />;
+  if (goodPage.test(path)) return <GoodSkeleton />;
   if (path === "/agents") return <AgentsSkeleton />;
   if (path === "/admin/archived") return <ArchivedJobsSkeleton />;
   // /post-job is the draft page only on preview; elsewhere it is the posting form.

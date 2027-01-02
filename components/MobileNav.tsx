@@ -12,6 +12,7 @@ const items = [
   { label: "Jobs", href: "/job-search" },
   { label: "For agents", href: "/agents", iconName: "Terminal", section: "secondary" },
   { label: "Companies", href: "/companies" },
+  { label: "Resources", href: "/resources" },
   { label: "Labs", href: "/labs" },
 ];
 

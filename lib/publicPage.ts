@@ -1,5 +1,6 @@
 import type { PrismaClient } from "@prisma/client";
 import { companyKey } from "./company.ts";
+import { goodsPageExists } from "./goods/goods.ts";
 import { publicJobFilter } from "./jobs/archive.ts";
 import { legacySlug } from "./listingBrand.ts";
 
@@ -52,8 +53,6 @@ export async function publicPageStatus(pathname: string, db: Listings): Promise<
   if (kind === "companies" && decoded.length === 4 && middle === "jobs") {
     return await jobExists(db, last, first) ? 204 : 404;
   }
-  if (kind === "resources" && decoded.length === 2) {
-    return await db.resource.findFirst({ where: { slug: first, published: true }, select: { id: true } }) ? 204 : 404;
-  }
+  if (kind === "resources" && decoded.length > 1) return await goodsPageExists(db, decoded.slice(1)) ? 204 : 404;
   return 404;
 }

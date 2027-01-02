@@ -89,5 +89,7 @@ export const config = {
     '/companies/:slug',
     '/companies/:slug/jobs/:id',
     '/resources/:slug',
+    '/resources/category/:name',
+    '/resources/tag/:name',
   ],
 }

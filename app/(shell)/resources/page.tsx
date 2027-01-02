@@ -1,41 +1,44 @@
-import universityLinks from "./university-links.json";
+import { Fragment } from "react";
 import Link from "next/link";
-import { ArrowUpRight, ArrowRight } from "lucide-react";
-import { prisma } from "@/utils/prisma";
 import { ResourcesArt } from "@/components/CampusGoose";
+import { GoodsList } from "@/components/GoodsList";
+import { JsonLd } from "@/components/JsonLd";
+import { UniversityLinks } from "@/components/UniversityLinks";
+import { categories, categoryPath } from "@/lib/goods/categories";
+import { allGoods } from "@/lib/goods/goods";
+import { goodsMetadata } from "@/lib/goods/metadata";
+import { goodsList } from "@/lib/goods/structuredData";
+import { prisma } from "@/utils/prisma";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Resources · Waterloo.app" };
+export const metadata = goodsMetadata("Free tools, data, APIs and courses",
+  "Free tools, open datasets, public APIs, free credits, open source projects and free courses, each with what is free and its limits.",
+  "/resources");
 
 export default async function Resources() {
-  const resources = await prisma.resource.findMany({
-    where: { published: true },
-    orderBy: [{ verified: "desc" }, { publishedAt: "desc" }, { slug: "asc" }],
-    select: { name: true, slug: true, description: true, category: true },
-  }).catch(() => null);
+  const goods = await allGoods(prisma);
+  let above = 0;
+  const sections = categories.map(category => {
+    const inside = goods.filter(good => good.category === category.slug);
+    const section = { ...category, goods: inside, above };
+    above += inside.length;
+    return section;
+  }).filter(section => section.goods.length || section.slug === "waterloo");
+  const shown = sections.flatMap(section => section.goods);
 
-  return <section className="mx-auto max-w-3xl px-5 py-9 sm:px-10 sm:py-16">
-    <header className="mb-8 flex items-center justify-between gap-3">
-      <div>
-        <h1 className="font-header text-4xl tracking-tight-04 sm:text-h2">Resources</h1>
-      </div>
+  return <section className="mx-auto max-w-4xl px-5 py-9 sm:px-10 sm:py-16">
+    {shown.length > 0 && <JsonLd data={goodsList("Resources", shown)} />}
+    <header className="mb-6 flex items-center justify-between gap-3">
+      <h1 className="font-header text-4xl tracking-tight-04 sm:text-h2">Resources</h1>
       <ResourcesArt className="w-20 shrink-0 sm:w-28" />
     </header>
-    <h2 className="mb-3 font-header text-2xl tracking-tight-02">University of Waterloo</h2>
-    <div className="divide-y overflow-hidden rounded-2xl border bg-card">
-      {universityLinks.map(item => <a key={item.url} target="_blank" rel="noopener noreferrer" href={item.url}
-        className="flex items-center justify-between gap-4 p-5 hover:bg-muted">{item.title}<ArrowUpRight size={18}/></a>)}
-    </div>
-    {resources?.length !== 0 && <h2 className="mb-3 mt-8 font-header text-2xl tracking-tight-02">Community picks</h2>}
-    {resources?.length ? <div className="grid gap-3">
-      {resources.map(item => <Link key={item.slug} className="rounded-2xl border bg-card p-5 hover:border-primary"
-        href={`/resources/${encodeURIComponent(item.slug)}`}>
-        <p className="text-xs text-muted-foreground">{item.category}</p>
-        <h3 className="my-2 flex items-center justify-between gap-2 font-header text-xl">{item.name}<ArrowRight size={16}/></h3>
-        <p className="text-sm leading-relaxed text-muted-foreground">{item.description}</p>
-      </Link>)}
-    </div> : !resources && <p role="alert" className="rounded-2xl border border-dashed p-6 text-muted-foreground">
-      Community picks are temporarily unavailable.
-    </p>}
+    {sections.length > 1 && <nav aria-label="Categories" className="mb-10 flex flex-wrap gap-2">
+      {sections.map(({ slug, label }) => <Link key={slug} href={categoryPath(slug)}
+        className="inline-flex min-h-11 items-center rounded-full border bg-card px-4 text-sm hover:bg-muted">{label}</Link>)}
+    </nav>}
+    {sections.map(({ slug, title, goods, above }) => <Fragment key={slug}>
+      <h2 className="mb-3 mt-10 font-header text-2xl tracking-tight-02">{title}</h2>
+      <GoodsList goods={goods} above={above}>{slug === "waterloo" && <UniversityLinks />}</GoodsList>
+    </Fragment>)}
   </section>;
 }

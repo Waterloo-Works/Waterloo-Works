@@ -6,7 +6,7 @@ import {
   SidebarGroup, SidebarGroupContent, SidebarMenu, SidebarMenuButton,
   SidebarMenuItem, SidebarSeparator,
 } from "glisse";
-import { FlaskConical, Terminal, Compass, SquareStack, BriefcaseBusiness, Building2 } from "lucide-react";
+import { FlaskConical, Terminal, Compass, SquareStack, BriefcaseBusiness, BookOpen, Building2 } from "lucide-react";
 import { labs } from "@/lib/labs";
 import { useJobsHref } from "@/hooks/useJobsHref";
 
@@ -17,6 +17,7 @@ const primary = [
 ];
 const more = [
   { label: "Companies", href: "/companies", icon: Building2 },
+  { label: "Resources", href: "/resources", icon: BookOpen },
   { label: "For agents", href: "/agents", icon: Terminal },
 ];
 const experiments = [{ label: "Labs", href: "/labs", icon: FlaskConical }];
@@ -25,7 +26,7 @@ const experiments = [{ label: "Labs", href: "/labs", icon: FlaskConical }];
 // loading state that React keeps up for at least 300ms. A fetched page is reused for 5 minutes, so Saved,
 // the visitor's own list, is left out. Touch is left out too: a tap fires its pointer events just before
 // the click, so on a phone it would only trade the instant loading state for a wait on the old page.
-const warm = new Set(["/explore", "/job-search", "/companies", "/agents", "/labs"]);
+const warm = new Set(["/explore", "/job-search", "/companies", "/resources", "/agents", "/labs"]);
 
 // Rendered inside the link, so the row can take the selected fill while its page is still loading. It comes
 // first because Glisse styles the label as the row's last span.

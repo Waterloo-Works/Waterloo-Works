@@ -1,0 +1,727 @@
+[
+  {
+    "slug": "excalidraw",
+    "name": "Excalidraw",
+    "url": "https://excalidraw.com/",
+    "category": "tools",
+    "tags": [
+      "drawing",
+      "no-sign-up"
+    ],
+    "description": "A whiteboard in the browser for quick diagrams that look drawn by hand.",
+    "content": "Free with no account, and a drawing stays in your browser until you share it. Saving to the cloud and team features are part of a paid plan, Excalidraw+."
+  },
+  {
+    "slug": "photopea",
+    "name": "Photopea",
+    "url": "https://www.photopea.com/",
+    "category": "tools",
+    "tags": [
+      "images",
+      "no-sign-up"
+    ],
+    "description": "An image editor in the browser that opens and saves Photoshop files.",
+    "content": "Free with ads beside the canvas, and paying only removes them. Your files stay on your computer."
+  },
+  {
+    "slug": "squoosh",
+    "name": "Squoosh",
+    "url": "https://squoosh.app/",
+    "category": "tools",
+    "tags": [
+      "images",
+      "no-sign-up"
+    ],
+    "description": "Makes an image file smaller while you compare it with the original side by side.",
+    "content": "Free and open source, and the image never leaves your device. It handles one image at a time."
+  },
+  {
+    "slug": "draw-io",
+    "name": "draw.io",
+    "url": "https://app.diagrams.net/",
+    "category": "tools",
+    "tags": [
+      "drawing",
+      "no-sign-up"
+    ],
+    "description": "A diagram editor for flowcharts, networks and class diagrams.",
+    "content": "Free with no account. You choose where each diagram is saved: your computer or your own cloud drive."
+  },
+  {
+    "slug": "desmos-graphing-calculator",
+    "name": "Desmos Graphing Calculator",
+    "url": "https://www.desmos.com/calculator",
+    "category": "tools",
+    "tags": [
+      "math",
+      "no-sign-up"
+    ],
+    "description": "Plots functions, data and inequalities as you type them.",
+    "content": "Free in the browser with no account. Saving a graph needs a free one."
+  },
+  {
+    "slug": "geogebra",
+    "name": "GeoGebra",
+    "url": "https://www.geogebra.org/",
+    "category": "tools",
+    "tags": [
+      "math",
+      "studying"
+    ],
+    "description": "Geometry, algebra, graphs and statistics that you can drag and see change.",
+    "content": "Free for learning, teaching and other non-commercial use. Commercial use needs a licence."
+  },
+  {
+    "slug": "compiler-explorer",
+    "name": "Compiler Explorer",
+    "url": "https://godbolt.org/",
+    "category": "tools",
+    "tags": [
+      "programming",
+      "no-sign-up"
+    ],
+    "description": "Shows the assembly a compiler makes from your code as you type.",
+    "content": "Free and open source, with many compilers and languages to compare. Programs can run only briefly and have no network access."
+  },
+  {
+    "slug": "regex101",
+    "name": "regex101",
+    "url": "https://regex101.com/",
+    "category": "tools",
+    "tags": [
+      "programming",
+      "no-sign-up"
+    ],
+    "description": "Tests a regular expression against your text and explains each part of it.",
+    "content": "Free for the syntax of several languages, including Python and JavaScript. You need an account only to keep a library of your own expressions."
+  },
+  {
+    "slug": "detexify",
+    "name": "Detexify",
+    "url": "https://detexify.kirelabs.org/classify.html",
+    "category": "tools",
+    "tags": [
+      "math",
+      "writing",
+      "no-sign-up"
+    ],
+    "description": "Draw a symbol and it finds the LaTeX command for it.",
+    "content": "Free with no account. It reads one symbol at a time, not whole equations."
+  },
+  {
+    "slug": "python-tutor",
+    "name": "Python Tutor",
+    "url": "https://pythontutor.com/",
+    "category": "tools",
+    "tags": [
+      "programming",
+      "studying",
+      "no-sign-up"
+    ],
+    "description": "Steps through code line by line and draws what is in memory.",
+    "content": "Free for Python, Java, C, C++ and JavaScript. It is made for short programs: a run stops after about 1,000 steps, with no files or network."
+  },
+  {
+    "slug": "our-world-in-data",
+    "name": "Our World in Data",
+    "url": "https://ourworldindata.org/",
+    "category": "datasets",
+    "tags": [
+      "statistics",
+      "research"
+    ],
+    "description": "Charts and data on health, energy, poverty and other large problems, country by country.",
+    "content": "Its own charts and text are free to reuse, even commercially, if you credit them. Data that comes from another source keeps that source's licence."
+  },
+  {
+    "slug": "government-of-canada-open-data",
+    "name": "Government of Canada Open Data",
+    "url": "https://open.canada.ca/en/using-open-data",
+    "category": "datasets",
+    "tags": [
+      "government",
+      "canada",
+      "statistics"
+    ],
+    "description": "Datasets published by Canada's federal departments, from the census to the climate.",
+    "content": "Free to use, commercially too, under the Open Government Licence, which asks you to credit the source."
+  },
+  {
+    "slug": "region-of-waterloo-open-data",
+    "name": "Region of Waterloo Open Data",
+    "url": "https://rowopendata-rmw.opendata.arcgis.com/",
+    "category": "datasets",
+    "tags": [
+      "maps",
+      "government",
+      "canada"
+    ],
+    "description": "Maps and tables of the Region of Waterloo, such as roads, trails and building outlines.",
+    "content": "Free to download with no account. Licences differ, so read the one on the dataset you use."
+  },
+  {
+    "slug": "city-of-waterloo-open-data",
+    "name": "City of Waterloo Open Data",
+    "url": "https://data.waterloo.ca/",
+    "category": "datasets",
+    "tags": [
+      "maps",
+      "government",
+      "canada"
+    ],
+    "description": "The City of Waterloo's own datasets, such as parks, trees and truck routes.",
+    "content": "Free to download with no account. The catalogue is shared with nearby cities, so check which one a dataset covers and its licence."
+  },
+  {
+    "slug": "common-crawl",
+    "name": "Common Crawl",
+    "url": "https://commoncrawl.org/",
+    "category": "datasets",
+    "tags": [
+      "machine-learning",
+      "research"
+    ],
+    "description": "Petabytes of web pages, collected since 2008 for anyone to study.",
+    "content": "The data is free to download. It is too large for most computers, and working on it in Amazon's cloud costs money."
+  },
+  {
+    "slug": "wikidata",
+    "name": "Wikidata",
+    "url": "https://www.wikidata.org/wiki/Wikidata:Main_Page",
+    "category": "datasets",
+    "tags": [
+      "volunteer-built",
+      "research"
+    ],
+    "description": "Facts that Wikipedia draws on, as linked data you can query.",
+    "content": "Public domain, so you can use it for anything. A query on the public service stops after 60 seconds."
+  },
+  {
+    "slug": "openstreetmap",
+    "name": "OpenStreetMap",
+    "url": "https://www.openstreetmap.org/",
+    "category": "datasets",
+    "tags": [
+      "maps",
+      "volunteer-built"
+    ],
+    "description": "A map of the whole world that volunteers draw and anyone can use.",
+    "content": "The data is free if you credit it and share changes to it under the same licence. The map images on its own servers are not for bulk downloads."
+  },
+  {
+    "slug": "hugging-face-datasets",
+    "name": "Hugging Face Datasets",
+    "url": "https://huggingface.co/datasets",
+    "category": "datasets",
+    "tags": [
+      "machine-learning",
+      "research"
+    ],
+    "description": "Datasets of text, images and sound for training and testing models.",
+    "content": "Free to browse and download. Each dataset has its own licence, and some ask you to sign in and accept terms first."
+  },
+  {
+    "slug": "uci-machine-learning-repository",
+    "name": "UCI Machine Learning Repository",
+    "url": "https://archive.ics.uci.edu/",
+    "category": "datasets",
+    "tags": [
+      "machine-learning",
+      "statistics"
+    ],
+    "description": "Almost 700 classic datasets for learning and testing machine learning methods.",
+    "content": "Free to download with no account. Many are small and decades old, which suits coursework better than production."
+  },
+  {
+    "slug": "project-gutenberg",
+    "name": "Project Gutenberg",
+    "url": "https://www.gutenberg.org/",
+    "category": "datasets",
+    "tags": [
+      "books",
+      "volunteer-built"
+    ],
+    "description": "More than 79,000 free ebooks, mostly older works whose US copyright has ended.",
+    "content": "Free to read and download with no account. Check your own country's copyright rules, and use its mirrors if you download by script."
+  },
+  {
+    "slug": "university-of-waterloo-open-data-api",
+    "name": "University of Waterloo Open Data API",
+    "url": "https://openapi.data.uwaterloo.ca/api-docs/index.html",
+    "category": "apis",
+    "tags": [
+      "students",
+      "canada"
+    ],
+    "description": "University of Waterloo data, such as courses and terms, for your own programs.",
+    "content": "Free once you register for a key. Use version 3, because keys for version 2 are no longer given out."
+  },
+  {
+    "slug": "open-meteo",
+    "name": "Open-Meteo",
+    "url": "https://open-meteo.com/",
+    "category": "apis",
+    "tags": [
+      "earth-science",
+      "no-sign-up"
+    ],
+    "description": "Weather forecasts and past weather for any place on Earth.",
+    "content": "Free with no key for non-commercial use, up to 10,000 calls a day, if you credit it. Commercial use needs a paid plan."
+  },
+  {
+    "slug": "nasa-open-apis",
+    "name": "NASA Open APIs",
+    "url": "https://api.nasa.gov/",
+    "category": "apis",
+    "tags": [
+      "space",
+      "earth-science",
+      "government"
+    ],
+    "description": "NASA's pictures and data, from the astronomy picture of the day to asteroids passing Earth.",
+    "content": "A free key allows 1,000 requests an hour. Without one, the demo key allows 30 an hour and 50 a day."
+  },
+  {
+    "slug": "openalex",
+    "name": "OpenAlex",
+    "url": "https://openalex.org/",
+    "category": "apis",
+    "tags": [
+      "research",
+      "no-sign-up"
+    ],
+    "description": "An open catalogue of research papers, authors and institutions, and how they connect.",
+    "content": "The data is free, and a free key raises what you can request in a day. Heavier use of the API is paid."
+  },
+  {
+    "slug": "arxiv-api",
+    "name": "arXiv API",
+    "url": "https://info.arxiv.org/help/api/index.html",
+    "category": "apis",
+    "tags": [
+      "research",
+      "no-sign-up"
+    ],
+    "description": "Search arXiv's papers and read their titles, authors and abstracts from a program.",
+    "content": "Free with no key. Send at most one request every three seconds."
+  },
+  {
+    "slug": "crossref-rest-api",
+    "name": "Crossref REST API",
+    "url": "https://www.crossref.org/documentation/retrieve-metadata/rest-api/",
+    "category": "apis",
+    "tags": [
+      "research",
+      "no-sign-up"
+    ],
+    "description": "Looks up the title, authors and references behind a research paper's DOI.",
+    "content": "Free with no key, up to five lookups a second. Adding your email address to requests doubles that."
+  },
+  {
+    "slug": "open-library-api",
+    "name": "Open Library API",
+    "url": "https://openlibrary.org/developers/api",
+    "category": "apis",
+    "tags": [
+      "books",
+      "volunteer-built"
+    ],
+    "description": "Book details, editions and covers from the Internet Archive's open catalogue.",
+    "content": "Free with no key, at one request a second, or three if your program says who it is. It is not meant for bulk downloads or busy commercial sites."
+  },
+  {
+    "slug": "musicbrainz-api",
+    "name": "MusicBrainz API",
+    "url": "https://musicbrainz.org/doc/MusicBrainz_API",
+    "category": "apis",
+    "tags": [
+      "music",
+      "volunteer-built"
+    ],
+    "description": "Artists, albums and recordings from a music encyclopedia that volunteers keep.",
+    "content": "Free for non-commercial use at one request a second. Your program has to say what it is and how to reach you."
+  },
+  {
+    "slug": "bank-of-canada-valet-api",
+    "name": "Bank of Canada Valet API",
+    "url": "https://www.bankofcanada.ca/valet/docs",
+    "category": "apis",
+    "tags": [
+      "canada",
+      "statistics",
+      "government"
+    ],
+    "description": "Exchange rates, interest rates and other series from the Bank of Canada.",
+    "content": "Free with no key, as JSON, CSV or XML. Exchange rates are published once each business day, not live."
+  },
+  {
+    "slug": "usgs-earthquake-api",
+    "name": "USGS Earthquake API",
+    "url": "https://earthquake.usgs.gov/fdsnws/event/1/",
+    "category": "apis",
+    "tags": [
+      "earth-science",
+      "government",
+      "no-sign-up"
+    ],
+    "description": "Earthquakes around the world, by time, place and size.",
+    "content": "Free with no key. One search returns at most 20,000 earthquakes, so split a longer period into parts."
+  },
+  {
+    "slug": "github-student-developer-pack",
+    "name": "GitHub Student Developer Pack",
+    "url": "https://education.github.com/pack",
+    "category": "credits",
+    "tags": [
+      "students",
+      "programming"
+    ],
+    "description": "Free developer tools, hosting and courses from GitHub and its partners.",
+    "content": "Free for students aged 13 or older once GitHub has checked that you study. Each partner sets how long its own offer lasts."
+  },
+  {
+    "slug": "azure-for-students",
+    "name": "Azure for Students",
+    "url": "https://azure.microsoft.com/en-us/free/students",
+    "category": "credits",
+    "tags": [
+      "students",
+      "cloud"
+    ],
+    "description": "US$100 of Microsoft's cloud each year, with no credit card.",
+    "content": "For full-time university students. The credit lasts 12 months, and you can renew it each year while you study."
+  },
+  {
+    "slug": "aws-activate",
+    "name": "AWS Activate",
+    "url": "https://aws.amazon.com/startups/credits/",
+    "category": "credits",
+    "tags": [
+      "startups",
+      "cloud"
+    ],
+    "description": "Credits for Amazon's cloud, for young startups.",
+    "content": "Self-funded startups start with US$1,000 and may get up to US$5,000. Up to US$200,000 needs an ID from an investor or accelerator that works with AWS."
+  },
+  {
+    "slug": "google-for-startups-cloud-program",
+    "name": "Google for Startups Cloud Program",
+    "url": "https://cloud.google.com/startup",
+    "category": "credits",
+    "tags": [
+      "startups",
+      "cloud"
+    ],
+    "description": "Credits and support for startups that build on Google Cloud.",
+    "content": "Startups under two years old with no funding yet can apply for US$2,000. Those with early investment can apply for up to US$350,000 over two years."
+  },
+  {
+    "slug": "google-cloud-free-program",
+    "name": "Google Cloud Free Program",
+    "url": "https://cloud.google.com/free",
+    "category": "credits",
+    "tags": [
+      "cloud"
+    ],
+    "description": "US$300 to try Google Cloud, and a small free allowance every month after that.",
+    "content": "The US$300 is for new customers and lasts 90 days. You are not charged unless you move to a paid account."
+  },
+  {
+    "slug": "microsoft-for-startups",
+    "name": "Microsoft for Startups",
+    "url": "https://www.microsoft.com/en-us/startups",
+    "category": "credits",
+    "tags": [
+      "startups",
+      "cloud"
+    ],
+    "description": "Azure credits for startups, up to US$150,000.",
+    "content": "The credit opens in steps as Microsoft checks your company and its progress. Startups from its investor network get more at the start."
+  },
+  {
+    "slug": "cloudflare-for-startups",
+    "name": "Cloudflare for Startups",
+    "url": "https://www.cloudflare.com/startups/",
+    "category": "credits",
+    "tags": [
+      "startups",
+      "cloud"
+    ],
+    "description": "A year of credits for hosting, storage and security on Cloudflare.",
+    "content": "Self-funded startups can get US$10,000. Larger amounts, up to US$350,000, depend on how much you have raised and need a partner investor or accelerator."
+  },
+  {
+    "slug": "tpu-research-cloud",
+    "name": "TPU Research Cloud",
+    "url": "https://sites.research.google/trc/about/",
+    "category": "credits",
+    "tags": [
+      "machine-learning",
+      "research",
+      "cloud"
+    ],
+    "description": "Free time on Google's TPU chips for machine learning research.",
+    "content": "You apply, and share what you find in a paper, code or a post. Storage and networking are billed as usual, so you need a Google Cloud project with billing on."
+  },
+  {
+    "slug": "oracle-cloud-free-tier",
+    "name": "Oracle Cloud Free Tier",
+    "url": "https://www.oracle.com/cloud/free/",
+    "category": "credits",
+    "tags": [
+      "cloud"
+    ],
+    "description": "Small servers, databases and storage in Oracle's cloud that stay free.",
+    "content": "New accounts also get US$300 to spend in the first 30 days. After that, only the services marked Always Free carry on without payment."
+  },
+  {
+    "slug": "jetbrains-student-pack",
+    "name": "JetBrains Student Pack",
+    "url": "https://www.jetbrains.com/academy/student-pack/",
+    "category": "credits",
+    "tags": [
+      "students",
+      "programming"
+    ],
+    "description": "IntelliJ IDEA, PyCharm and JetBrains' other code editors, free for students and teachers.",
+    "content": "For learning and teaching only, not paid work. A licence lasts a year, and you can renew it while you study."
+  },
+  {
+    "slug": "godot-engine",
+    "name": "Godot Engine",
+    "url": "https://godotengine.org/",
+    "category": "open-source",
+    "tags": [
+      "games",
+      "programming"
+    ],
+    "description": "An engine for making 2D and 3D games.",
+    "content": "Free under the MIT licence, with no fees on what you sell. Releasing on a console needs a company that ports games."
+  },
+  {
+    "slug": "inkscape",
+    "name": "Inkscape",
+    "url": "https://inkscape.org/",
+    "category": "open-source",
+    "tags": [
+      "drawing",
+      "images"
+    ],
+    "description": "A drawing program for logos, icons and anything else that has to stay sharp at every size.",
+    "content": "Free and open source, for Windows, macOS and Linux. It works in the open SVG format."
+  },
+  {
+    "slug": "obs-studio",
+    "name": "OBS Studio",
+    "url": "https://obsproject.com/",
+    "category": "open-source",
+    "tags": [
+      "video"
+    ],
+    "description": "Records your screen and streams live video.",
+    "content": "Free and open source, with no watermark and no time limit. It does not edit video, so you need another program for that."
+  },
+  {
+    "slug": "zotero",
+    "name": "Zotero",
+    "url": "https://www.zotero.org/",
+    "category": "open-source",
+    "tags": [
+      "research",
+      "writing"
+    ],
+    "description": "Collects your sources and writes the citations and bibliography for you.",
+    "content": "The program is free and open source. Syncing includes 300 MB for attached files, and more space is paid."
+  },
+  {
+    "slug": "anki",
+    "name": "Anki",
+    "url": "https://apps.ankiweb.net/",
+    "category": "open-source",
+    "tags": [
+      "studying"
+    ],
+    "description": "Flashcards that come back just before you would forget them.",
+    "content": "Free on computers and Android, with free syncing between them. The iPhone app is paid, and helps fund the rest."
+  },
+  {
+    "slug": "libreoffice",
+    "name": "LibreOffice",
+    "url": "https://www.libreoffice.org/",
+    "category": "open-source",
+    "tags": [
+      "writing",
+      "office"
+    ],
+    "description": "Documents, spreadsheets and slides on your own computer.",
+    "content": "Free and open source, with no account. It opens Microsoft Office files, though a complicated layout can shift."
+  },
+  {
+    "slug": "jupyter",
+    "name": "Jupyter",
+    "url": "https://jupyter.org/",
+    "category": "open-source",
+    "tags": [
+      "programming",
+      "research"
+    ],
+    "description": "Notebooks that hold code, its results and your notes on one page.",
+    "content": "Free and open source. You run it on your own computer, and the demo on its website does not keep your work."
+  },
+  {
+    "slug": "postgresql",
+    "name": "PostgreSQL",
+    "url": "https://www.postgresql.org/",
+    "category": "open-source",
+    "tags": [
+      "databases",
+      "programming"
+    ],
+    "description": "A database for apps of any size, developed in the open for decades.",
+    "content": "Free with no paid edition. You run it yourself, or pay a host to run it for you."
+  },
+  {
+    "slug": "kicad",
+    "name": "KiCad",
+    "url": "https://www.kicad.org/",
+    "category": "open-source",
+    "tags": [
+      "electronics"
+    ],
+    "description": "Draws circuits and lays out the boards to build them.",
+    "content": "Free and open source, with no paid edition. Having a board made costs extra, from a maker you choose."
+  },
+  {
+    "slug": "krita",
+    "name": "Krita",
+    "url": "https://krita.org/en/",
+    "category": "open-source",
+    "tags": [
+      "drawing",
+      "images"
+    ],
+    "description": "A painting program for illustrations, comics and animation.",
+    "content": "Free and open source from its own website. The copies in app stores are paid, and there is no iPad version."
+  },
+  {
+    "slug": "mit-opencourseware",
+    "name": "MIT OpenCourseWare",
+    "url": "https://ocw.mit.edu/",
+    "category": "courses",
+    "tags": [
+      "studying",
+      "math",
+      "computer-science"
+    ],
+    "description": "Lecture notes, assignments and videos from more than 2,500 MIT courses.",
+    "content": "Free with no account or enrolment. It gives no credit or certificate, and nobody marks your work."
+  },
+  {
+    "slug": "cs50x",
+    "name": "CS50x",
+    "url": "https://cs50.harvard.edu/x/",
+    "category": "courses",
+    "tags": [
+      "programming",
+      "computer-science"
+    ],
+    "description": "Harvard's introduction to computer science, for people who have never programmed.",
+    "content": "Free over eleven weeks of lectures and problem sets, with a free certificate from CS50. The verified certificate on edX is paid."
+  },
+  {
+    "slug": "cemc-courseware",
+    "name": "CEMC Courseware",
+    "url": "https://courseware.cemc.uwaterloo.ca/",
+    "category": "courses",
+    "tags": [
+      "math",
+      "computer-science"
+    ],
+    "description": "High school math and computer science courses from the University of Waterloo.",
+    "content": "Free lessons, with exercises and solutions. They are for learning on your own and give no school credit."
+  },
+  {
+    "slug": "practical-deep-learning-for-coders",
+    "name": "Practical Deep Learning for Coders",
+    "url": "https://course.fast.ai/",
+    "category": "courses",
+    "tags": [
+      "machine-learning",
+      "programming"
+    ],
+    "description": "A course from fast.ai that trains working models from the first lesson.",
+    "content": "Free, with notebooks that run on free online services. You should already have about a year of coding behind you."
+  },
+  {
+    "slug": "full-stack-open",
+    "name": "Full Stack Open",
+    "url": "https://fullstackopen.com/en/",
+    "category": "courses",
+    "tags": [
+      "web-development",
+      "programming"
+    ],
+    "description": "The University of Helsinki's course on building web apps with React and Node.js.",
+    "content": "Free, including the certificate and university credits. You should already know how to program."
+  },
+  {
+    "slug": "the-odin-project",
+    "name": "The Odin Project",
+    "url": "https://www.theodinproject.com/",
+    "category": "courses",
+    "tags": [
+      "web-development",
+      "programming"
+    ],
+    "description": "A path from your first web page to full web apps, learned by building projects.",
+    "content": "Free and open source, with a community to ask for help. It gives no certificate."
+  },
+  {
+    "slug": "freecodecamp",
+    "name": "freeCodeCamp",
+    "url": "https://www.freecodecamp.org/",
+    "category": "courses",
+    "tags": [
+      "web-development",
+      "programming"
+    ],
+    "description": "Lessons and projects in web development, Python and data that you do in the browser.",
+    "content": "Free, including the certificates, and run by a charity. The certificates do not count as university credit."
+  },
+  {
+    "slug": "khan-academy",
+    "name": "Khan Academy",
+    "url": "https://www.khanacademy.org/",
+    "category": "courses",
+    "tags": [
+      "math",
+      "studying"
+    ],
+    "description": "Short videos and practice in math, science and more, from grade school to first-year university.",
+    "content": "Free and run by a charity. Its AI tutor, Khanmigo, costs extra for most people."
+  },
+  {
+    "slug": "nand-to-tetris",
+    "name": "Nand to Tetris",
+    "url": "https://www.nand2tetris.org/",
+    "category": "courses",
+    "tags": [
+      "computer-science",
+      "programming"
+    ],
+    "description": "Build a computer from simple logic gates, then write the software that runs Tetris on it.",
+    "content": "The projects, software and lecture notes are free on its website. A certificate comes only through the paid course on Coursera."
+  },
+  {
+    "slug": "the-missing-semester",
+    "name": "The Missing Semester",
+    "url": "https://missing.csail.mit.edu/",
+    "category": "courses",
+    "tags": [
+      "computer-science",
+      "programming"
+    ],
+    "description": "MIT's short course on the shell, editors, Git and the other tools classes skip.",
+    "content": "Free videos, notes and exercises. Nobody marks your work, and the notes may be reused with credit but not sold."
+  }
+]

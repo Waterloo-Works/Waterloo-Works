@@ -201,8 +201,8 @@ model Resource {
   description String    @db.Text // Short description
   content     String?   @db.Text // Detailed markdown content (optional)
   logo        String? // Logo/image URL
-  category    String // Category (e.g., "Career Tools", "Learning", "Community")
-  tags        String[] // Array of tags for filtering
+  category    String // A slug in lib/goods/categories.ts
+  tags        String[] // As they stand in an address, e.g. "web-development"
   verified    Boolean   @default(false) // Admin-verified resource
   submittedBy String? // User ID who submitted (optional)
   published   Boolean   @default(false)
@@ -210,11 +210,28 @@ model Resource {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
+  // Added by prisma/migrations/manual_goods_directory.sql.
+  rank      Int? // Place in its category, first is 1
+  verdict   Json? // The judge's whole answer
+  judgedAt  DateTime? @db.Timestamptz(6)
+  linkOk    Boolean?
+  checkedAt DateTime? @db.Timestamptz(6) // The last link check
+  ringSince DateTime? @db.Timestamptz(6) // When a student site joined the ring
+
   @@index([slug])
   @@index([category])
   @@index([verified])
   @@index([published])
   @@index([publishedAt])
+}
+
+// Created by prisma/migrations/manual_goods_directory.sql. The site cannot delete a row or change its address.
+model DigestSignup {
+  email          String    @id
+  tokenHash      String    @unique // Never the token itself
+  createdAt      DateTime  @default(now()) @db.Timestamptz(6)
+  confirmedAt    DateTime? @db.Timestamptz(6)
+  unsubscribedAt DateTime? @db.Timestamptz(6)
 }
 
 // ================================

@@ -59,6 +59,7 @@ const collections = {
   jobs: ["All jobs", "Find your next role"],
   search: ["Job search", "Browse jobs and internships"],
   board: ["Job board", "Compare open roles"],
+  resources: ["Resources", "Free tools, data, APIs and courses"],
 } as const;
 
 export function collectionCard(key: string): Card | null {

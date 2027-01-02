@@ -67,6 +67,7 @@ test("every company is listed, with no update time, whether or not it has open j
 test("only published posts and resources are listed", () => {
   assert.deepEqual(listed(/\/(blog|resources)\//), [
     ["https://waterloo.app/blog/first-co-op", "2026-11-20T15:00:00.000Z"],
+    ["https://waterloo.app/resources/category/waterloo", undefined],
     ["https://waterloo.app/resources/waterlooworks-guide", "2026-10-05T12:00:00.000Z"],
   ]);
 });

@@ -4,17 +4,18 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Button, TabBar } from "glisse";
 import {
-  BookOpen, CalendarDays, ChevronDown, FlaskConical, Inbox, Menu, Users,
+  CalendarDays, ChevronDown, FlaskConical, Inbox, Menu, Users,
 } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ThemeToggle } from "./ThemeToggle";
 import { labs } from "@/lib/labs";
 
-const icons = { Events: CalendarDays, Directory: Users, Resources: BookOpen, Inbox };
+const icons = { Events: CalendarDays, Directory: Users, Inbox };
 const main = [
   { label: "Jobs", href: "/labs/board" },
   { label: "Explore", href: "/explore" },
   { label: "Companies", href: "/companies" },
+  { label: "Resources", href: "/resources" },
   { label: "Saved", href: "/bookmarks" },
 ];
 const secondary = [
