@@ -168,7 +168,7 @@ function jobParts(text: string, dated: boolean, listed: boolean, followsTitle = 
     // “Engineer, Payments | Shopify, Ottawa, Canada” has its employer, and so has “Engineer, Payments | Holt Law, P.C.”.
     // “Developer, Quill | Toronto, Canada” may not.
     const separate = !!possible && (qualifies(pair[1]) || names.some((part, i) =>
-      part.possible && !locationColumn(columns[i]) && (columns[i].split(commas).length > 2 || companyEnding.test(columns[i]))));
+      part.possible && !locationColumn(columns[i]) && (columns[i].split(commas).length > 2 || companyEnding.test(part.possible))));
     if (pair.length === 2 && !together && !separate) {
       // A title on another line leaves “Quill, Inc., Toronto” and “Fern, Vale & Holt, Inc.” whole. “Quill, Inc.,
       // Developer” has its own.
