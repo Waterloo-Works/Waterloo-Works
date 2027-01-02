@@ -144,6 +144,8 @@ test("a title that ends in letters is whole on a line of its own", () => {
   }
   check(["Developer, TD, Toronto, ON", dates[0]], [["Developer", "TD"]]);
   check(["Manager, HR, Toronto, ON", "Cedar", dates[0]], [["Manager, HR", "Cedar"]]);
+  // Only two letters can be a department, as HR is. IBM is the employer.
+  for (const rows of [["Developer, IBM", dates[0]], [`Developer, IBM | ${dates[0]}`, "Toronto, ON"]]) check(rows, [["Developer", "IBM"]]);
 });
 
 test("a title with a comma is whole beside an employer that ends in letters", () => {
