@@ -11,7 +11,7 @@ const entryKey = (row: SourceRow, src: Source) => JSON.stringify([row.id, src.bo
 // The job row carries what any server process last saw: when its application page last answered Not Found or Gone.
 export type Gone = { sourceGoneAt?: Date | null };
 export type Row = SourceRow & Gone;
-// Pages in `gone` answered Not Found or Gone; pages in `back` answered with it after having gone.
+// Pages in `gone` answered Not Found or Gone; pages in `back` answered with the posting again after having gone.
 export type Learned = { gone: Row[]; back: Row[]; at: number };
 export type Share = (learned: Learned) => Promise<unknown>;
 type Listed = Row & { notes: string | null; reviewedBy: string | null };
