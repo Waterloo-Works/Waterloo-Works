@@ -164,6 +164,7 @@ test("a website written beside the employer's @id is kept, after that organizati
     [[{ ...nameOnly, sameAs: "https://stripe.com" }, profiles], {}],
     [[profiles, { ...nameOnly, sameAs: "https://stripe.com" }], {}],
     [[named], { url: "https://stripe.dev" }],
+    [[{ ...nameOnly, sameAs: "https://stripe.com" }], { url: "https://stripe.dev" }],
   ];
   for (const [described, beside] of cases) {
     const found = page(referring(described, { "@id": employerId, ...beside }));
