@@ -78,7 +78,7 @@ export function ArchivedSavedCard({ job }: { job: ArchiveSummary }) {
           <BookmarkCheck className="size-5" aria-hidden />
         </button>
       </div>
-      <h3 id={title} className="break-words font-header text-xl leading-tight tracking-tight-02">{job.position}</h3>
+      <h3 id={title} className="break-words font-header text-xl leading-tight">{job.position}</h3>
       <p className="mt-auto break-words text-[13px] leading-5 text-muted-foreground">{job.location}</p>
       <time dateTime={job.archivedAt} className="text-sm font-medium">{job.label}</time>
     </article>

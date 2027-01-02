@@ -19,7 +19,7 @@ export default async function Labs() {
   const { account, alerts } = await getAccountAlerts();
   return <section className="mx-auto max-w-[52rem] px-4 py-6 sm:px-10 sm:py-10 lg:py-16">
     <header className="mb-6 grid grid-cols-[1fr_45%] items-center gap-y-3 sm:grid-cols-[1fr_37%] sm:gap-x-5">
-      <h1 className="col-start-1 row-start-1 self-center font-header text-h2 tracking-tight-04">Labs</h1>
+      <h1 className="col-start-1 row-start-1 self-center font-header text-h2">Labs</h1>
       <div className="relative col-start-2 row-start-1 ">
         <div aria-hidden className="absolute inset-0 bg-[linear-gradient(to_right,currentColor_1px,transparent_1px),linear-gradient(to_bottom,currentColor_1px,transparent_1px)] bg-[size:17px_17px] opacity-10 [mask-image:radial-gradient(ellipse,black,transparent_75%)]"/>
         <CampusGoose scene="labs" className="relative w-full"/>
@@ -31,19 +31,19 @@ export default async function Labs() {
         return <Link key={href} href={href} className={`group relative flex items-center gap-4 rounded-2xl border bg-card bg-gradient-to-br to-transparent px-4 py-5 pr-8 transition-all motion-safe:hover:-translate-y-0.5 sm:flex-col sm:items-start sm:gap-2 sm:px-6 ${tint}`}>
           <Art className="w-14 shrink-0 sm:mb-1 sm:w-[76px]"/>
           <ArrowRight aria-hidden className="absolute right-3 top-1/2 size-[18px] -translate-y-1/2 text-muted-foreground transition-transform group-hover:translate-x-0.5 sm:right-5 sm:top-5 sm:translate-y-0"/>
-          <h2 className="font-header text-2xl tracking-tight-02">{title}</h2>
+          <h2 className="font-header text-2xl">{title}</h2>
         </Link>;
       })}
     </div>
     <Link href="/labs/board" className="mt-3 flex items-center gap-4 rounded-2xl border bg-card bg-gradient-to-r from-amber-100/40 px-5 py-4 transition-colors hover:border-sidebar-primary sm:mt-4 sm:px-6 dark:from-amber-950/30">
       <Rows3 className="size-7 shrink-0 text-sidebar-primary" aria-hidden />
-      <h2 className="font-header text-2xl tracking-tight-02">Board</h2>
+      <h2 className="font-header text-2xl">Board</h2>
       <ArrowRight aria-hidden className="ml-auto size-[18px] shrink-0 text-muted-foreground" />
     </Link>
     <section id="alerts" aria-labelledby="alerts-title" className="mt-3 flex scroll-mt-20 flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border bg-card px-5 py-4 sm:mt-4 sm:px-6">
       <Bell className="size-7 shrink-0 text-sidebar-primary" aria-hidden />
       <div className="min-w-0 flex-1">
-        <h2 id="alerts-title" className="font-header text-2xl tracking-tight-02">Job alerts</h2>
+        <h2 id="alerts-title" className="font-header text-2xl">Job alerts</h2>
         <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
           Get new openings in your <Link className="underline underline-offset-2" href="/inbox">Inbox</Link>.
         </p>

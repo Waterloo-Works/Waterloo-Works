@@ -19,7 +19,7 @@ export default function EventsClient({ empty }: { empty: string[] }) {
   return <section className="mx-auto max-w-4xl px-5 py-9 sm:px-10 sm:py-16">
     <div className="mb-7 flex items-center justify-between gap-4">
       <div>
-        <h1 className="font-header text-4xl tracking-tight-04 sm:text-h2">Events</h1>
+        <h1 className="font-header text-4xl sm:text-h2">Events</h1>
       </div>
       <EventsArt className="w-20 shrink-0 sm:w-28" />
     </div>

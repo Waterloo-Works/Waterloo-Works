@@ -61,7 +61,7 @@ export function BoardHeader({ signedIn }: { signedIn: boolean }) {
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
-          <Link href="/" className="flex min-h-11 items-center gap-2 font-header text-xl font-semibold tracking-tight-02">
+          <Link href="/" className="flex min-h-11 items-center gap-2 font-header text-xl font-semibold">
             <img src="/gooselogo.png" width="27" height="29" alt="" className="hidden mix-blend-multiply sm:block dark:invert dark:mix-blend-screen" />
             waterloo.app
           </Link>

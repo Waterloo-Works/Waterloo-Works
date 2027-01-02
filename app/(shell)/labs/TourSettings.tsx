@@ -23,7 +23,7 @@ export function TourSettings() {
   return <section aria-labelledby="tour-title" className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border bg-card px-5 py-4 sm:mt-4 sm:px-6">
     <Route className="size-7 shrink-0 text-sidebar-primary" aria-hidden />
     <div className="min-w-0 flex-1">
-      <h2 id="tour-title" className="font-header text-2xl tracking-tight-02">Job search tour</h2>
+      <h2 id="tour-title" className="font-header text-2xl">Job search tour</h2>
       <div className="mt-2 flex items-center gap-2.5">
         <Switch id="next-tour" aria-labelledby="next-tour-label" checked={enabled} onCheckedChange={next => {
           const saved = requestTour(next);

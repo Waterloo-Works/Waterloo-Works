@@ -73,7 +73,7 @@ export function JobSearchSkeleton() {
       <span className="sr-only">Loading jobs…</span>
       <div aria-hidden className="shrink-0 border-b border-border px-3 pb-3 pt-2 sm:px-5 md:px-6 md:pt-3">
         <div className="mb-2 flex items-center gap-2 sm:mb-3 sm:gap-3">
-          <p className="font-header text-3xl tracking-tight-04 md:text-h3">Jobs</p>
+          <p className="font-header text-3xl md:text-h3">Jobs</p>
           <Line box="h-4 sm:h-5" bar="h-3 w-28 sm:h-3.5 sm:w-36" />
           <CampusGoose scene="search" className="ml-auto hidden w-20 sm:block md:w-24 xl:w-32" />
         </div>

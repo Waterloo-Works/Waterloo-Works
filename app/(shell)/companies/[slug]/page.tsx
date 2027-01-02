@@ -26,7 +26,7 @@ export default async function CompanyPage({ params }: Props) {
     <div className="mx-auto max-w-3xl px-6 py-12">
       <PageViewTracker pageType="company" metadata={{ company_name: company.name, job_count: jobs.length }} />
       <Link href="/companies" className="text-muted-foreground hover:underline">← All companies</Link>
-      <h1 className="flex items-center gap-3 font-header text-4xl sm:text-h2 tracking-tight-04 mt-8">
+      <h1 className="flex items-center gap-3 font-header text-4xl sm:text-h2 mt-8">
               <FaviconImage src={icon} alt="" company={company.name} className="size-12"/>
               {company.name}
             </h1>
@@ -35,7 +35,7 @@ export default async function CompanyPage({ params }: Props) {
         <a className="underline" href={referred(company.website)} rel="noopener noreferrer" target="_blank">Website ↗</a>
         {company.careersUrl && <a className="underline" href={referred(company.careersUrl)} rel="noopener noreferrer" target="_blank">Careers ↗</a>}
       </div>
-      {!!jobs.length && <h2 className="font-header text-2xl tracking-tight-02 mb-4">{jobs.length} open {jobs.length === 1 ? "role" : "roles"}</h2>}
+      {!!jobs.length && <h2 className="font-header text-2xl mb-4">{jobs.length} open {jobs.length === 1 ? "role" : "roles"}</h2>}
       {jobs.map(job => (
         <Link className="block py-4 border-t hover:underline" key={job.id}
           href={jobPath(job.id, company.slug)}>

@@ -16,10 +16,10 @@ export default async function InboxPage() {
   } = await supabase.auth.getUser();
 
   if (!user) return <section className="mx-auto max-w-3xl px-5 py-9 sm:px-10 sm:py-16">
-    <h1 className="font-header text-h2 tracking-tight-04">Inbox</h1>
+    <h1 className="font-header text-h2">Inbox</h1>
     <div className="mt-8 rounded-2xl border bg-card p-8 text-center">
       <InboxArt className="mx-auto mb-4 w-24"/>
-      <h2 className="font-header text-2xl tracking-tight-02">See your job alerts</h2>
+      <h2 className="font-header text-2xl">See your job alerts</h2>
       <Link className="mt-5 inline-flex rounded-full bg-primary px-6 py-3 text-sm text-primary-foreground" href="/login?next=/inbox">Sign in</Link>
     </div>
   </section>;

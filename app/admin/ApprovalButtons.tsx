@@ -121,7 +121,7 @@ export default function ApprovalButtons({ jobId, revision }: { jobId: string; re
 						onInteractOutside={event => event.preventDefault()}
 						className="ph-no-capture bg-card rounded-lg max-w-md w-full p-6"
 					>
-						<Dialog.Title className="text-xl font-header tracking-tight-02 mb-4 text-foreground">Reject job</Dialog.Title>
+						<Dialog.Title className="text-xl font-header mb-4 text-foreground">Reject job</Dialog.Title>
 						<label htmlFor={reasonId} className="mb-1 block text-sm font-medium text-foreground">Reason</label>
 						<textarea
 							id={reasonId}

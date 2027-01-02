@@ -14,7 +14,7 @@ export default async function Home() {
     <CampusBackdrop />
     <WelcomeHeader />
     <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-6 pb-8 pt-[calc(37svh-5rem)] text-center sm:px-10 md:py-12 md:text-left">
-      <h1 className="font-header text-5xl leading-heading tracking-tight-04 sm:text-6xl lg:text-7xl">
+      <h1 className="font-header text-5xl leading-heading sm:text-6xl lg:text-7xl">
         we help our<br/>friends get<br className="hidden md:block"/> hired <span className="whitespace-nowrap italic text-[#8a4525] dark:text-[#ffd49b]">&gt;:)</span>
       </h1>
       <p className="mx-auto mt-5 max-w-sm text-pretty text-base leading-relaxed text-foreground/85 md:mx-0 md:max-w-[36%] lg:text-lg">

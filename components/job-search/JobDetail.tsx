@@ -49,7 +49,7 @@ export function JobDetail({ job, team, related, initialSaved, onSelect, focusTok
       <BookmarkButton jobId={job.id} initial={initialSaved} inDetails/>
       <ShareButton jobId={job.id} jobTitle={job.position} path={onSelect ? undefined : jobPath(job.id, team?.slug)}/>
     </header>
-    <Heading ref={heading} tabIndex={-1} className="mt-6 font-header text-3xl tracking-tight-04 outline-none focus-visible:outline-primary lg:text-h3">{job.position}</Heading>
+    <Heading ref={heading} tabIndex={-1} className="mt-6 font-header text-3xl outline-none focus-visible:outline-primary lg:text-h3">{job.position}</Heading>
     {job.core && <p className="mt-3 text-base leading-relaxed">{job.core.reason}</p>}
     <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted-foreground">
       {job.location && <span className="inline-flex items-center gap-1.5"><MapPin size={15}/>{job.location}</span>}
@@ -73,7 +73,7 @@ export function JobDetail({ job, team, related, initialSaved, onSelect, focusTok
         className="text-sm underline underline-offset-4">Full description</Link>}
     </div>}
     {team?.summary && !hasAbout && <section className="mt-7 border-t pt-6">
-      <h3 className="font-header text-2xl tracking-tight-02">About {job.company}</h3>
+      <h3 className="font-header text-2xl">About {job.company}</h3>
       <p className="mt-2 leading-relaxed text-muted-foreground">{team.summary}</p>
     </section>}
     <JobDescription markdown={job.notes} />
@@ -82,7 +82,7 @@ export function JobDetail({ job, team, related, initialSaved, onSelect, focusTok
       <VoiceNotePlayer url={job.voiceNoteUrl} authorName={job.company} context="employer_intro" jobId={job.id}/>
     </div>}
     {related.length > 0 && <section className="mt-7">
-      <h3 className="mb-3 font-header text-2xl tracking-tight-02">More at {job.company}</h3>
+      <h3 className="mb-3 font-header text-2xl">More at {job.company}</h3>
       <div className="divide-y overflow-hidden rounded-2xl border bg-card">
         {related.map(other => <Link key={other.id} href={jobPath(other.id, team?.slug)}
           onClick={event => {

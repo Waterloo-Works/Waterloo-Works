@@ -10,7 +10,7 @@ export default function ExploreHeader() {
         <div className="absolute inset-0 bg-gradient-to-r from-background via-background/90 via-[27%] to-transparent to-[90%] md:to-[66%]" />
         <div className="absolute inset-0 hidden bg-background/30 dark:block" />
       </div>
-      <h1 className="font-header text-4xl tracking-tight-04 md:text-h2">Explore</h1>
+      <h1 className="font-header text-4xl md:text-h2">Explore</h1>
       <ConnectWaterloo />
     </header>
   );

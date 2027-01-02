@@ -24,7 +24,7 @@ export function InboxAlerts({ userId, alerts, listedAt, children }: Props) {
   return (
     <>
       <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
-        <h1 className="font-header text-h2 tracking-tight-04 text-foreground">Inbox</h1>
+        <h1 className="font-header text-h2 text-foreground">Inbox</h1>
         {!alerts.every(isRead) && (
           <form action={markRead}>
             <button className="rounded-full border border-border bg-card px-3 py-1.5 text-sm text-muted-foreground shadow-sm hover:bg-muted">

@@ -43,7 +43,7 @@ export default async function BlogPostPage({ params }: Props) {
       <Link href="/blog" className="text-muted-foreground hover:underline">← Blog</Link>
       <article className="mt-8">
         {post.tags.length > 0 && <p className="mb-4 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">{post.tags.map(tag => <span key={tag}>{tag}</span>)}</p>}
-        <h1 className="font-header text-4xl tracking-tight-04 text-foreground sm:text-h2">{post.title}</h1>
+        <h1 className="font-header text-4xl text-foreground sm:text-h2">{post.title}</h1>
         <p className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground">
           {post.author && <span>{post.author}</span>}
           <time dateTime={date.toISOString()}>{torontoLong.format(date)}</time>
@@ -53,7 +53,7 @@ export default async function BlogPostPage({ params }: Props) {
       </article>
       {related.length > 0 && (
         <nav aria-labelledby="related" className="mt-16 border-t pt-8">
-          <h2 id="related" className="mb-4 font-header text-2xl tracking-tight-02 text-foreground">Related</h2>
+          <h2 id="related" className="mb-4 font-header text-2xl text-foreground">Related</h2>
           <ul className="space-y-3">
             {related.map(item => (
               <li key={item.slug}>

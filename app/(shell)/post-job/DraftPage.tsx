@@ -21,7 +21,7 @@ export default async function DraftPage({ path }: { path: string }) {
   const employer = "employers" in access && access.role !== "admin" ? access.employers.map(c => c.name).join(" or ") : null;
   return <main className="mx-auto w-full min-w-0 max-w-3xl px-5 py-7 leading-relaxed sm:px-10 sm:py-10">
     <header className="grid grid-cols-[1fr_33%] items-center gap-x-4">
-      <h1 className="font-header text-4xl tracking-tight-04 sm:text-h2">Draft a job</h1>
+      <h1 className="font-header text-4xl sm:text-h2">Draft a job</h1>
       <CampusGoose scene="labs" className="w-full" />
     </header>
     {"employers" in access

@@ -35,7 +35,7 @@ export default async function ExplorePage() {
         {sections.map(({ title, href, jobs: matches, cards }) => (
           <section key={title} className="space-y-3 md:space-y-4">
             <div className="flex items-baseline justify-between gap-3">
-              <h2 className="font-header text-2xl tracking-tight-02 text-foreground md:text-3xl">
+              <h2 className="font-header text-2xl text-foreground md:text-3xl">
                 <Link href={href} className="hover:underline underline-offset-4">
                   {title}
                 </Link>
@@ -154,7 +154,7 @@ function JobPreviewCard({
           <BookmarkButton jobId={job.id} initial={initialBookmarked} />
         </div>
       </div>
-      <h3 className="text-balance font-header text-xl leading-tight tracking-tight-02">
+      <h3 className="text-balance font-header text-xl leading-tight">
         <Link href={{ pathname: "/job-search", query: { selected: job.id } }}
           aria-label={job.position + " at " + job.company}
           className="after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-foreground">

@@ -18,7 +18,7 @@ export const metadata = { title: "Saved" };
 export default async function SavedPage() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 md:px-8 md:py-14">
-      <h1 tabIndex={-1} className="mb-6 font-header text-h2 tracking-tight-04 text-foreground">Saved</h1>
+      <h1 tabIndex={-1} className="mb-6 font-header text-h2 text-foreground">Saved</h1>
       <Suspense fallback={<SavedListSkeleton />}>
         <SavedList />
       </Suspense>
@@ -79,7 +79,7 @@ function SavedJobCard({ job }: { job: Awaited<ReturnType<typeof getJobs>>[number
           {formatEmploymentType(job.employmentType)}
         </span>
       </div>
-      <h3 className="text-balance font-header text-xl leading-tight tracking-tight-02">
+      <h3 className="text-balance font-header text-xl leading-tight">
         <Link href={{ pathname: "/job-search", query: { selected: job.id } }}
           aria-label={job.position + " at " + job.company}
           className="after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-foreground">

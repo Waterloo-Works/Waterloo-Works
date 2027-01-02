@@ -18,7 +18,7 @@ export default async function Agents() {
   const preview = process.env.NEXT_PUBLIC_IS_PREVIEW === "1";
   return <div className="mx-auto w-full min-w-0 max-w-3xl px-5 py-6 leading-relaxed sm:px-10 sm:py-10">
     <header className="mb-6 grid grid-cols-[1fr_35%] items-center gap-x-4">
-      <h1 className="self-center font-header text-4xl tracking-tight-04 sm:text-h2">For agents</h1>
+      <h1 className="self-center font-header text-4xl sm:text-h2">For agents</h1>
       <CampusGoose scene="search" className="w-full" />
     </header>
     <Providers />

@@ -20,7 +20,7 @@ export default async function ArchivedJobsPage() {
   return (
     <main className="mx-auto max-w-6xl px-6 py-12">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-        <h1 className="font-header text-h3 tracking-tight-02">Archived jobs</h1>
+        <h1 className="font-header text-h3">Archived jobs</h1>
         <Link href="/admin" className="text-sm underline underline-offset-4">Admin</Link>
       </div>
       {read.ok ? <ArchivedJobList jobs={read.jobs} /> : <ArchiveReadRetry />}

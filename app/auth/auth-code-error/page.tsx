@@ -9,7 +9,7 @@ export default async function AuthCodeError({ searchParams }: { searchParams: Pr
 		<div className="min-h-screen flex items-center justify-center bg-background">
 			<div className="max-w-md w-full space-y-8 p-8 bg-card rounded-xl shadow-lg">
 				<div>
-					<h2 className="text-center font-header text-h3 tracking-tight-02 text-foreground">
+					<h2 className="text-center font-header text-h3 text-foreground">
 						Couldn&apos;t sign you in
 					</h2>
 					<p className="mt-2 text-center text-sm text-muted-foreground">

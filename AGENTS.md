@@ -80,12 +80,8 @@ Type
 - Line height
   - `leading-heading` → 1
   - `leading-body` → 1.2
-- Letter spacing
-  - `tracking-tight-04` (−0.04em) for h2
-  - `tracking-tight-02` (−0.02em) for h3
-  - `tracking-wide-01` (+0.01em) for body
 - Base layer (globals)
-  - `body` already applies body font, wide‑01 tracking, and leading‑body
+  - `body` already applies body font, 0.01em letter spacing, and leading‑body
   - `.heading-style-h2` and `h3` follow the spec for fallbacks
 
 Color
@@ -105,7 +101,7 @@ Migration notes
 - Avoid custom inline `letter-spacing`, `line-height`, or bespoke type sizes — use tokens.
 
 PR checklist (design system)
-- Typography uses `font-header`/`font-body` + `tracking-*` + `leading-*` tokens.
+- Typography uses `font-header`/`font-body` + `leading-*` tokens.
 - Headings use `text-h2`/`text-h3` (or `.heading-style-h2`/`h3` defaults) — no custom sizes.
 - Cards/dividers/chips use DS utilities; avoid one‑off card styles.
 - No new design wrappers; if tokens are insufficient, extend Tailwind tokens instead.
