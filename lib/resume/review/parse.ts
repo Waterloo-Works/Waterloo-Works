@@ -277,7 +277,8 @@ function readJobs(original: Line[]) {
   // Candidates sharing one date row share its match object, even when another job has the same dates.
   const markedTitles = new Map<RegExpExecArray, string>();
   // Lines of a job that is whole without its neighbors. Past the first line, a mark can only be on a lone date. A marked
-  // first line is the only one kept, since the lines after it can also start the next job.
+  // first line is the only one kept, since the lines after it can also start the next job, even below a lone date:
+  // “Line cook / ● 2024 – Present / Tim Hortons / Sales Associate / ● Best Buy | 2021 – 2023”.
   const whole = new Set(rows.flatMap((_, i) => [2, 3].flatMap((size) => {
     const block = rows.slice(i, i + size).filter((row) => row) as Row[];
     const job = block.length === size && block[size - 1].id - block[0].id === size - 1 && header(block);
@@ -316,11 +317,11 @@ function readJobs(original: Line[]) {
       if (!job) continue;
       const previous = best[j];
       if (job.markedTitle) markedTitles.set(job.date, job.markedTitle);
-      // An award adds no job. A name like one adds a slightly weaker job, or nothing when it takes a line from a whole job.
+      // An award adds no job. A name like one adds a job that loses a tie to any other, or nothing when it takes a line
+      // from a whole job.
       const counts = !job.award && !(job.awardLike && block.some((row) => whole.has(row)));
       const count = previous.count + Number(counts);
-      const weaker = job.strength - 0.25;
-      const weight = !job.awardLike ? job.strength : counts ? weaker : Math.max(0, weaker);
+      const weight = !job.awardLike ? job.strength : counts ? job.strength - 4 : Math.max(0, job.strength);
       const confidence = previous.confidence + weight;
       const stronger = confidence > reading.confidence || (confidence === reading.confidence && previous === reading);
       if (count > reading.count || (count === reading.count && stronger)) {

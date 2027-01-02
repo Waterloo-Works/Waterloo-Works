@@ -205,6 +205,9 @@ test("an employer resembling an award keeps its own job directly beside another"
     check([`${mark} Best Buy | 2021 – 2023`, "Sales Associate", "Kite Works | 2018 – 2020", "Developer"], [
       [...store, "2021", "2023"], ["Developer", "Kite Works", "2018", "2020"],
     ]);
+    check([`${mark} Best Buy | 2018 – 2020`, `${mark} Team member`, "Kite Works", "2015 – 2016", "Developer"], [
+      ["Team member", "Best Buy", "2018", "2020"], ["Developer", "Kite Works", "2015", "2016"],
+    ]);
   }
 });
 
@@ -220,5 +223,31 @@ test("an award takes no line from a whole job beside it", () => {
       check([line, `${mark} Developer`, `${mark} Kite Works | 2024 – Present`], [kite]);
       check([line, "Kite Works", "Developer", `${mark} 2024 – Present`, "Walnut Press", "Intern", `${mark} 2022 – 2023`, "Customer support"], [kite, intern]);
     }
+  }
+});
+
+test("a job with any one line marked keeps its names above a line resembling an award", () => {
+  const date = "2024 – Present";
+  const layouts: ((title: string, employer: string) => string[])[] = [
+    (t, e) => [date, t, e], (t, e) => [date, e, t], (t, e) => [t, date, e], (t, e) => [e, date, t], (t, e) => [`${e} | ${date}`, t],
+  ];
+  for (const mark of marks) {
+    for (const award of ["Best Booth | 2018 – 2019", "Outstanding Volunteer, 2017 – 2018"]) {
+      for (const layout of layouts) for (const line of layout("", "").keys()) {
+        const rows = layout("Cashier", "Tim Hortons").map((row, i) => (i === line ? `${mark} ${row}` : row));
+        const job = ["Cashier", "Tim Hortons", "2024", "Present"];
+        check([...rows, `${mark} ${award}`], [job]);
+        check([...rows, `${mark} ${award}`, earlier], [job, analyst]);
+      }
+    }
+    const first = [`${mark} ${date}`, "Line cook", "Tim Hortons"], next = [`${mark} 2022 – 2023`, "Lifeguard", "City of Guelph"];
+    const review = parse([["Experience", ...first, `${mark} Best Booth | 2018 – 2019`, `${mark} Customer support`, ...next].join("\n")]);
+    const read = review.workHistory.map((j) => `${j.position} at ${j.company} ${j.startDate}`);
+    assert.ok(read.includes("Line cook at Tim Hortons 2024"), read.join("; "));
+    assert.ok(read.includes("Lifeguard at City of Guelph 2022"), read.join("; "));
+    assert.equal(review.fields.currentRole, "Line cook");
+    check(["Line cook", `${mark} ${date}`, "Tim Hortons", "Sales Associate", `${mark} Best Buy | 2021 – 2023`], [
+      ["Line cook", "Tim Hortons", "2024", "Present"], ["Sales Associate", "Best Buy", "2021", "2023"],
+    ]);
   }
 });
