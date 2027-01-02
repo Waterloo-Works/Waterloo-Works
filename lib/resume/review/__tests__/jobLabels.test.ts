@@ -150,3 +150,34 @@ test("a place on its own line does not replace Co-op after the dates", () => {
   }
   check(["Line Cook", shopify, day, "Cashier", oak, earlier], [["Line Cook", ...jobs[0].slice(1)], jobs[1]]);
 });
+
+test("the heading of another section never names a job above or below it", () => {
+  const employers = [["Shopify, Toronto, Canada", "Shopify"], ["Holt Law, P.C.", "Holt Law, P.C."]];
+  for (const heading of ["Volunteer Experience", "RESEARCH EXPERIENCE", "Co-op Experience", "Extracurricular Activities", "Clubs",
+    "Awards & Honours", "Publications", "Relevant Coursework", "Languages", "Volunteer Work", "Internships", "Selected Projects",
+    "Student Leadership", "Technical Skills & Tools", "Work Experience (continued)"]) {
+    for (const [line, company] of employers) for (const title of ["Tutor", "Line Cook"]) {
+      const expected = [["Developer", company, "May 2024", "Present"], [title, company, "May 2023", "April 2024"]];
+      for (const layout of [(name: string, date: string) => [name, line, date], (name: string, date: string) => [line, name, date]]) {
+        const [first, second] = [layout("Developer", "May 2024 – Present"), layout(title, "May 2023 – April 2024")];
+        check([...first, heading, ...second], expected);
+        check([heading, ...first, ...second], expected);
+        check([...first, ...second, heading, "Dean's List"], expected);
+      }
+    }
+  }
+});
+
+test("a name that ends like a heading still names its job", () => {
+  for (const rows of [["Developer", "Juno Awards"], ["Juno Awards", "Developer"]]) {
+    check([...rows, "May 2024 – Present"], [["Developer", "Juno Awards", "May 2024", "Present"]]);
+  }
+  for (const employer of ["The Chocolate Experience", "Microsoft Research", "Kite Projects"]) {
+    const expected = [["Developer", employer, "May 2024", "Present"], jobs[1]];
+    check(["Developer", employer, "May 2024 – Present", "Cashier", oak, "May 2023 – April 2024"], expected);
+    check([employer, "Developer", "May 2024 – Present", oak, "Cashier", "May 2023 – April 2024"], expected);
+  }
+  for (const title of ["Guest Experience", "Director of Student Activities"]) {
+    check([title, "Shopify", "May 2024 – Present", "Toronto"], [[title, ...jobs[0].slice(1)]]);
+  }
+});

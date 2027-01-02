@@ -83,6 +83,21 @@ function startsSection(text: string) {
   return namesSection(label) || (styled && /\b(?:certifications|projects)\b/i.test(label));
 }
 
+// Only these words make a heading here. "Kite Projects" can be an employer.
+const plainSection = new RegExp("^(?:(?:academic|additional|campus|co-op|community|freelance|key|leadership|military|other|part[ -]time|" +
+  "past|personal|previous|professional|relevant|selected|side|soft|student|summer|teaching|technical|volunteer|work) )*" +
+  "(?:certifications|competitions|conferences|employment|extracurricular|history|internships|jobs|languages|leadership|" +
+  "memberships|organizations|placements|positions(?: of responsibility)?|presentations|projects|research|roles|scholarships|" +
+  "service|skills(?: (?:&|and) [a-z]+)?|teaching|terms|training|work|workshops)$", "i");
+// As in "The Chocolate Experience" and "Head of Guest Experience".
+const notSection = /^the |\bof\b|\b(?:brand|client|guest|patient) experience$/i;
+
+// Whether a line is only the heading of a section, such as "Volunteer Experience" or "Awards & Honours (continued)".
+export function isHeading(text: string) {
+  const label = text.replace(/ \(cont[^)]*\)$/i, "");
+  return plainSection.test(label) || sectionOnly.test(label) || (namesSection(label) && !notSection.test(label));
+}
+
 const lastLook = (row: Row) => row.look.split("; ").at(-1)!;
 
 // How a file sets most of its rows. A heading that looks the same tells nothing about other rows.

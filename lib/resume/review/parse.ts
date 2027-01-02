@@ -2,7 +2,7 @@ import {
   dateToken, durationRow, educationDate, jobNames, jobRows, lastDate, openStart, rangeEnd, span, unfinishedDate,
   weeklyHours, workMode, wrappedJobDate, yearBullet,
 } from "./dates.ts";
-import { linesOf, sectionContent, describesEntry } from "./headings.ts";
+import { describesEntry, isHeading, linesOf, sectionContent } from "./headings.ts";
 import { buildIndex, type Line } from "./index.ts";
 import { commas, companyEnding, jobPart, locationColumn, mode } from "./places.ts";
 import { listedSkills } from "./skills.ts";
@@ -265,7 +265,8 @@ function headerRow(line: Line, previous?: Line) {
   // A single comma is only left inside a name, as in “Manager, HR”. A list has more.
   const prose = !date && (bullet || !companyEnding.test(first)) &&
     (endsText || (parts.length < 2 && (looksLikeProse(first || possible || "") || first.split(commas).length > 2)));
-  return { id, date, parts, whole, directed, listed, bullet, prose, possible, possibleFirst, location, detail: detail || column.qualified };
+  return { id, date, parts, whole, directed, listed, bullet, prose, possible, possibleFirst, location, detail: detail || column.qualified,
+    heading: !date && isHeading(text) };
 }
 
 type Row = NonNullable<ReturnType<typeof headerRow>>;
@@ -329,7 +330,8 @@ function header(rows: Row[]) {
     const last = words.at(-1)!;
     return (role.test(last) && !/^co-op$/i.test(last)) || (role.test(words[0]) && /^(?:to|of|for)$/i.test(words[1]));
   });
-  const fragment = twoRoles || rows.some((row) => row.prose && (row.bullet || commas.test(row.parts[0])));
+  // A heading can look like an employer, as in “Juno Awards”, so it is only the last choice for a name.
+  const fragment = twoRoles || rows.some((row) => row.heading || row.prose && (row.bullet || commas.test(row.parts[0])));
   const title = reversed ? second : first;
   const known = directed || isOccupation(title);
   // A Co-op qualifier outranks an unsupported bullet but yields even to a lowercase separate name.
@@ -393,7 +395,8 @@ function readJobs(original: Line[]) {
   const last = rows.at(-1);
   // With the employer before the title, a name below it that could be a place cannot supply
   // another employer for a promotion, even if the promotion has dates of its own.
-  const [first, second] = rows.flatMap((row) => row?.possible ? [...row.parts, row.possible] : row?.parts ?? []);
+  const [first, second] = rows.flatMap((row) =>
+    row?.heading ? [] : row?.possible ? [...row.parts, row.possible] : row?.parts ?? []);
   const startsWithEmployer = !role.test(first) && role.test(second);
   for (const [i, row] of rows.entries()) {
     let reading = best[i];
@@ -435,7 +438,7 @@ function readJobs(original: Line[]) {
       // “Cedar / 2022 – 2023 / Berlin, Germany”.
       const above = rows[j - 1];
       const unsureTitle = role.test(first) && !!job.possible && job.reversed === undefined &&
-        (job.first === job.possible || (above?.parts.length === 1 && role.test(above.parts[0])));
+        (job.first === job.possible || (above?.parts.length === 1 && !above.heading && role.test(above.parts[0])));
       const counts = !job.award && !unsureTitle && !(job.awardLike && block.some((row) => whole.has(row)));
       const count = previous.count + Number(counts);
       // Headings come before their dates, or after them in a file that opens with dates. Two names on a line on the
