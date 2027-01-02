@@ -1,0 +1,69 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { parse } from "../parse.ts";
+
+const dates = ["May 2024 – Present", "May 2022 – April 2023"];
+const read = (rows: string[]) => parse([["Robin Vale", "Experience", ...rows, "Education", "Northlake University"].join("\n")])
+  .workHistory.map((job) => [job.position, job.company, job.startDate]);
+const check = (rows: string[], jobs: string[][]) =>
+  assert.deepEqual(read(rows), jobs.map((job, i) => [...job, dates[i].split(" – ")[0]]), rows.join(" / "));
+
+type Layout = (title: string, employer: string, date: string) => string[];
+const titleFirst: Layout[] = [
+  (title, employer, date) => [title, employer, date], (title, employer, date) => [title, `${employer} | ${date}`],
+  (title, employer, date) => [title, date, employer], (title, employer, date) => [`${title} | ${date}`, employer],
+  (title, employer, date) => [date, title, employer],
+];
+const employerFirst: Layout[] = titleFirst.map((layout) => (title, employer, date) => layout(employer, title, date));
+
+test("an employer with a city or a division before its place leaves the title to the other line", () => {
+  for (const [line, employer] of [
+    ["Shopify, Bengaluru, Karnataka, India", "Shopify, Bengaluru"], ["Shopify, Munich, Bavaria, Germany", "Shopify, Munich"],
+    ["RBC, Capital Markets, Toronto, Canada", "RBC, Capital Markets"], ["RBC, Capital Markets, Toronto, ON", "RBC, Capital Markets"],
+    ["University of Toronto, Department of Physics, Toronto, Ontario, Canada", "University of Toronto, Department of Physics"],
+  ]) {
+    for (const layout of titleFirst) check(layout("Line Cook", line, dates[0]), [["Line Cook", employer]]);
+    for (const layout of [...titleFirst, ...employerFirst]) {
+      check(layout("Developer", line, dates[0]), [["Developer", employer]]);
+      check([...layout("Developer", line, dates[0]), "• Wrote weekly reports", ...layout("Analyst", line, dates[1])],
+        [["Developer", employer], ["Analyst", employer]]);
+    }
+  }
+});
+
+test("a title with a city or a team before its place leaves the employer to the other line", () => {
+  for (const [line, title] of [
+    ["Software Engineer, Bengaluru, Karnataka, India", "Software Engineer, Bengaluru"],
+    ["Software Engineer, Payments, Toronto, Canada", "Software Engineer, Payments"],
+  ]) {
+    for (const layout of [...titleFirst, ...employerFirst]) check(layout(line, "Shopify", dates[0]), [[title, "Shopify"]]);
+  }
+  for (const layout of titleFirst) check(layout("Cashier, Munich, Bavaria, Germany", "Shopify", dates[0]), [["Cashier, Munich", "Shopify"]]);
+  for (const layout of employerFirst) {
+    check([...layout("Developer", "Shopify", dates[0]), ...layout("Cashier, Munich, Bavaria, Germany", "Quill", dates[1])],
+      [["Developer", "Shopify"], ["Cashier, Munich", "Quill"]]);
+  }
+});
+
+test("a title and an employer that share a line before a place are still two names", () => {
+  for (const place of ["Toronto, ON", "Toronto, Canada", "Toronto, Ontario, Canada"]) {
+    check([`Barista, Quill, ${place}`, dates[0]], [["Barista", "Quill"]]);
+    check([`Barista, Quill, ${place}`, dates[0], `Developer, Cedar, ${place}`, dates[1]], [["Barista", "Quill"], ["Developer", "Cedar"]]);
+    check([`Developer, Quill | ${place} | ${dates[0]}`, "• Wrote weekly reports"], [["Developer", "Quill"]]);
+  }
+});
+
+test("a title with a comma is whole beside an employer before a city and country", () => {
+  for (const title of ["Software Engineer, Payments", "Vice President, Finance", "Developer, Contract"]) {
+    for (const place of ["Ottawa, Canada", "Toronto, Ontario, Canada", "Bengaluru, Karnataka, India"]) {
+      const employer = place.startsWith("Bengaluru") ? "Shopify, Bengaluru" : "Shopify";
+      for (const line of [`${title} | Shopify, ${place}`, `Shopify, ${place} | ${title}`]) {
+        check([`${line} | ${dates[0]}`], [[title, employer]]);
+        check([line, dates[0]], [[title, employer]]);
+      }
+    }
+  }
+  for (const title of ["Developer, Contract", "Developer, Remote"]) {
+    check([`${title} | RBC, Canada | ${dates[0]}`], [[title, "RBC"]]);
+  }
+});

@@ -159,7 +159,10 @@ function jobParts(text: string, dated: boolean, listed: boolean, followsTitle = 
     const pair = parts[0].split(commas);
     // In “Barista, IBM” the letters name the employer. Below a title, “Studio, C” can be one name.
     const together = followsTitle && !role.test(pair[0]) && /^(?:[A-Z]\.?){1,3}$/.test(pair[1]);
-    if (pair.length === 2 && !together) return { parts: pair, detail };
+    // “Engineer, Payments | Shopify, Ottawa, Canada” has its employer. “Developer, Quill | Toronto, Canada” may not.
+    const separate = !!possible && (qualifies(pair[1]) || names.some((part, i) =>
+      part.possible && columns[i].split(commas).length > 2 && !locationColumn(columns[i])));
+    if (pair.length === 2 && !together && !separate) return { parts: pair, detail, whole: detail ? parts[0] : undefined };
   }
   // A place between the employer and title must not become the title.
   if (parts.length > 2 && !directed && !role.test(parts[0]) && !role.test(parts[1])) {
@@ -197,7 +200,7 @@ function headerRow(line: Line, previous?: Line) {
   const pair = joined && jobParts(joined, false, false);
   const directed = !!pair && pair.parts.length === 2;
   const followsTitle = !date && previous?.id === id - 1 && !span.test(previous.text) && role.test(previous.text);
-  const { parts, possible, possibleFirst, detail } = directed ? pair : jobParts(names, !!date, listed, followsTitle);
+  const { parts, possible, possibleFirst, detail, whole } = directed ? pair : jobParts(names, !!date, listed, followsTitle);
   const location = !!possible && locationColumn(names);
   if (date && parts.length < 2 && yearBullet(date) && previous?.id === id - 1 && unfinishedDate(previous.text)) return;
   const first = parts[0] ?? "";
@@ -248,12 +251,17 @@ function headerRow(line: Line, previous?: Line) {
     (text.endsWith(".") && !companyEnding.test(text)) || continues.test(previous.text) || joins.test(previous.text));
   const prose = !date && (bullet || !companyEnding.test(first)) &&
     (endsText || (parts.length < 2 && (looksLikeProse(first || possible || "") || commas.test(first))));
-  return { id, date, parts, directed, listed, bullet, prose, possible, possibleFirst, location, detail: detail || column.qualified };
+  return { id, date, parts, whole, directed, listed, bullet, prose, possible, possibleFirst, location, detail: detail || column.qualified };
 }
 
 type Row = NonNullable<ReturnType<typeof headerRow>>;
 
 const isTitle = (name: string) => role.test(name) || workLabel.test(name);
+// “Cashier, Deli” is as clear a title as “Cashier”.
+function isOccupation(name: string) {
+  const [first] = name.split(commas);
+  return !first.includes(" ") && occupationEnding.test(first);
+}
 const validEmployer = (name: string) => name.length <= 75 && !/[@/]/.test(name) && !workLabel.test(name);
 
 function header(rows: Row[]) {
@@ -267,7 +275,12 @@ function header(rows: Row[]) {
       rows.slice(1).every((row) => row.parts.length <= 1 && !role.test(row.parts[0] ?? ""))) {
     rows = [pair, { ...rows.at(-1)!, parts: [] }];
   }
-  const count = rows.reduce((n, row) => n + row.parts.length, 0);
+  const countNames = () => rows.reduce((n, row) => n + row.parts.length, 0);
+  // “Barista, Quill, Toronto, ON” has both names, but “Shopify, Bengaluru, Karnataka, India” is one when another line
+  // has the title. Reading two names there is a little weaker, so that the other line is found.
+  if (countNames() === 3) rows = rows.map((row) => (row.whole ? { ...row, parts: [row.whole] } : row));
+  const divided = rows.some((row) => row.whole && row.parts.length === 2);
+  const count = countNames();
   const extra = count === 1 && rows.find((row) => row.possible);
   const names = rows.flatMap((row) =>
     row !== extra ? row.parts : row.possibleFirst ? [row.possible!, ...row.parts] : [...row.parts, row.possible!]);
@@ -302,7 +315,7 @@ function header(rows: Row[]) {
   });
   const fragment = twoRoles || rows.some((row) => row.prose && (row.bullet || commas.test(row.parts[0])));
   const title = reversed ? second : first;
-  const known = directed || role.test(title) || (!title.includes(" ") && occupationEnding.test(title));
+  const known = directed || role.test(title) || isOccupation(title);
   // A Co-op qualifier outranks an unsupported bullet but yields even to a lowercase separate name.
   const unsupported = coOp && (fallback || !known) && rows.some((row) => row.bullet);
   // A city can sit between two titles on a promotion. That pair is weaker than a named employer.
@@ -313,7 +326,7 @@ function header(rows: Row[]) {
   // Under 1, so a known title beside “Quill, India” still outranks a skills line such as “Python, SQL”.
   const penalty = possible ? (companyEnding.test(possible) ? 0.5 : 0.9) : Number(twoTitles);
   // An employer-first stack can be in either order until the other jobs are read.
-  const secondTitle = reversed === undefined && !second.includes(" ") && occupationEnding.test(second);
+  const secondTitle = reversed === undefined && isOccupation(second);
   const markedTitle = !known && !fragment && rows.some((row) => row.bullet && row.parts[0] === title) && title;
   // “Hackathon Winner | 2018 – 2019” is not an employer. “Best Booth | 2018 – 2019” is not one either, but it
   // reads just like “Best Buy | 2018 – 2019”, which is.
@@ -321,10 +334,10 @@ function header(rows: Row[]) {
   const name = dated && !role.test(dated.parts[0]) ? dated.parts[0] : "";
   const award = / (?:winner|finalist)$/i.test(name) || awardTitle.test(name);
   const awardLike = !award && /^(?:best|top|outstanding) /i.test(name);
-  const strength = fragment || unsupported ? -1 : fallback ? -0.5 : Number(intact) + Number(known || secondTitle) - penalty;
+  const strength = fragment || unsupported ? -1 : fallback ? -0.5 : Number(intact) + Number(known || secondTitle) - penalty - (divided ? 0.1 : 0);
   return {
     first, second, directed, reversed, stacked, date, evidence, strength, markedTitle, award, awardLike, possible,
-    location: !!extra && extra.location, fallback: fallback || !!extra, guess: intact && !known,
+    location: !!extra && extra.location, fallback: fallback || !!extra || divided, guess: intact && !known,
     passesPlace: !!extra && rows.some((row) => row !== extra && row.possible),
   };
 }
@@ -409,9 +422,10 @@ function readJobs(original: Line[]) {
       const count = previous.count + Number(counts);
       // Headings come before their dates, or after them in a file that opens with dates. Two names on a line on the
       // other side are a list such as “Python, SQL”. Without a known title it scores below every other reading. With
-      // one, it only gives way near “Quill, India”, where an unfamiliar title beside Quill scores 0.1.
+      // one, it only gives way near “Quill, India”, where an unfamiliar title beside Quill scores 0.1. A stacked job
+      // reads that line as one name.
       const list = rows.find(Boolean)?.date ? block[0] : block.at(-1)!;
-      const isList = !list.date && list.parts.length === 2 && (job.reversed === undefined ||
+      const isList = !list.date && list.parts.length === 2 && !job.stacked && (job.reversed === undefined ||
         rows.slice(Math.max(0, j - 2), i + 3).some((item) => item?.possible));
       const strength = isList ? Math.min(job.strength, job.reversed === undefined ? -1.5 : 0.05) : job.strength;
       const weight = !job.awardLike ? strength : counts ? strength - 4 : Math.max(0, strength);
