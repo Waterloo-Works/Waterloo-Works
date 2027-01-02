@@ -262,8 +262,9 @@ function headerRow(line: Line, previous?: Line) {
   // there with “lululemon”. A line under 25 characters, such as “Toronto, Ontario, Canada”, rarely wraps.
   const endsText = !marker.test(text) && previous?.id === id - 1 && previous.text.length >= 25 && (/^\p{Ll}/u.test(text) ||
     (text.endsWith(".") && !companyEnding.test(text)) || continues.test(previous.text) || joins.test(previous.text));
+  // A single comma is only left inside a name, as in “Manager, HR”. A list has more.
   const prose = !date && (bullet || !companyEnding.test(first)) &&
-    (endsText || (parts.length < 2 && (looksLikeProse(first || possible || "") || commas.test(first))));
+    (endsText || (parts.length < 2 && (looksLikeProse(first || possible || "") || first.split(commas).length > 2)));
   return { id, date, parts, whole, directed, listed, bullet, prose, possible, possibleFirst, location, detail: detail || column.qualified };
 }
 

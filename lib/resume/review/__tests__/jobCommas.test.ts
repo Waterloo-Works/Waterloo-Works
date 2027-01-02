@@ -155,3 +155,12 @@ test("a title with a comma is whole beside an employer that ends in letters", ()
     }
   }
 });
+
+test("a title that keeps its comma is as good a name as one without", () => {
+  const places = (rows: string[]) => [...rows, "Ottawa, Canada"];
+  for (const title of ["Manager, HR", "Director, H.R.", "Developer"]) {
+    check([...places([title, "Quill", dates[0]]), ...places(["Barista", "Cedar", dates[1]])], [[title, "Quill"], ["Barista", "Cedar"]]);
+  }
+  // Three names make a list, which is weaker.
+  check(["Line Cook", dates[0], "Oak Grill, India", "Python, SQL, Docker"], [["Line Cook", "Oak Grill"]]);
+});
