@@ -23,7 +23,7 @@ function countryNames() {
 }
 const countries = countryNames();
 
-const suffix = "inc|incorporated|ltd|limited|lt[ée]e|llc|llp|lp|plc|corp|corporation|gmbh|s\\.a|n\\.a|b\\.v|l\\.p";
+const suffix = "inc|incorporated|ltd|limited|lt[ée]e|llc|llp|lp|plc|corp|corporation|gmbh|[ns]\\.a|a\\.[gs]|[bn]\\.v|l\\.p|p\\.c|k\\.[gk]|s\\.[el]";
 // The comma in "Kite Works, Inc." joins one name. The one in "Developer, Limited Brands" does not.
 export const commas = new RegExp(`,(?!\\s*(?:${suffix})\\.?\\s*(?:,|$))\\s+`, "i");
 export const companyEnding = new RegExp(`\\b(?:${suffix}|company|labs|works|press|studio|group|co|bros)\\.?$`, "i");

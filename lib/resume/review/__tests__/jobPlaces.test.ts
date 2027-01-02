@@ -127,7 +127,7 @@ test("a province after the employer leaves it the employer above a line of a des
 test("a first job without an employer never takes the next one's from past its place", () => {
   const later = [["Kite Works", "Intern", "2022 – 2023", "Montreal, QC"], ["Walnut Press", "Designer", "2020 – 2021", "Waterloo, ON"]];
   const names = ["Intern, Kite Works, 2022", "Designer, Walnut Press, 2020"];
-  for (const above of [[], ["Siemens, A.G."]]) for (const length of ["", " (1 year)"]) for (const count of [1, 2]) {
+  for (const above of [[], ["Siemens, B.C."]]) for (const length of ["", " (1 year)"]) for (const count of [1, 2]) {
     const jobs = [[...above, "Developer", "2024 – Present", "Toronto, ON"], ...later.slice(0, count)];
     const rows = jobs.flat().map((row) => (/^20/.test(row) ? row + length : row));
     assert.deepEqual(jobNames(rows), names.slice(0, count), rows.join(" / "));

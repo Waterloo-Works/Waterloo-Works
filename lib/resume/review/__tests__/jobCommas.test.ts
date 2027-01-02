@@ -113,3 +113,14 @@ test("an employer with Inc. and another comma leaves the title to the other line
     for (const below of [[], ["Toronto"]]) check([line, dates[0], ...below], [["Developer", "Quill, Inc."]]);
   }
 });
+
+test("the letters after an employer's comma are not a place", () => {
+  for (const letters of ["P.C.", "A.G.", "N.V.", "S.E.", "A.S.", "S.L.", "K.G.", "K.K."]) {
+    const employer = `Holt Law, ${letters}`;
+    for (const title of ["Developer", "Line Cook"]) {
+      for (const line of [`${title} | ${employer}`, `${employer} | ${title}`, `${title} at ${employer}`]) check([`${line} | ${dates[0]}`], [[title, employer]]);
+      for (const layout of titleFirst) check(layout(title, employer, dates[0]), [[title, employer]]);
+      check([title, `${employer}, Toronto, ON`, dates[0]], [[title, employer]]);
+    }
+  }
+});
