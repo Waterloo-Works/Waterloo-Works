@@ -46,7 +46,7 @@ type Part = { name: string; possible?: string };
 // “Kite Works, Canada” and “Toronto, Canada” have the same shape. Keep a possible name
 // for the header to use only if no other line supplies the employer.
 export function jobPart(text: string, title: RegExp, school: RegExp, directed: boolean): Part {
-  const names = text.replace(/\s*\((?:remote|hybrid|on-?site)\)$/i, "").split(commas);
+  const names = text.replace(/(?:,\s*|\s*\()(?:remote|hybrid|on-?site)\)?$/i, "").split(commas);
   const endsIn = (places: Set<string>) => places.has(fold(names.at(-1) ?? ""));
   const country = endsIn(countries) && !endsIn(regions);
   if (country) names.pop();

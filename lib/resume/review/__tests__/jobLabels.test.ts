@@ -26,6 +26,7 @@ test("Volunteer and Internship can be titles but never employers", () => {
   for (const title of ["Volunteer", "Internship", "Apprenticeship", "Co-op"]) {
     check([title, "Food Bank", "May 2024 – Present"], [[title, "Food Bank", "May 2024", "Present"]]);
     check(["Food Bank", title, "May 2024 – Present"], [[title, "Food Bank", "May 2024", "Present"]]);
+    check([`${title} (Remote)`, "Food Bank", "May 2024 – Present"], [[`${title} (Remote)`, "Food Bank", "May 2024", "Present"]]);
     check([title, shopify, "May 2024 – Present", "Cashier", oak, "May 2023 – April 2024"], [[title, ...jobs[0].slice(1)], jobs[1]]);
     for (const line of [title, `(${title})`, `${title} · Remote`]) {
       check(["Developer", shopify, "May 2024 – Present", line], [jobs[0]]);
@@ -41,4 +42,30 @@ test("a work type beside an employer or a date on its line can still be the titl
     check([`${title}, Kite Works`, "May 2024 – Present"], [[title, "Kite Works", "May 2024", "Present"]]);
   }
   check(["Seasonal | May 2024 – Present", "Food Bank"], [["Seasonal", "Food Bank", "May 2024", "Present"]]);
+});
+
+test("a work type beside a place does not replace a title or an employer", () => {
+  check(["Hybrid, Toronto, ON", "May 2024 – Present", "Lifeguard", "Oak Grill"], [["Lifeguard", "Oak Grill", "May 2024", "Present"]]);
+  check(["Line Cook", "May 2024 – Present", "Cedar", "Co-op, Waterloo, ON"], [["Line Cook", "Cedar", "May 2024", "Present"]]);
+  check(["Developer", shopify, "May 2024 – Present", "Hybrid, Toronto, ON"], [jobs[0]]);
+  for (const line of ["Hybrid, Toronto, ON", "Co-op, Waterloo, ON", "Volunteer, Toronto, ON", "Full-time, Toronto, ON", "Part-time, Waterloo, Ontario",
+    "Remote, Canada", "Remote, Toronto, Ontario, Canada", "Toronto, ON, Hybrid", "Full-time | Toronto, ON", "Toronto, ON | Full-time",
+    "Contract · Toronto, Canada", "Remote | Canada"]) {
+    check([line, "Developer", shopify, "May 2024 – Present", "Cashier", oak, "May 2023 – April 2024"], jobs);
+    check(["Developer", shopify, "May 2024 – Present", line, "Cashier", oak, "May 2023 – April 2024", line], jobs);
+    check(["Developer", shopify, `May 2024 – Present | ${line}`, "Cashier", oak, `May 2023 – April 2024 | ${line}`], jobs);
+    check([`Developer | ${shopify} | ${line}`, "May 2024 – Present", `Cashier | ${oak} | ${line}`, "May 2023 – April 2024"], jobs);
+  }
+  for (const line of ["Hybrid, Toronto, ON", "Full-time, Toronto, ON", "Co-op, Waterloo, ON"]) {
+    check([`Developer | ${line}`, "Cedar", "May 2024 – Present"], [["Developer", "Cedar", "May 2024", "Present"]]);
+  }
+  for (const place of ["Toronto, ON", "Hybrid, Toronto, ON"]) check([`Developer | May 2024 – Present, ${place}`, shopify], [jobs[0]]);
+});
+
+test("a work type after an employer and its country leaves the employer", () => {
+  for (const kind of ["Remote", "Contract", "Full-time · Remote", "Hybrid, Toronto, ON"]) {
+    check(["Developer", `${shopify} | ${kind}`, "May 2024 – Present", "Cashier", `${oak} | ${kind}`, "May 2023 – April 2024"], jobs);
+    check([`Developer | ${shopify} | ${kind}`, "May 2024 – Present"], [jobs[0]]);
+  }
+  check(["Contract | Kite Works", "May 2024 – Present"], [["Contract", "Kite Works", "May 2024", "Present"]]);
 });

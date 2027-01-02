@@ -24,7 +24,7 @@ const school = /\b(?:university|college|institute|polytechnic|school|université
 const split = (s: string) =>
   s
     .split(/\s*(?:[|•·・]|\s+at\s+|\s+@\s+|\s+[-–—]\s+)\s*/i)
-    .map((x) => x.trim())
+    .map((x) => x.replace(/^\s*,/, "").trim())
     .filter(Boolean);
 
 // MA and MS after a city are also state codes.
@@ -104,7 +104,7 @@ const atEmployer = /\s(?:at|@)\s/i;
 const occupationEnding = /\p{L}{2}(?:er|or|ist|ista|ian|ant)$/iu;
 const jobHeading = /^(?:(?:professional|work|relevant|selected) )?(?:experience|history|employment|roles|positions)$/i;
 const jobType = /^(?:permanent|contract|full[ -]?time|part[ -]?time|summer term)(?:$|\s*[,|(]|\s+(?:on[ -]?site|from home|remote|while\b))/i;
-// Alone on a line, these describe a job. They never name it or its employer.
+// These describe a job. They name it only beside an employer, as in “Contract at Kite Works”.
 const jobLabel = /^\(?(?:permanent|contract|temporary|seasonal|casual|(?:full|part)[ -]?time|summer term|overview|(?:(?:key|main|job) )?(?:responsibilities|duties|tasks|projects|achievements|accomplishments|highlights|description))\)?$/i;
 // These can also be the title, as in “Volunteer / Food Bank”, but never the employer.
 const workLabel = /^\(?(?:internship|apprenticeship|co-op|volunteer)\)?$/i;
@@ -134,10 +134,19 @@ function jobParts(text: string, dated: boolean, listed: boolean, followsTitle = 
   const directed = atEmployer.test(text);
   const columns = split(text).filter((part) => !workDetail(part, dated, listed));
   const describes = (part: string) => workMode.test(part) || durationRow.test(part);
-  const label = !dated && columns.every((part) => describes(part) || jobLabel.test(part));
-  const names = columns.map((part) => label || describes(part) ? { name: "" } : jobPart(part, role, school, directed));
+  const found = columns.map((part) => {
+    const names = describes(part) ? { name: "" } : jobPart(part, role, school, directed);
+    // “Hybrid, Toronto, ON” and “Co-op, Waterloo, ON” are a place with its kind of work, and name nothing.
+    const kind = names.name === part ? "" : names.name || names.possible || "";
+    return describes(kind) || jobLabel.test(kind) || workLabel.test(kind) ? { name: "" } : names;
+  });
+  // “Contract | Kite Works” needs its work type as the title. Beside two names, or none, it is not one.
+  const others = found.filter(({ name }) => name && !jobLabel.test(name));
+  const needed = dated || (others.length === 1 && !found.some((part) => part.possible));
+  const names = needed ? found : found.map((part) => jobLabel.test(part.name) ? { ...part, name: "" } : part);
   const parts = names.map(({ name }) => name).filter(Boolean);
-  const possible = names.find((part) => part.possible)?.possible;
+  // “Quill, Canada | Remote” can open with an employer, but “Remote | Toronto, Canada” only adds the place.
+  const possible = (parts.length ? names : names.slice(0, 1)).find((part) => part.possible)?.possible;
   const possibleFirst = names.find((part) => part.name || part.possible)?.name === "";
   const detail = names.some((part, i) => part.name !== columns[i]);
   if (parts.length === 1 && !directed && /, /.test(parts[0])) {
