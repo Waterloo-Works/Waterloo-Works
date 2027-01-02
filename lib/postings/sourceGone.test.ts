@@ -77,7 +77,7 @@ for (const status of [404, 410]) {
     const back = up();
     assert.equal((await one.readDescriptions([row()], seed, back.load, start + day + 1, share))[0].body, "Design PCBs.");
     assert.equal(times.get(id), null);
-    // The second process had borrowed the answer. With it gone from the job, it asks too, and keeps the page through an outage.
+    // With the answer gone from the job, the second process asks too, and keeps the page through an outage.
     assert.equal((await other.readDescriptions([row()], seed, back.load, start + day + 2))[0].body, "Design PCBs.");
     assert.deepEqual(back.asked, [page, page]);
     assert.equal((await other.readDescriptions([row()], seed, down().load, start + day + 3))[0].body, "Design PCBs.");
@@ -104,7 +104,7 @@ for (const status of [404, 410]) {
   });
 }
 
-test("a process that borrowed an old answer follows a newer one without asking", async () => {
+test("a process follows a newer answer without asking", async () => {
   const { row, seed, share, times } = stored();
   await one.readDescriptions([row()], seed, gone(404).load, start, share);
   assert.equal((await other.readDescriptions([row()], seed, down().load, start + 1_000))[0].body, "");
@@ -116,26 +116,29 @@ test("a process that borrowed an old answer follows a newer one without asking",
   assert.equal(+times.get(row().id)!, start + day + 2);
 });
 
-test("an outage or a challenge records nothing and hides nothing", async () => {
+test("an outage or a challenge renews no old removal", async () => {
   const { row, seed, share, times } = stored();
-  for (const answer of [down(), challenged()]) {
-    assert.equal((await one.readDescriptions([row()], seed, answer.load, start, share))[0].body, "Design PCBs.");
+  // The removal is more than a day old, so the next answer that counts would ask for the page again and store a new time.
+  times.set(row().id, new Date(start - 2 * day));
+  for (const [answer, at] of [[down(), start], [challenged(), start + 600_000]] as const) {
+    assert.equal((await one.readDescriptions([row()], seed, answer.load, at, share))[0].body, "");
+    assert.equal(+times.get(row().id)!, start - 2 * day, "a failed read stores nothing");
   }
-  assert.equal(times.size, 0);
 });
 
-test("a removal another process found since is not cleared by an older good read", async () => {
-  const { row, seed, share, times } = stored();
-  await one.readDescriptions([row()], seed, gone(404).load, start, share);
-  const first = times.get(row().id);
-  // The first process reads the job with the old time, then waits on a page that answers again.
-  const answer = Promise.withResolvers<{ docs: Record<string, typeof copy>; failed: Set<string> }>();
-  const search = one.readDescriptions([row()], seed, () => answer.promise, start + day + 1, share);
-  // Meanwhile another process finds the page gone again.
-  assert.equal((await other.readDescriptions([row()], seed, gone(410).load, start + day + 2, share))[0].body, "");
-  const newer = times.get(row().id);
-  assert.ok(first && newer && newer > first, "the job row holds the later answer");
-  answer.resolve({ docs: { [row().id]: { ...copy, fetched: new Date(start + day + 1).toISOString() } }, failed: new Set() });
-  assert.equal((await search)[0].body, "Design PCBs.");
-  assert.equal(times.get(row().id), newer);
+test("a page that answers without its posting in any other way is one process's own answer", async () => {
+  // A page that loads but no longer carries the posting, and a board that leaves the job out.
+  const odd = stored();
+  const blank = board(() => new Response("<html><body>Not here</body></html>", { headers: { "content-type": "text/html" } }));
+  assert.equal((await one.readDescriptions([odd.row()], odd.seed, blank.load, start, odd.share))[0].body, "");
+  const listing = stored();
+  const onBoard = { ...listing.row(), contactUrl: "https://jobs.ashbyhq.com/example/6f1d2c3e-8a9b-4c5d-9e0f-1a2b3c4d5e6f" };
+  const leftOut = board(() => new Response('{"jobs":[]}', { headers: { "content-type": "application/json" } }));
+  assert.equal((await one.readDescriptions([onBoard], listing.seed, leftOut.load, start, listing.share))[0].body, "");
+  assert.deepEqual([odd.times.size, listing.times.size], [0, 0], "only Not Found and Gone are stored for every process");
+  // The job rows learned nothing, so another process asks both pages itself and keeps its last copy through an outage.
+  const later = down();
+  assert.equal((await other.readDescriptions([odd.row()], odd.seed, later.load, start + 1, odd.share))[0].body, "Design PCBs.");
+  assert.equal((await other.readDescriptions([onBoard], listing.seed, later.load, start + 1, listing.share))[0].body, "");
+  assert.deepEqual(later.asked, [page, "https://api.ashbyhq.com/posting-api/job-board/example"]);
 });

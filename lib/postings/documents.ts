@@ -2,38 +2,26 @@ import { descriptionMarkdown, savedDescription, unescapeText } from "./parse.ts"
 import { matches, nextRequestOrder, scrape, sourceFor, type Document, type Result, type Snapshot, type Source, type SourceRow } from "./sources.ts";
 
 // A null document means the board answered without this posting. Undefined means the board has not answered yet.
-// `borrowed` is the shared time an entry follows; see adopt.
-type Entry = { company: string; until: number; doc?: Document | null; answeredBy: number; borrowed?: number };
+type Entry = { company: string; until: number; doc?: Document | null; answeredBy: number };
 const day = 86_400_000;
 const local = new Map<string, Entry>();
 // A board rename requires a refresh, but not a separate history of answers and removals.
 const entryKey = (row: SourceRow, src: Source) => JSON.stringify([row.id, src.board ? null : row.company, row.position, src.url]);
 
-// The job row carries what any server process last saw: when its application page answered without this posting.
+// The job row carries what any server process last saw: when its application page last answered Not Found or Gone.
 export type Gone = { sourceGoneAt?: Date | null };
 export type Row = SourceRow & Gone;
-// What one read learned. Pages in `gone` answered without their posting; pages in `back` answered with it after having gone.
+// Pages in `gone` answered Not Found or Gone; pages in `back` answered with it after having gone.
 export type Learned = { gone: Row[]; back: Row[]; at: number };
 export type Share = (learned: Learned) => Promise<unknown>;
 type Listed = Row & { notes: string | null; reviewedBy: string | null };
 
-// Server processes share one record of a page seen gone: the job row. An entry borrowed from it follows it, so a later
-// time or a cleared one replaces the entry. A removal this process saw itself stands until the board answers again.
-function adopt(row: Row, key: string) {
-  const gone = row.sourceGoneAt?.getTime();
-  const latest = local.get(key);
-  if (latest?.borrowed !== undefined && latest.borrowed !== gone) local.delete(key);
-  // After a dropped entry, only a new time is borrowed again. A cleared record leaves nothing.
-  if (!gone || local.get(key)?.doc === null) return;
-  remember(key, { company: row.company, doc: null, answeredBy: nextRequestOrder(), until: gone + day, borrowed: gone });
-}
-
 // Transient failures may use the last good copy. A posting the board dropped stays dropped until the board answers again.
+// Another process saw the page answer without this posting, so no copy of a page that is gone may stand in.
 function lastAnswer(row: Row, key: string, seed: Snapshot) {
+  if (row.sourceGoneAt) return null;
   const known = local.get(key)?.doc;
   if (known !== undefined) return known;
-  // Another process saw the page answer without this posting, so the build copy describes a page that is gone.
-  if (row.sourceGoneAt) return null;
   return matches(seed[row.id], row) ? seed[row.id] : undefined;
 }
 
@@ -43,14 +31,11 @@ function latestEntry(row: Row, key: string, read: Result, readOrder: number, see
   const latest = local.get(key);
   if (latest && latest.answeredBy > sequence) return latest;
   const failed = read.failed.has(row.id);
-  // A failed read keeps the last answer. A borrowed one keeps following the job row.
-  const borrowed = failed ? latest?.borrowed ?? (latest ? undefined : row.sourceGoneAt?.getTime()) : undefined;
   return {
     company: row.company,
     doc: read.docs[row.id] ?? (failed ? lastAnswer(row, key, seed) : null),
     answeredBy: failed ? latest?.answeredBy ?? 0 : sequence,
     until: now + (failed ? 300_000 : day),
-    ...(borrowed !== undefined && { borrowed }),
   };
 }
 
@@ -60,9 +45,10 @@ function remember(key: string, entry: Entry) {
   local.set(key, entry);
 }
 
-// A removal is news unless the job row has said so for less than a day. A page is back only after having gone.
-function note(row: Row, failed: boolean, doc: Document | null | undefined, learned: Learned) {
-  if (failed) return;
+// Not Found or Gone is news for every process unless the job row has said so for less than a day. Any other answer
+// without the posting, a failed read included, stays this process's own. A page is back only after having gone.
+function note(row: Row, read: Result, doc: Document | null | undefined, learned: Learned) {
+  if (doc === null && !read.removed?.has(row.id)) return;
   const had = row.sourceGoneAt?.getTime();
   if (doc) { if (had !== undefined) learned.back.push(row); }
   else if (doc === null && !(had !== undefined && learned.at - had < day)) learned.gone.push(row);
@@ -84,7 +70,9 @@ export async function readDescriptions(rows: Listed[], seed: Snapshot, load = sc
     if (!src) continue;
     const key = entryKey(row, src);
     keys.set(row.id, key);
-    adopt(row, key);
+    // Any server process saw the page answer Not Found or Gone within a day. No copy may stand in for it, and it is not asked again.
+    const gone = row.sourceGoneAt?.getTime();
+    if (gone !== undefined && now - gone < day) continue;
     const cached = local.get(key);
     if (cached) {
       if (cached.company !== row.company || cached.until <= now) refresh.push(row);
@@ -104,7 +92,7 @@ export async function readDescriptions(rows: Listed[], seed: Snapshot, load = sc
       const entry = latestEntry(row, key, fresh, loadOrder, seed, now);
       if (entry.doc) docs.set(row.id, entry.doc);
       remember(key, entry);
-      note(row, fresh.failed.has(row.id), entry.doc, learned);
+      note(row, fresh, entry.doc, learned);
     }
     await report(learned, share);
   }
@@ -129,7 +117,6 @@ export async function descriptionBeforeRename(row: Row, renamed: Omit<SourceRow,
   // A board is not matched by company name, so its text still shows and can keep following the board.
   if (src.board && renamed.position === row.position) return { notes: null };
   const key = entryKey(row, src);
-  adopt(row, key);
   const loadOrder = nextRequestOrder();
   const fresh = await load([row]);
   const entry = latestEntry(row, key, fresh, loadOrder, seed, Date.now());
@@ -138,7 +125,7 @@ export async function descriptionBeforeRename(row: Row, renamed: Omit<SourceRow,
     return { status: 502, error: "Could not read the description at the application link. Try again, or write one." };
   }
   const learned: Learned = { gone: [], back: [], at: Date.now() };
-  note(row, fresh.failed.has(row.id), doc, learned);
+  note(row, fresh, doc, learned);
   await report(learned, share);
   if (!doc) {
     // The save can still fail. A retry must not recover the old description from the snapshot.

@@ -177,6 +177,59 @@ test("a retry in another process of an edit whose upload failed saves no old tex
   assert.equal(saved.sourceGoneAt, null);
 });
 
+test("an answer that lands after a title, company or link edit hides no new page", async t => {
+  const site = board(t);
+  const other = otherProcess();
+  const { id } = await submit();
+  seed[id] = { ...built };
+  await approve(id);
+  // A read in one process holds the old row and waits on a page that will answer Not Found.
+  const release = Promise.withResolvers<void>();
+  site.answers(() => release.promise.then(() => gone(404)()));
+  const before = site.asked.length;
+  const waiting = read(publicPosting, id);
+  for (let i = 0; site.asked.length === before && i < 400; i++) await new Promise(resolve => setTimeout(resolve, 5));
+  // Meanwhile a poster in another process saves a new title. That edit's own read finds the page gone too.
+  site.answers(gone(404));
+  assert.equal((await edit(id, { position: "GTM Intern, London" }, other.actions)).status, 200);
+  release.resolve();
+  assert.deepEqual(await waiting, [intern.position, null]);
+  assert.equal((await stored(id)).sourceGoneAt, null, "the late answer does not reach the changed job");
+  // Once approved, the next public read asks for the new page instead of hiding it.
+  await approve(id);
+  site.answers(down);
+  const asked = site.asked.length;
+  assert.deepEqual(await read(other.page, id), ["GTM Intern, London", null]);
+  assert.equal(site.asked.length, asked + 1);
+});
+
+test("preview shows the stored answer but stores none", async t => {
+  const site = board(t);
+  const other = otherProcess();
+  const { id } = await submit();
+  seed[id] = { ...built };
+  await approve(id);
+  // Preview shares the production jobs, and its page views write nothing to them.
+  const previous = process.env.NEXT_PUBLIC_IS_PREVIEW;
+  process.env.NEXT_PUBLIC_IS_PREVIEW = "1";
+  try {
+    site.answers(gone(404));
+    assert.deepEqual(await read(publicPosting, id), [intern.position, null]);
+    assert.equal((await stored(id)).sourceGoneAt, null, "preview stores nothing");
+  } finally {
+    if (previous === undefined) delete process.env.NEXT_PUBLIC_IS_PREVIEW; else process.env.NEXT_PUBLIC_IS_PREVIEW = previous;
+  }
+  // Production reads the same page. A preview process that never asked then shows the job without the text, without asking.
+  const preview = otherProcess();
+  site.answers(gone(410));
+  assert.deepEqual(await read(other.page, id), [intern.position, null]);
+  assert.ok((await stored(id)).sourceGoneAt, "production stores the answer");
+  site.answers(down);
+  const asked = site.asked.length;
+  assert.deepEqual(await read(preview.page, id), [intern.position, null]);
+  assert.equal(site.asked.length, asked);
+});
+
 test("a page that answers again returns for every process, and an older good read does not clear a removal found since", async t => {
   const site = board(t);
   const other = otherProcess();
