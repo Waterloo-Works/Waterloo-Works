@@ -253,16 +253,15 @@ function header(rows: Row[]) {
   // A Co-op qualifier outranks an unsupported bullet but yields even to a lowercase separate name.
   const unsupported = coOp && (fallback || !known) && rows.some((row) => row.bullet);
   const markedTitle = !known && !fragment && rows.some((row) => row.bullet && row.parts[0] === title) && title;
-  // “Best Booth | 2018 – 2019” can borrow the next title just as “Best Buy | 2018 – 2019” can supply
-  // its employer. Keep the pair, even with an unfamiliar title, unless it costs a job with its own date.
+  // “Hackathon Winner | 2018 – 2019” is not an employer. “Best Booth | 2018 – 2019” is not one either, but it
+  // reads just like “Best Buy | 2018 – 2019”, which is.
   const dated = ongoing.test(date[2]) ? undefined : rows.find((row) => row.listed && row.date && row.parts.length === 1);
   const name = dated && !role.test(dated.parts[0]) ? dated.parts[0] : "";
   const award = / (?:winner|finalist)$/i.test(name) || awardTitle.test(name);
-  const possibleAward = award || /^(?:best|top|outstanding) /i.test(name);
-  const weakest = possibleAward && !award ? 0 : -1;
-  const strength = Math.max(weakest, fragment || unsupported ? -1 : fallback ? -0.5 : Number(intact) + Number(known));
+  const awardLike = !award && /^(?:best|top|outstanding) /i.test(name);
+  const strength = fragment || unsupported ? -1 : fallback ? -0.5 : Number(intact) + Number(known);
   return {
-    first, second, directed, reversed, stacked, fallback, date, evidence, strength, markedTitle, possibleAward, guess: intact && !known,
+    first, second, directed, reversed, stacked, fallback, date, evidence, strength, markedTitle, award, awardLike, guess: intact && !known,
   };
 }
 
@@ -277,6 +276,14 @@ function readJobs(original: Line[]) {
   const rows = lines.map((line, i) => headerRow(line, lines[i - 1]));
   // Candidates sharing one date row share its match object, even when another job has the same dates.
   const markedTitles = new Map<RegExpExecArray, string>();
+  // Lines of a job that is whole without its neighbors. Past the first line, a mark can only be on a lone date. A marked
+  // first line is the only one kept, since the lines after it can also start the next job.
+  const whole = new Set(rows.flatMap((_, i) => [2, 3].flatMap((size) => {
+    const block = rows.slice(i, i + size).filter((row) => row) as Row[];
+    const job = block.length === size && block[size - 1].id - block[0].id === size - 1 && header(block);
+    if (!job || job.awardLike || block.slice(1).some((row) => row.listed && row.parts.length)) return [];
+    return block[0].listed ? [block[0]] : block;
+  })));
   const best: Reading[] = [{ count: 0, confidence: 0 }];
   for (const [i, row] of rows.entries()) {
     let reading = best[i];
@@ -309,10 +316,12 @@ function readJobs(original: Line[]) {
       if (!job) continue;
       const previous = best[j];
       if (job.markedTitle) markedTitles.set(job.date, job.markedTitle);
-      // A possible award cannot displace a supported job. Compare titles for the same date normally,
-      // keeping even an unfamiliar marked title on a tie if it takes nothing from another header.
-      const count = previous.count + Number(!job.possibleAward);
-      const confidence = previous.confidence + job.strength;
+      // An award adds no job. A name like one adds a slightly weaker job, or nothing when it takes a line from a whole job.
+      const counts = !job.award && !(job.awardLike && block.some((row) => whole.has(row)));
+      const count = previous.count + Number(counts);
+      const weaker = job.strength - 0.25;
+      const weight = !job.awardLike ? job.strength : counts ? weaker : Math.max(0, weaker);
+      const confidence = previous.confidence + weight;
       const stronger = confidence > reading.confidence || (confidence === reading.confidence && previous === reading);
       if (count > reading.count || (count === reading.count && stronger)) {
         reading = { count, confidence, job, previous };

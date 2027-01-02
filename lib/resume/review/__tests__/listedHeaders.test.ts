@@ -180,3 +180,45 @@ test("a finished job at an employer resembling an award keeps an unfamiliar titl
     check([open, `${mark} Shift supervisor`, `${mark} Hackathon Winner | 2021 – 2023`], [kite]);
   }
 });
+
+test("an employer resembling an award keeps its own job directly beside another", () => {
+  const near = ["Shift supervisor", "Tim Hortons"], store = ["Sales Associate", "Best Buy"];
+  const layouts: ((title: string, employer: string, date: string) => string[])[] = [
+    (t, e, d) => [t, `${e} | ${d}`], (t, e, d) => [`${e} | ${d}`, t], (t, e, d) => [`${d} | ${e}`, t],
+  ];
+  for (const mark of marks) {
+    for (const company of ["Best Buy", "Top Hat", "Outstanding Foods", "Best Western"]) {
+      for (const pair of [[near, [store[0], company]], [[store[0], company], near]]) {
+        for (const layout of layouts) for (const marked of [[0, 1], [0], [1]]) {
+          const jobs = pair.map(([title, employer], i) => [title, employer, ["2021", "2018"][i], ["2023", "2020"][i]]);
+          const rows = jobs.flatMap(([title, employer, start, end]) =>
+            layout(title, employer, `${start} – ${end}`).map((row, k) => (marked.includes(k) ? `${mark} ${row}` : row)));
+          check(rows, jobs);
+        }
+      }
+    }
+    for (const [own, title] of [["", "Line cook"], [`${mark} `, "Sales Associate"]]) {
+      check([`${own}Shift supervisor`, `${own}Tim Hortons | 2024 – Present`, `${own}${title}`, `${mark} Best Buy | 2021 – 2023`], [
+        [...near, "2024", "Present"], [title, "Best Buy", "2021", "2023"],
+      ]);
+    }
+    check([`${mark} Best Buy | 2021 – 2023`, "Sales Associate", "Kite Works | 2018 – 2020", "Developer"], [
+      [...store, "2021", "2023"], ["Developer", "Kite Works", "2018", "2020"],
+    ]);
+  }
+});
+
+test("an award takes no line from a whole job beside it", () => {
+  const intern = ["Intern", "Walnut Press", "2022", "2023"];
+  for (const mark of marks) {
+    for (const award of ["Best Booth", "Top Seller", "Outstanding Volunteer"]) {
+      const line = `${mark} ${award} | 2018 – 2019`;
+      for (const first of ["Intern", `${mark} Intern`]) {
+        check(["Developer at Kite Works | 2024 – Present", line, first, "Walnut Press | 2022 – 2023", `${mark} Customer support`], [kite, intern]);
+        check([first, "Walnut Press", "2022 – 2023", line, first.replace("Intern", "Developer"), "Kite Works", "2024 – Present"], [intern, kite]);
+      }
+      check([line, `${mark} Developer`, `${mark} Kite Works | 2024 – Present`], [kite]);
+      check([line, "Kite Works", "Developer", `${mark} 2024 – Present`, "Walnut Press", "Intern", `${mark} 2022 – 2023`, "Customer support"], [kite, intern]);
+    }
+  }
+});
