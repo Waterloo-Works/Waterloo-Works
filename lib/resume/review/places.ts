@@ -40,13 +40,17 @@ export function locationColumn(text: string) {
   return country && names.length === 2 && regions.has(fold(names[1]));
 }
 
+export const mode = "(?:remote|hybrid|on[ -]?site|in[ -]person)";
+// As in “Toronto, ON, Hybrid” and “Kite Works, Toronto, ON (Remote)”.
+const modeEnding = new RegExp(`(?:,\\s*|\\s*\\()${mode}\\)?$`, "i");
+
 type Part = { name: string; possible?: string };
 
 // A two-letter region identifies the city before it. A country alone is less conclusive:
 // “Kite Works, Canada” and “Toronto, Canada” have the same shape. Keep a possible name
 // for the header to use only if no other line supplies the employer.
 export function jobPart(text: string, title: RegExp, school: RegExp, directed: boolean): Part {
-  const names = text.replace(/(?:,\s*|\s*\()(?:remote|hybrid|on-?site)\)?$/i, "").split(commas);
+  const names = text.replace(modeEnding, "").split(commas);
   const endsIn = (places: Set<string>) => places.has(fold(names.at(-1) ?? ""));
   const country = endsIn(countries) && !endsIn(regions);
   if (country) names.pop();

@@ -1,5 +1,5 @@
 import type { Line } from "./index.ts";
-import { locationColumn } from "./places.ts";
+import { locationColumn, mode } from "./places.ts";
 
 const month =
   "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
@@ -42,7 +42,7 @@ export function educationDate(pattern: RegExp, line: Line, next?: Line) {
   return { match, ids };
 }
 
-export const workMode = /^(?:remote|hybrid|on[ -]?site)$/i;
+export const workMode = new RegExp(`^${mode}$`, "i");
 const cityRegion = /^(?:\p{Lu}[\p{L}.’'-]* ){0,3}\p{Lu}[\p{L}.’'-]*,\s*[A-Z]{2}$/u;
 
 const employment = /^(?:contract|internship|(?:full|part)[ -]?time|permanent|temporary|co-?op)$/i;

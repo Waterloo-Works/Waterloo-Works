@@ -4,7 +4,7 @@ import {
 } from "./dates.ts";
 import { linesOf, sectionContent, describesEntry } from "./headings.ts";
 import { buildIndex, type Line } from "./index.ts";
-import { commas, companyEnding, jobPart, locationColumn } from "./places.ts";
+import { commas, companyEnding, jobPart, locationColumn, mode } from "./places.ts";
 import { listedSkills } from "./skills.ts";
 import { detailsForJobs, readProjects, skillMentions } from "./sections.ts";
 import type { DocumentLink, Mark } from "./extract.ts";
@@ -104,10 +104,12 @@ const atEmployer = /\s(?:at|@)\s/i;
 const occupationEnding = /\p{L}{2}(?:er|or|ist|ista|ian|ant)$/iu;
 const jobHeading = /^(?:(?:professional|work|relevant|selected) )?(?:experience|history|employment|roles|positions)$/i;
 const jobType = /^(?:permanent|contract|full[ -]?time|part[ -]?time|summer term)(?:$|\s*[,|(]|\s+(?:on[ -]?site|from home|remote|while\b))/i;
+// As in “Full-time (Remote)”.
+const inMode = `(?:,?\\s*\\(?${mode})?`;
 // These describe a job. They name it only beside an employer, as in “Contract at Kite Works”.
-const jobLabel = /^\(?(?:permanent|contract|temporary|seasonal|casual|(?:full|part)[ -]?time|summer term|overview|(?:(?:key|main|job) )?(?:responsibilities|duties|tasks|projects|achievements|accomplishments|highlights|description))\)?$/i;
+const jobLabel = new RegExp(`^\\(?(?:permanent|contract|temporary|seasonal|casual|(?:full|part)[ -]?time|summer term|overview|(?:(?:key|main|job) )?(?:responsibilities|duties|tasks|projects|achievements|accomplishments|highlights|description))${inMode}\\)?$`, "i");
 // These can also be the title, as in “Volunteer / Food Bank”, but never the employer.
-const workLabel = /^\(?(?:internship|apprenticeship|co-op|volunteer)\)?$/i;
+const workLabel = new RegExp(`^\\(?(?:internship|apprenticeship|co-op|volunteer)${inMode}\\)?$`, "i");
 const hours = /^\d+\s*(?:hours?|hrs?)\b/i;
 const hoursName = /^\d+\s*(?:hours?|hrs?)\s+(?!(?:per|an?|each|every|weekly)\b)(\p{L})/iu;
 const action = /^(?:worked|led|built|ran|managed|moved|coordinated|helped|assisted|developed|supported|improved|wrote|won|trained|mentored|coached|supervised|hired|served)\s/i;

@@ -14,11 +14,18 @@ const jobs = [["Developer", "Shopify", "May 2024", "Present"], ["Cashier", "Oak 
 test("a work type or a heading alone on a line does not replace an employer before a country", () => {
   check(["Developer", shopify, "May 2024 – Present", "Contract"], [jobs[0]]);
   for (const label of ["Full-time", "Part time", "Contract", "Permanent", "Temporary", "Seasonal", "Casual", "Summer term",
-    "(Full-time)", "Full-time · Remote", "Responsibilities", "Key responsibilities", "Main duties", "Tasks",
+    "(Full-time)", "Full-time · Remote", "Full-time Remote", "Contract, Hybrid", "In-person", "In person", "Responsibilities", "Key responsibilities", "Main duties", "Tasks",
     "Key projects", "Achievements", "Accomplishments", "Highlights", "Overview", "Job description"]) {
     check(["Developer", shopify, "May 2024 – Present", label, "Cashier", oak, "May 2023 – April 2024", label], jobs);
     check(["Developer | May 2024 – Present", shopify, label, "Cashier | May 2023 – April 2024", oak, label], jobs);
     check(["Developer", "May 2024 – Present", shopify, label, "Cashier", "May 2023 – April 2024", oak, label], jobs);
+  }
+});
+
+test("a work type with a work mode does not replace an employer under a title the reader does not know", () => {
+  for (const label of ["Contract (Remote)", "Part-time (Hybrid)", "Full-time Remote", "Internship (On-site)", "In-person"]) {
+    check(["Line Cook", shopify, "May 2024 – Present", label], [["Line Cook", ...jobs[0].slice(1)]]);
+    check([label, "Research Assistant | May 2024 – Present", "lululemon"], [["Research Assistant", "lululemon", "May 2024", "Present"]]);
   }
 });
 
@@ -50,7 +57,7 @@ test("a work type beside a place does not replace a title or an employer", () =>
   check(["Developer", shopify, "May 2024 – Present", "Hybrid, Toronto, ON"], [jobs[0]]);
   for (const line of ["Hybrid, Toronto, ON", "Co-op, Waterloo, ON", "Volunteer, Toronto, ON", "Full-time, Toronto, ON", "Part-time, Waterloo, Ontario",
     "Remote, Canada", "Remote, Toronto, Ontario, Canada", "Toronto, ON, Hybrid", "Full-time | Toronto, ON", "Toronto, ON | Full-time",
-    "Contract · Toronto, Canada", "Remote | Canada"]) {
+    "Contract · Toronto, Canada", "Remote | Canada", "In-person, Toronto, ON", "Full-time Hybrid, Toronto, ON", "Toronto, ON, In-person"]) {
     check([line, "Developer", shopify, "May 2024 – Present", "Cashier", oak, "May 2023 – April 2024"], jobs);
     check(["Developer", shopify, "May 2024 – Present", line, "Cashier", oak, "May 2023 – April 2024", line], jobs);
     check(["Developer", shopify, `May 2024 – Present | ${line}`, "Cashier", oak, `May 2023 – April 2024 | ${line}`], jobs);
