@@ -112,7 +112,7 @@ export default async function AdminPage() {
                       <p className="break-all text-sm">Recording URL: {job.voiceNoteUrl}</p>
                     )}
 
-                    <div className="pt-4 border-t border-border flex items-start justify-between">
+                  <div className="pt-4 border-t border-border flex flex-wrap items-start justify-between gap-3">
                     <div className="flex flex-col gap-1">
                       <span className="text-xs text-muted-foreground">Submitted {timeAgo(job.createdAt)}</span>
                       {job.poster && (
