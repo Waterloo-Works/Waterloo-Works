@@ -164,3 +164,13 @@ test("a title that keeps its comma is as good a name as one without", () => {
   // Three names make a list, which is weaker.
   check(["Line Cook", dates[0], "Oak Grill, India", "Python, SQL, Docker"], [["Line Cook", "Oak Grill"]]);
 });
+
+test("an employer that ends in letters is read below a job that starts with its employer", () => {
+  for (const employer of ["Holt Law, P.C.", "Banco Azul, S.A."]) {
+    for (const title of ["Software Engineer", "Line Cook"]) {
+      for (const layout of [...titleFirst, (name: string, company: string, date: string) => [`${name} | ${company} | ${date}`]]) {
+        check(["Cedar", "Developer", dates[0], ...layout(title, employer, dates[1])], [["Developer", "Cedar"], [title, employer]]);
+      }
+    }
+  }
+});

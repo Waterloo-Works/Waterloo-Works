@@ -425,7 +425,9 @@ function readJobs(original: Line[]) {
       if (block.length > 3 && !block.some((item) => !item.date && !item.parts.length)) break;
       const job = header(dateOnly ? block.map((r) => r === dateOnly ? { ...r, parts: [] } : r) : block);
       if (!job) continue;
-      if (job.possible && startsWithEmployer && (job.first !== job.possible || (job.location && placeBelow(rows, i + 1)))) continue;
+      // “Quill, Canada” could be a place there, but not “Holt Law, P.C.”.
+      if (job.possible && startsWithEmployer && !companyEnding.test(job.possible) &&
+        (job.first !== job.possible || (job.location && placeBelow(rows, i + 1)))) continue;
       const previous = best[j];
       if (job.markedTitle) markedTitles.set(job.date, job.markedTitle);
       // An award adds no job. A name like one adds a job that loses a tie to any other, or nothing when it takes a line
