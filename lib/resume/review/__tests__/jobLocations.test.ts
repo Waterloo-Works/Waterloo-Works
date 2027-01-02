@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parse } from "../parse.ts";
+import { jobNames } from "./markedJobs.ts";
 
 function check(rows: string[], expected: string[][]) {
   const review = parse([["Experience", ...rows].join("\n")]);
@@ -117,4 +118,57 @@ test("the employer above a place keeps the job when either line could be a city"
     "Oak & Ash, India", "Developer | May 2024 – Present", "Toronto, Canada",
     "Quill, Canada", "Barista | 2022 – 2023", "Pune, India",
   ], [["Developer", "Oak & Ash", "May 2024", "Present"], ["Barista", "Quill", "2022", "2023"]]);
+});
+
+test("a promotion or an unreadable employer above a place leaves the next job its employer", () => {
+  const lead = ["Team Lead", "Maple Systems", "May 2024", "Present"];
+  const later = [["Developer", "Kite Harbour", "2020", "2021"], ["Intern", "Walnut Bay", "2018", "2019"]];
+  // Places on the promotion only, on every job, and mixed.
+  for (const [place, next] of [
+    ["Toronto, ON", ""], ["Toronto, Ontario, Canada", ""], ["Berlin, Germany", ""], ["Canada", "Canada"],
+    ["Toronto, ON", "Toronto, ON"], ["Toronto, Ontario, Canada", "Berlin, Germany"], ["Toronto, Ontario, Canada", "Singapore"],
+  ]) {
+    for (const length of ["", " (1 year 3 months)"]) for (const joint of ["\n", " | "]) {
+      const job = (employer: string, title: string, dates: string, at: string) =>
+        [employer, ...`${title}${joint}${dates}${length}`.split("\n"), at].filter(Boolean);
+      const jobs = (country: string) =>
+        [...job(`Kite Harbour${country}`, "Developer", "2020 – 2021", next), ...job("Walnut Bay", "Intern", "2018 – 2019", next)];
+      const promotion = [...job("Maple Systems", "Team Lead", "May 2024 – Present", place), ...job("", "Analyst", "2022 – 2023", place)];
+      for (const country of ["", ", Canada", ", Pune, India"]) check([...promotion, ...jobs(country)], [lead, ...later]);
+      const beside = [...job("Yahoo!", "Team Lead", "2022 – 2023", place), ...jobs("")];
+      assert.deepEqual(jobNames(beside).slice(-2), ["Developer, Kite Harbour, 2020", "Intern, Walnut Bay, 2018"], beside.join(" / "));
+    }
+  }
+  const three = [
+    "Yahoo!", "Team Lead | May 2024 – Present", "Singapore", "Kite Harbour", "Developer | 2020 – 2021", "Greater Toronto Area",
+    "Walnut Bay, Pune, India", "Intern | 2018 – 2019", "San Francisco Bay Area",
+  ];
+  assert.deepEqual(jobNames(three).slice(-2), ["Developer, Kite Harbour, 2020", "Intern, Walnut Bay, 2018"]);
+});
+
+test("a city is never the title beside an employer that cannot be read", () => {
+  const yahoo = (place: string) => ["Team Lead", "Yahoo!", "2024 – 2025", place];
+  check([...yahoo("Berlin, Germany"), "Intern", "Walnut Bay", "2022 – 2023", "Berlin, Germany"], [["Intern", "Walnut Bay", "2022", "2023"]]);
+  check([
+    "Developer", "Kite Works", "May 2024 – Present", "Toronto, Ontario, Canada", ...yahoo("Toronto, Ontario, Canada"),
+    "Intern", "Walnut Press", "2022 – 2023", "Montreal, Quebec, Canada",
+  ], [developer, intern]);
+});
+
+test("an employer before a city and country keeps its job beside other lines", () => {
+  const manager = ["Product Manager", "Quill", "May 2024", "Present"];
+  const barista = ["Barista", "Fern Cafe", "2022", "2023"];
+  for (const skills of ["Python, SQL", "React, TypeScript, Node"]) {
+    check(["Quill, Bengaluru, India", "Product Manager", "May 2024 – Present", skills], [manager]);
+    check(["Product Manager", "Quill, Canada | May 2024 – Present", skills], [manager]);
+  }
+  check(["Product Manager", "Quill, Pune, India", "May 2024 – Present", "Barista", "Fern Cafe, Toronto, Canada", "2022 – 2023"], [manager, barista]);
+  check(["Barista", "Fern Cafe, Pune, India", "2022 – 2023", "Product Manager", "Quill, Toronto, Canada", "May 2024 – Present"], [barista, manager]);
+  check(["May 2024 – Present", "Product Manager", "Quill, Pune, India", "2022 – 2023", "Barista", "Fern Cafe, Toronto, Canada"], [manager, barista]);
+  check([
+    "Quill, Toronto, Canada", "Product Manager", "May 2024 – Present", "Fern Cafe, Bengaluru, India", "Barista", "2022 – 2023",
+  ], [manager, barista]);
+  check([
+    "Barista | 2022 – 2023", "Fern Cafe, Canada", "Developer | May 2024 – Present", "Kite Works", "Toronto, ON", "Analyst | 2020 – 2021", "Toronto, ON",
+  ], [barista, developer]);
 });

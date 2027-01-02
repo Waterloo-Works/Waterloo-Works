@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parse } from "../parse.ts";
 import { jobNames, threeJobs, threeNames } from "./markedJobs.ts";
-import { written } from "./employerRows.ts";
+import { checkNames, written } from "./employerRows.ts";
 
 test("a place above the title is not the employer below it", () => {
   for (const employer of ["Kite Works", "Kite & Ash, Canada", "EY", "UN", "United Nations", "European Union"]) {
@@ -119,7 +119,7 @@ test("a line of a description never replaces the employer above or below it", ()
       "title first": (title: string, employer: string, date: string) => [title, employer, date, line],
     })) for (const first of ["Kite Works", "Northlake University"]) {
       const rows = [...write("Developer", `${first}, ${country}`, "2024 – Present"), ...write("Intern", `Walnut Press, ${country}`, "2022 – 2023")];
-      assert.deepEqual(jobNames(rows), [`Developer, ${first}, 2024`, threeNames[1]], `${layout}: ${rows.join(" / ")}`);
+      checkNames(rows, [`Developer, ${first}, 2024`, threeNames[1]], `${layout}: ${rows.join(" / ")}`);
     }
   }
   const below = [

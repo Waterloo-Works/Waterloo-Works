@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parse } from "../parse.ts";
 import { jobNames, orders, threeJobs, threeNames } from "./markedJobs.ts";
-import { placesInFull, written } from "./employerRows.ts";
+import { checkNames, placesInFull, written } from "./employerRows.ts";
 
 test("the length beside or under a job's dates is never its employer", () => {
   for (const length of [
@@ -196,11 +196,11 @@ test("a name before a country is an employer with a place on a line beside it", 
     for (const count of [1, 2, 3]) {
       const rows = written((title, employer, date, i) => layout(title, `${employer}, Canada`, date, places[i]));
       const size = rows.length / 3;
-      assert.deepEqual(jobNames(rows.slice(0, count * size)), threeNames.slice(0, count), `${name}: ${count}`);
+      checkNames(rows.slice(0, count * size), threeNames.slice(0, count), `${name}: ${count}`);
     }
   }
   const once = written((title, employer, date, i) => [title, `${employer}, Canada`, date, ...(i === 1 ? ["Pune, India"] : [])]);
-  assert.deepEqual(jobNames(once), threeNames);
+  checkNames(once, threeNames);
 });
 
 test("an unfamiliar title and the jobs around it each keep their employer", () => {
@@ -252,7 +252,7 @@ test("a line below the job never replaces an employer that a place follows", () 
       [[employer, "Developer | 2024 – Present"], [skills, prose]],
       [["2024 – Present", employer, "Developer"], [prose, role]],
       [[`Developer, ${employer} | 2024 – Present`], [prose, role]],
-    ]) for (const line of lines) assert.deepEqual(jobNames([...rows, line]), first, [...rows, line].join(" / "));
+    ]) for (const line of lines) checkNames([...rows, line], first);
   }
   const school = ["2024 – Present", "Northlake University, Pune, India", "Developer", "Python, SQL"];
   assert.deepEqual(jobNames(school), ["Developer, Northlake University, 2024"]);
