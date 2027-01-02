@@ -437,6 +437,7 @@ test("pay the page shows in its data's currency stays beside other amounts in an
     assert.deepEqual(page(below(says), intern).cash, yearly, says);
   }
   assert.deepEqual(page(shownPay("You can lift 50 pounds."), intern).cash, yearly);
+  assert.deepEqual(page(below("We raised €5M.").replace("$5K - $10K", "$5-10K"), intern).cash, yearly);
   // A shortened figure stands for the exact one in the data.
   const exact = internPage.replace('"minValue": 5000, "maxValue": 10000', '"minValue": 172600, "maxValue": 1250000');
   assert.deepEqual(page(below("We raised €5M.", exact).replace("$5K - $10K", "$173K - $1.25M USD"), intern).cash,
