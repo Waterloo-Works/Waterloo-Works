@@ -156,7 +156,7 @@ test("a bullet before a school or degree is left out of what is suggested", () =
   }
 });
 
-test("an award or activity marked with ●, ▪ or • under a dated school is still no school or degree", () => {
+test("a year after ●, ▪ or • under a dated school neither ends its dates nor changes the graduation year", () => {
   for (const mark of ["●", "▪", "•"]) {
     for (const bullet of ["2025 | Alumni award", "2024 | Dean's list", "2024 exchange term in Oslo"]) {
       const text = `Education\nNorthlake University | May 2024\n${mark} ${bullet}`;
