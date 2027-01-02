@@ -135,6 +135,41 @@ test("an employer's JobPosting fills every stated fact", async () => {
   assert.match(description!, /^Stripe is a financial infrastructure platform/);
 });
 
+const employerId = "https://stripe.com/#organization";
+const named = { "@type": "Organization", "@id": employerId, name: "Stripe", url: "https://stripe.com" };
+// The saved role page with its employer named only by an @id, beside other JSON-LD on the page.
+const referring = (described: object[], hiringOrganization: object = { "@id": employerId }) =>
+  posting({ hiringOrganization }).replace("</head>",
+    () => `<script type="application/ld+json">${JSON.stringify({ "@graph": described })}</script></head>`);
+
+test("an employer named by an @id takes the name and website that organization has elsewhere on the page", async () => {
+  const site = { "@type": "WebSite", "@id": "https://stripe.com/#website", name: "Stripe Careers", url: "https://stripe.com/careers" };
+  const partly = { "@type": "Organization", "@id": employerId, name: "Stripe" };
+  for (const described of [[site, named], [{ ...site, publisher: named }], [named, { ...site, publisher: partly }],
+    [partly, named], [{ ...site, "@id": employerId }, named], [{ ...named, "@type": ["Corporation", "Brand"] }]]) {
+    const { asked, result } = await read(stripeUrl, { [stripeUrl]: html(referring(described)) });
+    assert.ok(result.ok, JSON.stringify(described));
+    assert.deepEqual([result.job.title, result.job.company, result.job.companyUrl], ["AI Engineer", "Stripe", "https://stripe.com/"]);
+    assert.deepEqual(asked, ["https://stripe.com/robots.txt", stripeUrl]);
+  }
+});
+
+test("an @id that names no one organization on the page is refused", () => {
+  const cases: [object[], string][] = [
+    [[], "unreadable"],
+    [[{ ...named, "@id": "https://stripe.com/#other" }], "unreadable"],
+    [[{ ...named, "@type": "WebSite" }], "unreadable"],
+    [[named, { ...named, name: "Initech" }], "unreadable"],
+    [[{ ...named, name: "Initech" }], "mismatch"],
+  ];
+  for (const [described, expected] of cases) assert.throws(() => page(referring(described)), { reason: expected });
+});
+
+test("an employer named in place keeps its own facts, whatever its @id points to", () => {
+  const found = page(referring([{ ...named, name: "Initech", url: "https://initech.com" }], { "@id": employerId, name: "Stripe" }));
+  assert.deepEqual([found.company, found.companyUrl], ["Stripe", undefined]);
+});
+
 test("expired, closed, duplicated and mismatched postings are rejected", () => {
   const cases: [string, string][] = [
     [posting({ validThrough: "2020-01-01" }), "closed"],

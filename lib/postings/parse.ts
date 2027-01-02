@@ -323,9 +323,9 @@ export function decodeEntities(value: string) {
 
 export type Posting = Record<string, unknown>;
 
-// Every JobPosting on the page, however deeply nested. Undefined when some of the markup could not be
+// Every object in the page's JSON-LD, however deeply nested. Undefined when some of the markup could not be
 // searched, since what was skipped might be a second or an expired role.
-export function jobPostings(all: Tree.Element[]) {
+export function structuredData(all: Tree.Element[]) {
   const found: Posting[] = [];
   let seen = 0;
   for (const el of all) {
@@ -344,7 +344,7 @@ export function jobPostings(all: Tree.Element[]) {
       if (!item || typeof item !== "object") continue;
       if (++seen > 5_000) return;
       const node = item as Posting;
-      if (!Array.isArray(item) && [node["@type"]].flat().includes("JobPosting")) found.push(node);
+      if (!Array.isArray(item)) found.push(node);
       for (const value of Object.values(node)) if (value && typeof value === "object") queue.push(value);
     }
   }

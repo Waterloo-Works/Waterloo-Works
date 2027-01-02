@@ -1,7 +1,7 @@
 // One role from an inert public page: its single JobPosting record, or else its visible title and body.
 import type { DefaultTreeAdapterTypes as Tree } from "parse5";
 import {
-  attribute, decodeEntities, descriptionMarkdown, elements, jobPostings, markdown, parsePage,
+  attribute, decodeEntities, descriptionMarkdown, elements, markdown, parsePage, structuredData,
   visible, visibleText, type Posting,
 } from "./parse.ts";
 import {
@@ -17,6 +17,7 @@ const furniture = /(?:^|[\s_-])(?:cookie|consent|related|similar|breadcrumbs?|sh
 
 const separator = /\s+[|@·–—-]\s+|\s+at\s+/g;
 const record = (value: unknown): Posting => value && typeof value === "object" && !Array.isArray(value) ? value as Posting : {};
+const typed = (item: Posting, type: RegExp) => [item["@type"]].flat().some(name => typeof name === "string" && type.test(name));
 const text = (value: unknown, max?: number) => typeof value === "string" ? plain(decodeEntities(value), max) : undefined;
 
 // `listed` is the title a provider API already gave. Only then may a page that draws its heading with scripts
@@ -67,12 +68,13 @@ export function readPage(html: string, url: URL, listed?: string, now = Date.now
     }));
   };
 
-  const postings = jobPostings(all);
-  if (!postings) throw new ImportError("too-large");
+  const data = structuredData(all);
+  if (!data) throw new ImportError("too-large");
+  const postings = data.filter(item => typed(item, /^JobPosting$/));
   if (postings.length > 1) throw new ImportError("mismatch");
   if (postings.length) {
     const posting = postings[0];
-    const organization = record(posting.hiringOrganization);
+    const organization = employerOf(posting, data);
     const title = text(posting.title), company = text(organization.name, 120);
     if (!title || !company) throw new ImportError("unreadable");
     if (typeof posting.validThrough === "string" && expired(posting.validThrough, now)) throw new ImportError("closed");
@@ -136,6 +138,17 @@ function expired(value: string, now: number) {
   // A date without a time stays open through that day, in every time zone.
   const end = Date.parse(value) + (/^\d{4}-\d{2}-\d{2}$/.test(value) ? 36 * 3_600_000 : 0);
   return end < now;
+}
+
+// JSON-LD may give the employer only as an @id and describe that organization elsewhere on the page, whole or in
+// parts. An @id is an address anyone can write, so it is compared and never fetched, and one shared by two names
+// says nothing. Types cover the usual employers; any other kind stays unread rather than guessed.
+function employerOf(posting: Posting, data: Posting[]) {
+  const stated = record(posting.hiringOrganization), id = stated["@id"];
+  if (stated.name !== undefined || typeof id !== "string") return stated;
+  const parts = data.filter(item => item["@id"] === id && typed(item, /(?:Organization|Corporation|Business)$/));
+  const names = new Set(parts.flatMap(part => part.name ?? []));
+  return names.size === 1 ? Object.assign({}, ...parts) as Posting : stated;
 }
 
 // The stated website, or a profile link only when its domain is the employer's name.
