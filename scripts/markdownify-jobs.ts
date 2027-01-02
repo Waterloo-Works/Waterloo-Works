@@ -19,11 +19,11 @@ for (;;) {
   if (page.nextOffset !== offset + 50 || page.nextOffset > 10000) throw Error("Invalid pagination.");
   offset = page.nextOffset;
 }
-const { docs, failed } = await scrape(rows);
+const { docs, failed, removed } = await scrape(rows);
 const supported = rows.filter(j => sourceFor(j.contactUrl));
-const missing = supported.filter(j => !docs[j.id]);
+const missing = supported.filter(j => !docs[j.id] && !removed?.has(j.id));
 console.log({ approved: rows.length, supported: supported.length, parsed: Object.keys(docs).length,
-  failed: failed.size, missing: missing.map(j => j.id) });
+  failed: failed.size, removed: [...removed ?? []], missing: missing.map(j => j.id) });
 if (!rows.length || missing.length) throw Error("Incomplete refresh. Previous snapshot unchanged.");
 const path = "lib/postings/snapshot.generated.json";
 await writeFile(path + ".tmp", JSON.stringify(docs), { mode: 0o600 });

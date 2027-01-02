@@ -65,7 +65,8 @@ type BoardRow = { id: string; title: string; isListed: boolean; jobUrl: string; 
 let requestOrder = 0;
 export const nextRequestOrder = () => ++requestOrder;
 
-export type Result = { docs: Snapshot; failed: Set<string>; started?: Map<string, number> };
+// Only a job's own 404 or 410 counts as removed. A page or board that answers without its text is in neither set.
+export type Result = { docs: Snapshot; failed: Set<string>; removed?: Set<string>; started?: Map<string, number> };
 export async function scrape(rows: SourceRow[], get: typeof fetch = fetch): Promise<Result> {
   const groups = new Map<string, Array<{ job: SourceRow; src: Source }>>();
   for (const job of rows) {
@@ -78,6 +79,7 @@ export async function scrape(rows: SourceRow[], get: typeof fetch = fetch): Prom
   }
   const docs: Snapshot = Object.create(null);
   const failed = new Set<string>();
+  const removed = new Set<string>();
   const started = new Map<string, number>();
   const queue = Array.from(groups);
   async function run() {
@@ -89,7 +91,10 @@ export async function scrape(rows: SourceRow[], get: typeof fetch = fetch): Prom
       try {
         const board = !!group[0].src.board;
         const page = await fetchText(url, board, get);
-        if (page === null) continue;
+        if (page === null) {
+          for (const { job } of group) removed.add(job.id);
+          continue;
+        }
         const items: BoardRow[] = board ? JSON.parse(page).jobs : [];
         if (!Array.isArray(items)) throw Error("Invalid board");
         const jobs = new Map(items.map(row => [row.id, row]));
@@ -108,5 +113,5 @@ export async function scrape(rows: SourceRow[], get: typeof fetch = fetch): Prom
     }
   }
   await Promise.all(Array.from({length: Math.min(queue.length, 4)}, run));
-  return { docs, failed, started };
+  return { docs, failed, removed, started };
 }
