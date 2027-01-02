@@ -68,6 +68,8 @@ model Job {
   rejectionReason String?        @db.Text // Reason for rejection (if status is REJECTED)
   archivedAt      DateTime?
   archiveReason   String?        @db.Text
+  // When the application page last answered Not Found or Gone, as any server process read it
+  sourceGoneAt    DateTime?
   applications    Application[]
   attachments     JobAttachment[]
   closures        JobClosure[]
