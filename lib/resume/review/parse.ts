@@ -413,7 +413,10 @@ function readJobs(original: Line[]) {
   // another employer for a promotion, even if the promotion has dates of its own.
   const [first, second] = rows.flatMap((row) =>
     row?.heading ? [] : row?.possible ? [...row.parts, row.possible] : row?.parts ?? []);
-  const startsWithEmployer = !role.test(first) && role.test(second);
+  // “Bell canada” scores as the end of a sentence, so it would lose to the place below its job. There a title like
+  // “Cashier” counts too. After any other name that would drop a later job whose title comes first.
+  const startsWithEmployer = !!second && !isOccupation(first) &&
+    (role.test(second) || (isOccupation(second) && !!rows.find((row) => row && !row.heading)?.prose));
   for (const [i, row] of rows.entries()) {
     let reading = best[i];
     const block: Row[] = [];
@@ -465,9 +468,10 @@ function readJobs(original: Line[]) {
       const isList = !list.date && list.parts.length === 2 && (job.reversed === undefined ||
         rows.slice(Math.max(0, j - 2), i + 3).some((item) => item?.possible));
       const most = job.stacked ? 1 : job.reversed === undefined ? -1.5 : 0.05;
-      // With titles first, “Toronto, Canada” above a title is the last job's place. Without this it outranks “Bell canada”,
-      // which scores as the end of a sentence.
-      const lastPlace = role.test(first) && !!job.reversed && !!block[0].possible && !block[0].parts.length;
+      // Right below a job that does not start with its employer, “Toronto, Canada” above a title can be that job's place.
+      // Without this it outranks “Bell canada”. Below any other line it is the next employer, as “Quill, Canada” would be.
+      const lastPlace = !!job.reversed && !!block[0].possible && !!previous.job && !previous.job.reversed &&
+        previous.job.evidence.at(-1) === above?.id;
       const strength = (isList ? Math.min(job.strength, most) : job.strength) - (lastPlace ? 0.2 : 0);
       const weight = !job.awardLike ? strength : counts ? strength - 4 : Math.max(0, strength);
       const confidence = previous.confidence + weight;

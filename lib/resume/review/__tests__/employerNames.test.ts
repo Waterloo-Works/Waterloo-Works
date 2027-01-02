@@ -211,6 +211,12 @@ test("an employer written in lower case keeps its job above a city and its count
       assert.deepEqual(jobNames(rows), names.slice(0, count), rows.join(" / "));
     }
   }
+  // Cashier is not a title the reader knows, so only the name above it shows that the employer comes first.
+  for (const place of ["Toronto, Canada", "Pune, India", "Toronto, Ontario"]) for (const lines of [["Cashier | 2024 – Present"], ["Cashier", "2024 – Present"]]) {
+    const cashier = ["Bell canada", ...lines, place];
+    assert.deepEqual(jobNames(cashier), ["Cashier, Bell canada, 2024"], cashier.join(" / "));
+    assert.deepEqual(jobNames([...cashier, "lululemon", "Developer", "2022 – 2023", place]), ["Cashier, Bell canada, 2024", "Developer, lululemon, 2022"]);
+  }
   // A line with both names is a job, not the place of the one above.
   const both = ["Developer", "Cedar", "2024 – Present", "Volunteer Experience", "Quill, Ottawa, Canada | Software Engineer, Payments", "2022 – 2023"];
   assert.deepEqual(jobNames(both), ["Developer, Cedar, 2024", "Software Engineer, Payments, Quill, 2022"]);

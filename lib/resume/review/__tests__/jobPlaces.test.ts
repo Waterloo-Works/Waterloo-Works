@@ -266,3 +266,20 @@ test("a name that could be a city and one that could not are read in the same re
   const between = written((title, employer, date) => [`${title} | ${date}`, "Toronto, ON", employer, "Pune, India"]);
   assert.deepEqual(jobNames(between), threeNames);
 });
+
+test("a job with its lines in another order than the first job's keeps its employer", () => {
+  for (const place of ["Toronto, Canada", "Toronto, Ontario"]) for (const country of [", Canada", ", Pune, India"]) {
+    const rows = ["Developer", "Cedar", "2024 – Present", place, `Quill${country}`, "Intern", "2022 – 2023", place];
+    assert.deepEqual(jobNames(rows), ["Developer, Cedar, 2024", "Intern, Quill, 2022"], rows.join(" / "));
+  }
+  // The first employer cannot be read, so the file seems to start with a title.
+  const unread = ["Yahoo!", "Developer", "2024 – Present", "Quill, Canada", "Intern", "2022 – 2023"];
+  assert.deepEqual(jobNames(unread), ["Intern, Quill, 2022"]);
+  assert.deepEqual(jobNames([...unread, "Blue Harbour, Canada", "Analyst", "2020 – 2021"]), ["Intern, Quill, 2022", "Analyst, Blue Harbour, 2020"]);
+  // Every employer could be a place, and the reader knows no title.
+  const unknown = ["Blue Harbour", "Quill", "Cedar"].flatMap((name, i) => [`${name}, Canada`, "Cashier", "Toronto, Ontario", ["2024 – Present", "2022 – 2023", "2020 – 2021"][i]]);
+  assert.deepEqual(jobNames(unknown), ["Cashier, Blue Harbour, 2024", "Cashier, Quill, 2022", "Cashier, Cedar, 2020"]);
+  // The reader does not know Cashier as a title, and Tutor Doctor is an employer.
+  for (const first of [["Cedar", "Cashier"], ["Cashier", "Tutor Doctor"]])
+    assert.deepEqual(jobNames([...first, "2024 – Present", "Developer", "Quill, Canada", "2022 – 2023"]).slice(1), ["Developer, Quill, 2022"]);
+});
