@@ -104,12 +104,30 @@ export function notBasePay(title: string, text: string) {
 }
 
 // Job data can call a monthly figure yearly while the page says monthly. Which words are about pay, or which row they
-// belong to, is guesswork, so any other period anywhere in the visible text leaves pay out, benefits included.
-// Ordinary prose says "daily" and "every day", so a day counts only as per, each, a slash, a rate, or "a day" soon after a figure.
-const statedPeriod = /\b(?:hourly|weekly|bi-?weekly|fortnightly|monthly|quarterly|annually|annual|yearly)\b|(?:\/ ?|\b(?:per|a|an|each|every) )(?:hour|hr|week|wk|fortnight|month|mo|quarter|year|yr|annum)\b|(?:\/ ?|\b(?:per|each) )day\b|\d[^.!?]{0,12} a day\b|\bday rate\b/gi;
+// belong to, is guesswork, so any other period close to a sign of pay leaves pay out, benefits included. One with no
+// such sign near it is ordinary prose, as in "an offer within a week".
+// Prose says "daily" and "every day" beside pay too, so a day counts only as per, each, a slash, a rate, or "a day" soon after a figure.
+const statedPeriod = /\b(?:hourly|weekly|bi-?weekly|fortnightly|monthly|quarterly|annually|annual|yearly)\b|(?:\/ ?|\b(?:per|a|an|each|every) )(?:hour|hr|week|wk|fortnight|month|mo|quarter|year|yr|annum)\b|(?:\/ ?|\b(?:per|each) )day\b| a day\b(?<=\d[^.!?]{0,12} a day)|\bday rate\b/;
+// A bare figure of four digits may be an amount. A recent year is not, and 401k is a benefit's name.
+const signOfPay = /\p{Sc}|\d,\d{3}|\b(?!20\d\d\b)\d{4,}|\b(?!401k)\d+(?:\.\d+)?k\b|\b(?:cad|usd|dollars?|hourly|pay|pays|paid|payable|payment|payroll|salar(?:y|ies|ied)|wages?|comp|compensat(?:ed|ion)|remuneration|earn(?:s|ed|ing|ings)?|incomes?|gross|rates?|amounts?|fees?|retainers?|commissions?|bonus(?:es)?|stipends?|allowances?|budgets?|credits?|reimburse(?:d|ment|ments)?)\b/iu;
+const periodOrPay = new RegExp(`(?<period>${statedPeriod.source})|${signOfPay.source}`, "giu");
+const near = 80; // characters
 
 export function periodContradicted(cash: Cash, shown: string) {
   const agrees = cash.period === "HOUR" ? /(?:hour|hourly|hr)$/i : /(?:year|yearly|yr|annum|annual|annually)$/i;
-  for (const [says] of shown.matchAll(statedPeriod)) if (!agrees.test(says)) return true;
+  // Some boards call every currency US dollars, or write thousands without their zeros. Any other period then leaves pay out.
+  const doubtful = /(?!\$)\p{Sc}/u.test(shown) || (cash.period === "YEAR" && Number(cash.max ?? cash.min) < 1_000);
+  let payEnd = -Infinity, periodEnd = -Infinity;
+  for (const { 0: found, index, groups } of shown.matchAll(periodOrPay)) {
+    const end = index + found.length;
+    if (!groups?.period) {
+      if (index - periodEnd <= near) return true;
+      payEnd = end;
+    } else if (!agrees.test(found)) {
+      const afterFigure = /\d[\s+–—-]{0,3}$/.test(shown.slice(Math.max(0, index - 4), index));
+      if (doubtful || afterFigure || index - payEnd <= near || signOfPay.test(found)) return true;
+      periodEnd = end;
+    }
+  }
   return false;
 }
