@@ -32,7 +32,7 @@ export default async function GoodPage({ params }: Props) {
     </Link>
     <h1 className="mb-4 mt-6 text-balance font-header text-4xl tracking-tight-04 sm:text-h2">{good.name}</h1>
     <p className="text-lg leading-normal">{good.description}</p>
-    {good.content && <div className="prose mt-3 max-w-none dark:prose-invert"><Markdown>{good.content}</Markdown></div>}
+    {good.content && <div className="prose prose-stone mt-3 max-w-none dark:prose-invert"><Markdown>{good.content}</Markdown></div>}
     {/^https?:\/\//i.test(good.url) && <a href={good.url} target="_blank" rel="noopener noreferrer"
       className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground hover:opacity-90">
       {domainFromUrl(good.url)} <ArrowUpRight size={16} aria-hidden />
