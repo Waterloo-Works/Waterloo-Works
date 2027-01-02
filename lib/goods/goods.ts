@@ -4,7 +4,7 @@ import firstBatch from "./firstBatch.json" with { type: "json" };
 
 type Goods = Pick<PrismaClient, "resource">;
 
-/** Pages of their own under /resources, so no good may take these addresses. */
+/** Kept for Resources' own pages, some still to come, so no good may take these addresses. */
 export const reservedSlugs = ["category", "tag", "submit", "feed.xml"];
 
 /** How many goods a tag needs before it has a page. */

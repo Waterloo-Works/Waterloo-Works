@@ -85,6 +85,19 @@ test("only preview shows the first batch before it is published", async () => {
   assert.equal(await publicPageStatus("/resources/stranger", database.prisma), 404);
 });
 
+test("the university's links stay when the goods cannot be read", async () => {
+  const site = loaded["@/utils/prisma"] as { prisma: object };
+  site.prisma = { resource: { findMany: () => Promise.reject(new Error("The database is away")) } };
+  try {
+    const html = await index();
+    for (const { url } of load("@/app/(shell)/resources/university-links.json")) assert.ok(html.includes(`href="${url}"`), url);
+    assert.match(html, /role="alert"/);
+  } finally {
+    site.prisma = database.prisma;
+  }
+  assert.doesNotMatch(await index(), /role="alert"/);
+});
+
 test("a name cannot end the structured data early", async () => {
   await add({ ...good("tricky", []), name: "</script><b>Free</b>" });
   const [trail, item] = data(await goodPage("tricky"))["@graph"];

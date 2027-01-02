@@ -21,7 +21,7 @@
       "no-sign-up"
     ],
     "description": "An image editor in the browser that opens and saves Photoshop files.",
-    "content": "Free with ads beside the canvas, and paying only removes them. Your files stay on your computer."
+    "content": "Free with ads beside the canvas, and a paid account removes them. Your files stay on your computer."
   },
   {
     "slug": "squoosh",
@@ -93,7 +93,7 @@
       "no-sign-up"
     ],
     "description": "Tests a regular expression against your text and explains each part of it.",
-    "content": "Free for the syntax of several languages, including Python and JavaScript. You need an account only to keep a library of your own expressions."
+    "content": "Free for the syntax of several languages, including Python and JavaScript. A free account keeps a library of your own expressions."
   },
   {
     "slug": "detexify",
@@ -601,7 +601,7 @@
       "images"
     ],
     "description": "A painting program for illustrations, comics and animation.",
-    "content": "Free and open source from its own website. The copies in app stores are paid, and there is no iPad version."
+    "content": "Free and open source from its own website. The copies in the Microsoft, Mac and Steam stores are paid, and there is no iPad version."
   },
   {
     "slug": "mit-opencourseware",

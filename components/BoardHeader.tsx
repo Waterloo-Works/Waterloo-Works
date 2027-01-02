@@ -1,5 +1,6 @@
 "use client";
 
+import type { CSSProperties } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Button, TabBar } from "glisse";
@@ -18,6 +19,8 @@ const main = [
   { label: "Resources", href: "/resources" },
   { label: "Saved", href: "/bookmarks" },
 ];
+// Glisse gives every tab 84px, and five of them would not fit beside the other links at 1024px.
+const narrowTabs = { "--lg-tab-width": "80px" } as CSSProperties;
 const secondary = [
   { label: "For agents", href: "/agents" },
   { label: "Post a job", href: "/post-job" },
@@ -42,7 +45,7 @@ export function BoardHeader({ signedIn }: { signedIn: boolean }) {
   const path = usePathname();
   return (
     <header className="relative z-30 border-b bg-background">
-      <div className="mx-auto flex h-16 max-w-[1360px] items-center justify-between gap-3 px-4 md:px-8">
+      <div className="mx-auto flex h-16 max-w-[1360px] items-center justify-between gap-2 px-4 md:px-8">
         <div className="flex items-center gap-2">
           <div className="lg:hidden">
             <DropdownMenu>
@@ -63,12 +66,12 @@ export function BoardHeader({ signedIn }: { signedIn: boolean }) {
             </DropdownMenu>
           </div>
           <Link href="/" className="flex min-h-11 items-center gap-2 font-header text-xl font-semibold tracking-tight-02">
-            <img src="/gooselogo.png" width="27" height="29" alt="" className="hidden mix-blend-multiply sm:block dark:invert dark:mix-blend-screen" />
+            <img src="/gooselogo.png" width="27" height="29" alt="" className="hidden mix-blend-multiply sm:block lg:hidden xl:block dark:invert dark:mix-blend-screen" />
             waterloo.app
           </Link>
         </div>
         <div className="hidden items-center gap-2 lg:flex">
-          <TabBar aria-label="Main" link={Link} items={main.map(item => ({...item, value:item.href}))}
+          <TabBar aria-label="Main" style={narrowTabs} link={Link} items={main.map(item => ({...item, value:item.href}))}
             value={main.find(item => path === item.href)?.href ?? null} />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -79,7 +82,7 @@ export function BoardHeader({ signedIn }: { signedIn: boolean }) {
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
-        <div className="flex items-center gap-2 text-sm sm:gap-4">
+        <div className="flex items-center gap-2 text-sm sm:gap-4 lg:gap-3 xl:gap-4">
           {secondary.map(item => <Link key={item.href} className="hidden py-3 hover:underline lg:block" href={item.href}>{item.label}</Link>)}
           <ThemeToggle />
           <Link href={signedIn ? "/profile" : "/login?next=/labs/board"} className="whitespace-nowrap rounded-full bg-primary px-4 py-3 text-primary-foreground">

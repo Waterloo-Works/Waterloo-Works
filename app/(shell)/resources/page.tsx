@@ -16,10 +16,10 @@ export const metadata = goodsMetadata("Free tools, data, APIs and courses",
   "/resources");
 
 export default async function Resources() {
-  const goods = await allGoods(prisma);
+  const goods = await allGoods(prisma).catch(() => null);
   let above = 0;
   const sections = categories.map(category => {
-    const inside = goods.filter(good => good.category === category.slug);
+    const inside = (goods ?? []).filter(good => good.category === category.slug);
     const section = { ...category, goods: inside, above };
     above += inside.length;
     return section;
@@ -32,6 +32,7 @@ export default async function Resources() {
       <h1 className="font-header text-4xl tracking-tight-04 sm:text-h2">Resources</h1>
       <ResourcesArt className="w-20 shrink-0 sm:w-28" />
     </header>
+    {!goods && <p role="alert">Most resources couldn’t load. Refresh to try again.</p>}
     {sections.length > 1 && <nav aria-label="Categories" className="mb-10 flex flex-wrap gap-2">
       {sections.map(({ slug, label }) => <Link key={slug} href={categoryPath(slug)}
         className="inline-flex min-h-11 items-center rounded-full border bg-card px-4 text-sm hover:bg-muted">{label}</Link>)}
