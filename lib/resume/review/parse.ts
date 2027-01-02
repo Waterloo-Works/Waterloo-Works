@@ -104,6 +104,10 @@ const atEmployer = /\s(?:at|@)\s/i;
 const occupationEnding = /\p{L}{2}(?:er|or|ist|ista|ian|ant)$/iu;
 const jobHeading = /^(?:(?:professional|work|relevant|selected) )?(?:experience|history|employment|roles|positions)$/i;
 const jobType = /^(?:permanent|contract|full[ -]?time|part[ -]?time|summer term)(?:$|\s*[,|(]|\s+(?:on[ -]?site|from home|remote|while\b))/i;
+// Alone on a line, these describe a job. They never name it or its employer.
+const jobLabel = /^\(?(?:permanent|contract|temporary|seasonal|casual|(?:full|part)[ -]?time|summer term|overview|(?:(?:key|main|job) )?(?:responsibilities|duties|tasks|projects|achievements|accomplishments|highlights|description))\)?$/i;
+// These can also be the title, as in “Volunteer / Food Bank”, but never the employer.
+const workLabel = /^\(?(?:internship|apprenticeship|co-op|volunteer)\)?$/i;
 const hours = /^\d+\s*(?:hours?|hrs?)\b/i;
 const hoursName = /^\d+\s*(?:hours?|hrs?)\s+(?!(?:per|an?|each|every|weekly)\b)(\p{L})/iu;
 const action = /^(?:worked|led|built|ran|managed|moved|coordinated|helped|assisted|developed|supported|improved|wrote|won|trained|mentored|coached|supervised|hired|served)\s/i;
@@ -129,8 +133,9 @@ function workDetail(text: string, dated: boolean, listed: boolean) {
 function jobParts(text: string, dated: boolean, listed: boolean, followsTitle = false) {
   const directed = atEmployer.test(text);
   const columns = split(text).filter((part) => !workDetail(part, dated, listed));
-  const names = columns.map((part) => workMode.test(part) || durationRow.test(part)
-    ? { name: "" } : jobPart(part, role, school, directed));
+  const describes = (part: string) => workMode.test(part) || durationRow.test(part);
+  const label = !dated && columns.every((part) => describes(part) || jobLabel.test(part));
+  const names = columns.map((part) => label || describes(part) ? { name: "" } : jobPart(part, role, school, directed));
   const parts = names.map(({ name }) => name).filter(Boolean);
   const possible = names.find((part) => part.possible)?.possible;
   const possibleFirst = names.find((part) => part.name || part.possible)?.name === "";
@@ -233,7 +238,8 @@ function headerRow(line: Line, previous?: Line) {
 
 type Row = NonNullable<ReturnType<typeof headerRow>>;
 
-const validEmployer = (name: string) => name.length <= 75 && !/[@/]/.test(name);
+const isTitle = (name: string) => role.test(name) || workLabel.test(name);
+const validEmployer = (name: string) => name.length <= 75 && !/[@/]/.test(name) && !workLabel.test(name);
 
 function header(rows: Row[]) {
   const dates = rows.flatMap((row) => (row.date ? [row.date] : []));
@@ -261,7 +267,7 @@ function header(rows: Row[]) {
   if (directed) reversed = false;
   // In “Kite Harbour, Canada | Tester” only the first name could be a place, so the other is the title.
   else if (extra && extra.parts.length) reversed = extra.possibleFirst;
-  else if (role.test(first) !== role.test(second)) reversed = role.test(second);
+  else if (isTitle(first) !== isTitle(second)) reversed = isTitle(second);
   else if (companyEnding.test(first) !== companyEnding.test(second)) reversed = companyEnding.test(first);
   // When the order depends on other headers, either name could still become the employer.
   if (reversed !== true && !validEmployer(second)) return;
