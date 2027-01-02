@@ -120,7 +120,8 @@ test("a place no sponsor has bought draws nothing, and a sold one is marked", as
       assert.equal(html.match(/rel="sponsored nofollow noopener"/g)?.length, 1);
     }
     const list = await category("tools");
-    assert.ok(list.indexOf("/resources/f\"") < list.indexOf("Acme") && list.indexOf("Acme") < list.indexOf("/resources/g\""));
+    const [sixth, place, seventh] = ['href="/resources/f"', "Acme", 'href="/resources/g"'].map(part => list.indexOf(part));
+    assert.ok(0 < sixth && sixth < place && place < seventh);
   } finally {
     sponsors.length = 0;
   }
