@@ -130,6 +130,7 @@ function jobParts(text: string, dated: boolean, listed: boolean, followsTitle = 
     ? { name: "" } : jobPart(part, role, school, directed));
   const parts = names.map(({ name }) => name).filter(Boolean);
   const possible = names.find((part) => part.possible)?.possible;
+  const possibleFirst = names.find((part) => part.name || part.possible)?.name === "";
   const detail = names.some((part, i) => part.name !== columns[i]);
   if (parts.length === 1 && !directed && /, /.test(parts[0])) {
     const pair = parts[0].split(commas);
@@ -142,7 +143,7 @@ function jobParts(text: string, dated: boolean, listed: boolean, followsTitle = 
     const title = parts.find((part) => role.test(part));
     if (title) return { parts: [parts[0], title], detail };
   }
-  return { parts: parts.slice(0, 2), possible, detail };
+  return { parts: parts.slice(0, 2), possible, possibleFirst, detail };
 }
 
 function looksLikeProse(name: string) {
@@ -173,7 +174,7 @@ function headerRow(line: Line, previous?: Line) {
   const pair = joined && jobParts(joined, false, false);
   const directed = !!pair && pair.parts.length === 2;
   const followsTitle = !date && previous?.id === id - 1 && !span.test(previous.text) && role.test(previous.text);
-  const { parts, possible, detail } = directed ? pair : jobParts(names, !!date, listed, followsTitle);
+  const { parts, possible, possibleFirst, detail } = directed ? pair : jobParts(names, !!date, listed, followsTitle);
   const location = !!possible && locationColumn(names);
   if (date && parts.length < 2 && yearBullet(date) && previous?.id === id - 1 && unfinishedDate(previous.text)) return;
   const first = parts[0] ?? "";
@@ -219,7 +220,7 @@ function headerRow(line: Line, previous?: Line) {
   const single = !date && parts.length === 1;
   const bullet = single && marker.test(text);
   const prose = single && (bullet || !companyEnding.test(first)) && (looksLikeProse(first) || commas.test(first));
-  return { id, date, parts, directed, listed, bullet, prose, possible, location, detail: detail || column.qualified };
+  return { id, date, parts, directed, listed, bullet, prose, possible, possibleFirst, location, detail: detail || column.qualified };
 }
 
 type Row = NonNullable<ReturnType<typeof headerRow>>;
@@ -239,7 +240,8 @@ function header(rows: Row[]) {
   }
   const count = rows.reduce((n, row) => n + row.parts.length, 0);
   const extra = count === 1 && rows.find((row) => row.possible);
-  const names = rows.flatMap((row) => row === extra ? [...row.parts, row.possible!] : row.parts);
+  const names = rows.flatMap((row) =>
+    row !== extra ? row.parts : row.possibleFirst ? [row.possible!, ...row.parts] : [...row.parts, row.possible!]);
   // A final Co-op qualifier can supply a missing title, but yields to a separate name.
   const coOp = /[|•·・(,]\s*co-op\)?$/i.test(date.input);
   const fallback = coOp && names.length === 1 && !role.test(names[0]);
@@ -249,6 +251,8 @@ function header(rows: Row[]) {
   const directed = rows.some((row) => row.directed);
   let reversed: boolean | undefined;
   if (directed) reversed = false;
+  // In “Kite Harbour, Canada | Tester” only the first name could be a place, so the other is the title.
+  else if (extra && extra.parts.length) reversed = extra.possibleFirst;
   else if (role.test(first) !== role.test(second)) reversed = role.test(second);
   else if (companyEnding.test(first) !== companyEnding.test(second)) reversed = companyEnding.test(first);
   // When the order depends on other headers, either name could still become the employer.
@@ -331,7 +335,7 @@ function readJobs(original: Line[]) {
   const last = rows.at(-1);
   // With the employer before the title, a name below it that could be a place cannot supply
   // another employer for a promotion, even if the promotion has dates of its own.
-  const [first, second] = rows.flatMap((row) => row?.parts.length ? row.parts : row?.possible ? [row.possible] : []);
+  const [first, second] = rows.flatMap((row) => row?.possible ? [...row.parts, row.possible] : row?.parts ?? []);
   const startsWithEmployer = !role.test(first) && role.test(second);
   for (const [i, row] of rows.entries()) {
     let reading = best[i];
@@ -367,12 +371,21 @@ function readJobs(original: Line[]) {
       const previous = best[j];
       if (job.markedTitle) markedTitles.set(job.date, job.markedTitle);
       // An award adds no job. A name like one adds a job that loses a tie to any other, or nothing when it takes a line
-      // from a whole job. With a known title first, neither does “Cedar / 2022 – 2023 / Berlin, Germany”: its title
-      // could be the next line.
-      const unsureTitle = role.test(first) && !!job.possible && job.reversed === undefined;
+      // from a whole job. With titles first, neither does “Berlin, Germany / Cashier” nor, right under a known title,
+      // “Cedar / 2022 – 2023 / Berlin, Germany”.
+      const above = rows[j - 1];
+      const unsureTitle = role.test(first) && !!job.possible && job.reversed === undefined &&
+        (job.first === job.possible || (above?.parts.length === 1 && role.test(above.parts[0])));
       const counts = !job.award && !unsureTitle && !(job.awardLike && block.some((row) => whole.has(row)));
       const count = previous.count + Number(counts);
-      const weight = !job.awardLike ? job.strength : counts ? job.strength - 4 : Math.max(0, job.strength);
+      // Headings come before their dates, or after them in a file that opens with dates. Near “Quill, India”, two
+      // names on a line on the other side are a list such as “Python, SQL”. An unfamiliar title beside Quill
+      // scores only 0.1, so the list must score less.
+      const list = rows.find(Boolean)?.date ? block[0] : block.at(-1)!;
+      const isList = !list.date && list.parts.length === 2 &&
+        rows.slice(Math.max(0, j - 2), i + 3).some((item) => item?.possible);
+      const strength = isList ? Math.min(job.strength, 0.05) : job.strength;
+      const weight = !job.awardLike ? strength : counts ? strength - 4 : Math.max(0, strength);
       const confidence = previous.confidence + weight;
       // When a role has no employer, crossing the place under its dates can steal the next employer.
       const next = rows[i + 1];
@@ -384,8 +397,8 @@ function readJobs(original: Line[]) {
       // A place under the dates ends that job, so names read from below it belong to the next one.
       const pastPlace = (startsWithEmployer || !!last?.date) && block.some((item) => item.detail);
       // With titles first, a second line under “Quill, India” is that job's place, not the next employer.
-      const above = !startsWithEmployer && !!block[0].possible && rows[j - 1]?.possible;
-      const takesPlace = !!above && above === previous.job?.possible;
+      const takesPlace = !startsWithEmployer && !!block[0].possible && !!above?.possible &&
+        above.possible === previous.job?.possible;
       const placed = previous.placed - Number(takesPlace) +
         (row.date ? Number(opensJob || (!!hasPlace && !job.possible)) : -Number(pastPlace));
       const clearer = confidence > reading.confidence ||

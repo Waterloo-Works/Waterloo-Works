@@ -172,3 +172,54 @@ test("an employer before a city and country keeps its job beside other lines", (
     "Barista | 2022 – 2023", "Fern Cafe, Canada", "Developer | May 2024 – Present", "Kite Works", "Toronto, ON", "Analyst | 2020 – 2021", "Toronto, ON",
   ], [barista, developer]);
 });
+
+test("an unfamiliar title after a known one keeps its job beside an employer before a city and country", () => {
+  const jobs = [["Developer", "Quill", "May 2024", "Present"], ["Line Cook", "Fern Cafe", "2022", "2023"], ["Dog Walker", "Oak Grill", "2020", "2021"]];
+  const orders: [string, (title: string, employer: string, dates: string) => string[]][] = [
+    ["title, employer, dates", (title, employer, dates) => [title, employer, dates]],
+    ["title, employer | dates", (title, employer, dates) => [title, `${employer} | ${dates}`]],
+    ["title, dates, employer", (title, employer, dates) => [title, dates, employer]],
+    ["dates, title, employer", (title, employer, dates) => [dates, title, employer]],
+    ["employer, title, dates", (title, employer, dates) => [employer, title, dates]],
+  ];
+  const lists = ["Python, SQL", "Python, Docker", "Docker, Python", "Team Lead, Mentor", "• Docker, Python"];
+  for (const [order, write] of orders) for (const country of [", Pune, India", ", Canada"]) {
+    for (const line of ["", "Worked with the lead designer", ...lists]) {
+      const rows = jobs.flatMap(([title, employer, start, end]) => [...write(title, employer + country, `${start} – ${end}`), line]).filter(Boolean);
+      check(rows, jobs);
+      if (!order.startsWith("dates") && lists.includes(line)) check(rows.slice(-4), jobs.slice(-1));
+    }
+  }
+});
+
+test("a title and employer on one line are not replaced by the lists around them", () => {
+  const jobs = [["Line Cook", "Fern Cafe", "2022", "2023"], ["Dog Walker", "Oak Grill", "2020", "2021"]];
+  for (const lines of [["Python", "SQL"], ["Berlin, Germany", "Python"], ["Python, SQL"]]) {
+    check(jobs.flatMap(([title, employer, start, end]) => [`${title}, ${employer}`, `${start} – ${end}`, ...lines]), jobs);
+  }
+  // A label above the jobs can look like a title and employer too.
+  check(["Summary, Highlights", "May 2024 – Present", "Developer, Kite Works", "2022 – 2023", "Intern, Walnut Press"], [developer, intern]);
+});
+
+test("a title beside an employer before a country can come first or last on its line", () => {
+  const jobs = [["Tester", "Kite Harbour", "May 2024", "Present"], ["Data Analyst", "Walnut Bay", "2022", "2023"], ["Cashier", "Oak Grill", "2020", "2021"]];
+  for (const write of [
+    (title: string, employer: string) => `${title} | ${employer}, Canada`, (title: string, employer: string) => `${employer}, Canada | ${title}`,
+  ]) for (const under of [[], ["• Helped customers every day"]]) {
+    for (const some of [jobs, jobs.slice(0, 2), [jobs[0], jobs[2]], jobs.slice(1)]) {
+      check(some.flatMap(([title, employer, start, end]) => [write(title, employer), `${start} – ${end}`, ...under]), some);
+    }
+  }
+  check(["Kite Harbour, Canada | Stock Clerk", "May 2024 – Present"], [["Stock Clerk", "Kite Harbour", "May 2024", "Present"]]);
+  // The first line shows the order for the second, which neither name settles.
+  check(["Kite Harbour, Canada | Tester", "May 2024 – Present", "Oak Grill | Cashier", "2020 – 2021"], [jobs[0], jobs[2]]);
+});
+
+test("a place after an unreadable employer does not become the next job's employer", () => {
+  const later = [["Cashier", "Oak & Ash", "2022", "2023"], ["Lab Technician", "Quill", "2020", "2021"]];
+  check([
+    "Research Assistant", "Yahoo!", "May 2024 – Present", "Singapore", "Cashier", "Oak & Ash", "2022 – 2023", "Greater Toronto Area",
+    "Lab Technician", "Quill", "2020 – 2021", "Toronto, ON, Canada",
+  ], later);
+  check(["Quill, Germany", "Cashier | May 2024 – Present", "Berlin, Germany"], [["Cashier", "Quill", "May 2024", "Present"]]);
+});
