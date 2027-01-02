@@ -174,3 +174,44 @@ test("an employer that ends in letters is read below a job that starts with its 
     }
   }
 });
+
+const teams = ["Kite Works, Toronto, ON", "Department of Computer Science, Waterloo, ON", "Patio, Austin, TX"];
+const pairs = [["Developer", "Quill"], ["Research Assistant", "University of Waterloo"], ["Line Cook", "Oak Grill"]];
+
+test("a team or an office with its place names nothing beside a title and its employer", () => {
+  for (const team of teams) for (const [i, [title, employer]] of pairs.entries()) for (const separator of [", ", " | ", " – ", " at "]) {
+    const names = title + separator + employer;
+    for (const layout of [
+      (line: string, date: string) => [line, team, date], (line: string, date: string) => [line, `${team} | ${date}`],
+      (line: string, date: string) => [line, `${team}, ${date}`], (line: string, date: string) => [line, `${team} – ${date}`],
+      (line: string, date: string) => [`${team} | ${date}`, line],
+    ]) {
+      const [nextTitle, nextEmployer] = pairs[(i + 1) % pairs.length];
+      check(layout(names, dates[0]), [[title, employer]]);
+      check([...layout(names, dates[0]), ...layout(nextTitle + separator + nextEmployer, dates[1])], [[title, employer], [nextTitle, nextEmployer]]);
+    }
+  }
+});
+
+test("a team beside the dates leaves the title and the employer on the lines above it", () => {
+  for (const team of teams) for (const [title, employer] of pairs.slice(0, 2)) {
+    check([title, employer, `${team} | ${dates[0]}`], [[title, employer]]);
+    check([`${title}, Austin, TX`, employer, `${team} | ${dates[0]}`], [[title, employer]]);
+    check([title, employer, `${team} | ${dates[0]}`, "Barista", "Cedar", `${team} | ${dates[1]}`], [[title, employer], ["Barista", "Cedar"]]);
+  }
+});
+
+test("a name before a city and its state is the employer when no other line has one", () => {
+  for (const employer of ["University of Waterloo", "Kite Works"]) for (const end of [" | ", ", ", " – "]) {
+    const line = `${employer}, Waterloo, ON${end}${dates[0]}`;
+    for (const title of ["Developer", "Line Cook"]) check([title, line], [[title, employer]]);
+    check([line, "Developer"], [["Developer", employer]]);
+  }
+  // An unrelated line with two names takes the place of no employer.
+  for (const line of ["Line Cook | Quill, Toronto, ON", "Quill, Canada | Line Cook, Toronto, ON"]) {
+    check([`${line} | ${dates[0]}`, "Jane Doe, Manager"], [["Line Cook", "Quill"]]);
+  }
+  for (const place of [" | Toronto, ON", " – Toronto, ON", ", Toronto, Ontario, Canada"]) {
+    check(["Internship", `Quill${place} | ${dates[0]}`, "Jane Doe, Manager"], [["Internship", "Quill"]]);
+  }
+});

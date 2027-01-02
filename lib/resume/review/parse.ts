@@ -215,6 +215,10 @@ function headerRow(line: Line, previous?: Line) {
   const followsTitle = !date && previous?.id === id - 1 && !span.test(previous.text) && role.test(previous.text);
   const { parts, possible, possibleFirst, detail, whole } = directed ? pair : jobParts(names, !!date, listed, followsTitle);
   const location = !!possible && locationColumn(names);
+  // “Kite Works, Toronto, ON” can be the employer, or a team beside it. “Kite Works | Toronto, ON” is only read as the
+  // employer, since “Jane Doe, Manager” under the job would otherwise take its place beside an unfamiliar title.
+  const office = !possible && parts.length === 1 && !isTitle(parts[0]) &&
+    /,[^,|•·・–—]+,\s*[A-Z]{2}[\s|•·・]*$/.test(names);
   if (date && parts.length < 2 && yearBullet(date) && previous?.id === id - 1 && unfinishedDate(previous.text)) return;
   const first = parts[0] ?? "";
   // A dated accolade beside a role bullet is not a second employer.
@@ -253,7 +257,7 @@ function headerRow(line: Line, previous?: Line) {
   if (date && !directed && (parts.length || possible)) {
     const aroundDate = words.replace(span, "\n");
     if (/(?:^|\s)\p{Ll}\S*[\s(,]*\n[\s),]*\p{L}/u.test(aroundDate)) return;
-    if ((parts.length === 1 || possible) && /,\s*\n/.test(aroundDate) && (marker.test(text) || /\s\p{Ll}/u.test(first))) return;
+    if ((parts.length === 1 || possible) && /,\s*\n/.test(aroundDate) && (marker.test(text) || (!office && /\s\p{Ll}/u.test(first)))) return;
   }
   if (parts.some((part) => !/\p{L}/u.test(part) || /[<>:!?]|https?\b/i.test(part))) return;
   const single = !date && parts.length === 1;
@@ -265,8 +269,8 @@ function headerRow(line: Line, previous?: Line) {
   // A single comma is only left inside a name, as in “Manager, HR”. A list has more.
   const prose = !date && (bullet || !companyEnding.test(first)) &&
     (endsText || (parts.length < 2 && (looksLikeProse(first || possible || "") || first.split(commas).length > 2)));
-  return { id, date, parts, whole, directed, listed, bullet, prose, possible, possibleFirst, location, detail: detail || column.qualified,
-    heading: !date && isHeading(text) };
+  return { id, date, parts, whole, directed, listed, bullet, prose, possible, possibleFirst, location, office,
+    detail: detail || column.qualified, heading: !date && isHeading(text) };
 }
 
 type Row = NonNullable<ReturnType<typeof headerRow>>;
@@ -297,6 +301,8 @@ function header(rows: Row[]) {
   const coOp = /[|•·・(,]\s*co-op\)?$/i.test(date.input);
   const untitled = coOp && !rows.some((row) => row.parts.some(isOccupation));
   if (countNames() + Number(untitled) > 2) rows = rows.map((row) => (row.whole ? { ...row, parts: [row.whole] } : row));
+  // “Developer, Quill” has both names, so “Kite Works, Toronto, ON” beside it only adds the team or office.
+  if (countNames() > 2) rows = rows.map((row) => (row.office ? { ...row, parts: [] } : row));
   const divided = rows.some((row) => row.whole && row.parts.length === 2);
   const count = countNames();
   const extra = count < 2 && rows.find((row) => row.possible && !(untitled && row.location));
@@ -471,7 +477,8 @@ function readJobs(original: Line[]) {
       if (count > reading.count || (count === reading.count && clearer)) {
         reading = { count, confidence, placed, job, previous };
       }
-      if (!job.fallback) break;
+      // The title can be above “Quill / Kite Works, Toronto, ON”.
+      if (!job.fallback && !block.some((item) => item.office)) break;
     }
     best.push(reading);
   }
