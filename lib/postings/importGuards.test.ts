@@ -359,8 +359,8 @@ test("pay is left out when the page states another period than its job data", ()
   }
 });
 
-// Nothing tells a benefit from pay, or one row from the next, so no period is ever guessed.
-test("any other period in the page text leaves pay out, whatever row or benefit states it", () => {
+// Nothing tells a benefit from pay, or one row from the next, so no period beside them is ever guessed.
+test("another period close to pay leaves pay out, whatever row or benefit states it", () => {
   const row = (text: string) => `</span></div><p>${text}</p><div><span>`;
   for (const says of ["$5K - $10K<br>per month", "$5K - $10K" + row("/ monthly"), "$5K - $10K / year. Phone allowance: $50/month",
     "$5K - $10K / year" + row("Monthly phone allowance included"), "Monthly salary" + row("$5,000 - $10,000"),
@@ -381,11 +381,45 @@ test("daily and every day in ordinary prose are not a pay period", () => {
   }
 });
 
+// The role's own text, well below the pay in its heading.
+const about = "Our customers run clinics across the country, and you will work with them from your first morning here. ";
+const below = (says: string, data = internPage) => data.replace("$5K - $10K / monthly", "$5K - $10K")
+  .replace("</main>", `<p>${about}</p><p>${says}</p><p>${about}</p></main>`);
+
+test("a deadline, a schedule or a count in ordinary prose keeps the yearly pay", () => {
+  // Most are from live Y Combinator pages whose job data states correct yearly pay.
+  for (const says of ["When there is a strong fit, we extend an offer within a week of the final conversation.",
+    "Lapel works in person in San Francisco, five days a week, at our office on Market Street.",
+    "We have one quick weekly eng sync.", "Own the monthly product newsletters.", "We're in-person 5 days/week.",
+    "This role requires travel 10-15 business days per quarter.", "We process tens of millions of messages per hour.",
+    "High-volume outbound: 100+ calls a day to warm prospects.", "In 2026 we began hosting monthly dinners.",
+    "You get health cover, a 401k and weekly team lunches."]) {
+    assert.deepEqual(page(below(says), intern).cash, yearly, says);
+  }
+});
+
+test("pay by another period is found anywhere in the role's text", () => {
+  for (const says of ["You are paid weekly.", "We offer $5K–$8K per month.", "We offer 25 per hour.", "We offer 400 a day.",
+    "This is an hourly position.", "Monthly: 5000 to 8000.", "Salary is set by experience, location and the skills you bring, and is monthly.",
+    "We offer 5,000 to 8,000, depending on your experience and where you live, each month.",
+    "We extend an offer within a week. The stipend is monthly."]) {
+    assert.equal(page(below(says), intern).cash, undefined, says);
+  }
+});
+
+test("job data that is already doubtful gives no pay beside any other period", () => {
+  const says = "We extend an offer within a week of the final conversation.";
+  // Both from live pages: rupees that the data calls US dollars, and thousands written without their zeros.
+  assert.equal(page(below(says).replace("$5K - $10K", "₹5K - ₹10K INR"), intern).cash, undefined);
+  assert.equal(page(below(says, internPage.replace('"minValue": 5000, "maxValue": 10000', '"minValue": 190, "maxValue": 260')), intern).cash, undefined);
+});
+
 test("hourly pay stays when the page states only hours, and goes when it also states a month", () => {
   const hourly = (says: string) => page(shownPay(says)
     .replace('"unitText": "YEAR", "minValue": 5000, "maxValue": 10000', '"unitText": "HOUR", "value": 25'), intern).cash;
   assert.deepEqual(hourly("$25 an hour"), { min: "25", max: "25", currency: "USD", period: "HOUR" });
   assert.equal(hourly("$25/hour. Phone allowance $25/month"), undefined);
+  assert.deepEqual(hourly("$25 an hour</span><p>" + about + "You have a year of experience.</p><span>"), hourly("$25 an hour"));
 });
 
 test("a provider page standing in for its API leaves contradicted pay out", async () => {
