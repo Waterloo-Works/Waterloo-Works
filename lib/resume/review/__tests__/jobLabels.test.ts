@@ -89,3 +89,32 @@ test("a work type on a line with a title and an employer replaces neither", () =
     check([line, "May 2024 – Present"], [["Internship", "Shopify", "May 2024", "Present"]]);
   }
 });
+
+test("a work type that opens a line is the title beside an employer and its place or team", () => {
+  const day = "May 2024 – Present";
+  for (const title of ["Volunteer", "Internship", "Co-op", "Apprenticeship", "Volunteer (Remote)"]) {
+    for (const employer of ["Red Cross", "University of Waterloo", "Uber"]) {
+      for (const extra of ["Toronto, Canada", "Waterloo, Canada", "Toronto", "Events Team"]) {
+        for (const rows of [[`${title} | ${employer} | ${extra} | ${day}`], [`${title} | ${employer} | ${extra}`, day], [`${day} | ${title} | ${employer} | ${extra}`]]) {
+          check(rows, [[title, employer, "May 2024", "Present"]]);
+        }
+      }
+    }
+  }
+  check([`Seasonal | Kite Works | Toronto | ${day}`], [["Seasonal", "Kite Works", "May 2024", "Present"]]);
+});
+
+test("a work type that comes last, or beside a known title, is not the title", () => {
+  const day = "May 2024 – Present";
+  for (const type of ["Internship", "Volunteer", "Contract"]) {
+    for (const title of ["Developer", "Cashier"]) {
+      for (const line of [`${title} | Oak Grill | ${type}`, `${title} | ${type} | Oak Grill`, `${title} | ${type} | ${oak}`]) {
+        check([line, day], [[title, "Oak Grill", "May 2024", "Present"]]);
+        check([`${line} | ${day}`], [[title, "Oak Grill", "May 2024", "Present"]]);
+      }
+    }
+    check([`Line Cook | Oak Grill | ${type}`, day], [["Line Cook", "Oak Grill", "May 2024", "Present"]]);
+    check([`Line Cook | ${oak} | ${type} | ${day}`], [["Line Cook", "Oak Grill", "May 2024", "Present"]]);
+  }
+  check(["Food Bank | Volunteer", day], [["Volunteer", "Food Bank", "May 2024", "Present"]]);
+});

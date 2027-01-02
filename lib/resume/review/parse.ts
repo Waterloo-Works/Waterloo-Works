@@ -147,10 +147,14 @@ function jobParts(text: string, dated: boolean, listed: boolean, followsTitle = 
   // “Contract | Kite Works” needs its work type as the title. Beside two names, or none, it is not one.
   const others = found.filter(({ name }) => name && !jobLabel.test(name));
   const needed = dated || (others.length === 1 && !found.some((part) => part.possible));
-  // “Developer | Shopify, Ottawa, Canada | Internship” has both of its names without the work type.
+  // “Developer | Shopify, Ottawa, Canada | Internship” has both of its names without the work type, but “Volunteer |
+  // Uber | Toronto” needs it as the title. There only a first column tells “Cashier” from a name such as “Uber”.
   const both = found.filter(({ name, possible }) => possible || (name && !qualifies(name))).length > 1;
-  const names = found.map((part) =>
-    (both ? qualifies(part.name) : !needed && jobLabel.test(part.name)) ? { ...part, name: "" } : part);
+  const titled = found.some(({ name }, i) => !qualifies(name) && (i ? role.test(name) : isOccupation(name)));
+  const names = found.map((part, i) => {
+    const label = both && (titled || i === found.length - 1) ? qualifies(part.name) : !needed && jobLabel.test(part.name);
+    return label ? { ...part, name: "" } : part;
+  });
   const parts = names.map(({ name }) => name).filter(Boolean);
   // “Quill, Canada | Remote” can open with an employer, but “Remote | Toronto, Canada” only adds the place.
   const possible = (parts.length ? names : names.slice(0, 1)).find((part) => part.possible)?.possible;
@@ -261,7 +265,7 @@ const isTitle = (name: string) => role.test(name) || workLabel.test(name);
 // “Cashier, Deli” is as clear a title as “Cashier”.
 function isOccupation(name: string) {
   const [first] = name.split(commas);
-  return !first.includes(" ") && occupationEnding.test(first);
+  return role.test(name) || (!first.includes(" ") && occupationEnding.test(first));
 }
 const validEmployer = (name: string) => name.length <= 75 && !/[@/]/.test(name) && !workLabel.test(name);
 
@@ -316,7 +320,7 @@ function header(rows: Row[]) {
   });
   const fragment = twoRoles || rows.some((row) => row.prose && (row.bullet || commas.test(row.parts[0])));
   const title = reversed ? second : first;
-  const known = directed || role.test(title) || isOccupation(title);
+  const known = directed || isOccupation(title);
   // A Co-op qualifier outranks an unsupported bullet but yields even to a lowercase separate name.
   const unsupported = coOp && (fallback || !known) && rows.some((row) => row.bullet);
   // A city can sit between two titles on a promotion. That pair is weaker than a named employer.
