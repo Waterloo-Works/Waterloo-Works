@@ -166,7 +166,10 @@ function jobParts(text: string, dated: boolean, listed: boolean, followsTitle = 
     // “Engineer, Payments | Shopify, Ottawa, Canada” has its employer. “Developer, Quill | Toronto, Canada” may not.
     const separate = !!possible && (qualifies(pair[1]) || names.some((part, i) =>
       part.possible && columns[i].split(commas).length > 2 && !locationColumn(columns[i])));
-    if (pair.length === 2 && !together && !separate) return { parts: pair, detail, whole: detail ? parts[0] : undefined };
+    if (pair.length === 2 && !together && !separate) {
+      // A title on another line leaves “Quill, Inc., Toronto” whole, though “Toronto” alone is not read as a place.
+      return { parts: pair, detail, whole: detail || pair[0].includes(",") ? parts[0] : undefined };
+    }
   }
   // A place between the employer and title must not become the title.
   if (parts.length > 2 && !directed && !role.test(parts[0]) && !role.test(parts[1])) {
