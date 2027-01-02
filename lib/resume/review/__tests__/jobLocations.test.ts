@@ -266,5 +266,27 @@ test("a job right under a long description is still read", () => {
   check([longBullet, "maple labs", "Line Cook | Toronto, Canada | 2022 – 2023"], cook("Line Cook", "maple labs"));
   check(["• Ran the register, the counter and the stockroom,", "● Intern", "Walnut Press", "2022 – 2023", "Python, SQL"], [intern]);
   // “cook” is too short to be a wrapped line.
-  check(["cook", "quill", "2022 – 2023", "Python, SQL"], cook("cook", "quill"));
+  for (const list of [["Python, SQL"], ["Python", "SQL"]]) check(["cook", "quill", "2022 – 2023", ...list], cook("cook", "quill"));
+});
+
+test("a list of two skills under the dates does not replace a job", () => {
+  const under = (title: string, employer: string, list: string) =>
+    check([title, employer, "May 2024 – Present", list], [[title, employer.replace(/, Brazil$/, ""), "May 2024", "Present"]]);
+  under("Line Cook", "Oak Grill", "Photoshop, Illustrator");
+  under("Research Assistant", "University of Waterloo, Faculty of Mathematics, Waterloo", "Python, SQL");
+  under("Line Cook", "Banco do Brasil, Brazil", "Python, SQL");
+  check(["May 2024 – Present", "Intern", "Cedar", "React, Docker", "May 2023 – April 2024", "Developer", "Walnut Bay", "Python, Jupyter"],
+    [["Intern", "Cedar", "May 2024", "Present"], ["Developer", "Walnut Bay", "May 2023", "April 2024"]]);
+  const city = "City of Waterloo, Recreation, Waterloo", quill = "Quill, Waterloo, Ont.";
+  check(["May 2024 – Present", "Intern", quill, "React, Docker", "May 2023 – April 2024", "Research Assistant", city, "Python, SQL"],
+    [["Intern", quill, "May 2024", "Present"], ["Research Assistant", city, "May 2023", "April 2024"]]);
+  check([longBullet, "cook", "quill", "2022 – 2023", "Python, SQL"], [["cook", "quill", "2022", "2023"]]);
+});
+
+test("a state code at the end of an employer line is not an unfinished sentence", () => {
+  for (const [employer, state] of [["Cedar Ridge Academy", "Portland, OR"], ["Purdue University", "Indianapolis, IN"]]) {
+    for (const list of [["React, Docker"], ["Photoshop", "Illustrator"]]) {
+      check([`${employer}, ${state}`, "Intern", "May 2024 – Present", ...list], [["Intern", employer, "May 2024", "Present"]]);
+    }
+  }
 });

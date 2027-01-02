@@ -110,8 +110,9 @@ const action = /^(?:worked|led|built|ran|managed|moved|coordinated|helped|assist
 const compoundTitle = /^(?:assisted living|built environment|led lighting|managed (?:care|services)|supported (?:employment|housing|living))\s/i;
 const resultVerb = /^(?:increased|raised|grew|expanded|boosted|doubled|drove|achieved|generated|exceeded|reduced|cut|lowered|decreased|shortened|saved|streamlined|launched|optimized|delivered|designed|implemented|closed)\s/i;
 const continues = /\b(?:the|with|for|by|our|a|an)$/i;
-// A line that ends in one of these is unfinished. The last six open a place's name, such as “the United / States”.
-const joins = /(?:,|\b(?:and|or|in|at|of|to|from|near|across|united|new|san|los|las|hong))$/i;
+// A line that ends in one of these is unfinished, but “OR” and “IN” are states. The last six open a place's name, such
+// as “the United / States”.
+const joins = /(?:,|\b(?:and|or|in|at|of|to|from|near|across|[Uu]nited|[Nn]ew|San|Los|Las|Hong))$/;
 // A bare number needs a preceding action or object. A range like “1 to 1” can be part of either name.
 const measuredResult = /\p{L}{2}\s+(?:by|from|to)\s+[+-]?\d|\s[+-]?(?:\p{Sc}\d|\d+(?:[.,]\d+)?\s*(?:%|percent\b|x\b))/iu;
 
@@ -385,13 +386,13 @@ function readJobs(original: Line[]) {
         (job.first === job.possible || (above?.parts.length === 1 && role.test(above.parts[0])));
       const counts = !job.award && !unsureTitle && !(job.awardLike && block.some((row) => whole.has(row)));
       const count = previous.count + Number(counts);
-      // Headings come before their dates, or after them in a file that opens with dates. Near “Quill, India”, two
-      // names on a line on the other side are a list such as “Python, SQL”. An unfamiliar title beside Quill
-      // scores only 0.1, so the list must score less.
+      // Headings come before their dates, or after them in a file that opens with dates. Two names on a line on the
+      // other side are a list such as “Python, SQL”. Without a known title it scores below every other reading. With
+      // one, it only gives way near “Quill, India”, where an unfamiliar title beside Quill scores 0.1.
       const list = rows.find(Boolean)?.date ? block[0] : block.at(-1)!;
-      const isList = !list.date && list.parts.length === 2 &&
-        rows.slice(Math.max(0, j - 2), i + 3).some((item) => item?.possible);
-      const strength = isList ? Math.min(job.strength, 0.05) : job.strength;
+      const isList = !list.date && list.parts.length === 2 && (job.reversed === undefined ||
+        rows.slice(Math.max(0, j - 2), i + 3).some((item) => item?.possible));
+      const strength = isList ? Math.min(job.strength, job.reversed === undefined ? -1.5 : 0.05) : job.strength;
       const weight = !job.awardLike ? strength : counts ? strength - 4 : Math.max(0, strength);
       const confidence = previous.confidence + weight;
       // When a role has no employer, crossing the place under its dates can steal the next employer.
