@@ -77,11 +77,8 @@ Type
 - Sizes
   - `text-h2` → 3rem/1, weight 400
   - `text-h3` → 2.25rem/1, weight 400
-- Line height
-  - `leading-heading` → 1
-  - `leading-body` → 1.2
 - Base layer (globals)
-  - `body` already applies body font, 0.01em letter spacing, and leading‑body
+  - `body` already applies body font, 0.01em letter spacing, and a 1.2 line height
   - `.heading-style-h2` and `h3` follow the spec for fallbacks
 
 Color
@@ -101,7 +98,7 @@ Migration notes
 - Avoid custom inline `letter-spacing`, `line-height`, or bespoke type sizes — use tokens.
 
 PR checklist (design system)
-- Typography uses `font-header`/`font-body` + `leading-*` tokens.
+- Typography uses `font-header`/`font-body` tokens.
 - Headings use `text-h2`/`text-h3` (or `.heading-style-h2`/`h3` defaults) — no custom sizes.
 - Cards/dividers/chips use DS utilities; avoid one‑off card styles.
 - No new design wrappers; if tokens are insufficient, extend Tailwind tokens instead.

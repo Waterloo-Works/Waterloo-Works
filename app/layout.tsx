@@ -66,7 +66,7 @@ export default function RootLayout({
             <head>
               <script dangerouslySetInnerHTML={{ __html: SKELETON_HANDOFF_SCRIPT }} />
             </head>
-            <body className={`antialiased font-body leading-body`}>
+            <body className={`antialiased font-body`}>
               <ThemeProvider>
                 <PostHogProvider>
                   <QueryProvider>
