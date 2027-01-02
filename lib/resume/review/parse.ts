@@ -163,9 +163,10 @@ function jobParts(text: string, dated: boolean, listed: boolean, followsTitle = 
     const pair = parts[0].split(commas);
     // In “Barista, IBM” the letters name the employer. Below a title, “Studio, C” can be one name.
     const together = followsTitle && !role.test(pair[0]) && /^(?:[A-Z]\.?){1,3}$/.test(pair[1]);
-    // “Engineer, Payments | Shopify, Ottawa, Canada” has its employer. “Developer, Quill | Toronto, Canada” may not.
+    // “Engineer, Payments | Shopify, Ottawa, Canada” has its employer, and so has “Engineer, Payments | Holt Law, P.C.”.
+    // “Developer, Quill | Toronto, Canada” may not.
     const separate = !!possible && (qualifies(pair[1]) || names.some((part, i) =>
-      part.possible && columns[i].split(commas).length > 2 && !locationColumn(columns[i])));
+      part.possible && !locationColumn(columns[i]) && (columns[i].split(commas).length > 2 || companyEnding.test(columns[i]))));
     if (pair.length === 2 && !together && !separate) {
       // A title on another line leaves “Quill, Inc., Toronto” and “Fern, Vale & Holt, Inc.” whole. “Quill, Inc.,
       // Developer” has its own.

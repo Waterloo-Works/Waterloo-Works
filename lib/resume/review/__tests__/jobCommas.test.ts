@@ -132,3 +132,11 @@ test("the letters after a title's comma are not a place", () => {
     }
   }
 });
+
+test("a title with a comma is whole beside an employer that ends in letters", () => {
+  for (const title of ["Software Engineer, Payments", "Director, H.R."]) {
+    for (const employer of ["Holt Law, P.C.", "Banco Azul, S.A."]) {
+      for (const line of [`${title} | ${employer}`, `${employer} | ${title}`]) check([`${line} | ${dates[0]}`], [[title, employer]]);
+    }
+  }
+});
