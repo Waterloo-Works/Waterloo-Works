@@ -36,7 +36,9 @@ function refresh(jobs: Record<string, string>, answers: Record<string, Answer>) 
         return new Response(answer.body ?? null, answer);
       };`;
     const { status, stdout, stderr } = spawnSync(process.execPath,
-      ["--import", `data:text/javascript,${encodeURIComponent(stub)}`, script], { cwd: dir, encoding: "utf8" });
+      ["--import", `data:text/javascript,${encodeURIComponent(stub)}`, script],
+      // A test run in a color terminal would otherwise put color codes in the output.
+      { cwd: dir, env: { ...process.env, FORCE_COLOR: "0" }, encoding: "utf8" });
     assert.deepEqual(readdirSync(folder), ["snapshot.generated.json"], stderr);
     return { status, stdout, stderr, snapshot: readFileSync(join(folder, "snapshot.generated.json"), "utf8") };
   } finally {
