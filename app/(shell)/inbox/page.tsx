@@ -24,9 +24,10 @@ export default async function InboxPage() {
     </div>
   </section>;
 
-  const notifications = (await listNotifications()).map(({ id, payload, readAt, createdAt }) => (
-    { id, job: payload as AlertJob, readAt, age: timeAgo(createdAt) }
-  ));
+  const notifications = (await listNotifications()).map(({ id, payload, readAt, createdAt }) => {
+    const { jobId, company, position, location } = payload as AlertJob;
+    return { id, job: { jobId, company, position, location }, readAt, age: timeAgo(createdAt) };
+  });
   const listedAt = new Date();
   const alerts = await getRegionAlertMap();
 
