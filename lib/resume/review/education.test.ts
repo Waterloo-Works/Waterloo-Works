@@ -123,3 +123,47 @@ test("a separate award after a wrapped end supplies neither a missing school nor
     }
   }
 });
+
+test("a bullet before a school or degree is left out of what is suggested", () => {
+  for (const mark of ["●", "▪", "-", "*", "•"]) {
+    const bullet = (text: string) => `${mark} ${text}`;
+    const noDates = { evidence: [] };
+    const cases: [string[], Record<string, unknown>, Record<string, number[]>, unknown][] = [
+      [[bullet("Northlake University")], { school: "Northlake University" }, { school: [1] }, noDates],
+      [[bullet("B.Sc. (Co-op)")], { degree: "B.Sc. (Co-op)" }, { degree: [1] }, noDates],
+      [
+        [bullet("Northlake University | 2022 – 2026"), bullet("Bachelor of Science | 2022 – 2026")],
+        { school: "Northlake University", degree: "Bachelor of Science", graduationYear: 2026 },
+        { school: [1], degree: [2], graduationYear: [2] },
+        { startDate: "2022", endDate: "2026", evidence: [1] },
+      ],
+      [
+        [bullet("Northlake University"), bullet("Bachelor of Science")],
+        { school: "Northlake University", degree: "Bachelor of Science" },
+        { school: [1], degree: [2] },
+        noDates,
+      ],
+    ];
+    for (const [lines, fields, evidence, education] of cases) {
+      const text = ["Education", ...lines];
+      const result = parse(text);
+      assert.deepEqual(result.fields, fields, text.join("\n"));
+      assert.deepEqual(result.evidence, evidence, text.join("\n"));
+      assert.deepEqual(result.education, education, text.join("\n"));
+      // What the suggestion points at stays as the file holds it, mark included.
+      assert.deepEqual(result.lines.slice(1).map((line) => line.text), lines, text.join("\n"));
+    }
+  }
+});
+
+test("an award or activity marked with ●, ▪ or • under a dated school is still no school or degree", () => {
+  for (const mark of ["●", "▪", "•"]) {
+    for (const bullet of ["2025 | Alumni award", "2024 | Dean's list", "2024 exchange term in Oslo"]) {
+      const text = `Education\nNorthlake University | May 2024\n${mark} ${bullet}`;
+      const result = parse([text]);
+      assert.deepEqual(result.fields, { school: "Northlake University", graduationYear: 2024 }, text);
+      assert.deepEqual(result.evidence, { school: [1], graduationYear: [1] }, text);
+      assert.deepEqual(result.education, { evidence: [] }, text);
+    }
+  }
+});
