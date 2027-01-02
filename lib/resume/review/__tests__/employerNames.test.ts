@@ -197,6 +197,27 @@ test("an employer written in lower case is still an employer", () => {
   }
 });
 
+test("an employer written in lower case keeps its job above a city and its country or province", () => {
+  const jobs = [["Developer", "Bell canada", "2024 – Present"], ["Intern", "Engineers without Borders", "2022 – 2023"], ["Barista", "lululemon", "2020 – 2021"]];
+  const names = jobs.map(([title, employer, date]) => `${title}, ${employer}, ${date.slice(0, 4)}`);
+  for (const place of ["Toronto, Canada", "Toronto, Ontario"]) {
+    for (const lines of [
+      ([title, employer, date]: string[]) => [`${title} | ${date}`, employer, place],
+      ([title, employer, date]: string[]) => [`${title}, ${date}`, employer, place],
+      ([title, employer, date]: string[]) => [title, date, employer, place],
+      ([title, employer, date]: string[]) => [title, employer, date, place],
+    ]) for (const count of [2, 3]) {
+      const rows = jobs.slice(0, count).flatMap(lines);
+      assert.deepEqual(jobNames(rows), names.slice(0, count), rows.join(" / "));
+    }
+  }
+  // A line with both names is a job, not the place of the one above.
+  const both = ["Developer", "Cedar", "2024 – Present", "Volunteer Experience", "Quill, Ottawa, Canada | Software Engineer, Payments", "2022 – 2023"];
+  assert.deepEqual(jobNames(both), ["Developer, Cedar, 2024", "Software Engineer, Payments, Quill, 2022"]);
+  // With the employer first, the line above a title is the employer and the one below a description.
+  assert.deepEqual(jobNames(["Quill, Canada", "Developer", "2024 – Present", "Front end work"]), ["Developer, Quill, 2024"]);
+});
+
 test("a line under the heading is no employer when the jobs below it show theirs", () => {
   for (const country of ["", ", Canada"]) {
     const rows = written((title, employer, date) => [title, employer + country, date]);

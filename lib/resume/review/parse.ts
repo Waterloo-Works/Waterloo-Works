@@ -465,7 +465,10 @@ function readJobs(original: Line[]) {
       const isList = !list.date && list.parts.length === 2 && (job.reversed === undefined ||
         rows.slice(Math.max(0, j - 2), i + 3).some((item) => item?.possible));
       const most = job.stacked ? 1 : job.reversed === undefined ? -1.5 : 0.05;
-      const strength = isList ? Math.min(job.strength, most) : job.strength;
+      // With titles first, “Toronto, Canada” above a title is the last job's place. Without this it outranks “Bell canada”,
+      // which scores as the end of a sentence.
+      const lastPlace = role.test(first) && !!job.reversed && !!block[0].possible && !block[0].parts.length;
+      const strength = (isList ? Math.min(job.strength, most) : job.strength) - (lastPlace ? 0.2 : 0);
       const weight = !job.awardLike ? strength : counts ? strength - 4 : Math.max(0, strength);
       const confidence = previous.confidence + weight;
       // When a role has no employer, crossing the place under its dates can steal the next employer.
