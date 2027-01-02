@@ -76,7 +76,9 @@ export function JobDetail({ job, team, related, initialSaved, onSelect, focusTok
       <h3 className="font-header text-2xl">About {job.company}</h3>
       <p className="mt-2 leading-relaxed text-muted-foreground">{team.summary}</p>
     </section>}
-    <JobDescription markdown={job.notes} />
+    {/* Under the pane's h2 title these are h3, drawn like the h2 they are on the job's own page. */}
+    <JobDescription markdown={job.notes} heading={onSelect ? "h3" : "h2"}
+      headingClassName={onSelect && "mb-6 mt-12 tracking-[inherit] first:mt-0 last:mb-0 [h3+&]:mt-0"} />
     <JobAttachmentLinks files={job.attachments} />
     {job.voiceNoteUrl && <div className="mt-7">
       <VoiceNotePlayer url={job.voiceNoteUrl} authorName={job.company} context="employer_intro" jobId={job.id}/>
