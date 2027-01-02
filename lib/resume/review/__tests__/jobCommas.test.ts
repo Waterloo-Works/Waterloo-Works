@@ -124,3 +124,11 @@ test("the letters after an employer's comma are not a place", () => {
     }
   }
 });
+
+test("the letters after a title's comma are not a place", () => {
+  for (const title of ["Director, H.R.", "Manager, I.T.", "Coordinator, P.R."]) {
+    for (const line of [`${title} | Quill`, `Quill | ${title}`, `${title} at Quill`]) {
+      check([`${line} | ${dates[0]}`, "Toronto, ON", `Developer | Cedar | ${dates[1]}`], [[title, "Quill"], ["Developer", "Cedar"]]);
+    }
+  }
+});

@@ -77,7 +77,8 @@ export function jobPart(text: string, title: RegExp, school: RegExp, directed: b
     }
     return { name: names.slice(0, -1).join(", ") };
   }
-  if (code && !school.test(first)) return { name: "" };
+  // “Waterloo, ON” is a place, but “Director, H.R.” is a title.
+  if (code && !school.test(first)) return { name: title.test(first) ? text : "" };
   if (directed || title.test(first) || !cityLike.test(first) || companyEnding.test(first) || (school.test(first) && !province && !code)) {
     return { name: first };
   }
