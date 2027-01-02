@@ -36,7 +36,7 @@ async function fetchText(url: string, board: boolean, get: typeof fetch) {
   const cache = { cf: { cacheEverything: true, cacheTtlByStatus: { "200": 21600, "400-599": 0 } } };
   const r = await get(url, {
     ...cache,
-    redirect: "error", credentials: "omit", referrerPolicy: "no-referrer",
+    redirect: "manual", credentials: "omit", referrerPolicy: "no-referrer",
     signal: AbortSignal.timeout(6500), headers: { Accept: board ? "application/json" : "text/html" },
   });
   const challenged = r.headers.has("cf-mitigated");

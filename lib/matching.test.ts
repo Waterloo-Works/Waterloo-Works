@@ -10,7 +10,7 @@ test("test button sends only fixed public inputs without browser state", async (
     assert.equal(url, serverURL);
     assert.equal(init?.credentials, "omit");
     assert.equal(init?.referrerPolicy, "no-referrer");
-    assert.equal(init?.redirect, "error");
+    assert.equal(init?.redirect, "manual");
     const r = JSON.parse(String(init?.body));
     calls.push(r.method);
     if (r.method === "notifications/initialized") return new Response(null, { status:202 });
