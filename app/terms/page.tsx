@@ -21,7 +21,7 @@ export default function TermsOfServicePage() {
 
         <div className="prose prose-zinc dark:prose-invert max-w-none font-body">
           <p>
-            These Terms of Service (&quot;Terms&quot;) govern your access to and use of {siteName}
+            These Terms of Service (&quot;Terms&quot;) govern your access to and use of {siteName}{" "}
             (the &quot;Service&quot;). By accessing or using the Service, you agree to be bound by
             these Terms. If you do not agree to these Terms, do not use the Service.
           </p>
