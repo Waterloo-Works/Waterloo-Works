@@ -37,7 +37,7 @@ const degreeName = (value: string) => value.replace(/[\s,.;]+$/, "").toLowerCase
 const dateJoint = /^(?:\(\s*\)|[\s,;])+|(?<![\s,;])[\s,;]*(?:\(\s*\)?\s*)?$/g;
 
 // Only the names lose a leading bullet. The date checks keep it, because “- 2024” can end a range wrapped from the line above.
-function educationEntry(line: Line, wrapped: boolean, columns = split(line.text.replace(span, "").replace(marker, ""))) {
+function educationEntry(line: Line, wrapped: boolean, columns = nameColumns(line.text)) {
   // A later award can look like a second school and hide the real degree on this line.
   const parts = columns
     .filter((part, i) => !wrapped || i === 0 || !awardTitle.test(part.split(/\s*,/, 1)[0]))
@@ -53,23 +53,59 @@ const place = /^[\p{L} .’'-]{2,36},\s*[\p{L} .’'-]{2,25}$/u;
 const awardTitle = /\b(?:award|medal|prize)(?:\.?$| (?:for|with|of) )/i;
 const activityTitle = /\b(?:winner|finalist|tutor|host|volunteer|mentor)(?:\.?$| (?:for|with|of) )/i;
 
-function describesActivity(description: string, sameDate: boolean) {
+function describesActivity(description: string, bullet: boolean) {
   const [title, detail] = description.split(/\s*,\s*/, 2);
   // A medal can name its subject after a comma. For roles that double as cities,
   // check the city and region even when a country follows them.
   if (awardTitle.test(title)) return true;
   if (detail && place.test(`${title}, ${detail}`) && !school.test(detail)) return false;
-  // Dean's list can accompany a multi-year degree. Treat it as a bullet only on a repeated date.
-  if (/^dean['’]s list$/i.test(title)) return sameDate;
+  // Dean's list can accompany a multi-year degree, so it describes an activity only on a line known to be a bullet.
+  if (/^dean['’]s list$/i.test(title)) return bullet;
   return activityTitle.test(title) || /^exchange (?:term|semester|year) in\b/i.test(title);
+}
+
+const anyDate = new RegExp("\\b(?:(?:spring|summer|fall|autumn|winter)\\s+)?" + dateToken + "\\b", "gi");
+// “AWARD School” and “Scholarship student” name no award.
+const award = new RegExp(
+  "\\b(?:awards?|medals?|medall?ists?|prizes?|scholarships?|bursar(?:y|ies)|honou?rs? (?:list|roll))\\b" +
+    "(?![\\s-]+(?:school|college|academy|student|winning)\\b)",
+  "i",
+);
+// Read on the text before the award's own word, this finds where a school or degree ends: “Bachelor of Science with University”
+// or “Northlake University on a full”.
+const awardJoint = /\s*(?:[,(]|\bwith\b|\bon(?: a)?(?: full)?\s*$)[^,()]*$/i;
+
+// What an award is for can stand in front of it, as in “Master's thesis, University Prize”, or stand alone: “Best Master's Essay”.
+const accolade = /^(?:(?:best|top|outstanding)\s|(?:first|second|third|1st|2nd|3rd) place\b|\S+(?: \S+)? (?:thesis|dissertation)\b)/i;
+
+// A dash before a date can end a range from the line above. Any other bullet starts a line of its own.
+const startsItem = (text: string) => marker.test(text) && !rangeEnd.test(text);
+
+// In a bullet, an award or activity becomes an empty column, so that it still counts as the first description.
+// A column with only a date is no description.
+function nameColumns(text: string) {
+  const columns = split(text.replace(span, "").replace(marker, ""));
+  if (!startsItem(text)) return columns;
+  const describe = (column: string) => column.replace(anyDate, "").replace(dateJoint, "").replace(/^[\s,:;]+/, "");
+  return columns.filter(describe).map((column) => {
+    const at = column.search(award);
+    const name = at < 0 ? column : column.slice(0, Math.max(0, column.slice(0, at).search(awardJoint)));
+    const description = describe(name);
+    return !description || accolade.test(description) || describesActivity(description, true) ? "" : name;
+  });
 }
 
 // Only the first description can mark a bullet. Keep distinct columns for a
 // credential or graduation label, but never offer a thesis prize as a degree.
-function columnsAfterActivity(text: string, schoolDate: string) {
-  const date = rangeEnd.exec(text);
+function columnsAfterActivity(text: string, schoolDate?: string) {
+  if (startsItem(text)) {
+    const [first, ...rest] = nameColumns(text);
+    return first === "" ? rest : undefined;
+  }
+  const date = schoolDate && rangeEnd.exec(text);
   if (!date) return;
   const [first, ...rest] = split(text.slice(date[0].length).replace(/^[\s,:;]+/, ""));
+  // After a dash, only a repeated date proves the bullet.
   const sameDate = schoolDate === date[1];
   if (first && describesActivity(first, sameDate)) return rest.filter((part) => !describesActivity(part, sameDate));
 }
@@ -78,9 +114,8 @@ function educationEntries(lines: Line[]) {
   const entries = [];
   let schoolDate: string | undefined;
   for (const [i, line] of lines.entries()) {
-    const columns = schoolDate && line.id === lines[i - 1].id + 1
-      ? columnsAfterActivity(line.text, schoolDate)
-      : undefined;
+    const dateAbove = schoolDate && line.id === lines[i - 1].id + 1 ? schoolDate : undefined;
+    const columns = columnsAfterActivity(line.text, dateAbove);
     const wrapped = !!schoolDate && educationDate(span, lines[i - 1], line)?.ids.length === 2;
     const entry = educationEntry(line, wrapped, columns);
     if (columns && !entry.credential) {
@@ -462,7 +497,7 @@ export function parse(pages: string[], links: DocumentLink[] = [], marks: Mark[]
     if (fields.school) {
       const faculty =
         id === evidence.school[0] + 1 &&
-        /^(?:school|college|institute) of\b/i.test(text) &&
+        /^(?:school|college|institute) of\b/i.test(text.replace(marker, "")) &&
         !entryYear.test(text);
       if (institution && institution !== fields.school && !faculty) break;
       if (credential && fields.degree && !institution && next?.institution && next.institution !== fields.school)
