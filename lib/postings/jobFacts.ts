@@ -90,6 +90,12 @@ export function cashFrom(min: unknown, max: unknown, currency: unknown, period: 
   return { ...(pair.low && { min: pair.low }), ...(pair.high && { max: pair.high }), currency, period };
 }
 
+// Job data sometimes writes thousands without their zeros, so a yearly figure under 1,000 is not a suggestion.
+export function cashFromData(...stated: Parameters<typeof cashFrom>): Cash | undefined {
+  const cash = cashFrom(...stated);
+  if (cash?.period !== "YEAR" || Number(cash.min ?? cash.max) >= 1_000) return cash;
+}
+
 export function equityFrom(min: unknown, max: unknown): Equity | undefined {
   if ((min === null || min === undefined) && (max === null || max === undefined)) return { offered: true };
   const pair = bounds(min, max, 100, 4);
@@ -115,8 +121,6 @@ const near = 80; // characters
 
 export function periodContradicted(cash: Cash, shown: string) {
   const agrees = cash.period === "HOUR" ? /(?:hour|hourly|hr)$/i : /(?:year|yearly|yr|annum|annual|annually)$/i;
-  // Some boards call every currency US dollars, or write thousands without their zeros. Any other period then leaves pay out.
-  const doubtful = /(?!\$)\p{Sc}/u.test(shown) || (cash.period === "YEAR" && Number(cash.max ?? cash.min) < 1_000);
   let payEnd = -Infinity, periodEnd = -Infinity;
   for (const { 0: found, index, groups } of shown.matchAll(periodOrPay)) {
     const end = index + found.length;
@@ -125,9 +129,45 @@ export function periodContradicted(cash: Cash, shown: string) {
       payEnd = end;
     } else if (!agrees.test(found)) {
       const afterFigure = /\d[\s+–—-]{0,3}$/.test(shown.slice(Math.max(0, index - 4), index));
-      if (doubtful || afterFigure || index - payEnd <= near || signOfPay.test(found)) return true;
+      if (afterFigure || index - payEnd <= near || signOfPay.test(found)) return true;
       periodEnd = end;
     }
   }
   return false;
+}
+
+// Written-out pounds are not here: on a job page they are usually a weight.
+const currencyName = "(?:USD|CAD|EUR|GBP|INR|AUD|NZD|SGD|HKD|CHF|JPY|CNY|SEK|NOK|DKK|PLN|ILS|AED|BRL|MXN|COP|ZAR|Rs|LPA|[Ll]akhs?|[Cc]rores?|[Rr]upees?|[Ee]uros?)(?!\\p{L})";
+const markBefore = `((?:(?<!\\p{L})${currencyName}[.):]{0,2} ?)?(?:(?:(?<!\\p{L})(?:US|CDN|CA?|AU?|NZ|SG?|HK|MX|R))?\\p{Sc} ?)?)`;
+const figure = "(\\d[\\d,.]{0,14})(?: ?([KkMm])(?!\\p{L}))?\\+?";
+// One figure or a range, with every currency mark beside it: "$120K - $140K CAD" is in Canadian dollars.
+const amountShown = new RegExp(`${markBefore}${figure}(?: ?(?:[-–—]|to) ?${markBefore}${figure})?` +
+  `(?: ?(?:\\/|per|an?) ?(?:year|yr|annum|hour|hr)(?!\\p{L})| annually)?[ (]{0,2}((?<!\\p{L})${currencyName}|(?!\\$)\\p{Sc}(?! ?\\d))?`, "gu");
+// A bare "$" agrees with either dollar.
+const ownMark = { USD: /USD|US\$|\$/g, CAD: /CAD|CDN\$|CA?\$|\$/g };
+
+// "$173K" may stand for 172,600, so an amount counts as the figure it rounds.
+function shows(figure: string, digits = "", scale = "") {
+  const unit = /k/i.test(scale) ? 1_000 : /m/i.test(scale) ? 1_000_000 : 1;
+  const places = digits.split(".")[1]?.length ?? 0;
+  return digits !== "" && Math.abs(Number(digits.replaceAll(",", "")) * unit - Number(figure)) <= unit / 10 ** places / 2;
+}
+
+// Some boards call every currency US dollars. Once a page shows an amount in another one, pay stays only when the page
+// also shows its figures in the data's own currency, and does not show those same figures in the other.
+export function currencyContradicted(cash: Cash, shown: string) {
+  const figures = [...new Set([cash.min, cash.max])].filter(value => value !== undefined);
+  const agreed = new Set<string>(), denied = new Set<string>();
+  let other = false;
+  for (const [, lowMark, low, lowScale, highMark = "", high, highScale, after = ""] of shown.matchAll(amountShown)) {
+    const marks = [lowMark, highMark, after].join(" ");
+    if (!/[\p{L}\p{Sc}]/u.test(marks)) continue;
+    const foreign = /[\p{L}\p{Sc}]/u.test(marks.replace(ownMark[cash.currency], ""));
+    other ||= foreign;
+    for (const value of figures) {
+      if (shows(value, low, lowScale) || shows(value, low, highScale) || shows(value, high, highScale))
+        (foreign ? denied : agreed).add(value);
+    }
+  }
+  return denied.size === figures.length || (other && agreed.size < figures.length);
 }

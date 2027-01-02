@@ -414,6 +414,51 @@ test("job data that is already doubtful gives no pay beside any other period", (
   assert.equal(page(below(says, internPage.replace('"minValue": 5000, "maxValue": 10000', '"minValue": 190, "maxValue": 260')), intern).cash, undefined);
 });
 
+// None of these names another pay period, so only the currency can leave pay out.
+test("pay shown in another currency than its job data is left out", () => {
+  for (const says of ["₹5K - ₹10K INR", "€5K - €10K EUR", "£5K - £10K GBP", "$5K - $10K CAD", "£5,000–£10,000", "CA$5,000 to CA$10,000",
+    "5,000 - 10,000 EUR per year", "$5,000 - $10,000 per year (CAD)", "CAD $5K - $10K", "Rs. 4,00,000 - 8,00,000", "Up to 25 LPA",
+    "£4K - £8K", "5K to £10K", "5.000 - 10.000 €", "£4K - £8K</span><p>Signing bonus: $5K</p><span>",
+    "$5K - $10K</span><p>Base salary: CAD 5,000 to 10,000</p><span>"]) {
+    assert.equal(page(shownPay(says), intern).cash, undefined, says);
+  }
+  const canadian = (says: string) => page(shownPay(says).replace('"currency": "USD"', '"currency": "CAD"'), intern).cash;
+  assert.equal(canadian("US$5K - US$10K"), undefined);
+  assert.deepEqual(canadian("$5K - $10K CAD"), { ...yearly, currency: "CAD" });
+});
+
+test("pay the page shows in its data's currency stays beside other amounts in another one", () => {
+  for (const says of ["We raised €5M last year.", "You will run £1m+ of ad spend.", "In London this role pays £4,000 to £8,000.",
+    "In Toronto it pays $7K - $14K CAD.", "Family insurance: 5 Lakhs of cover.", `We raised €5M last year. ${about}Our office is open five days a week.`]) {
+    assert.deepEqual(page(below(says), intern).cash, yearly, says);
+  }
+  assert.deepEqual(page(shownPay("You can lift 50 pounds."), intern).cash, yearly);
+  // A shortened figure stands for the exact one in the data.
+  const exact = internPage.replace('"minValue": 5000, "maxValue": 10000', '"minValue": 172600, "maxValue": 1250000');
+  assert.deepEqual(page(below("We raised €5M.", exact).replace("$5K - $10K", "$173K - $1.25M USD"), intern).cash,
+    { ...yearly, min: "172600", max: "1250000" });
+});
+
+test("a yearly figure under 1,000 is not suggested, from a page or a provider", async () => {
+  const stated = (min: number, max: number) => page(shownPay(`$${min} - $${max}`)
+    .replace('"minValue": 5000, "maxValue": 10000', `"minValue": ${min}, "maxValue": ${max}`), intern).cash;
+  assert.equal(stated(190, 260), undefined);
+  assert.equal(stated(120, 160_000), undefined);
+  assert.deepEqual(stated(1_000, 2_000), { ...yearly, min: "1000", max: "2000" });
+  const leverPay = async (interval: string) => {
+    const salaryRange = { ...lever.salaryRange, min: 85, max: 175, interval };
+    return (await job(leverUrl, { [leverApi]: json({ ...lever, salaryRange }), [leverUrl]: pageDown })).job.cash;
+  };
+  assert.equal(await leverPay("per-year-salary"), undefined);
+  assert.deepEqual(await leverPay("per-hour-wage"), { min: "85", max: "175", currency: "USD", period: "HOUR" });
+  const pay_input_ranges = [{ ...greenhouse.pay_input_ranges[0], min_cents: 22_200, max_cents: 29_000 }];
+  const role = { ...greenhouse, title: "Software Engineer", pay_input_ranges };
+  assert.equal((await job(greenhouseUrl, { [greenhouseApi]: json(role) })).job.cash, undefined);
+  const components = [{ compensationType: "Salary", interval: "1 YEAR", currencyCode: "USD", minValue: 81, maxValue: 87 }];
+  const row = { ...ashby.jobs.find((j: { id: string }) => j.id === engineer), compensation: { compensationTiers: [{ components }] } };
+  assert.equal((await job(ashbyUrl(engineer), { [ashbyApi]: json({ jobs: [row] }), [ashbyUrl(engineer)]: pageDown })).job.cash, undefined);
+});
+
 test("hourly pay stays when the page states only hours, and goes when it also states a month", () => {
   const hourly = (says: string) => page(shownPay(says)
     .replace('"unitText": "YEAR", "minValue": 5000, "maxValue": 10000', '"unitText": "HOUR", "value": 25'), intern).cash;

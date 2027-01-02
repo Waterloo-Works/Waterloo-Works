@@ -5,7 +5,8 @@ import {
   visible, visibleText, type Posting,
 } from "./parse.ts";
 import {
-  cashFrom, employment, fold, ImportError, notBasePay, periodContradicted, plain, saysClosed, type JobFacts, type Method,
+  cashFromData, currencyContradicted, employment, fold, ImportError, notBasePay, periodContradicted, plain, saysClosed,
+  type JobFacts, type Method,
 } from "./jobFacts.ts";
 import { checkLink, roleKey } from "./jobLink.ts";
 
@@ -97,7 +98,8 @@ export function readPage(html: string, url: URL, listed?: string, now = Date.now
       companyUrl: homepage(company, organization) ?? homepage(company, record(posting.hiringOrganization)),
       location: location(posting),
       employmentType: employment(posting.employmentType),
-      cash: !cash || notBasePay(title, description ?? "") || periodContradicted(cash, visibleText(body)) ? undefined : cash,
+      cash: !cash || notBasePay(title, description ?? "") || periodContradicted(cash, shown) ||
+        currencyContradicted(cash, shown) ? undefined : cash,
     } };
   }
 
@@ -192,5 +194,5 @@ function salary(value: unknown) {
   const unit = String(amount.unitText ?? base.unitText ?? "").toUpperCase();
   const period = unit === "YEAR" || unit === "HOUR" ? unit : undefined;
   const fixed = amount.minValue === undefined && amount.maxValue === undefined ? amount.value : undefined;
-  return cashFrom(amount.minValue ?? fixed, amount.maxValue ?? fixed, base.currency, period);
+  return cashFromData(amount.minValue ?? fixed, amount.maxValue ?? fixed, base.currency, period);
 }

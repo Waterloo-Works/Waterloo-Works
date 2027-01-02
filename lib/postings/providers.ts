@@ -1,6 +1,6 @@
 // Fixed public job APIs for Lever, Greenhouse and Ashby. One requested role; every other row is dropped.
 import { decodeEntities, descriptionMarkdown } from "./parse.ts";
-import { cashFrom, employment, equityFrom, ImportError, notBasePay, plain, type Cash, type Equity, type JobFacts, type Method } from "./jobFacts.ts";
+import { cashFromData, employment, equityFrom, ImportError, notBasePay, plain, type Cash, type Equity, type JobFacts, type Method } from "./jobFacts.ts";
 import { checkLink } from "./jobLink.ts";
 import { sourceFor } from "./sources.ts";
 
@@ -65,7 +65,7 @@ function lever(apiHost: string, page: string, site: string, id: string): Provide
         title: name, description, applyUrl: page,
         location: plain(categories.location),
         employmentType: employment(categories.commitment),
-        cash: notBasePay(name, description ?? "") ? undefined : cashFrom(pay.min, pay.max, pay.currency, interval),
+        cash: notBasePay(name, description ?? "") ? undefined : cashFromData(pay.min, pay.max, pay.currency, interval),
       };
     },
   };
@@ -85,7 +85,7 @@ function greenhousePay(name: string, ranges: Row[]): Cash | undefined {
     const year = yearly.test(note), hour = hourly.test(note);
     const period = year === hour ? undefined : year ? "YEAR" : "HOUR";
     cash = notBasePay(name, note) ? undefined
-      : cashFrom(dollars(range.min_cents), dollars(range.max_cents), range.currency_type, period);
+      : cashFromData(dollars(range.min_cents), dollars(range.max_cents), range.currency_type, period);
     found.add(JSON.stringify(cash ?? null));
   }
   if (found.size === 1) return cash;
@@ -126,7 +126,7 @@ function ashbyPay(name: string, compensation: Row, description: string): { cash?
     const salary = components.filter(c => c.compensationType === "Salary");
     const onTarget = notBasePay(name, [tier.title, tier.tierSummary, tier.additionalInformation,
       ...salary.map(c => c.summary)].map(string).join(". ") + ". " + description);
-    const base = salary.length === 1 && !onTarget ? cashFrom(salary[0].minValue, salary[0].maxValue, salary[0].currencyCode,
+    const base = salary.length === 1 && !onTarget ? cashFromData(salary[0].minValue, salary[0].maxValue, salary[0].currencyCode,
       salary[0].interval === "1 YEAR" ? "YEAR" : salary[0].interval === "1 HOUR" ? "HOUR" : undefined) : undefined;
     cash.add(JSON.stringify(base ?? null));
     const shares = components.filter(c => c.compensationType === "EquityPercentage" || c.compensationType === "EquityCashValue");
