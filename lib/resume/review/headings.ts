@@ -66,9 +66,11 @@ function withRow({ many, capitals, shouted }: typeof noRows, row: string) {
   return { many: many && isShortList(row), capitals: capitals && isCapitals(row), shouted: shouted || isShouted(row) };
 }
 
+export const joiner = /\s*(?:&|\/|\band\b)\s*/i;
+
 function namesSection(label: string) {
   if (!isTitle(label)) return false;
-  return label.split(/\s*(?:&|\/|\band\b)\s*/i).some((name) => {
+  return label.split(joiner).some((name) => {
     const { named } = labelled(name);
     // Leadership is also a skill, so beside another word it does not prove a section.
     return sectionNoun.test(name) || (!!named && !["Skills", "Leadership"].includes(named));

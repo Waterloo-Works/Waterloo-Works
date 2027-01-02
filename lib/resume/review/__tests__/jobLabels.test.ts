@@ -155,7 +155,7 @@ test("the heading of another section never names a job above or below it", () =>
   const employers = [["Shopify, Toronto, Canada", "Shopify"], ["Holt Law, P.C.", "Holt Law, P.C."]];
   for (const heading of ["Volunteer Experience", "RESEARCH EXPERIENCE", "Co-op Experience", "Extracurricular Activities", "Clubs",
     "Awards & Honours", "Publications", "Relevant Coursework", "Languages", "Volunteer Work", "Internships", "Selected Projects",
-    "Student Leadership", "Technical Skills & Tools", "Work Experience (continued)"]) {
+    "Student Leadership", "Technical Skills & Tools", "Work Experience (continued)", "Work Experience & Volunteer", "Education & Co-op"]) {
     for (const [line, company] of employers) for (const title of ["Tutor", "Line Cook"]) {
       const expected = [["Developer", company, "May 2024", "Present"], [title, company, "May 2023", "April 2024"]];
       for (const layout of [(name: string, date: string) => [name, line, date], (name: string, date: string) => [line, name, date]]) {
@@ -181,5 +181,17 @@ test("a name that ends like a heading still names its job", () => {
   }
   for (const title of ["Guest Experience", "Director of Student Activities"]) {
     check([title, "Shopify", "May 2024 – Present", "Toronto"], [[title, ...jobs[0].slice(1)]]);
+  }
+  check(["Developer", "Juno Awards", "May 2024 – Present", "Python, SQL"], [["Developer", "Juno Awards", "May 2024", "Present"]]);
+});
+
+test("a title that joins a heading's word to another keeps its job", () => {
+  for (const title of ["Education and Outreach Coordinator", "Projects & Events Worker", "Education and Outreach Volunteer", "Awards/Events Intern"]) {
+    for (const below of ["Toronto", "Python, SQL", "Toronto, Ontario, Canada"]) {
+      for (const layout of [(name: string, employer: string) => [name, employer], (name: string, employer: string) => [employer, name]]) {
+        check([...layout(title, "Shopify"), "May 2024 – Present", below, ...layout("Cashier", "Oak Grill"), "May 2023 – April 2024", below],
+          [[title, ...jobs[0].slice(1)], jobs[1]]);
+      }
+    }
   }
 });

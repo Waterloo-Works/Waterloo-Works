@@ -2,7 +2,7 @@ import {
   dateToken, durationRow, educationDate, jobNames, jobRows, lastDate, openStart, rangeEnd, span, unfinishedDate,
   weeklyHours, workMode, wrappedJobDate, yearBullet,
 } from "./dates.ts";
-import { describesEntry, isHeading, linesOf, sectionContent } from "./headings.ts";
+import { describesEntry, isHeading, joiner, linesOf, sectionContent } from "./headings.ts";
 import { buildIndex, type Line } from "./index.ts";
 import { commas, companyEnding, jobPart, locationColumn, mode } from "./places.ts";
 import { listedSkills } from "./skills.ts";
@@ -271,7 +271,7 @@ function headerRow(line: Line, previous?: Line) {
   const prose = !date && (bullet || !companyEnding.test(first)) &&
     (endsText || (parts.length < 2 && (looksLikeProse(first || possible || "") || (commas.test(first) && (!!possible || !role.test(first))))));
   return { id, date, parts, whole, directed, listed, bullet, prose, possible, possibleFirst, location, office,
-    detail: detail || column.qualified, heading: !date && isHeading(text) };
+    detail: detail || column.qualified, heading: !date && isHeading(text) && !joinsTitle(text) };
 }
 
 type Row = NonNullable<ReturnType<typeof headerRow>>;
@@ -281,6 +281,12 @@ const isTitle = (name: string) => role.test(name) || workLabel.test(name);
 function isOccupation(name: string) {
   const [first] = name.split(commas);
   return role.test(name) || (!first.includes(" ") && occupationEnding.test(first));
+}
+// “Education and Outreach Coordinator” is a title, but “Experience and Volunteer” is a heading.
+function joinsTitle(text: string) {
+  const words = text.split(joiner).at(-1)!.split(" ");
+  const last = words.at(-1)!;
+  return words.length > 1 && (role.test(last) || occupationEnding.test(last));
 }
 const validEmployer = (name: string) => name.length <= 75 && !/[@/]/.test(name) && !workLabel.test(name);
 
@@ -358,8 +364,9 @@ function header(rows: Row[]) {
   const name = dated && !role.test(dated.parts[0]) ? dated.parts[0] : "";
   const award = / (?:winner|finalist)$/i.test(name) || awardTitle.test(name);
   const awardLike = !award && /^(?:best|top|outstanding) /i.test(name);
-  // A heading can look like an employer, as in “Juno Awards”, so it is only the last choice for a name.
-  const strength = rows.some((row) => row.heading) ? -2 : fragment || unsupported ? -1 : fallback ? -0.5 - penalty :
+  // A heading can look like an employer, as in “Juno Awards”, so it is only the last choice for a name. A list such
+  // as “Python, SQL” is weaker still.
+  const strength = rows.some((row) => row.heading) ? -1.2 : fragment || unsupported ? -1 : fallback ? -0.5 - penalty :
     Number(intact) + Number(known || secondTitle) - penalty - (divided ? 0.1 : 0);
   return {
     first, second, directed, reversed, stacked, date, evidence, strength, markedTitle, award, awardLike, possible,
