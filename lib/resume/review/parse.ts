@@ -36,7 +36,7 @@ const degreeName = (value: string) => value.replace(/[\s,.;]+$/, "").toLowerCase
 // Removing a date leaves what joined it to the name: "Bachelor of Science," or "() Northlake University".
 const dateJoint = /^(?:\(\s*\)|[\s,;])+|(?<![\s,;])[\s,;]*(?:\(\s*\)?\s*)?$/g;
 
-// Only the names lose a leading bullet. The date checks keep it, because “– 2024” can end a range wrapped from the line above.
+// Only the names lose a leading bullet. The date checks keep it, because “- 2024” can end a range wrapped from the line above.
 function educationEntry(line: Line, wrapped: boolean, columns = split(line.text.replace(span, "").replace(marker, ""))) {
   // A later award can look like a second school and hide the real degree on this line.
   const parts = columns
