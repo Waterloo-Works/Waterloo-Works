@@ -1,6 +1,6 @@
 import {
-  dateToken, educationDate, jobNames, jobRows, lastDate, openStart, rangeEnd, span, unfinishedDate, workMode,
-  wrappedJobDate, yearBullet,
+  dateToken, educationDate, jobNames, jobRows, lastDate, openStart, rangeEnd, span, unfinishedDate, weeklyHours,
+  workMode, wrappedJobDate, yearBullet,
 } from "./dates.ts";
 import { linesOf, sectionContent, describesEntry } from "./headings.ts";
 import { buildIndex, type Line } from "./index.ts";
@@ -103,27 +103,29 @@ const atEmployer = /\s(?:at|@)\s/i;
 const companyEnding = /\b(?:inc|ltd|llc|corp|company|labs|works|press|studio|group)\.?$/i;
 const occupationEnding = /\p{L}{2}(?:er|or|ist|ista|ian|ant)$/iu;
 const jobHeading = /^(?:(?:professional|work|relevant|selected) )?(?:experience|history|employment|roles|positions)$/i;
-const jobType = /^(?:permanent|contract|full[ -]?time|part[ -]?time|summer term)(?=$|\s*[,|(]|\s+(?:on[ -]?site|from home|remote|while\b))/i;
+const jobType = /^(?:permanent|contract|full[ -]?time|part[ -]?time|summer term)(?:$|\s*[,|(]|\s+(?:on[ -]?site|from home|remote|while\b))/i;
 const hours = /^\d+\s*(?:hours?|hrs?)\b/i;
-const listedHours = /^\d+(?:\.\d+)?\s*(?:hours?|hrs?|h)(?:\s*(?:per\s+|\/\s*)(?:week|wk))?$/i;
+const hoursName = /^\d+\s*(?:hours?|hrs?)\s+(?!(?:per|an?|each|every|weekly)\b)(\p{L})/iu;
 const action = /^(?:worked|led|built|ran|managed|moved|coordinated|helped|assisted|developed|supported|improved|wrote|won|trained|mentored|coached|supervised|hired|served)\s/i;
+const compoundTitle = /^(?:assisted living|built environment|led lighting|managed (?:care|services)|supported (?:employment|housing|living))\s/i;
 const resultVerb = /^(?:increased|raised|grew|expanded|boosted|doubled|drove|achieved|generated|exceeded|reduced|cut|lowered|decreased|shortened|saved|streamlined|launched|optimized|delivered|designed|implemented|closed)\s/i;
 const continues = /\b(?:the|with|for|by|our|a|an)$/i;
 // A bare number needs a preceding action or object. A range like “1 to 1” can be part of either name.
 const measuredResult = /\p{L}{2}\s+(?:by|from|to)\s+[+-]?\d|\s[+-]?(?:\p{Sc}\d|\d+(?:[.,]\d+)?\s*(?:%|percent\b|x\b))/iu;
 
-// A listed line may be the employer itself (“24 Hour Fitness”), so every part must be a qualifier.
-function listedDetail(text: string) {
-  return text.split(/,\s*/).every((part) => {
-    const rest = part.replace(jobType, "").trim().replace(/^\((.+)\)$/, "$1");
-    return !rest || listedHours.test(rest) || workMode.test(rest) || /^(?:from home|while (?:in school|studying))$/i.test(rest);
-  });
+// A listed line may be the employer itself: “Contract, Inc.” or “24 Hour Fitness”. Beside a date, a lowercase word after
+// the hours still describes the schedule.
+function workDetail(text: string, dated: boolean, listed: boolean) {
+  if (!listed) return dated && (jobType.test(text) || hours.test(text));
+  if (jobType.test(text)) return !/,\s*(?:inc|ltd|llc|corp)\b/i.test(text);
+  const initial = hoursName.exec(text)?.[1];
+  if (initial) return dated && initial === initial.toLowerCase();
+  return hours.test(text) || weeklyHours.test(text);
 }
 
 function jobParts(text: string, dated: boolean, listed: boolean) {
   const parts = split(text).filter(
-    (s) => !workMode.test(s) && !/,\s*[A-Z]{2}$/.test(s) &&
-      !(listed ? listedDetail(s) : dated && (jobType.test(s) || hours.test(s))),
+    (s) => !workMode.test(s) && !/,\s*[A-Z]{2}$/.test(s) && !workDetail(s, dated, listed),
   );
   if (parts.length === 1 && /, /.test(parts[0])) {
     const pair = parts[0].split(/, +/);
@@ -170,7 +172,8 @@ function headerRow(line: Line, previous?: Line) {
   // A result can put its amount on either side of the employer join. A level number alone is not a result.
   if (parts.some((part) => measuredResult.test(part))) return;
   // Look past the list number or date separator for every sentence check, but leave names and highlights intact.
-  const opener = listed ? first.replace(/^[-–—(]*\s*(?:\d+[.)]\s+)?/, "") : first;
+  const clean = (value: string) => (listed ? value.replace(/^[\s|•·・–—(-]*(?:\d+[.)]\s+)?/, "") : value);
+  const opener = clean(first);
   // “Turnover” ends like “grower”, so a suffix alone cannot turn a result into a title.
   // Ignore the level only when identifying the occupation, not in the suggested name.
   if (directed && resultVerb.test(opener)) {
@@ -180,15 +183,18 @@ function headerRow(line: Line, previous?: Line) {
     const occupation = role.test(noun) || (trade && occupationEnding.test(noun));
     if (!occupation || /\b(?:as|by|for|per|with)\b/i.test(title)) return;
   }
-  // A lone name like “Spoke” is not “Spoke at …”. An occupation can start with a verb in its own column.
-  const startsAction = listed
-    ? action.test(`${opener} `) || /^(?:spoke|taught|interviewed)\b/i.test(opener)
-    : action.test(words) || (joined && action.test(joined));
-  if (startsAction && (!opener.includes(" ") || /\s\p{Ll}/u.test(opener))) {
-    const bareName = !opener.includes(" ") && (parts.length === 1 || role.test(parts[1]));
-    const occupation = parts.length === 2 && role.test(opener.split(" ").at(-1)!) &&
-      !/\b(?:as|by|for|with|to|the|every|our|a|an)\b/i.test(opener);
-    if (!listed || directed || !(bareName || occupation)) return;
+  const occupation = listed && !directed && parts.length === 2 && role.test(opener.split(" ").at(-1)!) &&
+    !/\b(?:as|by|for|with|to|the|every|our|a|an)\b/i.test(opener);
+  const compound = listed && compoundTitle.test(opener);
+  const lowercase = /\s\p{Ll}/u.test(opener);
+  // “Managed services engineer” in its own column is a title, but “Managed senior engineer” is not.
+  const startsAction = action.test(words) || (joined && action.test(joined));
+  if (startsAction && (!opener.includes(" ") || lowercase) && !(compound && occupation)) return;
+  // A number, a date or a less common verb can hide a listed sentence from that check. A column after a date can still
+  // hold a title, and a lone “Spoke” can be an employer.
+  if (listed && !compound && (lowercase || (directed && !opener.includes(" ")))) {
+    const sentence = (value: string) => action.test(clean(value)) || /^(?:spoke|taught|interviewed)\s+\p{L}/iu.test(clean(value));
+    if (sentence(words) || (!occupation && sentence(names)) || (joined && sentence(joined))) return;
   }
   if (/^\p{L}+ed (?:\d|(?:as|with|for|the|a|an|to|on|in)\b)/iu.test(opener)) return;
   // Staff ends the object in "Trained new staff" but modifies a title in "Embedded Staff Engineer".
@@ -235,23 +241,26 @@ function header(rows: Row[]) {
   // lone bullet, but keep a recognizable marked title ahead of a trailing note.
   const intact = rows.every((row) => !row.bullet && !row.prose);
   // Two listed roles can be the last highlight and the next title. Prefer a title beside an employer.
+  // A final Co-op proves nothing here, since it also ends employer names.
   const twoRoles = stacked && reversed === undefined && rows.every((row) => row.listed) && names.every((name) => {
     const words = name.split(" ");
-    return role.test(words.at(-1)!) || (role.test(words[0]) && /^(?:to|of|for)$/i.test(words[1]));
+    const last = words.at(-1)!;
+    return (role.test(last) && !/^co-op$/i.test(last)) || (role.test(words[0]) && /^(?:to|of|for)$/i.test(words[1]));
   });
   const fragment = twoRoles || rows.some((row) => row.bullet && row.prose);
   const title = reversed ? second : first;
   const known = directed || role.test(title) || (!title.includes(" ") && occupationEnding.test(title));
   // A Co-op qualifier outranks an unsupported bullet but yields even to a lowercase separate name.
   const unsupported = coOp && (fallback || !known) && rows.some((row) => row.bullet);
-  const strength = fragment || unsupported ? -1 : fallback ? -0.5 : Number(intact) + Number(known);
   const markedTitle = !known && !fragment && rows.some((row) => row.bullet && row.parts[0] === title) && title;
   // “Best Booth | 2018 – 2019” can borrow the next title just as “Best Buy | 2018 – 2019” can supply
-  // its employer. Keep the pair unless it costs a job with its own date.
-  const possibleAward = !ongoing.test(date[2]) && rows.some((row) =>
-    row.listed && row.date && row.parts.length === 1 && !role.test(row.parts[0]) &&
-      (/^(?:best|top|outstanding) | (?:winner|finalist)$/i.test(row.parts[0]) || awardTitle.test(row.parts[0])),
-  );
+  // its employer. Keep the pair, even with an unfamiliar title, unless it costs a job with its own date.
+  const dated = ongoing.test(date[2]) ? undefined : rows.find((row) => row.listed && row.date && row.parts.length === 1);
+  const name = dated && !role.test(dated.parts[0]) ? dated.parts[0] : "";
+  const award = / (?:winner|finalist)$/i.test(name) || awardTitle.test(name);
+  const possibleAward = award || /^(?:best|top|outstanding) /i.test(name);
+  const weakest = possibleAward && !award ? 0 : -1;
+  const strength = Math.max(weakest, fragment || unsupported ? -1 : fallback ? -0.5 : Number(intact) + Number(known));
   return {
     first, second, directed, reversed, stacked, fallback, date, evidence, strength, markedTitle, possibleAward, guess: intact && !known,
   };

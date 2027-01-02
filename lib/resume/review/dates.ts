@@ -45,7 +45,7 @@ export const workMode = /^(?:remote|hybrid|on[ -]?site)$/i;
 const cityRegion = /^(?:\p{Lu}[\p{L}.’'-]* ){0,3}\p{Lu}[\p{L}.’'-]*,\s*[A-Z]{2}$/u;
 
 const employment = /^(?:contract|internship|(?:full|part)[ -]?time|permanent|temporary|co-?op)$/i;
-const weeklyHours = /^\d{1,3}(?:\.\d+)?\s*(?:hours?|hrs?|h)\s*(?:per\s+|\/\s*)(?:week|wk)$/i;
+export const weeklyHours = /^\d{1,3}(?:\.\d+)?\s*(?:hours?|hrs?|h)\s*(?:per\s+|\/\s*)(?:week|wk)$/i;
 
 // Only a complete job qualifier may follow the date. A year followed by prose can open an achievement.
 function endsDateRow(date: RegExpExecArray) {

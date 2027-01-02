@@ -39,6 +39,8 @@ test("an explicit occupation or a lone employer can open like a verb", () => {
       check([`${mark} ${title} | Pine Labs | 2022 – Present`], expected);
     }
     check(["Developer", `${mark} Spoke | 2022 – Present`], [["Developer", "Spoke", "2022", "Present"]]);
+    check([`${mark} 2022 – Present | Hired | Developer`], [["Developer", "Hired", "2022", "Present"]]);
+    check([`${mark} 2022 – Present | Managed care nurse | Pine Labs`], [["Managed care nurse", "Pine Labs", "2022", "Present"]]);
     for (const text of ["Built tools for the director", "Spoke to the lead engineer", "Interviewed every intern"]) {
       check([earlier, `${mark} 2022 – Present | ${text} | Pine Labs`], [analyst]);
       check([earlier, `${mark} 1. ${text} | Pine Labs | 2022 – Present`], [analyst]);
@@ -95,5 +97,86 @@ test("an employer resembling an award keeps its dates and the better supported t
         check([earlier, `${mark} Shift lead`, employer, "Developer"], [analyst, developer]);
       }
     }
+  }
+});
+
+const kite = ["Developer", "Kite Works", "2024", "Present"];
+const numbers = ["", "1. ", "(2) "];
+
+function checkDescription(line: string, mark: string) {
+  check([`${mark} Kite Works`, "Developer", "2024 – Present", line], [kite]);
+  check([`${mark} Developer`, `${mark} Kite Works`, `${mark} 2024 – Present`, line], [kite]);
+  check([line, "2024 – Present", "Developer at Kite Works"], [kite]);
+  check([earlier, `${line} | 2022 – Present`], [analyst]);
+}
+
+test("a listed sentence that opens with a verb and ends in an occupation stays a description", () => {
+  const verbs = [
+    "Hired junior designer", "Managed senior engineer", "Worked under senior analyst", "Managed intake coordinator and analyst",
+    "Interviewed summer intern",
+  ];
+  for (const mark of marks) {
+    for (const number of numbers) {
+      for (const verb of verbs) for (const rest of [", brand refresh", " | Fern Labs"]) checkDescription(`${mark} ${number}${verb}${rest}`, mark);
+    }
+    check(["Developer at Kite Works | 2024 – Present", `${mark} Coached | 2018 – 2019`, `${mark} Intern`, "Walnut Press | 2022 – 2023"], [
+      kite, ["Intern", "Walnut Press", "2022", "2023"],
+    ]);
+  }
+});
+
+test("a verb before a dash or dot keeps the names after it out of the jobs", () => {
+  const lines = ["Ran weekly demos – engineers at Fern Labs", "Worked on billing · lead designer at Fern Labs", "Taught coding – new staff at Fern Labs"];
+  for (const mark of marks) {
+    for (const line of lines) {
+      for (const number of numbers) checkDescription(`${mark} ${number}${line}`, mark);
+      check([earlier, `${mark} 2022 – Present | ${line}`], [analyst]);
+    }
+  }
+});
+
+test("a work detail with more words after it never becomes the title or the employer", () => {
+  const details = [
+    "Contract, 6 months", "Contract, maternity cover", "Full-time, salaried", "Full-time, Downtown campus", "Part-time, 20 hours weekly",
+    "Full-time (evenings)", "20 hours weekly", "20 hours a week", "20 Hours Per Week", "20 HOURS WEEKLY", "37.5 hours per week",
+  ];
+  for (const mark of marks) {
+    for (const detail of details) {
+      for (const pair of [["Developer at Kite Works"], [`${mark} Developer at Kite Works`], [`${mark} Developer | Kite Works`]]) {
+        for (const dated of [`${detail}, 2024 – Present`, `${detail} | 2024 – Present`]) {
+          check([...pair, `${mark} ${dated}`], [kite]);
+          check([`${mark} ${dated}`, ...pair], [kite]);
+        }
+        check([...pair, `${mark} ${detail}`, `${mark} 2024 – Present`], [kite]);
+      }
+      check(["Developer", "Kite Works", `${mark} ${detail} | 2024 – Present`], [kite]);
+      check([`${mark} Developer | ${detail} | Kite Works | 2024 – Present`], [kite]);
+    }
+  }
+});
+
+test("an employer whose name ends in Co-op keeps the title above it", () => {
+  for (const mark of marks) {
+    const title = `${mark} Analyst`;
+    for (const company of ["Calgary Co-op", "Mountain Equipment Co-op"]) {
+      for (const job of [[title, `${mark} ${company} | 2022 – 2023`], [title, `${mark} ${company}`, `${mark} 2022 – 2023`]]) {
+        const [read] = check([...job, `${mark} TypeScript`], [["Analyst", company, "2022", "2023"]]);
+        assert.deepEqual(read.highlights, [{ text: "TypeScript", evidence: [job.length + 1] }]);
+      }
+    }
+  }
+});
+
+test("a finished job at an employer resembling an award keeps an unfamiliar title", () => {
+  const open = "Developer at Kite Works | 2024 – Present";
+  for (const mark of marks) {
+    for (const company of ["Best Buy", "Top Hat", "Outstanding Foods"]) {
+      const job = [`${mark} Shift supervisor`, `${mark} ${company} | 2021 – 2023`];
+      const supervisor = ["Shift supervisor", company, "2021", "2023"];
+      check(job, [supervisor]);
+      check([open, ...job, `${mark} Opened the store`], [kite, supervisor]);
+      check([open, `${mark} Opened the store`, job[1]], [kite]);
+    }
+    check([open, `${mark} Shift supervisor`, `${mark} Hackathon Winner | 2021 – 2023`], [kite]);
   }
 });
