@@ -58,7 +58,7 @@ test("one public board request covers multiple rows, only listed exact matches s
     requests++;
     assert.equal(u, "https://api.ashbyhq.com/posting-api/job-board/board");
     assert.equal(init?.credentials,"omit");
-    assert.equal(init?.redirect,"error");
+    assert.equal(init?.redirect,"manual");
     assert.deepEqual(init?.headers,{Accept:"application/json"});
     return Response.json({jobs:[item]});
   });

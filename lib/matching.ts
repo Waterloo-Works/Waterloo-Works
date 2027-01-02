@@ -13,7 +13,7 @@ export async function sampleMatches(send = fetch) {
     const message = { jsonrpc: "2.0", method, params, id: notify ? undefined : ++id };
     const response = await send(serverURL, {
       method: "POST", credentials: "omit", referrerPolicy: "no-referrer",
-      redirect: "error", cache: "no-store", signal,
+      redirect: "manual", cache: "no-store", signal,
       headers: { "Content-Type": "application/json", "Accept": "application/json, text/event-stream",
         "MCP-Protocol-Version": protocolVersion },
       body: JSON.stringify(message),

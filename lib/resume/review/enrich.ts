@@ -37,7 +37,7 @@ export function apiProvider(keys: {
           epochal ? { query, num_results: 3 } : { query, category: "company", numResults: 3 },
         ),
         signal: AbortSignal.timeout(8000),
-        redirect: "error",
+        redirect: "manual",
       });
       if (!res.ok) throw new Error("Search unavailable");
       const { results } = (await res.json()) as { results: Hit[] };
