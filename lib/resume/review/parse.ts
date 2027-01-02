@@ -422,12 +422,13 @@ function readJobs(original: Line[]) {
       const count = previous.count + Number(counts);
       // Headings come before their dates, or after them in a file that opens with dates. Two names on a line on the
       // other side are a list such as “Python, SQL”. Without a known title it scores below every other reading. With
-      // one, it only gives way near “Quill, India”, where an unfamiliar title beside Quill scores 0.1. A stacked job
-      // reads that line as one name.
+      // one, it only gives way near “Quill, India”, where an unfamiliar title beside Quill scores 0.1.
+      // A stacked job reads that line as one name, so it only loses what a known title adds.
       const list = rows.find(Boolean)?.date ? block[0] : block.at(-1)!;
-      const isList = !list.date && list.parts.length === 2 && !job.stacked && (job.reversed === undefined ||
+      const isList = !list.date && list.parts.length === 2 && (job.reversed === undefined ||
         rows.slice(Math.max(0, j - 2), i + 3).some((item) => item?.possible));
-      const strength = isList ? Math.min(job.strength, job.reversed === undefined ? -1.5 : 0.05) : job.strength;
+      const most = job.stacked ? 1 : job.reversed === undefined ? -1.5 : 0.05;
+      const strength = isList ? Math.min(job.strength, most) : job.strength;
       const weight = !job.awardLike ? strength : counts ? strength - 4 : Math.max(0, strength);
       const confidence = previous.confidence + weight;
       // When a role has no employer, crossing the place under its dates can steal the next employer.

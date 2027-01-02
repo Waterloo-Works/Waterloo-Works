@@ -31,6 +31,15 @@ test("an employer with a city or a division before its place leaves the title to
   }
 });
 
+test("an employer with a city before its place is not taken by the next job", () => {
+  const [shopify, quill] = ["Shopify, Bengaluru, Karnataka, India", "Quill, Bengaluru, Karnataka, India"];
+  check(["Line Cook", dates[0], shopify, "Cashier", dates[1], quill], [["Line Cook", "Shopify, Bengaluru"], ["Cashier", "Quill, Bengaluru"]]);
+  for (const first of [[`Developer, Mobile | ${dates[0]}`, shopify], [dates[0], "Developer, Mobile", shopify]]) {
+    const second = first.length === 2 ? [`Cashier | ${dates[1]}`, quill] : [dates[1], "Cashier", quill];
+    assert.deepEqual(read([...first, ...second]).at(-1), ["Cashier", "Quill, Bengaluru", "May 2022"]);
+  }
+});
+
 test("a title with a city or a team before its place leaves the employer to the other line", () => {
   for (const [line, title] of [
     ["Software Engineer, Bengaluru, Karnataka, India", "Software Engineer, Bengaluru"],
