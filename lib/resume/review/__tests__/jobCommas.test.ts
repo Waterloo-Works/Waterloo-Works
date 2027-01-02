@@ -79,7 +79,7 @@ test("a title with a comma is whole beside an employer before a city and country
 
 test("a dash between a name and its dates is not part of the name", () => {
   for (const [line, employer] of [["Shopify, Toronto, ON", "Shopify"], ["Shopify, Ottawa, Canada", "Shopify"], ["Quill, Inc.", "Quill, Inc."], ["Shopify", "Shopify"]]) {
-    for (const dash of [" –", " -", " —", "–"]) {
+    for (const dash of [" –", " -", " —", "–", ", –"]) {
       for (const rows of [["Developer", `${line}${dash} ${dates[0]}`], ["Developer", `${line}${dash} (${dates[0]})`],
         [`Developer | ${line}${dash} ${dates[0]}`], [`Developer${dash} ${dates[0]}`, line]]) {
         check(rows, [["Developer", employer]]);

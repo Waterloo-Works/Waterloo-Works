@@ -34,9 +34,8 @@ const entryYear = /\b(?:19|20)\d{2}\b/;
 const trailingYear = /\b(20\d{2})\s*\(?expected\b/i;
 const degreeName = (value: string) => value.replace(/[\s,.;]+$/, "").toLowerCase();
 
-// Removing a date leaves what joined it to the name: "Bachelor of Science,", "() Northlake University"
-// or "Quill, Inc. –".
-const dateJoint = /^(?:\(\s*\)|[\s,;])+|(?<![\s,;])[\s,;]*(?:[-–—]\s*)?(?:\(\s*\)?\s*)?$/g;
+// Removing a date leaves what joined it to the name: "Bachelor of Science," or "() Northlake University".
+const dateJoint = /^(?:\(\s*\)|[\s,;])+|(?<![\s,;])[\s,;]*(?:\(\s*\)?\s*)?$/g;
 
 function educationEntry(line: Line, wrapped: boolean, columns = split(line.text.replace(span, ""))) {
   // A later award can look like a second school and hide the real degree on this line.
@@ -199,7 +198,8 @@ function headerRow(line: Line, previous?: Line) {
     if (continues.test(previous.text.replace(span, "").trim())) return;
   }
   const column = jobNames(words);
-  const names = date ? column.text.replace(dateJoint, "").trim() : words;
+  // “Quill, Inc. –” also leaves a dash. A school's line keeps its own, since there it can be the minus of “GPA A-”.
+  const names = date ? column.text.replace(dateJoint, "").replace(/[\s,;]*[-–—]$/, "").trim() : words;
   // An explicit pair belongs together even when hours or a work type come first.
   const joined = names.split(columnBreak).find((part) => atEmployer.test(part));
   const pair = joined && jobParts(joined, false, false);
