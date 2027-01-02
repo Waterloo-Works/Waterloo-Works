@@ -16,6 +16,10 @@ import { formatEmploymentType } from "@/lib/formatEmploymentType";
 
 const emptyDraft = profileDraft();
 
+// Safari on iPhone zooms the page into any field whose text is under 16px.
+const touchFields =
+  "max-lg:[&_:is([type=text],[type=url],[type=number])]:min-h-11 max-lg:[&_:is([type=text],[type=url],[type=number],textarea)]:text-base";
+
 type Notice = { field?: string; error: string };
 
 function marked(notice: Notice | null, name: string) {
@@ -193,10 +197,10 @@ export default function EditProfilePage() {
           onStage={stage}
         />
       </section>
-      <form onSubmit={handleSubmit} className="ph-no-capture ph-mask [&_[aria-invalid=true]]:scroll-mt-20 [&_[aria-invalid=true]]:border-red-700 dark:[&_[aria-invalid=true]]:border-red-300">
+      <form onSubmit={handleSubmit} className={`${touchFields} ph-no-capture ph-mask [&_[aria-invalid=true]]:scroll-mt-20 [&_[aria-invalid=true]]:border-red-700 dark:[&_[aria-invalid=true]]:border-red-300`}>
         <fieldset className="min-w-0 space-y-8 disabled:opacity-60" disabled={saving || reviewing}>
           {/* Basic Info */}
-          <section className="rounded-lg border border-border bg-card p-6">
+          <section className="rounded-lg border border-border bg-card p-4 sm:p-6">
             <h2 className="mb-4 text-lg font-semibold text-foreground">Basic info</h2>
             <div className="space-y-4">
               <div>
@@ -229,18 +233,18 @@ export default function EditProfilePage() {
                 <FieldNote notice={notice} name="location" />
               </div>
 
-              <div className="space-y-2">
-                <label className="flex items-center gap-2">
+              <div className="space-y-2 max-lg:space-y-0">
+                <label className="flex items-center gap-2 max-lg:min-h-11">
                   <input
                     type="checkbox"
                     checked={formData.openToRemote}
                     onChange={(e) => setFormData({ ...formData, openToRemote: e.target.checked })}
-                    className="h-4 w-4 accent-primary"
+                    className="h-4 w-4 accent-primary max-lg:h-5 max-lg:w-5"
                   />
                   <span className="text-sm text-foreground">Open to remote work</span>
                 </label>
 
-                <label className="flex items-center gap-2">
+                <label className="flex items-center gap-2 max-lg:min-h-11">
                   <input
                     type="checkbox"
                     checked={formData.openToRelocation}
@@ -250,7 +254,7 @@ export default function EditProfilePage() {
                         openToRelocation: e.target.checked,
                       })
                     }
-                    className="h-4 w-4 accent-primary"
+                    className="h-4 w-4 accent-primary max-lg:h-5 max-lg:w-5"
                   />
                   <span className="text-sm text-foreground">Open to relocation</span>
                 </label>
@@ -259,7 +263,7 @@ export default function EditProfilePage() {
           </section>
 
           {/* Experience */}
-          <section className="rounded-lg border border-border bg-card p-6">
+          <section className="rounded-lg border border-border bg-card p-4 sm:p-6">
             <h2 className="mb-4 text-lg font-semibold text-foreground">Experience</h2>
             <div className="space-y-4">
               <div>
@@ -307,7 +311,7 @@ export default function EditProfilePage() {
                   value={formData.experienceSummary}
                   onChange={(e) => setFormData({ ...formData, experienceSummary: e.target.value })}
                   rows={4}
-                  className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
+                  className="mt-1 w-full max-lg:min-h-[114px] max-lg:[field-sizing:content] rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
                 />
                 <FieldNote notice={notice} name="experienceSummary" />
               </div>
@@ -315,7 +319,7 @@ export default function EditProfilePage() {
           </section>
 
           {/* Skills */}
-          <section className="rounded-lg border border-border bg-card p-6">
+          <section className="rounded-lg border border-border bg-card p-4 sm:p-6">
             <h2 className="mb-4 text-lg font-semibold text-foreground">Skills</h2>
             <div className="space-y-4">
               <SkillsInput
@@ -340,7 +344,7 @@ export default function EditProfilePage() {
           </section>
 
           {/* Education */}
-          <section className="rounded-lg border border-border bg-card p-6">
+          <section className="rounded-lg border border-border bg-card p-4 sm:p-6">
             <h2 className="mb-4 text-lg font-semibold text-foreground">Education</h2>
             <div className="space-y-4">
               <div>
@@ -397,7 +401,7 @@ export default function EditProfilePage() {
           </section>
 
           {/* Job Preferences */}
-          <section className="rounded-lg border border-border bg-card p-6">
+          <section className="rounded-lg border border-border bg-card p-4 sm:p-6">
             <h2 className="mb-4 text-lg font-semibold text-foreground">Job preferences</h2>
             <div className="space-y-4">
               <SkillsInput
@@ -420,10 +424,10 @@ export default function EditProfilePage() {
 
               <fieldset>
                 <legend className="block text-sm font-medium text-foreground">Employment types</legend>
-                <div className="mt-2 space-y-2">
+                <div className="mt-2 space-y-2 max-lg:mt-0 max-lg:space-y-0">
                   {(["FULL_TIME", "PART_TIME", "CONTRACT", "INTERNSHIP"] as EmploymentType[]).map(
                     (type) => (
-                      <label key={type} className="flex items-center gap-2">
+                      <label key={type} className="flex items-center gap-2 max-lg:min-h-11">
                         <input
                           type="checkbox"
                           checked={formData.employmentTypes.includes(type)}
@@ -440,7 +444,7 @@ export default function EditProfilePage() {
                               });
                             }
                           }}
-                          className="h-4 w-4 accent-primary"
+                          className="h-4 w-4 accent-primary max-lg:h-5 max-lg:w-5"
                         />
                         <span className="text-sm text-foreground">{formatEmploymentType(type)}</span>
                       </label>
@@ -496,7 +500,7 @@ export default function EditProfilePage() {
           </section>
 
           {/* Links */}
-          <section className="rounded-lg border border-border bg-card p-6">
+          <section className="rounded-lg border border-border bg-card p-4 sm:p-6">
             <h2 className="mb-4 text-lg font-semibold text-foreground">Links</h2>
             <div className="space-y-4">
               <div>
@@ -575,7 +579,7 @@ export default function EditProfilePage() {
           <div className="flex gap-4">
             <Link
               href="/profile"
-              className="rounded-lg border border-input bg-card px-6 py-2 text-sm font-medium text-foreground hover:bg-muted"
+              className="rounded-lg border border-input bg-card px-6 py-2 text-sm font-medium text-foreground hover:bg-muted max-lg:py-3"
             >
               Cancel
             </Link>
@@ -583,7 +587,7 @@ export default function EditProfilePage() {
               ref={saveButton}
               type="submit"
               disabled={saving || reviewing}
-              className="flex-1 scroll-mb-8 rounded-lg border border-primary bg-primary px-6 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+              className="flex-1 scroll-mb-8 rounded-lg border border-primary bg-primary px-6 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50 max-lg:py-3"
             >
               {saving ? "Saving…" : "Save"}
             </button>

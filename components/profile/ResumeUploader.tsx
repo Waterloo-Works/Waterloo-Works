@@ -112,7 +112,9 @@ export function ResumeUploader({ current, pending, disabled, onReview, onStage }
     // The review opens when the reading ends, not on a press, so it must not scroll someone who has moved down the page.
     focusStep(area.current!, (heading.current ?? note.current ?? inputRef.current)!, { preventScroll: step === "review" });
   }, [step, inputRef]);
-  const link = "text-sm font-medium text-foreground underline underline-offset-2 disabled:opacity-50";
+  const link = "text-sm font-medium text-foreground underline underline-offset-2 disabled:opacity-50 max-lg:min-h-11";
+  // A narrow screen shows the whole file name on as many lines as it needs.
+  const fileName = "truncate max-lg:whitespace-normal max-lg:break-words";
   return (
     <div ref={area} className="ph-no-capture ph-mask space-y-4" data-private>
       {read ? (
@@ -120,7 +122,7 @@ export function ResumeUploader({ current, pending, disabled, onReview, onStage }
           <div className="flex items-center gap-2 rounded-lg bg-background px-3 py-2 text-sm">
             <FileText className="h-4 w-4 shrink-0" />
             {/* A new heading for each step, because focusing the one that already has focus reads nothing out. */}
-            <h3 key={step} ref={heading} tabIndex={-1} className="truncate font-body text-sm tracking-normal outline-offset-2">
+            <h3 key={step} ref={heading} tabIndex={-1} className={fileName + " font-body text-sm tracking-normal outline-offset-2 max-lg:scroll-mt-20"}>
               {read.preview && <span className="sr-only">Review </span>}
               {read.file.name}
             </h3>
@@ -154,8 +156,8 @@ export function ResumeUploader({ current, pending, disabled, onReview, onStage }
         </>
       ) : pending ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-amber-50 p-4 text-amber-950 dark:bg-amber-950/40 dark:text-amber-100">
-          <div ref={note} id={noteId} tabIndex={-1} role="group" aria-labelledby={noteId} className="min-w-0 text-sm outline-offset-4">
-            <p className="break-all font-medium">
+          <div ref={note} id={noteId} tabIndex={-1} role="group" aria-labelledby={noteId} className="min-w-0 text-sm outline-offset-4 max-lg:scroll-mt-20">
+            <p className="break-words font-medium">
               {pending.action === "remove" ? current.resumeFileName || "Resume" : pending.file.name}
             </p>
             <p className="mt-1">
@@ -175,7 +177,7 @@ export function ResumeUploader({ current, pending, disabled, onReview, onStage }
           {current.resumeUrl && (
             <div className="flex items-center justify-between gap-3 rounded-lg bg-background p-3">
               <a
-                className="truncate text-sm underline"
+                className={fileName + " text-sm underline max-lg:py-3"}
                 href="/api/profile/resume"
                 target="_blank"
                 rel="noopener noreferrer"
@@ -185,7 +187,7 @@ export function ResumeUploader({ current, pending, disabled, onReview, onStage }
               <button
                 type="button"
                 disabled={disabled}
-                className={link}
+                className={link + " shrink-0"}
                 onClick={() => onStage({ action: "remove" }, {})}
               >
                 Remove

@@ -34,17 +34,17 @@ function EmployerSite({ company, links }: { company: string; links: Preview["lin
   }
   if (!eligible(company)) return null;
   return (
-    <div className="mt-1 text-xs text-muted-foreground" aria-live="polite">
+    <div className="mt-1 text-xs text-muted-foreground max-lg:text-sm" aria-live="polite">
       {status && <span>{status} </span>}
       {url ? (
-        <a className="underline" href={url} target="_blank" rel="noopener noreferrer">
+        <a className="underline max-lg:inline-block max-lg:py-3" href={url} target="_blank" rel="noopener noreferrer">
           {url}
         </a>
       ) : (
         <button
           type="button"
           disabled={status.startsWith("Looking")}
-          className="underline underline-offset-2"
+          className="text-left underline underline-offset-2 max-lg:min-h-11"
           onClick={lookup}
         >
           Look up {company} with Epochal
@@ -54,14 +54,18 @@ function EmployerSite({ company, links }: { company: string; links: Preview["lin
   );
 }
 
+// On phones the three parts are plain rows, so their lines get the full width of the card around them.
+const part = "rounded-lg border bg-card px-4 py-3 max-sm:rounded-none max-sm:border-x-0 max-sm:border-b-0 max-sm:px-0";
+const partName = "cursor-pointer font-medium max-lg:-my-3 max-lg:py-3";
+
 export function ResumeEvidence({ review, links }: Preview) {
   const [query, setQuery] = useState("");
   const ids = query.trim() ? search(review.index, query) : review.lines.map((l) => l.id);
   return (
-    <div className="space-y-3 text-sm">
+    <div className="space-y-3 text-sm max-sm:space-y-0">
       {!!review.workHistory.length && (
-        <details className="rounded-lg border bg-card px-4 py-3">
-          <summary className="cursor-pointer font-medium">
+        <details className={part}>
+          <summary className={partName}>
             Work history ({review.workHistory.length})
           </summary>
           <p className="mt-3 text-xs text-muted-foreground">
@@ -72,7 +76,7 @@ export function ResumeEvidence({ review, links }: Preview) {
               <p className="font-medium">
                 {job.company} · {job.position}
               </p>
-              <p className="mt-1 text-xs text-muted-foreground">
+              <p className="mt-1 text-xs text-muted-foreground max-lg:text-sm">
                 {[job.location, job.startDate + " – " + job.endDate].filter(Boolean).join(" · ")}
               </p>
               <EmployerSite company={job.company} links={links} />
@@ -88,8 +92,8 @@ export function ResumeEvidence({ review, links }: Preview) {
         </details>
       )}
       {!!review.projects.length && (
-        <details className="rounded-lg border bg-card px-4 py-3">
-          <summary className="cursor-pointer font-medium">Projects ({review.projects.length})</summary>
+        <details className={part}>
+          <summary className={partName}>Projects ({review.projects.length})</summary>
           {review.projects.map((p, i) => (
             <p className="mt-3" key={i}>
               <strong>{p.name}</strong> · {p.description}
@@ -97,20 +101,25 @@ export function ResumeEvidence({ review, links }: Preview) {
           ))}
         </details>
       )}
-      <details className="rounded-lg border bg-card px-4 py-3">
-        <summary className="cursor-pointer font-medium">Search resume text</summary>
+      <details className={part}>
+        <summary className={partName}>Search resume text</summary>
         <input
           type="search"
           value={query}
           aria-label="Search resume text"
           onChange={(e) => setQuery(e.target.value)}
-          className="mt-3 w-full rounded-md border border-input bg-background p-2 text-foreground"
+          className="mt-3 w-full rounded-md border border-input bg-background p-2 text-foreground max-lg:min-h-11 max-lg:text-base"
         />
         <div className="mt-2 max-h-60 divide-y overflow-auto">
           {!ids.length && <p className="py-3 text-muted-foreground">No matches.</p>}
-          {ids.slice(0, 200).map((id) => (
+          {ids.slice(0, 200).map((id, n) => (
             <div className="py-2" key={id}>
-              <div className="text-xs text-muted-foreground">{review.lines[id].section}</div>
+              {/* On a phone, a section is named once, above its first line. */}
+              <div
+                className={`text-xs text-muted-foreground ${n && review.lines[ids[n - 1]].section === review.lines[id].section ? "max-lg:hidden" : ""}`}
+              >
+                {review.lines[id].section}
+              </div>
               {review.lines[id].text}
             </div>
           ))}
