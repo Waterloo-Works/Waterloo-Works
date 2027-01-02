@@ -25,7 +25,7 @@ interface Props {
 
 export function ResumeReview({ preview, current, accept, discard }: Props) {
   const { review } = preview;
-  // This is drawn only once a file is read, so never on the server. It is set once, so turning a phone keeps the keyboard up.
+  // This is drawn only once a file is read, so never on the server. It is set once, so turning a tablet or resizing a window does not swap the field being typed in.
   const [narrow] = useState(() => window.innerWidth < WIDE_PAGE);
   const [choices, setChoices] = useState(() => proposals(review, current));
   const skillList = review.fields.skills;
@@ -150,7 +150,7 @@ export function ResumeReview({ preview, current, accept, discard }: Props) {
             <details className="mt-2 text-xs leading-relaxed text-muted-foreground max-lg:mt-0 max-lg:text-sm">
               <summary className="cursor-pointer hover:underline max-lg:py-3">Show in resume</summary>
               {review.evidence.skills.map((id) => (
-                <p className="mt-1 max-lg:mt-0" key={id}>
+                <p className="mt-1 max-lg:mb-3 max-lg:mt-0" key={id}>
                   {review.lines[id].text}
                 </p>
               ))}
