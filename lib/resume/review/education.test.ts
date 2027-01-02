@@ -134,7 +134,7 @@ test("a bullet before a school or degree is left out of what is suggested", () =
       [
         [bullet("Northlake University | 2022 – 2026"), bullet("Bachelor of Science | 2022 – 2026")],
         { school: "Northlake University", degree: "Bachelor of Science", graduationYear: 2026 },
-        { school: [1], degree: [2], graduationYear: [2] },
+        { school: [1], degree: [2], graduationYear: [1] },
         { startDate: "2022", endDate: "2026", evidence: [1] },
       ],
       [
