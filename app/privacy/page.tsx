@@ -15,8 +15,8 @@ export default function PrivacyPolicyPage() {
     <main>
       <div className="mx-auto max-w-3xl px-6 py-12">
         <header className="mb-8">
-          <h1 className="font-header text-h2 leading-heading">Privacy Policy</h1>
-          <p className="font-body leading-body mt-2 text-sm text-muted-foreground">Last updated: {lastUpdated}</p>
+          <h1 className="font-header text-h2">Privacy Policy</h1>
+          <p className="font-body mt-2 text-sm text-muted-foreground">Last updated: {lastUpdated}</p>
         </header>
 
         <div className="prose prose-zinc dark:prose-invert max-w-none font-body">
