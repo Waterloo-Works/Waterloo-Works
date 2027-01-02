@@ -1,6 +1,7 @@
 import type { PrismaClient } from "@prisma/client";
 import { companyKey } from "./company.ts";
 import { publicJobFilter } from "./jobs/archive.ts";
+import { publicTitle } from "./postings/parse.ts";
 import { legacySlug } from "./listingBrand.ts";
 
 type Listings = Pick<PrismaClient, "job" | "company" | "resource">;
@@ -37,7 +38,8 @@ async function jobExists(db: Listings, key: string, slug?: string) {
     db.job.findMany({ where: publicJobFilter, select: { id: true, position: true, company: true, location: true } }),
     db.company.findMany({ select: { slug: true, name: true }, orderBy: { name: "asc" } }),
   ]);
-  return matchPosting(jobs, companies, key, slug) !== null;
+  const match = matchPosting(jobs, companies, key, slug);
+  return !!match && !!publicTitle(match.job.position);
 }
 
 /** 204 when the address has a public page, 404 when it does not. A database error rejects instead of answering 404. */

@@ -1,3 +1,4 @@
+import { publicTitle } from "./postings/parse";
 import { rankCore } from "./postings/core";
 import { mentions } from "./postings/keywords";
 import { descriptionBeforeRename, readDescriptions } from "./postings/documents";
@@ -32,13 +33,18 @@ const approvedJobs = cache(async () => {
       attachments: { select: { id: true, name: true }, orderBy: { name: "asc" } },
     },
   })]);
-  return jobs.map(job => ({ ...publicPay(job), attachments: visibleAttachments(job.attachments, process.env.SUPABASE_SECRET_KEY), companyImageUrl: getFaviconUrl(websites.get(companyKey(job.company)) ?? job.companyUrl) }));
+  // Keep the original for matching board descriptions and legacy links only.
+  return jobs.map(job => ({
+    ...publicPay(job), publicPosition: publicTitle(job.position),
+    attachments: visibleAttachments(job.attachments, process.env.SUPABASE_SECRET_KEY),
+    companyImageUrl: getFaviconUrl(websites.get(companyKey(job.company)) ?? job.companyUrl),
+  })).filter(job => job.publicPosition);
 });
 
 // Summary rows, including related jobs, never need a description.
 function published(row: Awaited<ReturnType<typeof approvedJobs>>[number], body?: string) {
-  const { reviewedBy: _reviewer, updatedAt: _updated, notes: _notes, ...job } = row;
-  return { ...job, notes: body || null };
+  const { reviewedBy: _reviewer, updatedAt: _updated, notes: _notes, publicPosition, ...job } = row;
+  return { ...job, position: publicPosition, notes: body || null };
 }
 
 export const publicJobs = cache(async () => (await approvedJobs()).map(job => published(job)));
@@ -47,11 +53,10 @@ export const searchDirectory = cache(async () => {
   const rows = await approvedJobs();
   const docs = await readDescriptions(rows, seed);
   const ranks = rankCore(rows, docs);
-  return rows.map((job, i) => ({
-    ...published(job, docs[i].body),
-    core: ranks.get(job.id),
-    mentions: mentions(job.position, job.tags, docs[i].body),
-  }));
+  return rows.map((row, i) => {
+    const job = published(row, docs[i].body);
+    return { ...job, core: ranks.get(job.id), mentions: mentions(job.position, job.tags, docs[i].body) };
+  });
 });
 
 export const companyListing = cache(async (slug: string) => {
@@ -69,19 +74,19 @@ const summary = { id: true, company: true, companyUrl: true, position: true, loc
 export const jobListing = cache(async (id: string) => {
   const job = await prisma.job.findFirst({ where: { id, ...publicJobFilter }, select: summary });
   if (!job) return null;
+  const position = publicTitle(job.position);
+  if (!position) return null;
   const website = (await companyWebsites()).get(companyKey(job.company)) ?? job.companyUrl;
-  return { ...job, companyImageUrl: getFaviconUrl(website) };
+  return { ...job, position, companyImageUrl: getFaviconUrl(website) };
 });
 
 export const publicPosting = cache(async (key: string, slug?: string) => {
-  const [jobs, companies] = await Promise.all([publicJobs(), publicCompanies()]);
+  const [jobs, companies] = await Promise.all([approvedJobs(), publicCompanies()]);
   const match = matchPosting(jobs, companies, key, slug);
   if (!match) return null;
-  const { team } = match;
-  const source = (await approvedJobs()).find(row => row.id === match.job.id);
-  if (!source) return null;
+  const { team, job: source } = match;
   const nameKey = companyKey(source.company);
-  const related = jobs.filter(j => companyKey(j.company) === nameKey && j.id !== source.id).slice(0, 5);
+  const related = jobs.filter(j => companyKey(j.company) === nameKey && j.id !== source.id).slice(0, 5).map(job => published(job));
   const [description] = await readDescriptions([source], seed);
   return {
     job: published(source, description.body),

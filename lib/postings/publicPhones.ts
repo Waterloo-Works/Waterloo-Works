@@ -1,4 +1,4 @@
-// Phone numbers in a job's notes and in every field but its title. A title keeps the lighter filter in postingText.ts.
+// Titles and form fields use the lighter phone filter, with the same check for ambiguous pay ranges.
 // Ten or more digits in a row are a phone number unless they read as dates, amounts or a posting's own number.
 // Separators must not join numbers on different lines in the posting form.
 import { withoutPhones } from "./postingText.ts";
@@ -6,8 +6,10 @@ import { withoutPhones } from "./postingText.ts";
 const year = String.raw`(?:19|20)\d{2}`;
 const day = String.raw`(?:${year}[-. ](?:0?[1-9]|1[0-2])[-. ](?:0?[1-9]|[12]\d|3[01])|${year}-(?:0[1-9]|1[0-2])(?![ -]?\d)|(?:(?:0?[1-9]|[12]\d|3[01])[-. ]){2}${year})(?!\.?\d| \d{1,2}[ .]\d)`;
 const years = String.raw`${year}(?:(?: ?- ?| )${year})+`;
-// Pay never starts with a zero, and a short amount needs a decimal point or two zeros, so a phone's groups do not pass.
-const amount = String.raw`(?:(?:[1-9]\d{0,2}(?: \d{3}){1,2}|[1-9]\d{4,8}|[1-9]\d{1,2}00)(?:\.\d{1,2})?|\d{1,4}\.\d{1,2})`;
+// A four-digit upper bound can be the last part of a phone. Only keep odd amounts like 8250
+// before an explicit term such as (2027) or (12 months).
+const termAmount = String.raw`[1-9]\d{3}(?= \((?:${year}|\d{1,2} months?)\))`;
+const amount = String.raw`(?:${termAmount}|(?:[1-9]\d{0,2}(?: \d{3}){1,2}|[1-9]\d{4,8}|[1-9]\d{1,2}00)(?:\.\d{1,2})?|\d{1,4}\.\d{1,2})`;
 // In "60 000 - 519 555 0106" the second amount is the start of a phone. Only a date may follow a range, or a year or count,
 // as in "60 000 - 80 000 2026", when the amount before it cannot start a phone.
 const range = String.raw`${amount} *- *${amount}(?! *- *\(?\d|\.?\d)(?:(?! ?\(?\d)|(?= ?\(?${day})|` +
@@ -37,17 +39,27 @@ const unlabeled = String.raw`(?:${beforeDash}|(?=\(?0|\+)\+?\(?\d${upTo(`(?:${lo
 const number = new RegExp(String.raw`(?<!\d)(?:${labeled}|${northAmerican}|${international}|(${day}|${years}|${separate}|${beforePhone}|${large}|${reference})|(${range})|${unlabeled})` +
   String.raw`(?:(?<=\([\d .-]{1,20})\))?(?: *(?:ext\.?|x) *\d+)?(?!\d)`, "gi");
 
-const paid = /(?:\b(?:pay|salary|compensation|wages?|base|rate|range|stipend|cad|usd|eur|gbp)\b|[$€£])[^\n.;\d]*$/i;
-const payUnit = /^ *(?:cad|usd|eur|gbp|per|an? (?:year|hour)|annually|yearly|hourly|\/ ?(?:year|yr|hour|hr))\b/i;
+const payWord = String.raw`(?:\b(?:pay|salary|compensation|wages?|base|rate|range|stipend|cad|usd|eur|gbp)\b|[$€£])`;
+const paid = new RegExp(String.raw`${payWord}[^\n.;\d]*$`, "i");
+const adjacentPay = new RegExp(String.raw`${payWord} *(?::|is)? *$`, "i");
+const payUnit = /^ *(?:cad|usd|eur|gbp|annually|yearly|hourly|(?:per |an? |\/ ?)(?:year|yr|hour|hr|annum))\b(?! (?:away|before|after)\b)/i;
+const contact = /\b(?:reach|contact|message|text|ask|answer|questions?|call|phone)\b[^\n.;\d]*$/i;
 
 // "43210-98765" is written like a pay range and like a phone number. The words beside it or round figures decide.
-function readsAsAmounts(found: string, before: string, after: string) {
+function readsAsAmounts(found: string, text: string, at: number) {
+  const before = text.slice(Math.max(0, at - 60), at), after = text.slice(at + found.length, at + found.length + 40);
   const sides = found.split("-"), [low, high] = sides.map(side => side.replace(/ /g, ""));
   if (Number(low) > Number(high)) return false;
+  if (/^\d{5} *- *\d{5}$/.test(found) && contact.test(before)) return adjacentPay.test(before) || payUnit.test(after);
   if ([low, high].every(side => /00$|\.\d/.test(side))) return true;
   // "12 030-12345678" groups only one side, so it is a count and a phone.
   const grouped = sides.filter(side => /\d \d{3}/.test(side)).length;
   return grouped === 2 || (!grouped && (paid.test(before) || payUnit.test(after)));
+}
+
+// The lighter field filter treats every five-digit pair as a range. Check those pairs here too.
+export function hideTitlePhones(text: string) {
+  return withoutPhones(text).replace(/\b\d{5} *- *\d{5}\b/g, (pair, at, line) => readsAsAmounts(pair, line, at) ? pair : "");
 }
 
 // What the title filter cuts goes as well. Both read the whole line, because a number one of them had cut in part would be
@@ -56,7 +68,7 @@ export function hidePhones(text: string) {
   const blank = (phone: string) => "\0".repeat(phone.length), light = withoutPhones(text, blank);
   const strict = text.replace(number, (match, kept, amounts, at) => {
     const short = amounts?.replace(/\D/g, "").length < 10;
-    return kept || short || (amounts && readsAsAmounts(amounts, text.slice(Math.max(0, at - 40), at), text.slice(at + match.length)))
+    return kept || short || (amounts && readsAsAmounts(amounts, text, at))
       ? match : blank(match);
   });
   return strict.replace(/[^]/g, (shown, at) => shown === "\0" || light[at] === "\0" ? "" : shown);
