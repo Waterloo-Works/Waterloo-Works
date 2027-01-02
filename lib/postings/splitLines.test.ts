@@ -87,7 +87,8 @@ test("a written-out at sign is an email address only with a dot after it", () =>
     assert.equal(publicTitle(line), line);
   }
   reads([
-    ["Reach jane (at) doe.test now", "Reach now"], ["Reach jane [at] doe [dot] test now", "Reach now"], ["Reach jane @ Doe.test now", "Reach now"],
+    ["Reach jane (at) doe.test now", "Reach now"], ["Reach jane [at] doe [dot] test now", "Reach now"],
+    ["Apply via jane (at) Doe Dot Test now", "Apply via now"], ["Reach jane @ Doe.test now", "Reach now"],
     ["Reach jane@doe. test now", "Reach now"],
   ]);
 });
@@ -99,7 +100,7 @@ test("a short sentence or a code after a secret's name stays out", () => {
 
 test("codes, half lines, links and labels cost their length, not its square", () => {
   for (const piece of [
-    "&amp;", "&#64;", "&#10;password:", "Call 416\n555 0136\n", "ada@\n", "[x]:\n", "[x]: /a ", "API key:\n", "password: a. Bb cc ", "a_token_", "x (at) ",
+    "&amp;", "&#64;", "&#10;password:", "Call 416\n555 0136\n", "ada@\n", "[x]:\n", "[x]: /a ", "[x]:a", "[x]:a?", "API key:\n", "password: a. Bb cc ", "a_token_", "x (at) ",
   ]) {
     for (const run of [descriptionMarkdown, publicTitle]) assertGrowsWithLength(length => run(piece.repeat(length / piece.length)), 25_000, piece);
   }

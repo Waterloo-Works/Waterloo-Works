@@ -5,7 +5,8 @@ import { addressAcross, credentialAcross, isCredentialLabel, isCode, namesCreden
 import { phoneAcross } from "./publicPhones.ts";
 
 // A Markdown link can keep its address on a line of its own, as in "[x]: /invite?token=demo". "[Pay]: $30/hour" is ordinary.
-const linkAddress = /(\[[^[\]]+\]: *)(?:<[^<>]*>|<?(?:[/#?]|\.{1,2}\/|[A-Za-z][A-Za-z+.-]*:\/\/|mailto:|www\.|(?:[a-z\d-]+\.)+[a-z\d-]+\/)\S*|[^\s?]*\?[^\s=]*=\S*)/g;
+// The query part stops at the next bracket. Otherwise every "[x]:" in a long word reads on to the word's end.
+const linkAddress = /(\[[^[\]]+\]: *)(?:<[^<>]*>|<?(?:[/#?]|\.{1,2}\/|[A-Za-z][A-Za-z+.-]*:\/\/|mailto:|www\.|(?:[a-z\d-]+\.)+[a-z\d-]+\/)\S*|[^\s?[]*\?[^\s=[]*=\S*)/g;
 const emptyLink = /^\[[^[\]]+\]: *(?:"[^"]*"|'[^']*'|\([^()]*\))?$/;
 export function withoutLinkAddress(line: string) {
   const text = line.replace(linkAddress, "$1");

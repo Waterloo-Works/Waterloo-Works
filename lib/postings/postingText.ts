@@ -21,10 +21,9 @@ const spacedDot = /([^\s<>@]@[\p{L}\p{N}-]+\.) (?=\p{Ll}{2,}(?![\p{L}\p{N}]))/gu
 const address = new RegExp(String.raw`<?[^\s<>@]{1,120} ?${atSign} ?(?=${domain})` +
   String.raw`[^\s<>@,;]+(?: ?(?:${writtenDot.source} ?|dot |\. *)[^\s<>@,;]+)*>?`, "giu");
 // A spaced @ can introduce a company, including a domain like Scale.ai. "Reach jane @ Doe.ca" gives an address.
-const company = new RegExp(String.raw` (?:@ (?=\p{Lu})|[[({] ?[Aa][Tt] ?[\])}] \p{Lu}[\p{L}\p{N}-]* Dot )`, "u");
 const contacted = /\b(?:reach|contact|e-?mail|message|write to)(?: (?:me|us|at|to|on))*:? $/i;
 const isCompany = (match: string, before: string) =>
-  company.test(match) && !(/^\p{Ll}/u.test(match) && contacted.test(before.slice(-40)));
+  / @ \p{Lu}/u.test(match) && !(/^\p{Ll}/u.test(match) && contacted.test(before.slice(-40)));
 const foldedAt = (text: string) => text.replace(repeatedAt, "@").replace(spacedDot, "$1");
 
 export function withoutAddresses(text: string) {
