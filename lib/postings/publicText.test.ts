@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { load, loaded } from "../loadTsx.ts";
 import { assertGrowsWithLength } from "./fixtures/cost.ts";
 import { readJobText } from "./jobText.ts";
-import { cleanTitle, savedDescription } from "./parse.ts";
+import { cleanTitle, savedDescription, submissionDescription } from "./parse.ts";
 import { renderIndex, renderJob } from "./render.ts";
 
 const job = {
@@ -99,6 +99,10 @@ test("marked values can follow longer, numbered or plural labels on the same or 
     assert.equal(readJobText(line).description, undefined);
   }
   assert.doesNotMatch(savedDescription("<p>Password for the portal&#58;</p><p>maple</p>"), /maple/);
+  // The poster and reviewer still see what was submitted.
+  const submitted = ["Password for the portal:", "maple Lead tiger", "Ship weekly."];
+  assert.equal(savedDescription(submitted.join("\n")), "Ship weekly.");
+  assert.equal(submissionDescription(submitted.join("\n")), submitted.join("\n\n"));
 });
 
 test("a cut includes an earlier code and later words, but a finished sentence can follow", () => {
