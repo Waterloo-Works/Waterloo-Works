@@ -266,9 +266,10 @@ function headerRow(line: Line, previous?: Line) {
   // there with “lululemon”. A line under 25 characters, such as “Toronto, Ontario, Canada”, rarely wraps.
   const endsText = !marker.test(text) && previous?.id === id - 1 && previous.text.length >= 25 && (/^\p{Ll}/u.test(text) ||
     (text.endsWith(".") && !companyEnding.test(text)) || continues.test(previous.text) || joins.test(previous.text));
-  // A single comma is only left inside a name, as in “Manager, HR”. A list has more.
+  // The comma in “Manager, HR” is part of the title. Beside “Holt Law, P.C.” it still counts, since otherwise a city
+  // under them would become the employer.
   const prose = !date && (bullet || !companyEnding.test(first)) &&
-    (endsText || (parts.length < 2 && (looksLikeProse(first || possible || "") || first.split(commas).length > 2)));
+    (endsText || (parts.length < 2 && (looksLikeProse(first || possible || "") || (commas.test(first) && (!!possible || !role.test(first))))));
   return { id, date, parts, whole, directed, listed, bullet, prose, possible, possibleFirst, location, office,
     detail: detail || column.qualified, heading: !date && isHeading(text) };
 }
@@ -336,8 +337,7 @@ function header(rows: Row[]) {
     const last = words.at(-1)!;
     return (role.test(last) && !/^co-op$/i.test(last)) || (role.test(words[0]) && /^(?:to|of|for)$/i.test(words[1]));
   });
-  // A heading can look like an employer, as in “Juno Awards”, so it is only the last choice for a name.
-  const fragment = twoRoles || rows.some((row) => row.heading || row.prose && (row.bullet || commas.test(row.parts[0])));
+  const fragment = twoRoles || rows.some((row) => row.prose && (row.bullet || commas.test(row.parts[0])));
   const title = reversed ? second : first;
   const known = directed || isOccupation(title);
   // A Co-op qualifier outranks an unsupported bullet but yields even to a lowercase separate name.
@@ -358,7 +358,9 @@ function header(rows: Row[]) {
   const name = dated && !role.test(dated.parts[0]) ? dated.parts[0] : "";
   const award = / (?:winner|finalist)$/i.test(name) || awardTitle.test(name);
   const awardLike = !award && /^(?:best|top|outstanding) /i.test(name);
-  const strength = fragment || unsupported ? -1 : fallback ? -0.5 - penalty : Number(intact) + Number(known || secondTitle) - penalty - (divided ? 0.1 : 0);
+  // A heading can look like an employer, as in “Juno Awards”, so it is only the last choice for a name.
+  const strength = rows.some((row) => row.heading) ? -2 : fragment || unsupported ? -1 : fallback ? -0.5 - penalty :
+    Number(intact) + Number(known || secondTitle) - penalty - (divided ? 0.1 : 0);
   return {
     first, second, directed, reversed, stacked, date, evidence, strength, markedTitle, award, awardLike, possible,
     location: !!extra && extra.location, fallback: fallback || !!extra || divided, guess: intact && !known,

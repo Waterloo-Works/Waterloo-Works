@@ -165,6 +165,8 @@ test("the heading of another section never names a job above or below it", () =>
         check([...first, ...second, heading, "Dean's List"], expected);
       }
     }
+    check(["Developer", "Shopify", "May 2024 – Present", heading, "Software Engineer, Payments | Holt Law, P.C.", "May 2023 – April 2024"],
+      [jobs[0], ["Software Engineer, Payments", "Holt Law, P.C.", "May 2023", "April 2024"]]);
   }
 });
 

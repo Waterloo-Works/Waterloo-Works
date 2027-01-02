@@ -161,8 +161,11 @@ test("a title that keeps its comma is as good a name as one without", () => {
   for (const title of ["Manager, HR", "Director, H.R.", "Developer"]) {
     check([...places([title, "Quill", dates[0]]), ...places(["Barista", "Cedar", dates[1]])], [[title, "Quill"], ["Barista", "Cedar"]]);
   }
-  // Three names make a list, which is weaker.
+  // Without a known title the comma makes a list, even of two names below a title.
   check(["Line Cook", dates[0], "Oak Grill, India", "Python, SQL, Docker"], [["Line Cook", "Oak Grill"]]);
+  check(["Oak Grill, Portland, OR", dates[0], "Team Lead", "Python, SQL"], [["Team Lead", "Oak Grill"]]);
+  // A city below a whole pair of names is not the employer.
+  check(["Director, H.R. | Holt Law, P.C.", dates[0], "Toronto"], [["Director, H.R.", "Holt Law, P.C."]]);
 });
 
 test("an employer that ends in letters is read below a job that starts with its employer", () => {
