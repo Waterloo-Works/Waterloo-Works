@@ -13,10 +13,13 @@ export function normalizePosting(value: string) {
 const writtenAt = /[[({] ?(?:at|@) ?[\])}]/i;
 const writtenDot = /[[({] ?(?:dot|\.) ?[\])}]/i;
 const domain = String.raw`(?:\[[\da-f:.]+\]|[\p{L}\p{N}_-]+(?: ?\.[\p{L}\p{N}]| \. | ?${writtenDot.source}| dot ))`;
+const atSign = `(?:@|${writtenAt.source})`;
+// One address can repeat the sign to put off scrapers, as in "ada@@example.com" or "ada@(at)example.com".
+const repeatedAt = new RegExp(`${atSign}(?: ?${atSign})+`, "gi");
 const address = new RegExp(String.raw`<?[^\s<>@]{1,120} ?(?:@ ?(?=${domain})|${writtenAt.source} ?)` +
   String.raw`[^\s<>@,;]+(?: ?(?:${writtenDot.source} ?|dot |\. *)[^\s<>@,;]+)*>?`, "giu");
 export function withoutAddresses(text: string) {
-  text = text.replace(/&commat;|&#(?:0*64|x0*40);/gi, "@");
+  text = text.replace(/&commat;|&#(?:0*64|x0*40);/gi, "@").replace(repeatedAt, "@");
   if (!text.includes("@") && !writtenAt.test(text)) return text;
   // A spaced @ can introduce a company, including a domain like Scale.ai.
   return text.replace(address, match => / @ \p{Lu}/u.test(match) ? match : "");

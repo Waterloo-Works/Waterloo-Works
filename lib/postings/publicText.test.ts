@@ -65,7 +65,8 @@ test("only address-shaped at signs remove words", () => {
     assert.equal(readJobText(line).description, line);
   }
   for (const address of ["ada+jobs@example.test", "ada @ example.test", "ada @ example [dot] test", "josé@example.test", "ada@example.test,joe@example.test",
-    "ada[@]example.com", "ada (@) example.com", "ada@example[.]com", "ada@example .com"]) {
+    "ada[@]example.com", "ada (@) example.com", "ada@example[.]com", "ada@example .com",
+    "ada@@example.com", "ada @ @example.com", "ada@ @example.com", "ada @@example.com", "ada@(at)example.com", "ada [@] @ example.com"]) {
     const line = `Engineer @ Acme ${address}`;
     assert.equal(cleanTitle(line), job.position);
     assert.equal(savedDescription(line), job.position);
