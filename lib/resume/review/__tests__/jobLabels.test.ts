@@ -76,3 +76,16 @@ test("a work type after an employer and its country leaves the employer", () => 
   }
   check(["Contract | Kite Works", "May 2024 – Present"], [["Contract", "Kite Works", "May 2024", "Present"]]);
 });
+
+test("a work type on a line with a title and an employer replaces neither", () => {
+  for (const type of ["Internship", "Co-op", "Contract"]) {
+    for (const line of [`Developer | ${shopify} | ${type}`, `${type} | Developer | ${shopify}`, `Developer | ${type} | ${shopify}`]) {
+      check([`${line} | May 2024 – Present`], [jobs[0]]);
+      check([line, "May 2024 – Present"], [jobs[0]]);
+    }
+    check([`Developer | ${type} | Shopify`, "May 2024 – Present"], [jobs[0]]);
+  }
+  for (const line of [`Internship | ${shopify} | Contract`, `Internship | Contract | ${shopify}`]) {
+    check([line, "May 2024 – Present"], [["Internship", "Shopify", "May 2024", "Present"]]);
+  }
+});

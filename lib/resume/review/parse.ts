@@ -136,16 +136,20 @@ function jobParts(text: string, dated: boolean, listed: boolean, followsTitle = 
   const directed = atEmployer.test(text);
   const columns = split(text).filter((part) => !workDetail(part, dated, listed));
   const describes = (part: string) => workMode.test(part) || durationRow.test(part);
+  const qualifies = (name: string) => describes(name) || jobLabel.test(name) || workLabel.test(name);
   const found = columns.map((part) => {
     const names = describes(part) ? { name: "" } : jobPart(part, role, school, directed);
     // “Hybrid, Toronto, ON” and “Co-op, Waterloo, ON” are a place with its kind of work, and name nothing.
     const kind = names.name === part ? "" : names.name || names.possible || "";
-    return describes(kind) || jobLabel.test(kind) || workLabel.test(kind) ? { name: "" } : names;
+    return qualifies(kind) ? { name: "" } : names;
   });
   // “Contract | Kite Works” needs its work type as the title. Beside two names, or none, it is not one.
   const others = found.filter(({ name }) => name && !jobLabel.test(name));
   const needed = dated || (others.length === 1 && !found.some((part) => part.possible));
-  const names = needed ? found : found.map((part) => jobLabel.test(part.name) ? { ...part, name: "" } : part);
+  // “Developer | Shopify, Ottawa, Canada | Internship” has both of its names without the work type.
+  const both = found.filter(({ name, possible }) => possible || (name && !qualifies(name))).length > 1;
+  const names = found.map((part) =>
+    (both ? qualifies(part.name) : !needed && jobLabel.test(part.name)) ? { ...part, name: "" } : part);
   const parts = names.map(({ name }) => name).filter(Boolean);
   // “Quill, Canada | Remote” can open with an employer, but “Remote | Toronto, Canada” only adds the place.
   const possible = (parts.length ? names : names.slice(0, 1)).find((part) => part.possible)?.possible;
