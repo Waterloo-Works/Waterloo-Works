@@ -35,7 +35,7 @@ export function ConfirmEmail({ type, current, legacyToken, next }: Props) {
       // Navigation can precede the hashchange event and React's next render.
       if (link?.hash !== window.location.hash) event.preventDefault();
     }}>
-    <h1 className="font-header text-h3 tracking-tight-02">{switching ? "Switch accounts?" : type === "invite" ? "Invitation" : "Sign in"}</h1>
+    <h1 className="font-header text-h3">{switching ? "Switch accounts?" : type === "invite" ? "Invitation" : "Sign in"}</h1>
     {current && <p className="break-words text-sm">Signed in as <bdi>{current}</bdi></p>}
     {link ? <>
       <input type="hidden" name="type" value={type} />

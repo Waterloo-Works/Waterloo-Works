@@ -9,7 +9,7 @@ export default function NotFound() {
     <div className="min-h-svh bg-background">
       <HeaderMinimal />
       <main className="mx-auto max-w-3xl px-6 py-20 text-center">
-        <h2 className="font-header text-h2 tracking-tight-04 leading-heading text-foreground">Page not found</h2>
+        <h2 className="font-header text-h2 leading-heading text-foreground">Page not found</h2>
         <div className="mt-8 flex items-center justify-center gap-3">
           <Link
             href="/explore"

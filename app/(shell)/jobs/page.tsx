@@ -16,7 +16,7 @@ export default async function JobsIndexPage() {
   const slugs = new Map(companies.map(company => [companyKey(company.name), company.slug]));
   return <div className="mx-auto max-w-3xl px-5 py-10">
     <PageViewTracker pageType="jobs_index" metadata={{ total_jobs: jobs.length }} />
-    <h1 className="font-header text-h2 tracking-tight-04">All jobs</h1>
+    <h1 className="font-header text-h2">All jobs</h1>
     <p className="mb-6 mt-4 flex flex-wrap gap-5 text-sm underline underline-offset-4">
       <Link href="/job-search">Filter roles</Link><Link href="/agents">For agents</Link>
     </p>
@@ -25,7 +25,7 @@ export default async function JobsIndexPage() {
         className="flex items-start gap-4 border-t py-4 hover:bg-muted">
         <FaviconImage src={job.companyImageUrl} company={job.company} alt="" />
         <div className="min-w-0 break-words">
-          <h2 className="font-header text-xl tracking-tight-02">{job.position}</h2>
+          <h2 className="font-header text-xl">{job.position}</h2>
           <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
             {[job.company, job.location, formatEmploymentType(job.employmentType),
               payText(job)].filter(Boolean).join(" · ")}

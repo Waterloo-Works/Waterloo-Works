@@ -25,7 +25,7 @@ export default async function ResourcePage({params}: Props) {
   const item = await find((await params).slug);
   return <article className="mx-auto max-w-3xl px-6 py-12">
     <p className="text-sm text-muted-foreground">{item.category}</p>
-    <h1 className="my-4 font-header text-4xl tracking-tight-04 sm:text-h2">{item.name}</h1>
+    <h1 className="my-4 font-header text-4xl sm:text-h2">{item.name}</h1>
     <p className="mb-6 leading-relaxed text-muted-foreground">{item.description}</p>
     {/^https?:\/\//i.test(item.url) && <a href={item.url} target="_blank" rel="noopener noreferrer"
       className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-sm text-primary-foreground">

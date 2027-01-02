@@ -92,7 +92,7 @@ export function SavedListSkeleton() {
 function SavedSkeleton() {
   return (
     <div data-skeleton className="mx-auto max-w-6xl px-4 py-8 md:px-8 md:py-14">
-      <h1 className="mb-6 font-header text-h2 tracking-tight-04 text-foreground">Saved</h1>
+      <h1 className="mb-6 font-header text-h2 text-foreground">Saved</h1>
       <SavedListSkeleton />
     </div>
   );
@@ -120,7 +120,7 @@ function Summary({ summary, phone }: { summary: string[]; phone: string[] }) {
 function CompaniesSkeleton() {
   return (
     <div data-skeleton className="mx-auto max-w-6xl px-4 py-8 md:px-8 md:py-14">
-      <h1 className="mb-6 font-header text-h2 tracking-tight-04 text-foreground">Companies</h1>
+      <h1 className="mb-6 font-header text-h2 text-foreground">Companies</h1>
       <div role="status" className="grid grid-cols-1 gap-6 md:grid-cols-2">
         <Loading label="Loading companies…" />
         {companyCards.map(({ name, summary, phone }) => (
@@ -198,7 +198,7 @@ function AgentsSkeleton() {
       <Loading label="Loading…" />
       <div aria-hidden>
         <header className="mb-6 grid grid-cols-[1fr_35%] items-center gap-x-4">
-          <h1 className="self-center font-header text-4xl tracking-tight-04 sm:text-h2">For agents</h1>
+          <h1 className="self-center font-header text-4xl sm:text-h2">For agents</h1>
           <CampusGoose scene="search" className="w-full" />
         </header>
         <div className="flex items-center gap-2 rounded-2xl border bg-card p-1.5 pl-4">
@@ -225,7 +225,7 @@ function DraftSkeleton() {
       <Loading label="Loading…" />
       <div aria-hidden>
         <header className="grid grid-cols-[1fr_33%] items-center gap-x-4">
-          <h1 className="font-header text-4xl tracking-tight-04 sm:text-h2">Draft a job</h1>
+          <h1 className="font-header text-4xl sm:text-h2">Draft a job</h1>
           <CampusGoose scene="labs" className="w-full" />
         </header>
         <div className="mt-8 space-y-3">
@@ -242,7 +242,7 @@ function ArchivedJobsSkeleton() {
     <div data-skeleton role="status" className="mx-auto w-full min-w-0 max-w-6xl px-6 py-12">
       <Loading label="Loading archived jobs" />
       <div aria-hidden>
-        <h1 className="font-header text-h3 tracking-tight-02">Archived jobs</h1>
+        <h1 className="font-header text-h3">Archived jobs</h1>
         <div className="mt-6 divide-y divide-border border-t border-border">
           {[0, 1, 2].map(row => (
             <div key={row} className="grid grid-cols-1 gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_8rem_1rem] sm:items-center sm:gap-3">

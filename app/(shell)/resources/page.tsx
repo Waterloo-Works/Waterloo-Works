@@ -17,16 +17,16 @@ export default async function Resources() {
   return <section className="mx-auto max-w-3xl px-5 py-9 sm:px-10 sm:py-16">
     <header className="mb-8 flex items-center justify-between gap-3">
       <div>
-        <h1 className="font-header text-4xl tracking-tight-04 sm:text-h2">Resources</h1>
+        <h1 className="font-header text-4xl sm:text-h2">Resources</h1>
       </div>
       <ResourcesArt className="w-20 shrink-0 sm:w-28" />
     </header>
-    <h2 className="mb-3 font-header text-2xl tracking-tight-02">University of Waterloo</h2>
+    <h2 className="mb-3 font-header text-2xl">University of Waterloo</h2>
     <div className="divide-y overflow-hidden rounded-2xl border bg-card">
       {universityLinks.map(item => <a key={item.url} target="_blank" rel="noopener noreferrer" href={item.url}
         className="flex items-center justify-between gap-4 p-5 hover:bg-muted">{item.title}<ArrowUpRight size={18}/></a>)}
     </div>
-    {resources?.length !== 0 && <h2 className="mb-3 mt-8 font-header text-2xl tracking-tight-02">Community picks</h2>}
+    {resources?.length !== 0 && <h2 className="mb-3 mt-8 font-header text-2xl">Community picks</h2>}
     {resources?.length ? <div className="grid gap-3">
       {resources.map(item => <Link key={item.slug} className="rounded-2xl border bg-card p-5 hover:border-primary"
         href={`/resources/${encodeURIComponent(item.slug)}`}>

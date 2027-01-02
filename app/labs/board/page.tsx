@@ -25,7 +25,7 @@ export default async function Board() {
         </div>
         <div className="absolute inset-x-0 bottom-0 -z-10 h-10 bg-gradient-to-t from-background to-transparent"/>
         <div className="mx-auto max-w-[1360px] px-4 py-6 md:px-8 md:py-8">
-          <h1 className="font-header text-4xl tracking-tight-04 sm:text-5xl">Job board</h1>
+          <h1 className="font-header text-4xl sm:text-5xl">Job board</h1>
         </div>
       </div>
       {jobs ? <BoardList jobs={jobs.map(({id,position,company,companyImageUrl,location,employmentType,createdAt,tags}) => ({

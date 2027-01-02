@@ -28,7 +28,7 @@ export function FeedbackForm({ labelledBy, senderEmail, senderId }: { labelledBy
 
   if (state.status === "sent") {
     return <div className="ds-card mt-6 space-y-3">
-      <h2 ref={focusOnce} tabIndex={-1} className="w-fit font-header text-2xl tracking-tight-02 outline-offset-4">Thanks, we got it.</h2>
+      <h2 ref={focusOnce} tabIndex={-1} className="w-fit font-header text-2xl outline-offset-4">Thanks, we got it.</h2>
       <Link href="/explore" className="inline-flex min-h-11 items-center text-sm underline underline-offset-4">Back to Explore</Link>
     </div>;
   }

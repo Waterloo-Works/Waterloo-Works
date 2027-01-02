@@ -49,7 +49,7 @@ export default async function PartnershipsPage({
             className="size-20 rounded-lg bg-white object-contain p-2 md:size-24"
           />
         </div>
-        <h1 className="text-balance font-header text-h3 tracking-tight-02 sm:text-h2 sm:tracking-tight-04">
+        <h1 className="text-balance font-header text-h3 sm:text-h2">
           {companyName}
         </h1>
         <p className="mt-4 text-balance text-lg md:text-xl">

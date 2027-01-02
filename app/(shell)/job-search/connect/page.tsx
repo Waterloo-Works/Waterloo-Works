@@ -12,11 +12,11 @@ export default function ConnectAssistantPage() {
         ← Job search
       </Link>
       <header className="space-y-3">
-        <h1 className="font-header text-h2 tracking-tight-04 text-foreground">Connect your assistant</h1>
+        <h1 className="font-header text-h2 text-foreground">Connect your assistant</h1>
       </header>
 
       <section aria-labelledby="setup" className="space-y-5 border-t border-border pt-6">
-        <h2 id="setup" className="font-header text-h3 tracking-tight-02">Server URL</h2>
+        <h2 id="setup" className="font-header text-h3">Server URL</h2>
         <code className="block select-all break-all rounded-xl bg-muted px-4 py-3 text-sm">{endpoint}</code>
         <p className="text-muted-foreground">Streamable HTTP, no sign-in needed.</p>
         <div className="space-y-2">
@@ -28,7 +28,7 @@ export default function ConnectAssistantPage() {
       </section>
 
       <section aria-labelledby="example" className="space-y-3 border-t border-border pt-6">
-        <h2 id="example" className="font-header text-h3 tracking-tight-02">Try it</h2>
+        <h2 id="example" className="font-header text-h3">Try it</h2>
         <blockquote className="border-l-2 border-border pl-4">
           Find five software internships in Toronto on Waterloo and give me a shortlist I can review.
         </blockquote>

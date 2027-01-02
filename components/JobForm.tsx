@@ -197,7 +197,7 @@ export default function JobForm({ mode, initialData, attachmentsOffered }: JobFo
   return (
     <main className="mx-auto max-w-3xl px-5 py-8 sm:px-6">
       <header className="mb-6 flex scroll-mt-20 flex-wrap items-center justify-between gap-3">
-        <h1 className="font-header text-h3 tracking-tight-02">{mode === "edit" ? "Edit job" : "Post a job"}</h1>
+        <h1 className="font-header text-h3">{mode === "edit" ? "Edit job" : "Post a job"}</h1>
         <SubmissionsLink className="inline-flex min-h-11 items-center text-sm">My submissions</SubmissionsLink>
       </header>
       <form

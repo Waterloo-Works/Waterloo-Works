@@ -24,7 +24,7 @@ export default async function CompaniesIndexPage() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 md:px-8 md:py-14">
       <PageViewTracker pageType="companies_index" metadata={{ total_companies: profiles.length }} />
-      <h1 className="mb-6 font-header text-h2 tracking-tight-04 text-foreground">Companies</h1>
+      <h1 className="mb-6 font-header text-h2 text-foreground">Companies</h1>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {profiles.map(company => (
           <Link key={company.slug} href={`/companies/${company.slug}`}

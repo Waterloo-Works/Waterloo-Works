@@ -21,7 +21,7 @@ export default async function BlogIndexPage() {
   return (
     <div className="mx-auto max-w-4xl px-6 py-12">
       <PageViewTracker pageType="blog_index" metadata={{ total_posts: posts.length }} />
-      <h1 className="mb-12 font-header text-4xl tracking-tight-04 text-foreground sm:text-h2">Blog</h1>
+      <h1 className="mb-12 font-header text-4xl text-foreground sm:text-h2">Blog</h1>
       <div className="space-y-12">
         {posts.map(post => {
           const date = post.publishedAt ?? post.createdAt;
@@ -30,7 +30,7 @@ export default async function BlogIndexPage() {
               <Link href={`/blog/${encodeURIComponent(post.slug)}`} className="group block space-y-3">
                 {post.coverImage && <img src={post.coverImage} alt="" className="aspect-[2/1] w-full rounded-2xl object-cover" />}
                 {post.tags.length > 0 && <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">{post.tags.map(tag => <span key={tag}>{tag}</span>)}</p>}
-                <h2 className="font-header text-2xl tracking-tight-02 text-foreground group-hover:underline md:text-3xl">{post.title}</h2>
+                <h2 className="font-header text-2xl text-foreground group-hover:underline md:text-3xl">{post.title}</h2>
                 {post.excerpt && <p className="line-clamp-3 text-lg leading-normal text-muted-foreground">{post.excerpt}</p>}
                 <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
                   {post.author && <span>{post.author}</span>}
