@@ -125,6 +125,12 @@ A run reads at most 200 jobs, four at a time, with no more than four requests of
 
 It costs one Worker request a day and its CPU time. On Cloudflare's Standard plan, use past the included amounts is $0.30 per million requests and $0.02 per million CPU milliseconds, and requests the Worker sends out are free. It uses no AI and no paid scraper.
 
+## Gone application pages
+
+Before deploying, apply `prisma/migrations/manual_job_source_gone.sql` once to the Supabase database used by the app, then regenerate the Prisma client. Apply it before the new code serves traffic: listing pages read the new column. It adds one empty column, so the previous code keeps working against the migrated table. Preview shares the production database and deploys on every merge, so apply it before merging code that reads the column.
+
+When any server process reads Not Found or Gone for an approved job's application page, it stores the time on the job. From then on every server process shows that job without the board's text for a day, also when the page only fails, and asks the page again after that. A page that answers again clears the time. Storing it never moves the job's `updatedAt`, so an edit form or review opened earlier still saves. A saved change to the title, company or link clears the time, and the next public read asks the page again. `lib/postings/sourceGone.ts` holds the two statements.
+
 ## Job pay and equity
 
 Before deploying, apply `prisma/migrations/manual_job_pay.sql` once to the Supabase database used by the app, then regenerate the Prisma client. Apply it before the new code serves traffic: listing pages read the new columns. It only adds columns and checks, so the previous code keeps working against the migrated table. Existing rows are not backfilled and keep showing their `salaryMin` and `salaryMax` text.

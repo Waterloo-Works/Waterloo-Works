@@ -1,8 +1,9 @@
 import { publicTitle } from "./postings/parse";
 import { rankCore } from "./postings/core";
 import { mentions } from "./postings/keywords";
-import { descriptionBeforeRename, readDescriptions } from "./postings/documents";
+import type { Gone } from "./postings/documents";
 import type { SourceRow } from "./postings/sources";
+import { sharedDescriptionBeforeRename, sharedDescriptions } from "./postings/sourceGone";
 import seed from "./postings/snapshot.generated.json";
 import { cache } from "react";
 import { prisma } from "@/utils/prisma";
@@ -29,7 +30,7 @@ const approvedJobs = cache(async () => {
       id: true, company: true, companyUrl: true,
       position: true, contact: true, contactUrl: true, location: true,
       employmentType: true, ...paySelect, notes: true,
-      voiceNoteUrl: true, tags: true, createdAt: true, updatedAt: true, reviewedBy: true,
+      voiceNoteUrl: true, tags: true, createdAt: true, updatedAt: true, reviewedBy: true, sourceGoneAt: true,
       attachments: { select: { id: true, name: true }, orderBy: { name: "asc" } },
     },
   })]);
@@ -43,7 +44,7 @@ const approvedJobs = cache(async () => {
 
 // Summary rows, including related jobs, never need a description.
 function published(row: Awaited<ReturnType<typeof approvedJobs>>[number], body?: string) {
-  const { reviewedBy: _reviewer, updatedAt: _updated, notes: _notes, publicPosition, ...job } = row;
+  const { reviewedBy: _reviewer, updatedAt: _updated, notes: _notes, publicPosition, sourceGoneAt: _gone, ...job } = row;
   return { ...job, position: publicPosition, notes: body || null };
 }
 
@@ -51,7 +52,7 @@ export const publicJobs = cache(async () => (await approvedJobs()).map(job => pu
 
 export const searchDirectory = cache(async () => {
   const rows = await approvedJobs();
-  const docs = await readDescriptions(rows, seed);
+  const docs = await sharedDescriptions(rows, seed);
   const ranks = rankCore(rows, docs);
   return rows.map((row, i) => {
     const job = published(row, docs[i].body);
@@ -87,7 +88,7 @@ export const publicPosting = cache(async (key: string, slug?: string) => {
   const { team, job: source } = match;
   const nameKey = companyKey(source.company);
   const related = jobs.filter(j => companyKey(j.company) === nameKey && j.id !== source.id).slice(0, 5).map(job => published(job));
-  const [description] = await readDescriptions([source], seed);
+  const [description] = await sharedDescriptions([source], seed);
   return {
     job: published(source, description.body),
     revision: source.updatedAt.toISOString(),
@@ -96,7 +97,8 @@ export const publicPosting = cache(async (key: string, slug?: string) => {
   };
 });
 
-export const renamedDescription = (job: SourceRow, renamed: Omit<SourceRow, "id">) => descriptionBeforeRename(job, renamed, seed);
+export const renamedDescription = (job: SourceRow & Gone, renamed: Omit<SourceRow, "id">) =>
+  sharedDescriptionBeforeRename(job, renamed, seed);
 
 export async function getCard(kind: string, id: string) {
   if (kind === "collection") return collectionCard(id);

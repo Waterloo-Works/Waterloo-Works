@@ -44,7 +44,7 @@ async function saveJob(form: FormData, jobId?: string): Promise<{ status: number
   const previous = jobId ? await prisma.job.findUnique({
     where: { id: jobId, postedBy: user.id },
     select: {
-      id: true, updatedAt: true, status: true, notes: true, attachments: true,
+      id: true, updatedAt: true, status: true, notes: true, attachments: true, sourceGoneAt: true,
       company: true, position: true, contact: true, contactUrl: true,
     },
   }) : null;
@@ -83,10 +83,14 @@ async function saveJob(form: FormData, jobId?: string): Promise<{ status: number
         await recordPublished(prisma, { id: previous.id, postedBy: user.id })
           .catch(error => console.warn("Could not record that the job was public:", error));
       }
+      // A new title, company or link may describe a page that is still there, so the next public read asks it again.
+      const moved = fields.position !== previous.position || fields.company !== previous.company ||
+        fields.contactUrl !== previous.contactUrl;
       await prisma.job.update({
         where: { id: previous.id, postedBy: user.id, updatedAt: previous.updatedAt },
         data: {
           ...fields, status: "PENDING", rejectionReason: null, reviewedBy: null, archivedAt: null, archiveReason: null,
+          sourceGoneAt: moved ? null : undefined,
           attachments: { create: uploaded, deleteMany: { id: { in: remove } } },
         },
       });
