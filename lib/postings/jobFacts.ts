@@ -90,6 +90,12 @@ export function cashFrom(min: unknown, max: unknown, currency: unknown, period: 
   return { ...(pair.low && { min: pair.low }), ...(pair.high && { max: pair.high }), currency, period };
 }
 
+// Job data sometimes writes thousands without their zeros, so a yearly figure under 1,000 is not a suggestion.
+export function cashFromData(...stated: Parameters<typeof cashFrom>): Cash | undefined {
+  const cash = cashFrom(...stated);
+  if (cash?.period !== "YEAR" || Number(cash.min ?? cash.max) >= 1_000) return cash;
+}
+
 export function equityFrom(min: unknown, max: unknown): Equity | undefined {
   if ((min === null || min === undefined) && (max === null || max === undefined)) return { offered: true };
   const pair = bounds(min, max, 100, 4);
@@ -115,8 +121,6 @@ const near = 80; // characters
 
 export function periodContradicted(cash: Cash, shown: string) {
   const agrees = cash.period === "HOUR" ? /(?:hour|hourly|hr)$/i : /(?:year|yearly|yr|annum|annual|annually)$/i;
-  // Some boards call every currency US dollars, or write thousands without their zeros. Any other period then leaves pay out.
-  const doubtful = /(?!\$)\p{Sc}/u.test(shown) || (cash.period === "YEAR" && Number(cash.max ?? cash.min) < 1_000);
   let payEnd = -Infinity, periodEnd = -Infinity;
   for (const { 0: found, index, groups } of shown.matchAll(periodOrPay)) {
     const end = index + found.length;
@@ -125,9 +129,54 @@ export function periodContradicted(cash: Cash, shown: string) {
       payEnd = end;
     } else if (!agrees.test(found)) {
       const afterFigure = /\d[\s+–—-]{0,3}$/.test(shown.slice(Math.max(0, index - 4), index));
-      if (doubtful || afterFigure || index - payEnd <= near || signOfPay.test(found)) return true;
+      if (afterFigure || index - payEnd <= near || signOfPay.test(found)) return true;
       periodEnd = end;
     }
   }
   return false;
+}
+
+// Written-out pounds are not here: on a job page they are usually a weight.
+const currencyName = "(?:USD|CAD|EUR|GBP|INR|PKR|LKR|NPR|AUD|NZD|SGD|HKD|CHF|JPY|CNY|SEK|NOK|DKK|PLN|ILS|AED|BRL|MXN|COP|ZAR" +
+  "|[Rr][Ss]|[Ll][Pp][Aa]|(?:[Ll]akh|LAKH|[Cc]rore|CRORE|[Rr]upee|RUPEE|[Ee]uro|EURO)[Ss]?)(?!\\p{L})";
+const markBefore = `((?:(?<!\\p{L})${currencyName}[.):]{0,2} ?)?(?:(?:(?<!\\p{L})(?:US|CDN|CA?|AU?|NZ|SG?|HK|MX|R))?\\p{Sc} ?)?)`;
+const figure = "(\\d[\\d,.]{0,14})(?: ?([KkMm])(?!\\p{L}))?\\+?";
+// One figure or a range, with every currency mark beside it: "$120K - $140K CAD" is in Canadian dollars.
+const amountShown = new RegExp(`${markBefore}${figure}(?: ?(?:[-–—]|to) ?${markBefore}${figure})?` +
+  `(?: ?(?:\\/|per|an?) ?(?:year|yr|annum|hour|hr)(?!\\p{L})| annually)?[ (]{0,2}((?<!\\p{L})${currencyName}|(?!\\$)\\p{Sc}(?! ?\\d))?`, "gu");
+const ownMark = { USD: /USD|US\$|\$/g, CAD: /CAD|CDN\$|CA?\$|\$/g };
+// Currencies that are also written with a bare "$".
+const dollarMark = /\$|USD|CAD|AUD|NZD|SGD|HKD|MXN|COP/;
+
+// "$173K" may stand for 172,600, so an amount counts as the figure it rounds.
+function shows(figure: string, digits = "", scale = "") {
+  const unit = /k/i.test(scale) ? 1_000 : /m/i.test(scale) ? 1_000_000 : 1;
+  const places = digits.split(".")[1]?.length ?? 0;
+  return digits !== "" && Math.abs(Number(digits.replaceAll(",", "")) * unit - Number(figure)) <= unit / 10 ** places / 2;
+}
+
+// Some boards call every currency US dollars. Once a page shows an amount in another one, pay stays only when the page
+// also shows its figures in the data's own currency. A figure first shown in euros, pounds or rupees is pay in those, and
+// the same figure in dollars further down is often something else, as in "₹1M - ₹1.5M" above and "we raised $1M" below.
+// A bare "$" does not say whose dollars it means, so it stops counting when the page shows the same figures in another
+// dollar: "$120K - $140K CAD" above, "$120,000 to $140,000" below.
+export function currencyContradicted(cash: Cash, shown: string) {
+  const figures = [...new Set([cash.min, cash.max])].filter(value => value !== undefined);
+  const named = new Set<string>(), bare = new Set<string>();
+  const otherDollar = new Set<string>(), noDollar = new Set<string>();
+  let other = false;
+  for (const [, lowMark, low, lowScale, highMark = "", high, highScale, after = ""] of shown.matchAll(amountShown)) {
+    const marks = [lowMark, highMark, after].join(" ");
+    if (!/[\p{L}\p{Sc}]/u.test(marks)) continue;
+    const foreign = /[\p{L}\p{Sc}]/u.test(marks.replace(ownMark[cash.currency], ""));
+    other ||= foreign;
+    const own = /\p{L}/u.test(marks) ? named : bare;
+    const seen = !foreign ? own : dollarMark.test(marks) ? otherDollar : noDollar;
+    for (const value of figures) {
+      if (!foreign && noDollar.has(value)) continue;
+      if (shows(value, low, lowScale) || shows(value, low, highScale) || shows(value, high, highScale)) seen.add(value);
+    }
+  }
+  const bareCounts = otherDollar.size < figures.length;
+  return other && !figures.every(value => named.has(value) || (bareCounts && bare.has(value)));
 }
