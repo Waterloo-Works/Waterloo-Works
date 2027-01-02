@@ -167,8 +167,10 @@ function jobParts(text: string, dated: boolean, listed: boolean, followsTitle = 
     const separate = !!possible && (qualifies(pair[1]) || names.some((part, i) =>
       part.possible && columns[i].split(commas).length > 2 && !locationColumn(columns[i])));
     if (pair.length === 2 && !together && !separate) {
-      // A title on another line leaves “Quill, Inc., Toronto” whole, though “Toronto” alone is not read as a place.
-      return { parts: pair, detail, whole: detail || pair[0].includes(",") ? parts[0] : undefined };
+      // A title on another line leaves “Quill, Inc., Toronto” and “Fern, Vale & Holt, Inc.” whole. “Quill, Inc.,
+      // Developer” has its own.
+      const company = pair.some((name) => name.includes(",")) && !pair.some(isOccupation);
+      return { parts: pair, detail, whole: detail || company ? parts[0] : undefined };
     }
   }
   // A place between the employer and title must not become the title.

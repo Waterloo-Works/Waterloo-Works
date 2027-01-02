@@ -99,8 +99,8 @@ test("a title and an employer that both have a comma and a place are whole", () 
   }
 });
 
-test("an employer with Inc. before a city, Remote or a team leaves the title to the other line", () => {
-  for (const employer of ["Quill, Inc., Toronto", "Quill, Inc., Remote", "Quill, Inc., Payments", "Banco Azul, S.A., Lima"]) {
+test("an employer with Inc. and another comma leaves the title to the other line", () => {
+  for (const employer of ["Fern, Vale & Holt, Inc.", "Booth, Arden and Lyle, LLC", "Quill, Inc., Toronto", "Quill, Inc., Remote", "Quill, Inc., Payments", "Banco Azul, S.A., Lima"]) {
     for (const layout of titleFirst) check(layout("Line Cook", employer, dates[0]), [["Line Cook", employer]]);
     for (const layout of [...titleFirst, ...employerFirst]) {
       check(layout("Developer", employer, dates[0]), [["Developer", employer]]);
@@ -109,5 +109,7 @@ test("an employer with Inc. before a city, Remote or a team leaves the title to 
     }
   }
   // With no other line to name the job, the same commas still hold an employer and its title.
-  check(["Quill, Inc., Developer", dates[0]], [["Developer", "Quill, Inc."]]);
+  for (const line of ["Quill, Inc., Developer", "Developer, Quill, Inc."]) {
+    for (const below of [[], ["Toronto"]]) check([line, dates[0], ...below], [["Developer", "Quill, Inc."]]);
+  }
 });
