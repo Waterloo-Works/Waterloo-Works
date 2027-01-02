@@ -154,6 +154,26 @@ test("an employer named by an @id takes the name and website that organization h
   }
 });
 
+test("a website written beside the employer's @id is kept, after that organization's own", () => {
+  const nameOnly = { "@type": "Organization", "@id": employerId, name: "Stripe" };
+  const profiles = { ...nameOnly, sameAs: ["https://www.linkedin.com/company/stripe"] };
+  const cases: [object[], object][] = [
+    [[nameOnly], { url: "https://stripe.com" }],
+    [[nameOnly], { sameAs: "https://stripe.com" }],
+    [[profiles], { sameAs: "https://stripe.com" }],
+    [[{ ...nameOnly, sameAs: "https://stripe.com" }, profiles], {}],
+    [[profiles, { ...nameOnly, sameAs: "https://stripe.com" }], {}],
+    [[named], { url: "https://stripe.dev" }],
+  ];
+  for (const [described, beside] of cases) {
+    const found = page(referring(described, { "@id": employerId, ...beside }));
+    assert.deepEqual([found.company, found.companyUrl], ["Stripe", "https://stripe.com/"], JSON.stringify([described, beside]));
+  }
+  // A reference may state its type too, and the page may describe the organization before it.
+  const beside = { "@type": "Organization", "@id": employerId, url: "https://stripe.dev" };
+  assert.equal(page(posting({ hiringOrganization: beside, publisher: named })).companyUrl, "https://stripe.com/");
+});
+
 test("an @id that names no one organization on the page is refused", () => {
   const cases: [object[], string][] = [
     [[], "unreadable"],

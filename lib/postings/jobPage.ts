@@ -142,13 +142,16 @@ function expired(value: string, now: number) {
 
 // JSON-LD may give the employer only as an @id and describe that organization elsewhere on the page, whole or in
 // parts. An @id is an address anyone can write, so it is compared and never fetched, and one shared by two names
-// says nothing. Types cover the usual employers; any other kind stays unread rather than guessed.
+// says nothing. Types cover the usual employers; any other kind stays unread rather than guessed. The parts and the
+// posting's own reference are one organization, so each one's websites count, the reference's after the others.
 function employerOf(posting: Posting, data: Posting[]) {
   const stated = record(posting.hiringOrganization), id = stated["@id"];
   if (stated.name !== undefined || typeof id !== "string") return stated;
-  const parts = data.filter(item => item["@id"] === id && typed(item, /(?:Organization|Corporation|Business)$/));
+  const parts = data.filter(item => item !== stated && item["@id"] === id && typed(item, /(?:Organization|Corporation|Business)$/));
   const names = new Set(parts.flatMap(part => part.name ?? []));
-  return names.size === 1 ? Object.assign({}, ...parts) as Posting : stated;
+  if (names.size !== 1) return stated;
+  const every = (key: string) => [stated, ...parts].reverse().flatMap(part => part[key] ?? []);
+  return Object.assign({}, ...parts, { url: every("url"), sameAs: every("sameAs") }) as Posting;
 }
 
 // The stated website, or a profile link only when its domain is the employer's name.
