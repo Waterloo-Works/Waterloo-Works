@@ -30,17 +30,24 @@ export function matches(doc: Document | undefined, job: SourceRow): doc is Docum
   return !!src && doc.source === src.url && (!!src.board || doc.company === job.company);
 }
 
-async function fetchText(url: string, json: boolean, get: typeof fetch) {
-  const max = json ? 8_000_000 : 1_000_000;
+async function fetchText(url: string, board: boolean, get: typeof fetch) {
+  const max = board ? 8_000_000 : 1_000_000;
   // Public source URLs only. Let the edge reuse successful public responses between isolates.
   const cache = { cf: { cacheEverything: true, cacheTtlByStatus: { "200": 21600, "400-599": 0 } } };
   const r = await get(url, {
     ...cache,
     redirect: "error", credentials: "omit", referrerPolicy: "no-referrer",
-    signal: AbortSignal.timeout(6500), headers: { Accept: json ? "application/json" : "text/html" },
+    signal: AbortSignal.timeout(6500), headers: { Accept: board ? "application/json" : "text/html" },
   });
-  if (!r.ok || !r.body || Number(r.headers.get("content-length")) > max ||
-    !r.headers.get("content-type")?.toLowerCase().includes(json ? "application/json" : "text/html")) throw Error("Source unavailable");
+  const challenged = r.headers.has("cf-mitigated");
+  // A missing shared board or a challenge says nothing about an individual job.
+  if (!board && !challenged && (r.status === 404 || r.status === 410)) {
+    // A failure to discard the error page cannot undo the status we already received.
+    void r.body?.cancel().catch(() => {});
+    return null;
+  }
+  if (!r.ok || challenged || !r.body || Number(r.headers.get("content-length")) > max ||
+    !r.headers.get("content-type")?.toLowerCase().includes(board ? "application/json" : "text/html")) throw Error("Source unavailable");
   let size = 0, body = "";
   const reader = r.body.getReader();
   const decoder = new TextDecoder();
@@ -58,7 +65,7 @@ type BoardRow = { id: string; title: string; isListed: boolean; jobUrl: string; 
 let requestOrder = 0;
 export const nextRequestOrder = () => ++requestOrder;
 
-type Result = { docs: Snapshot; failed: Set<string>; started?: Map<string, number> };
+export type Result = { docs: Snapshot; failed: Set<string>; started?: Map<string, number> };
 export async function scrape(rows: SourceRow[], get: typeof fetch = fetch): Promise<Result> {
   const groups = new Map<string, Array<{ job: SourceRow; src: Source }>>();
   for (const job of rows) {
@@ -82,6 +89,7 @@ export async function scrape(rows: SourceRow[], get: typeof fetch = fetch): Prom
       try {
         const board = !!group[0].src.board;
         const page = await fetchText(url, board, get);
+        if (page === null) continue;
         const items: BoardRow[] = board ? JSON.parse(page).jobs : [];
         if (!Array.isArray(items)) throw Error("Invalid board");
         const jobs = new Map(items.map(row => [row.id, row]));

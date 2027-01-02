@@ -1,5 +1,5 @@
 import { descriptionMarkdown, savedDescription, unescapeText } from "./parse.ts";
-import { matches, nextRequestOrder, scrape, sourceFor, type Document, type Snapshot, type Source, type SourceRow } from "./sources.ts";
+import { matches, nextRequestOrder, scrape, sourceFor, type Document, type Result, type Snapshot, type Source, type SourceRow } from "./sources.ts";
 
 // A null document means the board answered without this posting. Undefined means the board has not answered yet.
 type Entry = { company: string; until: number; doc?: Document | null; answeredBy: number };
@@ -13,6 +13,26 @@ function lastAnswer(row: SourceRow, key: string, seed: Snapshot) {
   const known = local.get(key)?.doc;
   if (known !== undefined) return known;
   return matches(seed[row.id], row) ? seed[row.id] : undefined;
+}
+
+// A search can wait on another board while a later read confirms a removal. A failed read confirms nothing.
+function latestEntry(row: SourceRow, key: string, read: Result, readOrder: number, seed: Snapshot, now: number): Entry {
+  const sequence = read.started?.get(row.id) ?? readOrder;
+  const latest = local.get(key);
+  if (latest && latest.answeredBy > sequence) return latest;
+  const failed = read.failed.has(row.id);
+  return {
+    company: row.company,
+    doc: read.docs[row.id] ?? (failed ? lastAnswer(row, key, seed) : null),
+    answeredBy: failed ? latest?.answeredBy ?? 0 : sequence,
+    until: now + (failed ? 300_000 : day),
+  };
+}
+
+function remember(key: string, entry: Entry) {
+  local.delete(key);
+  if (local.size >= 750) local.delete(local.keys().next().value!);
+  local.set(key, entry);
 }
 
 // Rows always come from a fresh APPROVED query. A cached document cannot make a job visible.
@@ -42,20 +62,10 @@ export async function readDescriptions(rows: (SourceRow & { notes: string | null
     const loadOrder = nextRequestOrder();
     const fresh = await load(refresh);
     for (const row of refresh) {
-      const sequence = fresh.started?.get(row.id) ?? loadOrder;
       const key = keys.get(row.id)!;
-      const latest = local.get(key);
-      // A search can wait on another board while a later read confirms a removal. A failed read confirms nothing.
-      if (latest && latest.answeredBy > sequence) {
-        if (latest.doc) docs.set(row.id, latest.doc);
-        continue;
-      }
-      const failed = fresh.failed.has(row.id);
-      const doc = fresh.docs[row.id] ?? (failed ? lastAnswer(row, key, seed) : null);
-      if (doc) docs.set(row.id, doc);
-      if (local.size >= 750) local.delete(local.keys().next().value!);
-      const answeredBy = failed ? latest?.answeredBy ?? 0 : sequence;
-      local.set(key, { company: row.company, doc, answeredBy, until: now + (failed ? 300_000 : day) });
+      const entry = latestEntry(row, key, fresh, loadOrder, seed, now);
+      if (entry.doc) docs.set(row.id, entry.doc);
+      remember(key, entry);
     }
   }
   return rows.map(row => {
@@ -78,12 +88,19 @@ export async function descriptionBeforeRename(row: SourceRow, renamed: Omit<Sour
   if (!src || src.url !== sourceFor(renamed.contactUrl)?.url) return { notes: null };
   // A board is not matched by company name, so its text still shows and can keep following the board.
   if (src.board && renamed.position === row.position) return { notes: null };
-  const { docs, failed } = await load([row]);
-  const doc = docs[row.id] ?? (failed.has(row.id) ? lastAnswer(row, entryKey(row, src), seed) : null);
+  const loadOrder = nextRequestOrder();
+  const fresh = await load([row]);
+  const key = entryKey(row, src);
+  const entry = latestEntry(row, key, fresh, loadOrder, seed, Date.now());
+  const { doc } = entry;
   if (doc === undefined) {
     return { status: 502, error: "Could not read the description at the application link. Try again, or write one." };
   }
-  if (!doc) return { notes: null };
+  if (!doc) {
+    // The save can still fail. A retry must not recover the old description from the snapshot.
+    remember(key, entry);
+    return { notes: null };
+  }
   const notes = unescapeText(doc.body);
   if (withoutIndent(descriptionMarkdown(notes)) !== withoutIndent(doc.body)) {
     const field = renamed.position === row.position ? "company name" : "title";

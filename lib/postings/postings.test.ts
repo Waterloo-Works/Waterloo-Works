@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cleanText, descriptionMarkdown, structuredDescription } from "./parse.ts";
 import { matches, scrape, sourceFor } from "./sources.ts";
-import { readDescriptions } from "./documents.ts";
+import { descriptionBeforeRename, readDescriptions } from "./documents.ts";
 import { includesTerms, renderJob, renderIndex, markdownResponse } from "./render.ts";
 import { mentions } from "./keywords.ts";
 import { markdownUrl } from "./links.ts";
@@ -70,6 +70,80 @@ test("one public board request covers multiple rows, only listed exact matches s
   assert.equal(removed.docs[id], undefined);
   const failed = await scrape([row], async()=>new Response(null,{status:503}));
   assert.ok(failed.failed.has(id));
+});
+
+const jobPage = "https://www.ycombinator.com/companies/example/jobs/hardware-intern";
+
+for (const status of [404, 410]) {
+  test(`a ${status} removes a job page's text from listings and title edits, not an entire board`, async () => {
+    const job = { ...row, id: `intern-${status}`, contactUrl: jobPage };
+    const renamed = { ...job, position: "Firmware Intern" };
+    const seed = { [job.id]: {
+      source: jobPage, title: job.position, company: job.company, body: "PCB design", fetched: "2020-01-01",
+    } };
+    const missing = await scrape([job, row], async () => new Response(status === 404 ? "Not found" : null, { status }));
+    assert.deepEqual(missing.failed, new Set([row.id]));
+    const load = async () => missing;
+    const now = Date.parse("2026-01-01");
+    assert.equal((await readDescriptions([job], seed, load, now))[0].body, "");
+    const outage = async () => scrape([job], async () => new Response(null, { status: 503 }));
+    assert.equal((await readDescriptions([job], seed, outage, now + 90_000_000))[0].body, "");
+    assert.deepEqual(await descriptionBeforeRename(job, renamed, seed, load), { notes: null });
+    assert.deepEqual(await descriptionBeforeRename(job, renamed, {}, load), { notes: null });
+  });
+
+  test(`a ${status} first seen during an interrupted edit prevents copying on retry`, async () => {
+    const job = { ...row, id: `retry-${status}`, contactUrl: jobPage };
+    const renamed = status === 404 ? { ...job, position: "Firmware Intern" } : { ...job, company: "Example Labs" };
+    const copy = { source: jobPage, title: job.position, company: job.company, body: "PCB design", fetched: "2020-01-01" };
+    const seed = { [job.id]: copy };
+    const missing = async () => scrape([job], async () => new Response(null, { status }));
+    const outage = async () => scrape([job], async () => new Response(null, { status: 503 }));
+    // An upload can fail after the source lookup but before the edit is written.
+    assert.deepEqual(await descriptionBeforeRename(job, renamed, seed, missing), { notes: null });
+    assert.deepEqual(await descriptionBeforeRename(job, renamed, seed, outage), { notes: null });
+    assert.equal((await readDescriptions([job], seed, outage))[0].body, "");
+  });
+
+  test(`a search older than an edit's ${status} cannot restore the text for a retry`, async () => {
+    const job = { ...row, id: `older-search-${status}`, contactUrl: jobPage };
+    const renamed = status === 404 ? { ...job, position: "Firmware Intern" } : { ...job, company: "Example Labs" };
+    const doc = { source: jobPage, title: job.position, company: job.company, body: "PCB design", fetched: "2026-01-01" };
+    const answer = Promise.withResolvers<{ docs: Record<string, typeof doc>; failed: Set<string> }>();
+    const search = readDescriptions([job], {}, () => answer.promise);
+    const missing = async () => scrape([job], async () => new Response(null, { status }));
+    const outage = async () => scrape([job], async () => new Response(null, { status: 503 }));
+    assert.deepEqual(await descriptionBeforeRename(job, renamed, {}, missing), { notes: null });
+    answer.resolve({ docs: { [job.id]: doc }, failed: new Set() });
+    assert.equal((await search)[0].body, "");
+    assert.deepEqual(await descriptionBeforeRename(job, renamed, {}, outage), { notes: null });
+  });
+}
+
+test("an edit follows a newer board answer that arrives during its own read", async () => {
+  for (const listed of [false, true]) {
+    const job = { ...row, id: `slow-edit-${listed}`, contactUrl: jobPage };
+    const doc = { source: jobPage, title: job.position, company: job.company, body: "PCB design", fetched: "2026-01-01" };
+    const answer = (found: boolean) => ({ docs: found ? { [job.id]: doc } : {}, failed: new Set<string>() });
+    const copied = await descriptionBeforeRename(job, { ...job, position: "Firmware Intern" }, {}, async () => {
+      await readDescriptions([job], {}, async () => answer(listed));
+      return answer(!listed);
+    });
+    assert.deepEqual(copied, { notes: listed ? "PCB design" : null });
+    const outage = async () => ({ docs: {}, failed: new Set([job.id]) });
+    const later = Date.now() + 2 * 86_400_000;
+    assert.equal((await readDescriptions([job], {}, outage, later))[0].body, listed ? "PCB design" : "");
+  }
+});
+
+test("a challenge or an outage is not a removal", async () => {
+  const job = { ...row, contactUrl: jobPage };
+  for (const status of [200, 404, 410, 503]) {
+    const headers = new Headers({ "content-type": "text/html" });
+    if (status !== 503) headers.set("cf-mitigated", "challenge");
+    const result = await scrape([job], async () => new Response("Unavailable", { status, headers }));
+    assert.ok(result.failed.has(job.id));
+  }
 });
 
 test("cached descriptions never supply a new job, a changed source or a confirmed delisting", async () => {
