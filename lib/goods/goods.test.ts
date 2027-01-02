@@ -87,11 +87,15 @@ test("only preview shows the first batch before it is published", async () => {
 
 test("the university's links stay when the goods cannot be read", async () => {
   const site = loaded["@/utils/prisma"] as { prisma: object };
-  site.prisma = { resource: { findMany: () => Promise.reject(new Error("The database is away")) } };
+  const away = () => Promise.reject(new Error("The database is away"));
+  const unconnected = () => { throw new Error("The site has no database connection"); };
   try {
-    const html = await index();
-    for (const { url } of load("@/app/(shell)/resources/university-links.json")) assert.ok(html.includes(`href="${url}"`), url);
-    assert.match(html, /role="alert"/);
+    for (const findMany of [away, unconnected]) {
+      site.prisma = { resource: { findMany } };
+      const html = await index();
+      for (const { url } of load("@/app/(shell)/resources/university-links.json")) assert.ok(html.includes(`href="${url}"`), url);
+      assert.match(html, /role="alert"/);
+    }
   } finally {
     site.prisma = database.prisma;
   }

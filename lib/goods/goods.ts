@@ -29,7 +29,8 @@ export type ListedGood = Prisma.ResourceGetPayload<{ select: typeof listed }>;
 // The judge's rank first. A good it has not read yet follows, by name.
 const order: Prisma.ResourceOrderByWithRelationInput[] = [{ rank: { sort: "asc", nulls: "last" } }, { name: "asc" }];
 
-export const allGoods = (db: Goods) => db.resource.findMany({ where: shownGoods(), orderBy: order, select: listed });
+// Async, so a site with no database connection rejects here like any failed read instead of throwing past the page's catch.
+export const allGoods = async (db: Goods) => db.resource.findMany({ where: shownGoods(), orderBy: order, select: listed });
 
 /** The category and its goods, or null when it has no page. Waterloo always has one, for the university's own links. */
 export async function goodsInCategory(db: Goods, slug: string) {
