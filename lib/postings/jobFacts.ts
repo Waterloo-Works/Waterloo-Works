@@ -156,20 +156,25 @@ function shows(figure: string, digits = "", scale = "") {
 }
 
 // Some boards call every currency US dollars. Once a page shows an amount in another one, pay stays only when the page
-// also shows its figures in the data's own currency. A bare "$" does not say whose dollars it means, so it stops counting
-// when the page shows the same figures in another dollar: "$120K - $140K CAD" above, "$120,000 to $140,000" below.
+// also shows its figures in the data's own currency. A figure first shown in euros, pounds or rupees is pay in those, and
+// the same figure in dollars further down is often something else, as in "₹1M - ₹1.5M" above and "we raised $1M" below.
+// A bare "$" does not say whose dollars it means, so it stops counting when the page shows the same figures in another
+// dollar: "$120K - $140K CAD" above, "$120,000 to $140,000" below.
 export function currencyContradicted(cash: Cash, shown: string) {
   const figures = [...new Set([cash.min, cash.max])].filter(value => value !== undefined);
-  const named = new Set<string>(), bare = new Set<string>(), otherDollar = new Set<string>();
+  const named = new Set<string>(), bare = new Set<string>();
+  const otherDollar = new Set<string>(), noDollar = new Set<string>();
   let other = false;
   for (const [, lowMark, low, lowScale, highMark = "", high, highScale, after = ""] of shown.matchAll(amountShown)) {
     const marks = [lowMark, highMark, after].join(" ");
     if (!/[\p{L}\p{Sc}]/u.test(marks)) continue;
     const foreign = /[\p{L}\p{Sc}]/u.test(marks.replace(ownMark[cash.currency], ""));
     other ||= foreign;
-    const seen = !foreign ? /\p{L}/u.test(marks) ? named : bare : dollarMark.test(marks) ? otherDollar : undefined;
+    const own = /\p{L}/u.test(marks) ? named : bare;
+    const seen = !foreign ? own : dollarMark.test(marks) ? otherDollar : noDollar;
     for (const value of figures) {
-      if (shows(value, low, lowScale) || shows(value, low, highScale) || shows(value, high, highScale)) seen?.add(value);
+      if (!foreign && noDollar.has(value)) continue;
+      if (shows(value, low, lowScale) || shows(value, low, highScale) || shows(value, high, highScale)) seen.add(value);
     }
   }
   const bareCounts = otherDollar.size < figures.length;

@@ -424,6 +424,12 @@ test("pay shown in another currency than its job data is left out", () => {
     "$5K - $10K</span><p>Base salary: CAD 5,000 to 10,000</p><span>"]) {
     assert.equal(page(shownPay(says), intern).cash, undefined, says);
   }
+  // Money raised can round to the same figures as the pay above it.
+  for (const raised of ["$1M", "US$1M"]) {
+    const rupees = shownPay(`₹1M - ₹1.5M INR</span><p>We have raised ${raised} so far.</p><span>`)
+      .replace('"minValue": 5000, "maxValue": 10000', '"minValue": 1000000, "maxValue": 1500000');
+    assert.equal(page(rupees, intern).cash, undefined, raised);
+  }
   const canadian = (says: string) => page(shownPay(says).replace('"currency": "USD"', '"currency": "CAD"'), intern).cash;
   assert.equal(canadian("US$5K - US$10K"), undefined);
   assert.deepEqual(canadian("$5K - $10K CAD"), { ...yearly, currency: "CAD" });
@@ -437,6 +443,7 @@ test("pay the page shows in its data's currency stays beside other amounts in an
     assert.deepEqual(page(below(says), intern).cash, yearly, says);
   }
   assert.deepEqual(page(shownPay("You can lift 50 pounds."), intern).cash, yearly);
+  assert.deepEqual(page(shownPay("CA$5K - CA$10K, or US$5K - US$10K in the US"), intern).cash, yearly);
   assert.deepEqual(page(below("We raised €5M.").replace("$5K - $10K", "$5-10K"), intern).cash, yearly);
   // A shortened figure stands for the exact one in the data.
   const exact = internPage.replace('"minValue": 5000, "maxValue": 10000', '"minValue": 172600, "maxValue": 1250000');
