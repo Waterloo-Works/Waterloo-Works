@@ -266,10 +266,11 @@ function headerRow(line: Line, previous?: Line) {
   // there with “lululemon”. A line under 25 characters, such as “Toronto, Ontario, Canada”, rarely wraps.
   const endsText = !marker.test(text) && previous?.id === id - 1 && previous.text.length >= 25 && (/^\p{Ll}/u.test(text) ||
     (text.endsWith(".") && !companyEnding.test(text)) || continues.test(previous.text) || joins.test(previous.text));
-  // The comma in “Manager, HR” is part of the title. Beside “Holt Law, P.C.” it still counts, since otherwise a city
-  // under them would become the employer.
+  // The comma in “Manager, HR” is part of the title, but two commas make a list. Beside “Holt Law, P.C.” one comma still
+  // counts, since otherwise a city under them would become the employer.
+  const wholeTitle = !possible && role.test(first) && first.split(commas).length < 3;
   const prose = !date && (bullet || !companyEnding.test(first)) &&
-    (endsText || (parts.length < 2 && (looksLikeProse(first || possible || "") || (commas.test(first) && (!!possible || !role.test(first))))));
+    (endsText || (parts.length < 2 && (looksLikeProse(first || possible || "") || (commas.test(first) && !wholeTitle))));
   return { id, date, parts, whole, directed, listed, bullet, prose, possible, possibleFirst, location, office,
     detail: detail || column.qualified, heading: !date && isHeading(text) && !joinsTitle(text) };
 }

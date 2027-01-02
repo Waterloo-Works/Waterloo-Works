@@ -168,6 +168,16 @@ test("a title that keeps its comma is as good a name as one without", () => {
   check(["Director, H.R. | Holt Law, P.C.", dates[0], "Toronto"], [["Director, H.R.", "Holt Law, P.C."]]);
 });
 
+test("a line with two commas below a job is not its title", () => {
+  for (const line of ["Jane Doe, Store Manager, Oak Grill", "Team Lead, Python, SQL"]) {
+    for (const layout of titleFirst) {
+      check([...layout("Line Cook", "Oak Grill", dates[0]), line], [["Line Cook", "Oak Grill"]]);
+      check([...layout("Line Cook", "Oak Grill", dates[0]), line, ...layout("Barista", "Cedar", dates[1]), line],
+        [["Line Cook", "Oak Grill"], ["Barista", "Cedar"]]);
+    }
+  }
+});
+
 test("an employer that ends in letters is read below a job that starts with its employer", () => {
   for (const employer of ["Holt Law, P.C.", "Banco Azul, S.A."]) {
     for (const title of ["Software Engineer", "Line Cook"]) {
