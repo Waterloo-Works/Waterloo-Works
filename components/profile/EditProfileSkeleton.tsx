@@ -2,15 +2,16 @@ import type { ReactNode } from "react";
 import { Skeleton, SkeletonLine as Line } from "@/components/ui/skeleton";
 
 // Edit profile while its profile loads, on the form's own container, cards and field heights (20px
-// labels, 38px fields), so the form replaces it in place. The title and card names are drawn for real;
-// field labels are bars, so this file does not carry a second copy of the form's labels.
+// labels, 38px fields, or 44px below 1024px), so the form replaces it in place. The title and card
+// names are drawn for real; field labels are bars, so this file does not carry a second copy of the
+// form's labels.
 // data-skeleton lets the form continue this view's fade (lib/skeletonHandoff.ts).
 
 function Field({ label }: { label: string }) {
   return (
     <div>
       <Line box="h-5" bar={"h-3.5 " + label} />
-      <Skeleton className="mt-1 h-[38px] rounded-lg" />
+      <Skeleton className="mt-1 h-[38px] rounded-lg max-lg:h-11" />
     </div>
   );
 }
@@ -21,7 +22,7 @@ function Summary() {
   return (
     <div>
       <Line box="h-5" bar="h-3.5 w-16" />
-      <Skeleton className="mt-1 inline-block h-[98px] w-full rounded-lg" />
+      <Skeleton className="mt-1 inline-block h-[98px] w-full rounded-lg max-lg:h-[114px]" />
     </div>
   );
 }
@@ -32,8 +33,8 @@ function Tags({ label }: { label: string }) {
     <div className="space-y-2">
       <Line box="h-5" bar={"h-3.5 " + label} />
       <div className="flex gap-2">
-        <Skeleton className="h-[38px] flex-1 rounded-lg" />
-        <Skeleton className="h-[38px] w-14 rounded-lg" />
+        <Skeleton className="h-[38px] flex-1 rounded-lg max-lg:h-11" />
+        <Skeleton className="h-[38px] w-14 rounded-lg max-lg:h-11" />
       </div>
     </div>
   );
@@ -41,10 +42,10 @@ function Tags({ label }: { label: string }) {
 
 function Checks({ labels }: { labels: string[] }) {
   return (
-    <div className="space-y-2">
+    <div className="space-y-2 max-lg:space-y-0">
       {labels.map((label, row) => (
-        <div key={row} className="flex h-5 items-center gap-2">
-          <Skeleton className="size-4 rounded-sm" />
+        <div key={row} className="flex h-5 items-center gap-2 max-lg:h-11">
+          <Skeleton className="size-4 rounded-sm max-lg:size-5" />
           <Skeleton className={"h-3.5 " + label} />
         </div>
       ))}
@@ -54,7 +55,7 @@ function Checks({ labels }: { labels: string[] }) {
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="rounded-lg border border-border bg-card p-6">
+    <div className="rounded-lg border border-border bg-card p-4 sm:p-6">
       <p className="mb-4 text-lg font-semibold text-foreground">{title}</p>
       <div className="space-y-4">{children}</div>
     </div>
@@ -100,7 +101,7 @@ export function EditProfileSkeleton() {
             <Tags label="w-16" />
             <div>
               <Line box="h-5" bar="h-3.5 w-28" />
-              <div className="mt-2">
+              <div className="mt-2 max-lg:mt-0">
                 <Checks labels={["w-14", "w-16", "w-14", "w-16"]} />
               </div>
             </div>
@@ -116,8 +117,8 @@ export function EditProfileSkeleton() {
             <Field label="w-12" />
           </Card>
           <div className="flex gap-4">
-            <Skeleton className="h-[38px] w-24 rounded-lg" />
-            <Skeleton className="h-[38px] flex-1 rounded-lg" />
+            <Skeleton className="h-[38px] w-24 rounded-lg max-lg:h-[46px]" />
+            <Skeleton className="h-[38px] flex-1 rounded-lg max-lg:h-[46px]" />
           </div>
         </div>
       </div>

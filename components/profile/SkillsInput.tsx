@@ -83,14 +83,14 @@ export function SkillsInput({
 					{skills.map((skill) => (
 						<span
 							key={skill}
-							className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1 text-xs font-medium text-primary-foreground"
+							className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-full bg-primary px-3 py-1 text-xs font-medium text-primary-foreground [overflow-wrap:anywhere] max-lg:py-0 max-lg:pr-0 max-lg:text-sm"
 						>
 							{skill}
 							<button
 								type="button"
 								onClick={() => removeSkill(skill)}
 								onKeyDown={ignoreHeldEnter}
-								className="ml-1 hover:text-primary-foreground/70"
+								className="ml-1 hover:text-primary-foreground/70 max-lg:relative max-lg:ml-0 max-lg:grid max-lg:size-9 max-lg:shrink-0 max-lg:place-items-center max-lg:before:absolute max-lg:before:-inset-1"
 								aria-label={`Remove ${skill}`}
 							>
 								<svg
@@ -131,7 +131,7 @@ export function SkillsInput({
 					aria-invalid={error ? true : undefined}
 					// VoiceOver can skip a status line that changes as the focus enters a text box, so the box is described by it too.
 					aria-describedby={error ? `${inputId}-said ${inputId}-error` : `${inputId}-said`}
-					className="flex-1 rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring disabled:bg-muted disabled:cursor-not-allowed"
+					className="min-w-0 flex-1 rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring disabled:bg-muted disabled:cursor-not-allowed"
 				/>
 				<button
 					type="button"
